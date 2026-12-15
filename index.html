@@ -85,38 +85,51 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const KEY = "zhi_posts_v2";
-const starter = [
-  {id:"demo-photo",title:"周末帮你拍一组不尴尬的个人照",category:"技能服务",ask:120,votes:18,views:263,bids:[80,100,120]},
-  {id:"demo-camera",title:"用了三年的复古胶片相机，功能正常",category:"闲置好物",ask:680,votes:31,views:192,bids:[500,600,720]},
-  {id:"demo-cat",title:"有人能帮我把阳台改造成猫咪乐园吗",category:"奇怪需求",ask:300,votes:12,views:147,bids:[200,280,350]}
-];
-let posts;
-try { posts = JSON.parse(localStorage.getItem(KEY)) || starter } catch { posts = starter }
+let posts = [];
 let currentPage = "home";
 
-function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(posts)); }
-  catch { toast("浏览器存储空间不足，内容未能保存"); }
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "请求失败");
+  return data;
 }
+
 function money(n) { return Number(n || 0).toLocaleString("zh-CN"); }
+
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[c]));
 }
+
 function toast(text) {
-  const el=document.querySelector("#toast");
-  el.textContent=text; el.style.display="block";
-  clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.display="none",2200);
+  const el = document.querySelector("#toast");
+  el.textContent = text;
+  el.style.display = "block";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.style.display = "none", 2200);
 }
+
 function go(page, id) {
-  currentPage=page;
-  history.replaceState(null,"", id ? `#item=${encodeURIComponent(id)}` : `#${page}`);
+  currentPage = page;
+  history.replaceState(null, "", id
+    ? `#item=${encodeURIComponent(id)}`
+    : `#${page}`);
   render(id);
-  window.scrollTo(0,0);
+  window.scrollTo(0, 0);
 }
+
 function card(p) {
   return `<article class="card">
-    <div class="card-top"><span>${esc(p.category)} · ${p.votes||0} 人已报价</span><span>${p.views||0} 次围观</span></div>
+    <div class="card-top"><span>${esc(p.category)} · ${p.votes || 0} 人已报价</span><span>${p.views || 0} 次围观</span></div>
     <h3><a href="#item=${encodeURIComponent(p.id)}" onclick="event.preventDefault();openPost('${esc(p.id)}')">${esc(p.title)}</a></h3>
     <div><span class="sub">发布者心理价</span> <span class="price">¥${money(p.ask)}</span></div>
     <div class="actions">
@@ -125,17 +138,32 @@ function card(p) {
     </div>
   </article>`;
 }
-function openPost(id) {
-  const p=posts.find(x=>x.id===id);
-  if(!p) return toast("这条内容不存在");
-  p.views=(p.views||0)+1; persist(); go("detail",id);
-}
-function render(page=currentPage, id) {
-  document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
-  const app=document.querySelector("#app");
 
-  if(page==="publish") {
-    app.innerHTML=`<section class="hero"><h1>把它发出来，<br><em>看看值多少。</em></h1><p>描述一件闲置物品、一个技能服务，或一个具体需求。</p></section>
+async function openPost(id) {
+  const p = posts.find(x => x.id === id);
+  if (!p) return toast("这条内容不存在");
+
+  try {
+    await api(`/api/posts/${encodeURIComponent(id)}/view`, { method: "POST" });
+    await loadPosts();
+    go("detail", id);
+  } catch {
+    toast("浏览量更新失败，请稍后重试");
+  }
+}
+
+async function loadPosts() {
+  posts = await api("/api/posts");
+}
+
+function render(page = currentPage, id) {
+  document.querySelectorAll(".navbtn").forEach(
+    b => b.classList.toggle("active", b.dataset.page === page)
+  );
+  const app = document.querySelector("#app");
+
+  if (page === "publish") {
+    app.innerHTML = `<section class="hero"><h1>把它发出来，<br><em>看看值多少。</em></h1><p>描述一件闲置物品、一个技能服务，或一个具体需求。</p></section>
     <section class="panel" style="max-width:650px"><div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
       <form class="form" id="postForm">
         <input id="title" maxlength="60" placeholder="标题，例如：用了两年的机械键盘" required>
@@ -143,94 +171,177 @@ function render(page=currentPage, id) {
         <select id="category"><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select>
         <button type="submit">发布，让大家来估价 ↗</button>
       </form>
-      <p class="muted">请勿填写手机号、住址等个人信息。当前版本仅在此浏览器保存。</p>
+      <p class="muted">请勿填写手机号、住址等个人信息。</p>
     </section>`;
-    document.querySelector("#postForm").addEventListener("submit",e=>{
+
+    document.querySelector("#postForm").addEventListener("submit", async e => {
       e.preventDefault();
-      const title=document.querySelector("#title").value.trim();
-      const ask=Number(document.querySelector("#ask").value);
-      if(!title || !Number.isFinite(ask) || ask<1) return toast("请填写有效标题和价格");
-      posts.unshift({id:crypto.randomUUID(),title,ask,category:document.querySelector("#category").value,votes:0,views:1,bids:[]});
-      persist(); toast("发布成功"); go("discover");
+      const title = document.querySelector("#title").value.trim();
+      const ask = Number(document.querySelector("#ask").value);
+      const category = document.querySelector("#category").value;
+
+      if (!title || !Number.isSafeInteger(ask) || ask < 1) {
+        return toast("请填写有效标题和价格");
+      }
+
+      const button = e.currentTarget.querySelector("button[type=submit]");
+      button.disabled = true;
+
+      try {
+        await api("/api/posts", {
+          method: "POST",
+          body: JSON.stringify({ title, ask, category })
+        });
+        await loadPosts();
+        toast("发布成功");
+        go("discover");
+      } catch {
+        toast("发布失败，请稍后重试");
+        button.disabled = false;
+      }
     });
     return;
   }
 
-  if(page==="detail") {
-    const p=posts.find(x=>x.id===id);
-    if(!p) { app.innerHTML=`<div class="empty">找不到这条内容。<br><button onclick="go('discover')" style="margin-top:14px">返回逛逛</button></div>`; return; }
-    const bids=p.bids||[];
-    const avg=bids.length ? Math.round(bids.reduce((a,b)=>a+Number(b),0)/bids.length) : null;
-    app.innerHTML=`<section class="panel">
+  if (page === "detail") {
+    const p = posts.find(x => x.id === id);
+    if (!p) {
+      app.innerHTML = `<div class="empty">找不到这条内容。<br><button onclick="go('discover')" style="margin-top:14px">返回逛逛</button></div>`;
+      return;
+    }
+
+    const bids = p.bids || [];
+    const avg = bids.length
+      ? Math.round(bids.reduce((a, b) => a + Number(b), 0) / bids.length)
+      : null;
+
+    app.innerHTML = `<section class="panel">
       <button class="back" onclick="go('discover')">← 返回列表</button>
-      <div class="card-top"><span>${esc(p.category)} · ${p.views||0} 次围观</span><span>${p.votes||0} 人参与估价</span></div>
+      <div class="card-top"><span>${esc(p.category)} · ${p.views || 0} 次围观</span><span>${p.votes || 0} 人参与估价</span></div>
       <h1 class="detail-title">${esc(p.title)}</h1>
       <div><span class="sub">发布者心理价</span> <span class="price">¥${money(p.ask)}</span></div>
-      <div class="notice">${avg===null?"还没人报价，来做第一个估价的人。":`大家的平均估价是 <b>¥${money(avg)}</b>，共收到 ${bids.length} 个报价。`}</div>
+      <div class="notice">${avg === null ? "还没人报价，来做第一个估价的人。" : `大家的平均估价是 <b>¥${money(avg)}</b>，共收到 ${bids.length} 个报价。`}</div>
       <h2 style="margin-top:24px">你觉得值多少？</h2>
-      <div class="bidbox"><input id="bidAmount" type="number" min="1" placeholder="输入你的估价（元）"><button onclick="submitBid('${esc(p.id)}')">提交估价</button></div>
+      <div class="bidbox"><input id="bidAmount" type="number" min="1" max="10000000" placeholder="输入你的估价（元）"><button onclick="submitBid('${esc(p.id)}')">提交估价</button></div>
       <div class="actions"><button class="secondary" onclick="sharePost('${esc(p.id)}')">分享这条</button></div>
     </section>`;
     return;
   }
 
-  if(page==="rank") {
-    const sorted=[...posts].sort((a,b)=>(b.views||0)-(a.views||0));
-    app.innerHTML=`<section class="hero"><h1>今日人气<br><em>榜单。</em></h1><p>看看大家正在围观什么。</p></section>
+  const sorted = [...posts].sort((a, b) => (b.views || 0) - (a.views || 0));
+
+  if (page === "rank") {
+    app.innerHTML = `<section class="hero"><h1>今日人气<br><em>榜单。</em></h1><p>看看大家正在围观什么。</p></section>
     <section class="panel"><div class="section-title"><h2>围观排行榜</h2><span class="pill">按浏览量排序</span></div>
-    ${sorted.length ? sorted.map((p,i)=>`<div class="leader"><a href="#item=${encodeURIComponent(p.id)}" onclick="event.preventDefault();openPost('${esc(p.id)}')"><span class="rank">0${i+1}</span>${esc(p.title)}</a><b>${p.views||0}</b></div>`).join("") : `<div class="empty">还没有内容，来发布第一条吧。</div>`}
+    ${sorted.length ? sorted.map((p, i) => `<div class="leader"><a href="#item=${encodeURIComponent(p.id)}" onclick="event.preventDefault();openPost('${esc(p.id)}')"><span class="rank">0${i + 1}</span>${esc(p.title)}</a><b>${p.views || 0}</b></div>`).join("") : `<div class="empty">还没有内容，来发布第一条吧。</div>`}
     </section>`;
     return;
   }
 
-  const sorted=[...posts].sort((a,b)=>(b.views||0)-(a.views||0));
-  const cards=sorted.slice(0,4).map(card).join("");
-  if(page==="home") {
-    app.innerHTML=`<section class="hero">
+  const cards = sorted.slice(0, 4).map(card).join("");
+
+  if (page === "home") {
+    app.innerHTML = `<section class="hero">
       <h1>这东西，<br><em>你觉得值多少？</em></h1>
       <p>真实的人，真实的东西，真实的报价。发现身边的好东西，或者发一件你的闲置，让大家来估价。</p>
       <div class="hero-actions"><button onclick="go('discover')">开始逛逛 ↗</button><button class="secondary" onclick="go('publish')">发布一件东西</button></div>
     </section>
-    <div class="grid"><section class="panel"><div class="section-title"><h2>正在发生</h2><button class="secondary" onclick="go('discover')">看全部</button></div>${cards||`<div class="empty">还没有内容，来发布第一条吧。</div>`}</section>
+    <div class="grid"><section class="panel"><div class="section-title"><h2>正在发生</h2><button class="secondary" onclick="go('discover')">看全部</button></div>${cards || `<div class="empty">还没有内容，来发布第一条吧。</div>`}</section>
     <aside><section class="panel"><div class="section-title"><h2>怎么玩</h2></div><p class="muted">① 发布物品或服务<br><br>② 大家提交自己的估价<br><br>③ 分享结果，看看大家的判断</p><button onclick="go('publish')">现在发布 ↗</button></section>
-    <section class="panel"><div class="section-title"><h2>人气榜</h2><button class="secondary" onclick="go('rank')">完整榜单</button></div>${sorted.slice(0,3).map((p,i)=>`<div class="leader"><span><span class="rank">0${i+1}</span>${esc(p.title.slice(0,15))}</span><b>${p.views||0}</b></div>`).join("")}</section></aside></div>`;
+    <section class="panel"><div class="section-title"><h2>人气榜</h2><button class="secondary" onclick="go('rank')">完整榜单</button></div>${sorted.slice(0, 3).map((p, i) => `<div class="leader"><span><span class="rank">0${i + 1}</span>${esc(p.title.slice(0, 15))}</span><b>${p.views || 0}</b></div>`).join("")}</section></aside></div>`;
   } else {
-    app.innerHTML=`<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>选一条感兴趣的内容，留下你的判断。</p></section>
+    app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>选一条感兴趣的内容，留下你的判断。</p></section>
     <section class="panel"><div class="filters"><input id="search" placeholder="搜索标题…"><select id="filter"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select></div><div id="results"></div></section>`;
-    const update=()=>{
-      const q=document.querySelector("#search").value.trim().toLowerCase();
-      const cat=document.querySelector("#filter").value;
-      const filtered=sorted.filter(p=>(!cat||p.category===cat)&&(!q||p.title.toLowerCase().includes(q)));
-      document.querySelector("#results").innerHTML=filtered.length?filtered.map(card).join(""):`<div class="empty">没有找到相关内容。</div>`;
+
+    const update = () => {
+      const q = document.querySelector("#search").value.trim().toLowerCase();
+      const cat = document.querySelector("#filter").value;
+      const filtered = sorted.filter(p =>
+        (!cat || p.category === cat) &&
+        (!q || p.title.toLowerCase().includes(q))
+      );
+      document.querySelector("#results").innerHTML = filtered.length
+        ? filtered.map(card).join("")
+        : `<div class="empty">没有找到相关内容。</div>`;
     };
-    document.querySelector("#search").addEventListener("input",update);
-    document.querySelector("#filter").addEventListener("change",update);
+
+    document.querySelector("#search").addEventListener("input", update);
+    document.querySelector("#filter").addEventListener("change", update);
     update();
   }
 }
-function submitBid(id) {
-  const p=posts.find(x=>x.id===id), input=document.querySelector("#bidAmount"), amount=Number(input.value);
-  if(!Number.isFinite(amount)||amount<1) return toast("请输入有效估价");
-  p.bids=p.bids||[]; p.bids.push(amount); p.votes=(p.votes||0)+1;
-  persist(); render("detail",id); toast("估价已提交");
-}
-async function sharePost(id) {
-  const p=posts.find(x=>x.id===id); if(!p) return;
-  const url=location.href.split("#")[0]+`#item=${encodeURIComponent(id)}`;
-  const data={title:"值不值｜给生活标个价",text:`「${p.title}」心理价 ¥${money(p.ask)}，你觉得值多少？`,url};
+
+async function submitBid(id) {
+  const input = document.querySelector("#bidAmount");
+  const amount = Number(input.value);
+
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
+    return toast("请输入有效估价");
+  }
+
   try {
-    if(navigator.share) await navigator.share(data);
-    else { await navigator.clipboard.writeText(`${data.text} ${url}`); toast("分享文案已复制"); }
-  } catch(e) { if(e.name!=="AbortError") toast("分享失败，请复制网址分享"); }
+    await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
+      method: "POST",
+      body: JSON.stringify({ amount })
+    });
+    await loadPosts();
+    render("detail", id);
+    toast("估价已提交");
+  } catch {
+    toast("提交失败，请稍后重试");
+  }
 }
-function routeFromHash() {
-  const hash=decodeURIComponent(location.hash.slice(1));
-  if(hash.startsWith("item=")) { currentPage="detail"; render("detail",hash.slice(5)); }
-  else if(["home","discover","rank","publish"].includes(hash)) go(hash);
-  else go("home");
+
+async function sharePost(id) {
+  const p = posts.find(x => x.id === id);
+  if (!p) return;
+
+  const url = location.href.split("#")[0] + `#item=${encodeURIComponent(id)}`;
+  const data = {
+    title: "值不值｜给生活标个价",
+    text: `「${p.title}」心理价 ¥${money(p.ask)}，你觉得值多少？`,
+    url
+  };
+
+  try {
+    if (navigator.share) await navigator.share(data);
+    else {
+      await navigator.clipboard.writeText(`${data.text} ${url}`);
+      toast("分享文案已复制");
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") toast("分享失败，请复制网址分享");
+  }
 }
-window.addEventListener("hashchange",routeFromHash);
-routeFromHash();
+
+async function routeFromHash() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+
+  if (hash.startsWith("item=")) {
+    currentPage = "detail";
+    render("detail", hash.slice(5));
+  } else if (["home", "discover", "rank", "publish"].includes(hash)) {
+    currentPage = hash;
+    render(hash);
+  } else {
+    currentPage = "home";
+    render("home");
+  }
+}
+
+window.addEventListener("hashchange", routeFromHash);
+
+(async function start() {
+  const app = document.querySelector("#app");
+  app.innerHTML = `<div class="empty">正在加载内容…</div>`;
+
+  try {
+    await loadPosts();
+    await routeFromHash();
+  } catch {
+    app.innerHTML = `<div class="empty">内容加载失败，请刷新页面重试。</div>`;
+  }
+})();
 </script>
 </body>
 </html>
