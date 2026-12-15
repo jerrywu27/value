@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>值不值｜给生活标个价</title>
+  <meta name="description" content="一件东西、一小时技能，大家觉得值多少钱？来猜价、投票、发现身边的好东西。">
+  <style>
+    :root {
+      --bg: #10110f; --panel: #191b18; --muted: #a5a99f;
+      --text: #f5f6ef; --lime: #ccff5d; --line: #30332d;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "PingFang SC", sans-serif;
+    }
+    button, input, select { font: inherit }
+    .wrap { max-width: 1080px; margin: auto; padding: 24px }
+    header { display: flex; justify-content: space-between; align-items: center }
+    .logo { font-size: 22px; font-weight: 900; letter-spacing: -1px }
+    .logo span { color: var(--lime) }
+    .tag { color: var(--muted); font-size: 13px }
+    .hero { padding: 68px 0 34px; max-width: 700px }
+    h1 { font-size: clamp(42px, 8vw, 78px); line-height: .98; letter-spacing: -5px; margin: 0 0 22px }
+    h1 em { color: var(--lime); font-style: normal }
+    .hero p { color: var(--muted); font-size: 18px; max-width: 560px }
+    .grid { display: grid; grid-template-columns: 1.4fr .8fr; gap: 18px }
+    .panel, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px }
+    .panel { padding: 22px }
+    .section-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px }
+    h2 { font-size: 19px; margin: 0 }
+    .pill { color: var(--lime); border:1px solid #53632c; border-radius:99px; padding:5px 10px; font-size:12px }
+    .card { padding:20px; margin:12px 0 }
+    .card-top { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:13px }
+    .card h3 { font-size:21px; margin:12px 0 }
+    .price { color:var(--lime); font-weight:800; font-size:24px }
+    .sub { color:var(--muted); font-size:13px }
+    .actions { display:flex; gap:9px; margin-top:17px }
+    button {
+      border:0; border-radius:11px; cursor:pointer; padding:11px 15px;
+      background:var(--lime); color:#15170f; font-weight:800;
+    }
+    button.secondary { background:#292c26; color:var(--text); border:1px solid var(--line) }
+    button:hover { filter:brightness(1.08); transform:translateY(-1px) }
+    .form { display:grid; gap:11px }
+    input, select {
+      width:100%; padding:12px 13px; border-radius:11px; color:var(--text);
+      background:#10120f; border:1px solid var(--line); outline:none;
+    }
+    input:focus, select:focus { border-color:var(--lime) }
+    .leader { display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--line) }
+    .leader:last-child { border:0 }
+    .rank { color:var(--lime); font-weight:800; margin-right:10px }
+    .empty { color:var(--muted); text-align:center; padding:22px 4px }
+    footer { color:var(--muted); font-size:12px; padding:30px 0 }
+    @media(max-width:760px) {
+      .wrap { padding:18px }
+      .grid { grid-template-columns:1fr }
+      .hero { padding-top:52px }
+      h1 { letter-spacing:-3px }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">值不值<span>®</span></div>
+      <div class="tag">给生活标个价</div>
+    </header>
+
+    <section class="hero">
+      <h1>这东西，<br><em>你觉得值多少？</em></h1>
+      <p>真实的人，真实的东西，真实的报价。发一个你想卖的，或者猜猜别人会出多少钱。</p>
+    </section>
+
+    <main class="grid">
+      <section class="panel">
+        <div class="section-title">
+          <h2>正在发生</h2>
+          <span class="pill">匿名围观 · 即时投票</span>
+        </div>
+        <div id="list"></div>
+      </section>
+
+      <aside>
+        <section class="panel">
+          <div class="section-title"><h2>发布一件东西</h2></div>
+          <form class="form" id="postForm">
+            <input id="title" maxlength="60" placeholder="例如：用了两年的机械键盘" required>
+            <input id="ask" type="number" min="1" placeholder="你的心理价（元）" required>
+            <select id="category">
+              <option>闲置好物</option><option>技能服务</option><option>奇怪需求</option>
+            </select>
+            <button type="submit">发出来，让大家估价 ↗</button>
+          </form>
+        </section>
+
+        <section class="panel" style="margin-top:18px">
+          <div class="section-title"><h2>今日人气</h2><span class="sub">按围观数</span></div>
+          <div id="leaders"></div>
+        </section>
+      </aside>
+    </main>
+    <footer>参与前请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。</footer>
+  </div>
+
+<script>
+const starter = [
+  { id: crypto.randomUUID(), title: "周末帮你拍一组不尴尬的个人照", category: "技能服务", ask: 120, votes: 18, views: 263 },
+  { id: crypto.randomUUID(), title: "用了三年的复古胶片相机，功能正常", category: "闲置好物", ask: 680, votes: 31, views: 192 },
+  { id: crypto.randomUUID(), title: "有人能帮我把阳台改造成猫咪乐园吗", category: "奇怪需求", ask: 300, votes: 12, views: 147 }
+];
+let posts = JSON.parse(localStorage.getItem("zhi_posts") || "null") || starter;
+
+function save() { localStorage.setItem("zhi_posts", JSON.stringify(posts)); render(); }
+function money(n) { return Number(n).toLocaleString("zh-CN"); }
+
+function render() {
+  const list = document.querySelector("#list");
+  list.innerHTML = posts.length ? posts.map(p => `
+    <article class="card">
+      <div class="card-top"><span>${escapeHtml(p.category)} · ${p.votes} 人已报价</span><span>${p.views} 次围观</span></div>
+      <h3>${escapeHtml(p.title)}</h3>
+      <div><span class="sub">发布者心理价</span> <span class="price">¥${money(p.ask)}</span></div>
+      <div class="actions">
+        <button onclick="bid('${p.id}')">我觉得值 ¥${money(Math.max(1, Math.round(p.ask * .8)))} ↗</button>
+        <button class="secondary" onclick="sharePost('${p.id}')">分享</button>
+      </div>
+    </article>`).join("") : '<div class="empty">还没有内容，来发第一件吧。</div>';
+
+  const top = [...posts].sort((a,b) => b.views-a.views).slice(0,4);
+  document.querySelector("#leaders").innerHTML = top.length ? top.map((p,i) => `
+    <div class="leader"><span><span class="rank">0${i+1}</span>${escapeHtml(p.title.slice(0,16))}</span><b>${p.views}</b></div>
+  `).join("") : '<div class="empty">等你来创造第一条。</div>';
+}
+function bid(id) {
+  const p = posts.find(x => x.id === id);
+  p.votes++; p.views++;
+  save();
+  alert("报价成功！这个小样版的数据只保存在你的浏览器里。");
+}
+async function sharePost(id) {
+  const p = posts.find(x => x.id === id);
+  const text = `「${p.title}」发布价 ¥${p.ask}，你觉得值多少？`;
+  if (navigator.share) {
+    try { await navigator.share({ title:"值不值", text, url:location.href }); } catch {}
+  } else {
+    await navigator.clipboard.writeText(text + " " + location.href);
+    alert("分享文案已复制");
+  }
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+document.querySelector("#postForm").addEventListener("submit", e => {
+  e.preventDefault();
+  posts.unshift({
+    id: crypto.randomUUID(),
+    title: document.querySelector("#title").value.trim(),
+    ask: Number(document.querySelector("#ask").value),
+    category: document.querySelector("#category").value,
+    votes: 0, views: 1
+  });
+  save(); e.target.reset();
+});
+render();
+</script>
+</body>
+</html>
