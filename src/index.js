@@ -1,5 +1,11 @@
 function json(data, status = 200) {
-  return Response.json(data, { status });
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
 }
 
 async function readJson(request) {
@@ -9,6 +15,14 @@ async function readJson(request) {
     return null;
   }
 }
+
+function validId(id) {
+  return typeof id === "string" && id.length > 0 && id.length <= 100;
+}
+
+const MIN_REVEAL_VOTES = 5;
+const MAX_AMOUNT = 10000000;
+const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
 
 export default {
   async fetch(request, env) {
@@ -24,22 +38,37 @@ export default {
       if (url.pathname === "/api/posts" && method === "GET") {
         const { results = [] } = await env.DB.prepare(`
           SELECT
-            p.id, p.title, p.category, p.ask, p.views,
+            p.id,
+            p.title,
+            p.category,
+            p.ask,
+            p.views,
             COUNT(b.id) AS votes,
-            COALESCE(json_group_array(b.amount) FILTER (WHERE b.id IS NOT NULL), '[]') AS bids
+            AVG(b.amount) AS average
           FROM posts p
           LEFT JOIN bids b ON b.post_id = p.id
           GROUP BY p.id
           ORDER BY p.created_at DESC
+          LIMIT 100
         `).all();
 
-        return json(results.map(post => ({
-          ...post,
-          ask: Number(post.ask),
-          views: Number(post.views),
-          votes: Number(post.votes),
-          bids: JSON.parse(post.bids)
-        })));
+        return json(results.map(post => {
+          const votes = Number(post.votes || 0);
+          const revealed = votes >= MIN_REVEAL_VOTES;
+
+          return {
+            id: post.id,
+            title: post.title,
+            category: post.category,
+            ask: Number(post.ask),
+            views: Number(post.views || 0),
+            votes,
+            revealed,
+            average: revealed && post.average !== null
+              ? Math.round(Number(post.average))
+              : null
+          };
+        }));
       }
 
       if (url.pathname === "/api/posts" && method === "POST") {
@@ -47,48 +76,93 @@ export default {
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
         const ask = Number(body?.ask);
-        const allowedCategories = ["闲置好物", "技能服务", "奇怪需求"];
 
-        if (!title || title.length > 60 || !Number.isSafeInteger(ask) || ask < 1 || ask > 10000000 || !allowedCategories.includes(category)) {
+        if (
+          !title ||
+          title.length > 60 ||
+          !Number.isSafeInteger(ask) ||
+          ask < 1 ||
+          ask > MAX_AMOUNT ||
+          !ALLOWED_CATEGORIES.includes(category)
+        ) {
           return json({ error: "INVALID_POST" }, 400);
         }
 
         const id = crypto.randomUUID();
+
         await env.DB.prepare(`
           INSERT INTO posts (id, title, category, ask, views)
-          VALUES (?, ?, ?, ?, 1)
+          VALUES (?, ?, ?, ?, 0)
         `).bind(id, title, category, ask).run();
 
         return json({
-          id, title, category, ask, views: 1, votes: 0, bids: []
+          id,
+          title,
+          category,
+          ask,
+          views: 0,
+          votes: 0,
+          revealed: false,
+          average: null
         }, 201);
       }
 
       const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
       if (viewMatch && method === "POST") {
+        const id = viewMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+
         const result = await env.DB.prepare(
           "UPDATE posts SET views = views + 1 WHERE id = ?"
-        ).bind(viewMatch[1]).run();
+        ).bind(id).run();
 
-        if (!result.meta.changes) return json({ error: "NOT_FOUND" }, 404);
+        if (!result.meta?.changes) return json({ error: "NOT_FOUND" }, 404);
         return json({ ok: true });
       }
 
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
       if (bidMatch && method === "POST") {
+        const id = bidMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+
         const body = await readJson(request);
         const amount = Number(body?.amount);
 
-        if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
+        if (
+          !Number.isSafeInteger(amount) ||
+          amount < 1 ||
+          amount > MAX_AMOUNT
+        ) {
           return json({ error: "INVALID_AMOUNT" }, 400);
         }
 
-        const result = await env.DB.prepare(
-          "INSERT INTO bids (post_id, amount) SELECT id, ? FROM posts WHERE id = ?"
-        ).bind(amount, bidMatch[1]).run();
+        const post = await env.DB.prepare(
+          "SELECT id FROM posts WHERE id = ?"
+        ).bind(id).first();
 
-        if (!result.meta.changes) return json({ error: "NOT_FOUND" }, 404);
-        return json({ ok: true }, 201);
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+
+        await env.DB.prepare(
+          "INSERT INTO bids (post_id, amount) VALUES (?, ?)"
+        ).bind(id, amount).run();
+
+        const result = await env.DB.prepare(`
+          SELECT COUNT(*) AS votes, AVG(amount) AS average
+          FROM bids
+          WHERE post_id = ?
+        `).bind(id).first();
+
+        const votes = Number(result?.votes || 0);
+        const revealed = votes >= MIN_REVEAL_VOTES;
+
+        return json({
+          ok: true,
+          votes,
+          revealed,
+          average: revealed && result?.average !== null
+            ? Math.round(Number(result.average))
+            : null
+        }, 201);
       }
 
       if (url.pathname.startsWith("/api/")) {
@@ -97,8 +171,8 @@ export default {
 
       return env.ASSETS.fetch(request);
     } catch (error) {
-      console.error(error);
+      console.error("API error:", error);
       return json({ error: "INTERNAL_ERROR" }, 500);
     }
-  },
+  }
 };
