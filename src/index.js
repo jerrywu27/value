@@ -48,7 +48,7 @@ export default {
           FROM posts p
           LEFT JOIN bids b ON b.post_id = p.id
           GROUP BY p.id
-          ORDER BY p.created_at DESC
+          ORDER BY p.rowid DESC
           LIMIT 100
         `).all();
 
