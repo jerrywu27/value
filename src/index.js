@@ -20,6 +20,29 @@ function validId(id) {
   return typeof id === "string" && id.length > 0 && id.length <= 100;
 }
 
+function getCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+
+  for (const item of cookieHeader.split(";")) {
+    const [key, ...valueParts] = item.trim().split("=");
+
+    if (key === name) {
+      return decodeURIComponent(valueParts.join("="));
+    }
+  }
+
+  return null;
+}
+
+function setVoterCookie(response, voterId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_voter=${encodeURIComponent(voterId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+
+  return response;
+}
+
 const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
 const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
