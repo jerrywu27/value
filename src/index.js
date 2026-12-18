@@ -192,14 +192,17 @@ export default {
         const votes = Number(result?.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
 
-        return json({
-          ok: true,
-          votes,
-          revealed,
-          average: revealed && result?.average !== null
-            ? Math.round(Number(result.average))
-            : null
-        }, 201);
+                return setVoterCookie(
+          json({
+            ok: true,
+            votes,
+            revealed,
+            average: revealed && result?.average !== null
+              ? Math.round(Number(result.average))
+              : null
+          }, 201),
+          voterId
+        );
       }
 
       if (url.pathname.startsWith("/api/")) {
