@@ -373,6 +373,7 @@ function render(page = currentPage, id) {
 
 function errorMessage(error, fallback) {
   if (error.code === "INVALID_AMOUNT") return "请输入有效估价";
+  if (error.code === "ALREADY_BID") return "你已经给这条内容报过价了";
   if (error.code === "INVALID_POST") return "标题、分类或价格不符合要求";
   if (error.code === "NOT_FOUND") return "这条内容不存在或已被删除";
   if (error.status === 429) return "操作太频繁，请稍后再试";
