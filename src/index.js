@@ -130,17 +130,46 @@ export default {
         }, 201);
       }
 
-      const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
+            const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
+
       if (viewMatch && method === "POST") {
         const id = viewMatch[1];
-        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
 
-        const result = await env.DB.prepare(
-          "UPDATE posts SET views = views + 1 WHERE id = ?"
-        ).bind(id).run();
+        if (!validId(id)) {
+          return json({ error: "NOT_FOUND" }, 404);
+        }
 
-        if (!result.meta?.changes) return json({ error: "NOT_FOUND" }, 404);
-        return json({ ok: true });
+        const post = await env.DB.prepare(
+          "SELECT id FROM posts WHERE id = ?"
+        ).bind(id).first();
+
+        if (!post) {
+          return json({ error: "NOT_FOUND" }, 404);
+        }
+
+        const viewerId = getCookie(request, "value_viewer") || crypto.randomUUID();
+
+        const viewResult = await env.DB.prepare(`
+          INSERT OR IGNORE INTO post_views
+            (post_id, viewer_id, viewed_at)
+          VALUES (?, ?, ?)
+        `).bind(id, viewerId, Date.now()).run();
+
+        const isNewView = Number(viewResult.meta?.changes || 0) > 0;
+
+        if (isNewView) {
+          await env.DB.prepare(
+            "UPDATE posts SET views = views + 1 WHERE id = ?"
+          ).bind(id).run();
+        }
+
+        return setViewerCookie(
+          json({
+            ok: true,
+            counted: isNewView
+          }),
+          viewerId
+        );
       }
 
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
