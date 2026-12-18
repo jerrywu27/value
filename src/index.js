@@ -43,6 +43,15 @@ function setVoterCookie(response, voterId) {
   return response;
 }
 
+function setViewerCookie(response, viewerId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_viewer=${encodeURIComponent(viewerId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+
+  return response;
+}
+
 const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
 const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
