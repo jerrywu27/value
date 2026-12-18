@@ -165,11 +165,25 @@ export default {
 
         if (!post) return json({ error: "NOT_FOUND" }, 404);
 
-        await env.DB.prepare(
-          "INSERT INTO bids (post_id, amount) VALUES (?, ?)"
-        ).bind(id, amount).run();
+                const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
+
+        try {
+          await env.DB.prepare(
+            "INSERT INTO bids (post_id, amount, voter_id) VALUES (?, ?, ?)"
+          ).bind(id, amount, voterId).run();
+        } catch (error) {
+          if (String(error?.message || "").toLowerCase().includes("unique")) {
+            return setVoterCookie(
+              json({ error: "ALREADY_BID" }, 409),
+              voterId
+            );
+          }
+
+          throw error;
+        }
 
         const result = await env.DB.prepare(`
+
           SELECT COUNT(*) AS votes, AVG(amount) AS average
           FROM bids
           WHERE post_id = ?
