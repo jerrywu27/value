@@ -55,7 +55,28 @@
     .detail-title { font-size:clamp(28px,5vw,44px); letter-spacing:-1px; margin:16px 0 }
     .bidbox { display:flex; gap:9px; margin-top:12px }
     .bidbox input { max-width:220px }
-    .notice { border:1px solid #53632c; background:#20251a; border-radius:12px; padding:12px; color:#d7e8b3; font-size:13px; margin-top:14px }
+    .notice {
+  border:1px solid #53632c;
+  background:#20251a;
+  border-radius:12px;
+  padding:12px;
+  color:#d7e8b3;
+  font-size:13px;
+  margin-top:14px;
+}
+
+.card .notice {
+  margin-top:12px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+
+.card .notice b {
+  color:var(--lime);
+  font-size:18px;
+}
     footer { color:var(--muted); font-size:12px; padding:20px 0 35px }
     .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
