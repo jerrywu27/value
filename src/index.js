@@ -9,6 +9,14 @@ function json(data, status = 200) {
 }
 
 async function readJson(request) {
+  const contentLength = Number(
+    request.headers.get("Content-Length") || 0
+  );
+
+  if (contentLength > 16 * 1024) {
+    return null;
+  }
+
   try {
     return await request.json();
   } catch {
