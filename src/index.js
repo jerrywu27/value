@@ -210,12 +210,11 @@ export default {
       }
 
       return env.ASSETS.fetch(request);
-    } catch (error) {
-  console.error("API error:", error);
-  return json({
-    error: "INTERNAL_ERROR",
-    message: error?.message || String(error)
-  }, 500);
-}
+        } catch (error) {
+      console.error("API error:", error);
+      return json({
+        error: "INTERNAL_ERROR"
+      }, 500);
+    }
   }
 };
