@@ -623,6 +623,7 @@ test("English locale translates core publish, discovery, moderation, and live fe
   assert.match(html, /new MutationObserver\(\(\) => localizeAppContent\(\)\)/);
   assert.match(html, /"发布内容":"Create a post"/);
   assert.match(html, /"全部分类":"All categories"/);
+  assert.match(html, /"搜索标题、分类或币种":"Search titles, categories, or currencies"/);
   assert.match(html, /"验证并加载待审核举报":"Verify and load reports"/);
   assert.match(html, /"发布成功":"Post published"/);
   assert.match(html, /Found \$1 posts/);
