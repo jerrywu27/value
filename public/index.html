@@ -898,7 +898,7 @@ async function sharePost(id) {
   const post = posts.find(item => item.id === id);
   if (!post) return;
 
-  const url = `${location.origin}${location.pathname}#item=${encodeURIComponent(id)}`;
+  const url = `${location.origin}/share/${encodeURIComponent(id)}`;
   const data = {
     title:"值不值｜给生活标个价",
     text:shareText(post),
