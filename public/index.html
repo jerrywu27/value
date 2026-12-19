@@ -238,6 +238,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
+    if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
       continue;
