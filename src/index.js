@@ -762,6 +762,44 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/admin/audit" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-audit-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const action = url.searchParams.get("action") || "all";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset);
+        const requestedLimit = Number(rawLimit);
+        if (!["all", "reviewed", "dismissed", "actioned"].includes(action)) {
+          return json({ error: "INVALID_ACTION_FILTER" }, 400);
+        }
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
+            requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+
+        const { results = [] } = await env.DB.prepare(\`
+          SELECT a.id, a.report_id, a.post_id, a.action, a.post_hidden, a.created_at
+          FROM admin_audit_log a
+          WHERE (? = 'all' OR a.action = ?)
+          ORDER BY a.created_at DESC, a.id DESC
+          LIMIT ? OFFSET ?
+        \`).bind(action, action, requestedLimit + 1, offset).all();
+        const hasMore = results.length > requestedLimit;
+        return json({
+          entries: results.slice(0, requestedLimit),
+          action,
+          offset,
+          limit: requestedLimit,
+          hasMore
+        });
+      }
+
       const adminActionMatch = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);
       if (adminActionMatch && method === "POST") {
         const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
