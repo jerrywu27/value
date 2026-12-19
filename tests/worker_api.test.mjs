@@ -27,6 +27,22 @@ class FakeD1 {
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
+        if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
+          const query = args[0] || "", category = args[4] || "", currency = args[6] || "", reveal = args[8] || "all";
+          const matches = [...db.posts.values()].filter(p => {
+            if (p.status !== "active") return false;
+            const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
+            if (query && !text.includes(query.toLowerCase())) return false;
+            if (category && p.category !== category) return false;
+            if (currency && (p.currency || "CNY") !== currency) return false;
+            const votes = db.bids.filter(b => b.post_id === p.id).length;
+            if (reveal === "revealed" && votes < 5) return false;
+            if (reveal === "waiting" && votes >= 5) return false;
+            return true;
+          });
+          return {total:matches.length};
+        }
+
         if (q.includes("INSERT INTO api_rate_limits")) {
           const key = `${args[0]}:${args[1]}`;
           const count = (db.limits.get(key) || 0) + 1;
@@ -70,6 +86,37 @@ class FakeD1 {
             .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
             .slice(0,50000)
             .map(post => ({id:post.id})) };
+        }
+        if (sql.includes("WITH filtered_posts AS")) {
+          const query = args[0] || "", category = args[4] || "", currency = args[6] || "", reveal = args[8] || "all", offset = Number(args[11] || 0);
+          let rows = [...db.posts.values()].filter(p => {
+            if (p.status !== "active") return false;
+            const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
+            if (query && !text.includes(query.toLowerCase())) return false;
+            if (category && p.category !== category) return false;
+            if (currency && (p.currency || "CNY") !== currency) return false;
+            const votes = db.bids.filter(b => b.post_id === p.id).length;
+            if (reveal === "revealed" && votes < 5) return false;
+            if (reveal === "waiting" && votes >= 5) return false;
+            return true;
+          }).map(p => {
+            const amounts = db.bids.filter(b => b.post_id === p.id).map(b => b.amount_minor).sort((a,b)=>a-b);
+            const n=amounts.length, median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
+            return {id:p.id,title:p.title,category:p.category,ask_minor:p.ask_minor ?? null,currency:p.currency || "CNY",views:p.views || 0,votes:n,
+              average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null,created_at:p.created_at || ""};
+          });
+          const newest=(a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || String(b.id).localeCompare(String(a.id));
+          if(sql.includes("p.views DESC")) rows.sort((a,b)=>b.views-a.views||newest(a,b));
+          else if(sql.includes("COALESCE(b.votes, 0) DESC")) rows.sort((a,b)=>b.votes-a.votes||newest(a,b));
+          else if(sql.includes("b.median_minor ASC")) rows.sort((a,b)=>(a.median_minor===null?1:b.median_minor===null?-1:0)||String(a.currency).localeCompare(String(b.currency))||((a.median_minor??0)-(b.median_minor??0))||newest(a,b));
+          else if(sql.includes("b.median_minor DESC")) rows.sort((a,b)=>(a.median_minor===null?1:b.median_minor===null?-1:0)||String(a.currency).localeCompare(String(b.currency))||((b.median_minor??0)-(a.median_minor??0))||newest(a,b));
+          else if(sql.includes("b.maximum_minor - b.minimum_minor")) rows.sort((a,b)=>{
+            const sa=a.votes>=5&&a.median_minor>0?(a.maximum_minor-a.minimum_minor)/a.median_minor:null;
+            const sb=b.votes>=5&&b.median_minor>0?(b.maximum_minor-b.minimum_minor)/b.median_minor:null;
+            return (sa===null?1:sb===null?-1:sb-sa)||String(a.currency).localeCompare(String(b.currency))||b.votes-a.votes||newest(a,b);
+          });
+          else rows.sort(newest);
+          return {results:rows.slice(offset,offset+100)};
         }
         if (sql.includes("WITH active_posts")) {
           return { results: [...db.posts.values()]
@@ -1237,4 +1284,32 @@ test("sitemap lists the homepage and active share pages but excludes hidden post
   assert.match(body, /https:\/\/value\.test\/share\/active-1/);
   assert.match(body, /https:\/\/value\.test\/share\/active%262/);
   assert.doesNotMatch(body, /hidden-1/);
+});
+
+test("discover API filters across the full dataset, sorts on the server, and reports total pages", async () => {
+  const e=env();
+  const add=(id,title,category,currency,views)=>e.DB.posts.set(id,{id,title,category,currency,views,status:"active",created_at:"2026-12-19 10:00:00",ask_minor:10000});
+  add("keyboard","机械键盘","闲置好物","CNY",10);
+  add("lesson","英语口语陪练","技能服务","SGD",30);
+  add("hidden","隐藏键盘","闲置好物","CNY",99);
+  e.DB.posts.get("hidden").status="hidden";
+  for(let i=0;i<5;i++)e.DB.bids.push({post_id:"keyboard",amount_minor:8000+i*1000});
+  const searched=await worker.fetch(request("/api/discover?q=键盘&category=闲置好物&reveal=revealed"),e);
+  const data=await searched.json();
+  assert.equal(data.total,1);
+  assert.equal(data.posts.length,1);
+  assert.equal(data.posts[0].id,"keyboard");
+  assert.equal(data.posts[0].revealed,true);
+  const byViews=await worker.fetch(request("/api/discover?sort=views"),e);
+  const ranked=await byViews.json();
+  assert.equal(ranked.posts[0].id,"lesson");
+  assert.equal(ranked.total,2);
+  assert.equal(ranked.hasMore,false);
+});
+
+test("discover API validates filter values and pagination offsets", async () => {
+  const e=env();
+  assert.equal((await worker.fetch(request("/api/discover?sort=DROP%20TABLE"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/discover?currency=XYZ"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/discover?offset=100001"),e)).status,400);
 });

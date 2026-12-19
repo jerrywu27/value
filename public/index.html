@@ -934,41 +934,27 @@ function sortDiscoverPosts(items, sort, newestOrder) {
   return ordered;
 }
 
-function renderDiscover(sorted) {
+function renderDiscover() {
   app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
       <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
       <select id="filter" aria-label="按分类筛选">
-        <option value="">全部分类</option>
-        <option>闲置好物</option>
-        <option>技能服务</option>
-        <option>奇怪需求</option>
+        <option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option>
       </select>
     </div>
     <div class="filters">
       <select id="currencyFilter" aria-label="按币种筛选">
         <option value="">全部币种（价格排序按币种分组）</option>
-        <option value="CNY">人民币 CNY</option>
-        <option value="USD">美元 USD</option>
-        <option value="SGD">新加坡元 SGD</option>
-        <option value="HKD">港币 HKD</option>
-        <option value="EUR">欧元 EUR</option>
-        <option value="GBP">英镑 GBP</option>
-        <option value="JPY">日元 JPY</option>
+        <option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option>
+        <option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option>
       </select>
       <select id="revealFilter" aria-label="按估价揭晓状态筛选">
-        <option value="all">全部揭晓状态</option>
-        <option value="revealed">已达到揭晓门槛</option>
-        <option value="waiting">等待更多报价</option>
+        <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option>
       </select>
       <select id="sort" aria-label="排序方式">
-        <option value="newest">最新发布</option>
-        <option value="views">最多人围观</option>
-        <option value="votes">最多人参与</option>
-        <option value="price-low">中位估价从低到高</option>
-        <option value="price-high">中位估价从高到低</option>
-        <option value="disagreement">报价分歧最大</option>
+        <option value="newest">最新发布</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
+        <option value="price-low">中位估价从低到高</option><option value="price-high">中位估价从高到低</option><option value="disagreement">报价分歧最大</option>
       </select>
     </div>
     <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
@@ -978,91 +964,66 @@ function renderDiscover(sorted) {
     </div>
     <div id="results" aria-live="polite"></div>
   </section>`;
-
-  const search = document.querySelector("#search");
-  const category = document.querySelector("#filter");
-  const reveal = document.querySelector("#revealFilter");
-  const currency = document.querySelector("#currencyFilter");
-  const sort = document.querySelector("#sort");
-  const resultCount = document.querySelector("#resultCount");
-  const results = document.querySelector("#results");
-  const newestOrder = new Map(posts.map((post, index) => [post.id, index]));
-  const queryParams = new URLSearchParams(location.search);
-  const allowedSorts = new Set(["newest", "views", "votes", "price-low", "price-high", "disagreement"]);
-  const allowedCurrencies = new Set(["", "CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]);
-  const allowedRevealStates = new Set(["all", "revealed", "waiting"]);
-  search.value = (queryParams.get("q") || "").slice(0, 100);
-  if ([...category.options].some(option => option.value === queryParams.get("cat"))) {
-    category.value = queryParams.get("cat");
-  }
-  if (allowedCurrencies.has(queryParams.get("currency") || "")) {
-    currency.value = queryParams.get("currency") || "";
-  }
-  if (allowedRevealStates.has(queryParams.get("reveal"))) {
-    reveal.value = queryParams.get("reveal");
-  }
-  if (allowedSorts.has(queryParams.get("sort"))) {
-    sort.value = queryParams.get("sort");
-  }
-
-  const syncDiscoverUrl = () => {
-    const url = new URL(location.href);
-    const values = {
-      q: search.value,
-      cat: category.value,
-      currency: currency.value,
-      reveal: reveal.value === "all" ? "" : reveal.value,
-      sort: sort.value === "newest" ? "" : sort.value
-    };
-    for (const [key, value] of Object.entries(values)) {
-      if (value) url.searchParams.set(key, value);
-      else url.searchParams.delete(key);
-    }
-    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  const search=document.querySelector("#search"), category=document.querySelector("#filter");
+  const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
+  const sort=document.querySelector("#sort"), resultCount=document.querySelector("#resultCount"), results=document.querySelector("#results");
+  const queryParams=new URLSearchParams(location.search);
+  const allowedSorts=new Set(["newest","views","votes","price-low","price-high","disagreement"]);
+  const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
+  const allowedReveal=new Set(["all","revealed","waiting"]);
+  search.value=(queryParams.get("q")||"").slice(0,100);
+  if([...category.options].some(option=>option.value===queryParams.get("cat")))category.value=queryParams.get("cat");
+  if(allowedCurrencies.has(queryParams.get("currency")||""))currency.value=queryParams.get("currency")||"";
+  if(allowedReveal.has(queryParams.get("reveal")))reveal.value=queryParams.get("reveal");
+  if(allowedSorts.has(queryParams.get("sort")))sort.value=queryParams.get("sort");
+  let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle;
+  const syncUrl=()=>{
+    const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,sort:sort.value==="newest"?"":sort.value};
+    for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
+    history.replaceState(null,"",url.pathname+url.search+url.hash);
   };
-
-  const update = () => {
-    syncDiscoverUrl();
-    const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value, currency.value);
-    const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
-    const hasActiveFilters = Boolean(search.value.trim() || category.value || currency.value || reveal.value !== "all" || sort.value !== "newest");
-    document.querySelector("#resetDiscover").disabled = !hasActiveFilters;
-    resultCount.textContent = uiLocale === "en" ? `${ordered.length} loaded matches${hasMorePosts ? " · more available" : ""}` : `已加载 ${ordered.length} 条匹配内容${hasMorePosts ? " · 可继续加载" : ""}`;
-    results.innerHTML = ordered.length
-      ? ordered.map(card).join("")
-      : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}>清除筛选条件</button></div></div>`;
-    if (hasMorePosts) {
-      results.insertAdjacentHTML("beforeend", `<div class="load-more"><button class="secondary" type="button" data-load-more${loadingMorePosts ? " disabled" : ""}>${loadingMorePosts ? (uiLocale === "en" ? "Loading…" : "正在加载…") : (uiLocale === "en" ? "Load more" : "加载更多")}</button></div>`);
-    }
+  const params=()=>new URLSearchParams({q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,sort:sort.value,offset:String(offset)});
+  const draw=()=>{
+    resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
+    results.innerHTML=items.length?items.map(card).join(""):`<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。</div>`;
+    if(hasMore)results.insertAdjacentHTML("beforeend",`<div class="load-more"><button class="secondary" type="button" data-load-more${busy?" disabled":""}>${busy?(uiLocale==="en"?"Loading…":"正在加载…"):(uiLocale==="en"?"Load more":"加载更多")}</button></div>`);
   };
-
-  search.addEventListener("input", update);
-  category.addEventListener("change", update);
-  reveal.addEventListener("change", update);
-  currency.addEventListener("change", update);
-  sort.addEventListener("change", update);
-  document.querySelector("#resetDiscover").addEventListener("click", () => {
-    search.value = "";
-    category.value = "";
-    reveal.value = "all";
-    currency.value = "";
-    sort.value = "newest";
-    update();
-    search.focus();
+  const fetchPage=async append=>{
+    if(busy)return;
+    busy=true;
+    if(!append){offset=0;items=[];}
+    const requestId=++sequence;
+    results.innerHTML='<p class="muted">正在加载…</p>';
+    try{
+      const data=await api(`/api/discover?${params().toString()}`);
+      if(requestId!==sequence)return;
+      const incoming=Array.isArray(data.posts)?data.posts:[];
+      if(append){const known=new Set(items.map(post=>post.id));items=items.concat(incoming.filter(post=>!known.has(post.id)));}
+      else items=incoming;
+      offset+=incoming.length;total=Number(data.total||0);hasMore=Boolean(data.hasMore);
+      draw();
+    }catch{
+      if(requestId===sequence){results.innerHTML='<div class="notice">加载失败，请稍后重试。</div>';resultCount.textContent="";}
+    }finally{if(requestId===sequence)busy=false;}
+  };
+  const update=()=>{
+    syncUrl();
+    const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||sort.value!=="newest");
+    document.querySelector("#resetDiscover").disabled=!active;
+    clearTimeout(debounceHandle);
+    debounceHandle=setTimeout(()=>fetchPage(false),search===document.activeElement?250:0);
+  };
+  search.addEventListener("input",update);
+  category.addEventListener("change",update);reveal.addEventListener("change",update);
+  currency.addEventListener("change",update);sort.addEventListener("change",update);
+  document.querySelector("#resetDiscover").addEventListener("click",()=>{
+    search.value="";category.value="";reveal.value="all";currency.value="";sort.value="newest";update();search.focus();
   });
-  results.addEventListener("click", event => {
-    if (!event.target.closest("[data-reset-discover]")) return;
-    search.value = "";
-    category.value = "";
-    reveal.value = "all";
-    currency.value = "";
-    sort.value = "newest";
-    update();
-    search.focus();
+  results.addEventListener("click",event=>{
+    if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
   });
   update();
 }
-
 
 async function copyDiscoverLink() {
   const url = new URL(location.href);

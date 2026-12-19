@@ -312,6 +312,103 @@ export default {
         return json({ ok: result?.ok === 1 });
       }
 
+      if (url.pathname === "/api/discover" && method === "GET") {
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
+
+        const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
+        const category = url.searchParams.get("category") || "";
+        const currency = url.searchParams.get("currency") || "";
+        const reveal = url.searchParams.get("reveal") || "all";
+        const sort = url.searchParams.get("sort") || "newest";
+        if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
+            !["", ...ALLOWED_CURRENCIES].includes(currency) ||
+            !["all", "revealed", "waiting"].includes(reveal) ||
+            !["newest", "views", "votes", "price-low", "price-high", "disagreement"].includes(sort)) {
+          return json({ error: "INVALID_FILTER" }, 400);
+        }
+
+        const filterSql = `
+          p.status = 'active'
+          AND (? = '' OR instr(lower(p.title), lower(?)) > 0
+            OR instr(lower(p.category), lower(?)) > 0
+            OR instr(lower(COALESCE(p.currency, 'CNY')), lower(?)) > 0)
+          AND (? = '' OR p.category = ?)
+          AND (? = '' OR COALESCE(p.currency, 'CNY') = ?)
+          AND (? = 'all'
+            OR (? = 'revealed' AND COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES})
+            OR (? = 'waiting' AND COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}))
+        `;
+        const filterArgs = [query, query, query, query, category, category, currency, currency, reveal, reveal, reveal];
+        const totalRow = await env.DB.prepare(`
+          SELECT COUNT(*) AS total
+          FROM posts p
+          LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
+            ON v.post_id = p.id
+          WHERE ${filterSql}
+        `).bind(...filterArgs).first();
+        const orderBy = {
+          newest: "p.created_at DESC, p.id DESC",
+          views: "p.views DESC, p.created_at DESC, p.id DESC",
+          votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
+          "price-low": "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC",
+          "price-high": "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC",
+          disagreement: "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC"
+        }[sort];
+        const { results = [] } = await env.DB.prepare(`
+          WITH filtered_posts AS (
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.created_at,
+              COALESCE(v.votes, 0) AS votes
+            FROM posts p
+            LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
+              ON v.post_id = p.id
+            WHERE ${filterSql}
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b
+            INNER JOIN filtered_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+            p.votes, b.average_minor, b.median_minor, b.minimum_minor, b.maximum_minor
+          FROM filtered_posts p
+          LEFT JOIN bid_stats b ON b.post_id = p.id
+          ORDER BY ${orderBy}
+          LIMIT 100 OFFSET ?
+        `).bind(...filterArgs, offset).all();
+
+        const posts = results.map(post => {
+          const votes = Number(post.votes || 0);
+          const revealed = votes >= MIN_REVEAL_VOTES;
+          const postCurrency = post.currency || "CNY";
+          return {
+            id: post.id, title: post.title, category: post.category,
+            currency: postCurrency,
+            ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
+            views: Number(post.views || 0), votes, revealed,
+            average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
+            median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+            minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
+            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
+          };
+        });
+        const total = Number(totalRow?.total || 0);
+        return json({ posts, total, offset, limit: 100, hasMore: offset + posts.length < total });
+      }
+
       if (url.pathname === "/api/posts" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
