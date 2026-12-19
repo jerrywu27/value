@@ -143,7 +143,8 @@ class FakeD1 {
       async all() {
         if (sql.includes("market-category-v1") || sql.includes("market-trends-v1")) {
           const trend=sql.includes("market-trends-v1");
-          const [currency,modifier,category]=args;
+          const currency=args[0], modifier=args[1];
+          const category=trend ? (args.length===4 ? args[2] : "") : (args[2] || "");
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
           const eligible=[];
           for(const post of db.posts.values()){
