@@ -597,18 +597,19 @@ function renderHome(sorted) {
   </div>`;
 }
 
-function filterDiscoverPosts(items, query = "", category = "", reveal = "all") {
+function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
   const normalized = String(query ?? "").trim().toLocaleLowerCase("zh-CN");
   return items.filter(post => {
     const title = String(post.title ?? "").toLocaleLowerCase("zh-CN");
     const matchesQuery = !normalized || title.includes(normalized);
     const matchesCategory = !category || post.category === category;
+    const matchesCurrency = !currency || (post.currency || "CNY") === currency;
     const matchesReveal = reveal === "revealed"
       ? hasRevealedPrice(post)
       : reveal === "waiting"
         ? !hasRevealedPrice(post)
         : true;
-    return matchesQuery && matchesCategory && matchesReveal;
+    return matchesQuery && matchesCategory && matchesCurrency && matchesReveal;
   });
 }
 
@@ -623,6 +624,9 @@ function sortDiscoverPosts(items, sort, newestOrder) {
     ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b));
   } else if (sort === "price-low" || sort === "price-high") {
     ordered.sort((a, b) => {
+      const aCurrency = a.currency || "CNY";
+      const bCurrency = b.currency || "CNY";
+      if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency);
       const aValid = validPriceStats(a);
       const bValid = validPriceStats(b);
       if (aValid !== bValid) return aValid ? -1 : 1;
@@ -649,6 +653,16 @@ function renderDiscover(sorted) {
       </select>
     </div>
     <div class="filters">
+      <select id="currencyFilter" aria-label="按币种筛选">
+        <option value="">全部币种（价格排序按币种分组）</option>
+        <option value="CNY">人民币 CNY</option>
+        <option value="USD">美元 USD</option>
+        <option value="SGD">新加坡元 SGD</option>
+        <option value="HKD">港币 HKD</option>
+        <option value="EUR">欧元 EUR</option>
+        <option value="GBP">英镑 GBP</option>
+        <option value="JPY">日元 JPY</option>
+      </select>
       <select id="revealFilter" aria-label="按估价揭晓状态筛选">
         <option value="all">全部揭晓状态</option>
         <option value="revealed">已达到揭晓门槛</option>
@@ -672,13 +686,14 @@ function renderDiscover(sorted) {
   const search = document.querySelector("#search");
   const category = document.querySelector("#filter");
   const reveal = document.querySelector("#revealFilter");
+  const currency = document.querySelector("#currencyFilter");
   const sort = document.querySelector("#sort");
   const resultCount = document.querySelector("#resultCount");
   const results = document.querySelector("#results");
   const newestOrder = new Map(posts.map((post, index) => [post.id, index]));
 
   const update = () => {
-    const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value);
+    const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value, currency.value);
     const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
     resultCount.textContent = `找到 ${ordered.length} 条内容`;
     results.innerHTML = ordered.length
@@ -689,11 +704,13 @@ function renderDiscover(sorted) {
   search.addEventListener("input", update);
   category.addEventListener("change", update);
   reveal.addEventListener("change", update);
+  currency.addEventListener("change", update);
   sort.addEventListener("change", update);
   document.querySelector("#resetDiscover").addEventListener("click", () => {
     search.value = "";
     category.value = "";
     reveal.value = "all";
+    currency.value = "";
     sort.value = "newest";
     update();
     search.focus();
@@ -703,6 +720,7 @@ function renderDiscover(sorted) {
     search.value = "";
     category.value = "";
     reveal.value = "all";
+    currency.value = "";
     sort.value = "newest";
     update();
     search.focus();
