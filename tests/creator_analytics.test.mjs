@@ -125,3 +125,29 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   assert.match(frontend, /data-creator-bulk="delete"/);
 });
 
+
+
+test("creator analytics ranks meaningful estimate efficiency and flags high-view low-participation opportunities", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /creator-analytics-conversion-v1/);
+  assert.match(route, /p\.views >= 20/);
+  assert.match(route, /COUNT\(\*\) FROM bids b WHERE b\.post_id = p\.id\) >= 3/);
+  assert.match(route, /creator-analytics-opportunities-v1/);
+  assert.match(route, /p\.status = 'active' AND p\.views >= 20/);
+  assert.match(route, /COUNT\(\*\) FROM bids b WHERE b\.post_id = p\.id\) < 3/);
+  assert.match(route, /conversionLeaders:/);
+  assert.match(route, /estimatesPer100Views:/);
+  assert.match(route, /opportunities:/);
+  assert.match(route, /补充成色、规格、使用时间/);
+  assert.match(route, /owner_hash = \?/);
+});
+
+test("creator workspace explains conversion leaderboard thresholds and actionable opportunities", () => {
+  assert.match(frontend, /互动效率领先/);
+  assert.match(frontend, /值得优化的内容/);
+  assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
+  assert.match(frontend, /少于 3 份估价/);
+  assert.match(readme, /创作者内容转化分析/);
+});
