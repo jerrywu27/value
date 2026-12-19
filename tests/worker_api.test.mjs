@@ -285,56 +285,6 @@ test("admin cannot hide a post with a non-actioned moderation result", async () 
 });
 
 
-test("admin moderation endpoints fail closed and require the configured bearer secret", async () => {
-  const missing = await worker.fetch(request("/api/admin/reports"), env());
-  assert.equal(missing.status, 503);
-  const e = env({ADMIN_TOKEN:"a".repeat(48)});
-  const denied = await worker.fetch(request("/api/admin/reports"), e);
-  assert.equal(denied.status, 401);
-  const accepted = await worker.fetch(request("/api/admin/reports", {headers:{Authorization:"Bearer "+"a".repeat(48)}}), e);
-  assert.equal(accepted.status, 200);
-  assert.deepEqual((await accepted.json()).reports, []);
-});
-
-test("admin can process a report, hide its post, and create an audit record", async () => {
-  const e = env({ADMIN_TOKEN:"b".repeat(48)});
-  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核商品",ask:250,category:"闲置好物"}}), e);
-  const post = await created.json();
-  const reportResponse = await worker.fetch(request(`/api/posts/${post.id}/reports`, {
-    method:"POST",body:{reason:"欺诈诈骗"},headers:{Cookie:"value_reporter=admin-test-reporter"}
-  }), e);
-  assert.equal(reportResponse.status, 201);
-  const reportId = [...e.DB.reportRows.keys()][0];
-  const action = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
-    method:"POST",body:{action:"actioned",hidePost:true},headers:{Authorization:"Bearer "+"b".repeat(48)}
-  }), e);
-  assert.equal(action.status, 200);
-  assert.deepEqual(await action.json(), {ok:true,status:"actioned",postHidden:true});
-  assert.equal(e.DB.posts.get(post.id).status, "hidden");
-  assert.equal(e.DB.audit.length, 1);
-  assert.equal(e.DB.audit[0].action, "actioned");
-  const duplicate = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
-    method:"POST",body:{action:"dismissed"},headers:{Authorization:"Bearer "+"b".repeat(48)}
-  }), e);
-  assert.equal(duplicate.status, 409);
-});
-
-test("admin cannot hide a post with a non-actioned moderation result", async () => {
-  const e = env({ADMIN_TOKEN:"c".repeat(48)});
-  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核内容",ask:150,category:"闲置好物"}}), e);
-  const post = await created.json();
-  await worker.fetch(request(`/api/posts/${post.id}/reports`, {
-    method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-check"}
-  }), e);
-  const reportId = [...e.DB.reportRows.keys()][0];
-  const response = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
-    method:"POST",body:{action:"dismissed",hidePost:true},headers:{Authorization:"Bearer "+"c".repeat(48)}
-  }), e);
-  assert.equal(response.status, 400);
-  assert.equal(e.DB.posts.get(post.id).status, "active");
-});
-
-
 test("Turnstile is enforced server-side for publishing and validates the action", async () => {
   const e = env({TURNSTILE_REQUIRED:"true",TURNSTILE_SECRET_KEY:"test-secret"});
   const missing = await worker.fetch(request("/api/posts", {
@@ -379,4 +329,86 @@ test("Turnstile configuration exposes only the public site key", async () => {
   assert.deepEqual(await response.json(), {
     turnstile:{enabled:true,siteKey:"public-site-key"}
   });
+});
+
+
+test("Turnstile fail-closes when the secret is missing or Siteverify is unavailable", async () => {
+  const noSecret = env({TURNSTILE_REQUIRED:"true"});
+  const missingSecret = await worker.fetch(request("/api/posts", {
+    method:"POST",body:{title:"缺少密钥",ask:100,category:"闲置好物",turnstileToken:"token"}
+  }), noSecret);
+  assert.equal(missingSecret.status,503);
+  assert.equal((await missingSecret.json()).error,"TURNSTILE_NOT_CONFIGURED");
+
+  const e = env({TURNSTILE_REQUIRED:"true",TURNSTILE_SECRET_KEY:"secret"});
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("unavailable",{status:503});
+    const unavailable = await worker.fetch(request("/api/posts", {
+      method:"POST",body:{title:"验证服务不可用",ask:100,category:"闲置好物",turnstileToken:"token"}
+    }), e);
+    assert.equal(unavailable.status,502);
+    assert.equal((await unavailable.json()).error,"TURNSTILE_VERIFY_UNAVAILABLE");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Turnstile verifies bid and report actions independently", async () => {
+  const e = env({TURNSTILE_REQUIRED:"true",TURNSTILE_SECRET_KEY:"secret"});
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_url, options) => {
+      const token = new URLSearchParams(options.body).get("response");
+      const action = token === "post-token" ? "create_post"
+        : token === "bid-token" ? "create_bid"
+        : "report_post";
+      return Response.json({success:true,action,hostname:"value.test"});
+    };
+
+    const created = await worker.fetch(request("/api/posts", {
+      method:"POST",
+      body:{title:"开启验证的帖子",ask:300,category:"闲置好物",turnstileToken:"post-token"}
+    }), e);
+    assert.equal(created.status,201);
+    const post = await created.json();
+
+    const bid = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method:"POST",
+      body:{amount:250,turnstileToken:"bid-token"},
+      headers:{Cookie:"value_voter:bid-user"}
+    }), e);
+    assert.equal(bid.status,201);
+
+    const report = await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+      method:"POST",
+      body:{reason:"其他",turnstileToken:"report-token"},
+      headers:{Cookie:"value_reporter=report-user"}
+    }), e);
+    assert.equal(report.status,201);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Turnstile enforces an explicitly configured hostname", async () => {
+  const e = env({
+    TURNSTILE_REQUIRED:"true",
+    TURNSTILE_SECRET_KEY:"secret",
+    TURNSTILE_HOSTNAME:"app.value.test"
+  });
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({
+      success:true,action:"create_post",hostname:"other.value.test"
+    });
+    const response = await worker.fetch(request("/api/posts", {
+      method:"POST",
+      body:{title:"主机名不匹配",ask:100,category:"闲置好物",turnstileToken:"token"}
+    }), e);
+    assert.equal(response.status,403);
+    assert.equal((await response.json()).error,"TURNSTILE_INVALID");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
