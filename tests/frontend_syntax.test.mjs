@@ -167,8 +167,8 @@ test("deep valuation report communicates robust statistics without claiming veri
   const start = html.indexOf("function valuationReportMarkup(report)");
   const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start);
-  const render = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return valuationReportMarkup;")(
-    (value, currency) => `${currency} ${value}`, 5
+  const render = new Function("money", "MIN_REVEAL_VOTES", "esc", html.slice(start, end) + "; return valuationReportMarkup;")(
+    (value, currency) => `${currency} ${value}`, 5, value => String(value)
   );
   const markup = render({
     revealed:true, votes:24, currency:"CNY",
