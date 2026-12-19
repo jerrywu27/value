@@ -79,6 +79,20 @@ function setVoterCookie(response, voterId) {
   return response;
 }
 
+
+function setReporterCookie(response, reporterId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_reporter=${encodeURIComponent(reporterId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+  return response;
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function setViewerCookie(response, viewerId) {
   response.headers.append(
     "Set-Cookie",
@@ -349,6 +363,44 @@ export default {
           }, 201),
           voterId
         );
+      }
+
+
+      const reportMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/reports$/);
+      if (reportMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "post-report", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
+        const id = reportMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+
+        const post = await env.DB.prepare(
+          "SELECT id, status FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+
+        const body = await readJson(request);
+        const reason = body?.reason;
+        const allowedReasons = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
+        const details = typeof body?.details === "string" ? body.details.trim() : "";
+        if (!allowedReasons.includes(reason) || details.length > 300) {
+          return json({ error: "INVALID_REPORT" }, 400);
+        }
+
+        const reporterId = getCookie(request, "value_reporter") || crypto.randomUUID();
+        const reporterHash = await sha256Hex(reporterId);
+        try {
+          await env.DB.prepare(
+            "INSERT INTO post_reports (id, post_id, reporter_hash, reason, details) VALUES (?, ?, ?, ?, ?)"
+          ).bind(crypto.randomUUID(), id, reporterHash, reason, details || null).run();
+        } catch (error) {
+          if (String(error?.message || "").toLowerCase().includes("unique")) {
+            return setReporterCookie(json({ error: "ALREADY_REPORTED" }, 409), reporterId);
+          }
+          throw error;
+        }
+
+        return setReporterCookie(json({ ok: true, status: "pending" }, 201), reporterId);
       }
 
       if (url.pathname.startsWith("/api/")) {

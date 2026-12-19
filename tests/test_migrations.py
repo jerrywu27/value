@@ -33,6 +33,7 @@ class MigrationTests(unittest.TestCase):
 
         self.db.executescript((MIGRATIONS / "0004_normalize_identity_columns.sql").read_text())
         self.db.executescript((MIGRATIONS / "0005_api_rate_limits.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0006_post_reports.sql").read_text())
 
     def tearDown(self):
         self.db.close()

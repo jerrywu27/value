@@ -11,6 +11,7 @@ class FakeD1 {
     this.bids = [];
     this.views = new Set();
     this.limits = new Map();
+    this.reports = new Set();
   }
 
   prepare(sql) {
@@ -63,6 +64,13 @@ class FakeD1 {
           const [id,title,category,ask] = args;
           db.posts.set(id, {id,title,category,ask,views:0,status:"active"});
           return { meta:{changes:1} };
+        }
+        if (q.startsWith("INSERT INTO post_reports")) {
+          const [report_id,post_id,reporter_hash,reason,details] = args;
+          const key = post_id + ":" + reporter_hash;
+          if (db.reports.has(key)) throw new Error("UNIQUE constraint failed: post_reports.post_id, post_reports.reporter_hash");
+          db.reports.add(key);
+          return {meta:{changes:1}};
         }
         if (q.startsWith("INSERT INTO bids")) {
           const [post_id,amount,voter_id] = args;
@@ -159,4 +167,18 @@ test("per-IP publishing limit returns 429 and Retry-After", async () => {
   const blocked = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"第六件",ask:100,category:"闲置好物"}}),e);
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
+});
+
+test("reports are validated, rate limited, and deduplicated per reporter", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"疑似虚假商品",ask:300,category:"闲置好物"}}),e);
+  const post = await created.json();
+  const path = `/api/posts/${post.id}/reports`;
+  const invalid = await worker.fetch(request(path,{method:"POST",body:{reason:"not-a-reason"}}),e);
+  assert.equal(invalid.status,400);
+  const first = await worker.fetch(request(path,{method:"POST",body:{reason:"欺诈诈骗",details:"疑似虚假描述"},headers:{Cookie:"value_reporter=reporter-1"}}),e);
+  assert.equal(first.status,201);
+  assert.equal((await first.json()).status,"pending");
+  const duplicate = await worker.fetch(request(path,{method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-1"}}),e);
+  assert.equal(duplicate.status,409);
 });
