@@ -352,6 +352,16 @@ class FakeD1 {
           db.commentReactions.add(key);
           return {meta:{changes:1}};
         }
+        if (q.startsWith("UPDATE post_comments SET status = 'hidden'")) {
+          const [commentId, authorHash] = args;
+          const comment = db.comments.get(commentId);
+          const post = comment && db.posts.get(comment.post_id);
+          if (!comment || comment.author_hash !== authorHash || comment.status !== "visible" || post?.status !== "active") {
+            return {meta:{changes:0}};
+          }
+          comment.status = "hidden";
+          return {meta:{changes:1}};
+        }
         if (q.startsWith("DELETE FROM comment_reactions")) {
           const key = args[0] + ":" + args[1];
           const changed = db.commentReactions.delete(key);
@@ -2106,4 +2116,27 @@ test("creator workspace lists only owned posts and withholds small-sample median
   assert.equal(secondPage.count,1);
   assert.equal(secondPage.hasMore,false);
   assert.notEqual(firstPage.items[0].id,secondPage.items[0].id);
+});
+
+
+test("comment authors can soft-delete only their own visible comments on active posts", async () => {
+  const e = env();
+  const owner = "comment-author-device-token-123456";
+  const other = "another-comment-device-token-654321";
+  const hash = async value => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))]
+    .map(byte => byte.toString(16).padStart(2, "0")).join("");
+  e.DB.posts.set("comment-post", {id:"comment-post",status:"active"});
+  e.DB.comments.set("mine", {id:"mine",post_id:"comment-post",author_hash:await hash(owner),content:"我的评论",status:"visible"});
+  e.DB.comments.set("theirs", {id:"theirs",post_id:"comment-post",author_hash:await hash(other),content:"别人的评论",status:"visible"});
+  const noIdentity = await worker.fetch(request("/api/comments/mine",{method:"DELETE"}),e);
+  assert.equal(noIdentity.status,401);
+  const notOwner = await worker.fetch(request("/api/comments/theirs",{method:"DELETE",headers:{Cookie:"value_voter="+owner}}),e);
+  assert.equal(notOwner.status,404);
+  assert.equal(e.DB.comments.get("theirs").status,"visible");
+  const deleted = await worker.fetch(request("/api/comments/mine",{method:"DELETE",headers:{Cookie:"value_voter="+owner}}),e);
+  assert.equal(deleted.status,200);
+  assert.equal((await deleted.json()).deleted,true);
+  assert.equal(e.DB.comments.get("mine").status,"hidden");
+  const repeated = await worker.fetch(request("/api/comments/mine",{method:"DELETE",headers:{Cookie:"value_voter="+owner}}),e);
+  assert.equal(repeated.status,404);
 });
