@@ -1079,6 +1079,17 @@ test("discovery filters restore from and synchronize to shareable URL parameters
   assert.ok(source.includes("allowedCurrencies.has(queryParams.get(\"currency\") || \"\")"));
 });
 
+test("discovery disables redundant reset actions until filters are active", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function renderDiscover(sorted)");
+  const end = html.indexOf("async function copyDiscoverLink", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.ok(source.includes("const hasActiveFilters = Boolean("));
+  assert.ok(source.includes('document.querySelector("#resetDiscover").disabled = !hasActiveFilters'));
+  assert.ok(source.includes('data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}'));
+});
+
 test("discovery provides an accessible share-link action and bounds restored search input", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function renderDiscover(sorted)");

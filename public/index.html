@@ -948,10 +948,12 @@ function renderDiscover(sorted) {
     syncDiscoverUrl();
     const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value, currency.value);
     const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
+    const hasActiveFilters = Boolean(search.value.trim() || category.value || currency.value || reveal.value !== "all" || sort.value !== "newest");
+    document.querySelector("#resetDiscover").disabled = !hasActiveFilters;
     resultCount.textContent = uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`;
     results.innerHTML = ordered.length
       ? ordered.map(card).join("")
-      : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px">清除筛选条件</button></div></div>`;
+      : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}>清除筛选条件</button></div></div>`;
   };
 
   search.addEventListener("input", update);
