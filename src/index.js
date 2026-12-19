@@ -465,7 +465,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, leaders] = await Promise.all([
+        const [summary, dailyViews, dailyBids, leaders, conversionLeaders, opportunities] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -504,6 +504,27 @@ export default {
               (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
             FROM posts p WHERE p.owner_hash = ?
             ORDER BY estimates DESC, p.views DESC, p.created_at DESC LIMIT 5
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-conversion-v1 */
+            SELECT p.id, p.title, p.category, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p
+            WHERE p.owner_hash = ? AND p.status IN ('active', 'closed') AND p.views >= 20
+              AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 3
+            ORDER BY (1.0 * (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)) / MAX(p.views, 1) DESC,
+              estimates DESC, p.created_at DESC
+            LIMIT 5
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-opportunities-v1 */
+            SELECT p.id, p.title, p.category, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p
+            WHERE p.owner_hash = ? AND p.status = 'active' AND p.views >= 20
+              AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) < 3
+            ORDER BY p.views DESC, p.created_at DESC
+            LIMIT 3
           `).bind(ownerHash).all()
         ]);
         const views = Number(summary?.views || 0);
@@ -523,6 +544,19 @@ export default {
           leaders: (leaders.results || []).map(row => ({
             id: row.id, title: row.title, category: row.category, status: row.status,
             views: Number(row.views || 0), estimates: Number(row.estimates || 0)
+          })),
+          conversionLeaders: (conversionLeaders.results || []).map(row => {
+            const views = Number(row.views || 0), estimates = Number(row.estimates || 0);
+            return {
+              id: row.id, title: row.title, category: row.category,
+              views, estimates,
+              estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
+            };
+          }),
+          opportunities: (opportunities.results || []).map(row => ({
+            id: row.id, title: row.title, category: row.category,
+            views: Number(row.views || 0), estimates: Number(row.estimates || 0),
+            suggestion: "内容已有一定浏览，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
           }))
         });
       }
