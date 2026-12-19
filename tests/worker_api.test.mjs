@@ -78,6 +78,10 @@ class FakeD1 {
           const report = db.reportRows.get(args[0]);
           return report ? { ...report } : null;
         }
+        if (q.includes("SELECT id FROM posts WHERE id = ? AND status = 'active'")) {
+          const post = db.posts.get(args[0]);
+          return post?.status === "active" ? {id:post.id} : null;
+        }
         if (q.includes("SELECT id, title, category FROM posts")) {
           const post = db.posts.get(args[0]);
           return post?.status === "active"

@@ -44,6 +44,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0010_exact_money_minor_units.sql").read_text())
         self.db.executescript((MIGRATIONS / "0011_stable_discovery_pagination.sql").read_text())
         self.db.executescript((MIGRATIONS / "0012_discovery_filter_indexes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0013_post_comments.sql").read_text())
 
     def tearDown(self):
         self.db.close()
