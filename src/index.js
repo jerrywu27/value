@@ -828,11 +828,8 @@ export default {
           quality: `CASE WHEN COALESCE(b.votes, 0) >= ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
             (COALESCE(b.votes, 0) * 3
               + MIN(COALESCE(p.views, 0), 1000) / 100.0
-              + MIN((SELECT COUNT(*) FROM comment_reactions cr
-                INNER JOIN post_comments qc ON qc.id = cr.comment_id
-                WHERE qc.post_id = p.id AND qc.status = 'visible'), 50) * 0.5
-              + MIN((SELECT COUNT(*) FROM post_comments qc
-                WHERE qc.post_id = p.id AND qc.status = 'visible'), 20) * 0.1) DESC,
+              + MIN(COALESCE(cs.helpful_reactions, 0), 50) * 0.5
+              + MIN(COALESCE(cs.visible_comments, 0), 20) * 0.1) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
         const { results = [] } = await env.DB.prepare(`
@@ -843,6 +840,14 @@ export default {
             LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
               ON v.post_id = p.id
             WHERE ${filterSql}
+          ),
+          comment_signals AS (
+            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
+              COUNT(cr.comment_id) AS helpful_reactions
+            FROM post_comments c
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
+            WHERE c.status = 'visible'
+            GROUP BY c.post_id
           ),
           ranked_bids AS (
             SELECT b.post_id, b.amount_minor,
@@ -865,6 +870,7 @@ export default {
             p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
+          LEFT JOIN comment_signals cs ON cs.post_id = p.id
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
         `).bind(...filterArgs, ...orderByArgs, offset).all();
