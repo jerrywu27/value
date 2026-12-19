@@ -45,6 +45,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0011_stable_discovery_pagination.sql").read_text())
         self.db.executescript((MIGRATIONS / "0012_discovery_filter_indexes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0013_post_comments.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0014_valuation_history_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -169,6 +170,10 @@ class MigrationTests(unittest.TestCase):
         """).fetchall()
         self.assertTrue(any("idx_posts_status_category_created_id" in row[3] for row in category_plan), category_plan)
         self.assertTrue(any("idx_posts_status_currency_created_id" in row[3] for row in currency_plan), currency_plan)
+
+    def test_valuation_history_index_exists(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(bids)")}
+        self.assertIn("idx_bids_post_created_amount_minor", indexes)
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
