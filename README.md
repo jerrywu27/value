@@ -35,3 +35,10 @@ Turnstile 对发布、报价、举报三个写入接口执行服务端 Siteverif
 ## 当前验证边界
 
 GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflare 环境验证。D1 migrations、Turnstile Dashboard 配置、浏览器真实挑战以及 Worker 部署仍需在 Cloudflare Preview/生产环境分别验证。不要在未核对目标数据库的情况下执行生产迁移。
+
+## 金额精度与兼容说明
+
+- `posts.ask_minor` 和 `bids.amount_minor` 是金额的权威存储字段，统一使用最小货币单位整数：CNY、USD、SGD、HKD、EUR、GBP 以 1/100 主币为单位，JPY 以 1 主币为单位。
+- `posts.ask` 和 `bids.amount` 是为旧版读取逻辑保留的兼容字段，只保存近似的主币整数；它们不能用于精确金额展示、排序或统计。新增代码必须读取和写入 `*_minor` 字段。
+- 迁移 `0010_exact_money_minor_units.sql` 会按帖子币种回填历史金额。执行迁移前应先在 D1 Preview 验证迁移结果，再安排生产迁移；当前开发分支的迁移尚未在 Cloudflare D1 执行。
+- 当前金额能力用于价格信息与群体估价，不是支付、结算或汇兑系统；不同币种不会直接合并统计，也不会自动换汇。
