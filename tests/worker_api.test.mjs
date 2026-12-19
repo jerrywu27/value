@@ -142,6 +142,22 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("creator-workspace-posts-v1")) {
+          const ownerHash = args[0];
+          const rows = [...db.posts.values()].filter(post => post.owner_hash === ownerHash)
+            .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
+            .slice(0,100).map(post => {
+              const values = db.bids.filter(bid => bid.post_id === post.id).map(bid => Number(bid.amount_minor)).sort((a,b) => a-b);
+              const n = values.length;
+              return {
+                id:post.id,title:post.title,category:post.category,currency:post.currency || "CNY",
+                status:post.status,views:post.views || 0,votes:n,
+                median_minor:n >= 5 ? Math.round((values[Math.floor((n-1)/2)] + values[Math.floor(n/2)]) / 2) : null,
+                created_at:post.created_at || null
+              };
+            });
+          return {results:rows};
+        }
         if (sql.includes("market-category-v1") || sql.includes("market-trends-v1")) {
           const trend=sql.includes("market-trends-v1");
           const currency=args[0], modifier=args[1];
@@ -291,8 +307,8 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT INTO posts")) {
-          const [id,title,category,ask,currency,ask_minor] = args;
-          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,views:0,status:"active"});
+          const [id,title,category,ask,currency,ask_minor,owner_hash] = args;
+          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,views:0,status:"active"});
           return { meta:{changes:1} };
         }
         if (q.startsWith("UPDATE posts SET status = ?")) {
@@ -1953,4 +1969,26 @@ test("creator status changes require a valid anonymous owner credential", async 
   const e = env();
   const response = await worker.fetch(request("/api/me/posts/owned-post/status",{method:"POST",body:{status:"closed"}}),e);
   assert.equal(response.status,401);
+});
+
+
+test("creator workspace lists only owned posts and withholds small-sample medians", async () => {
+  const e = env();
+  const owner = "creator-workspace-device-token-123456";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner));
+  const ownerHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  e.DB.posts.set("owned-five", {id:"owned-five",owner_hash:ownerHash,title:"五份报价",category:"闲置好物",currency:"CNY",status:"active",views:12,created_at:"2026-12-18"});
+  e.DB.posts.set("owned-four", {id:"owned-four",owner_hash:ownerHash,title:"四份报价",category:"数码",currency:"CNY",status:"closed",views:3,created_at:"2026-12-17"});
+  e.DB.posts.set("not-owned", {id:"not-owned",owner_hash:"0".repeat(64),title:"其他设备",status:"active",views:999});
+  for (let i=0;i<5;i++) e.DB.bids.push({post_id:"owned-five",amount_minor:(100+i*10)*100});
+  for (let i=0;i<4;i++) e.DB.bids.push({post_id:"owned-four",amount_minor:(50+i*10)*100});
+  const response = await worker.fetch(request("/api/me/posts",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.equal(body.count,2);
+  assert.equal(body.totals.views,15);
+  assert.equal(body.totals.estimates,9);
+  assert.equal(body.items.find(item=>item.id==="owned-five").median,120);
+  assert.equal(body.items.find(item=>item.id==="owned-four").median,null);
+  assert.equal(body.items.some(item=>item.id==="not-owned"),false);
 });
