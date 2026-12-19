@@ -154,6 +154,37 @@ test("health endpoint confirms database connectivity", async () => {
   assert.deepEqual(await response.json(),{ok:true});
 });
 
+test("write APIs reject simple text/plain JSON requests to prevent cross-site form-style writes", async () => {
+  const e = env();
+  const publish = await worker.fetch(new Request("https://value.test/api/posts", {
+    method:"POST",
+    headers:{"Content-Type":"text/plain","CF-Connecting-IP":"203.0.113.30"},
+    body:JSON.stringify({title:"跨站伪造发布",ask:100,category:"闲置好物"})
+  }), e);
+  assert.equal(publish.status,400);
+  assert.equal(e.DB.posts.size,0);
+
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST",body:{title:"正常帖子",ask:100,category:"闲置好物"}
+  }), e);
+  const post = await created.json();
+  const bid = await worker.fetch(new Request(`https://value.test/api/posts/${post.id}/bids`, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain","CF-Connecting-IP":"203.0.113.31","Cookie":"value_voter=csrf-attempt"},
+    body:JSON.stringify({amount:88})
+  }), e);
+  assert.equal(bid.status,400);
+  assert.equal(e.DB.bids.length,0);
+
+  const report = await worker.fetch(new Request(`https://value.test/api/posts/${post.id}/reports`, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain","CF-Connecting-IP":"203.0.113.32","Cookie":"value_reporter=csrf-attempt"},
+    body:JSON.stringify({reason:"其他"})
+  }), e);
+  assert.equal(report.status,400);
+  assert.equal(e.DB.reportRows.size,0);
+});
+
 test("publishing validates input and returns a new active post", async () => {
   const e = env();
   const invalid = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"",ask:0,category:"other"}}),e);
