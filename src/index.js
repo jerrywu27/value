@@ -269,7 +269,7 @@ export default {
       if (url.pathname === "/api/posts" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
           return json({ error: "INVALID_OFFSET" }, 400);
         }
         const { results = [] } = await env.DB.prepare(`
