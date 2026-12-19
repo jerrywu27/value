@@ -803,10 +803,12 @@ function renderHome(sorted) {
 }
 
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
-  const normalized = String(query ?? "").trim().toLocaleLowerCase("zh-CN");
+  const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
   return items.filter(post => {
-    const title = String(post.title ?? "").toLocaleLowerCase("zh-CN");
-    const matchesQuery = !normalized || title.includes(normalized);
+    const searchableText = [post.title, post.category, post.currency || "CNY"]
+      .map(value => String(value ?? "").normalize("NFKC").toLocaleLowerCase("zh-CN"))
+      .join(" ");
+    const matchesQuery = !normalized || searchableText.includes(normalized);
     const matchesCategory = !category || post.category === category;
     const matchesCurrency = !currency || (post.currency || "CNY") === currency;
     const matchesReveal = reveal === "revealed"
@@ -849,7 +851,7 @@ function renderDiscover(sorted) {
   app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
-      <input id="search" placeholder="搜索标题…" aria-label="搜索标题">
+      <input id="search" type="search" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
       <select id="filter" aria-label="按分类筛选">
         <option value="">全部分类</option>
         <option>闲置好物</option>
