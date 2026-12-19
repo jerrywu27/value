@@ -9,16 +9,40 @@ function json(data, status = 200) {
 }
 
 async function readJson(request) {
-  const contentLength = Number(
-    request.headers.get("Content-Length") || 0
-  );
-
-  if (contentLength > 16 * 1024) {
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 16 * 1024)) {
     return null;
   }
 
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+
   try {
-    return await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 16 * 1024) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
     return null;
   }
@@ -35,7 +59,11 @@ function getCookie(request, name) {
     const [key, ...valueParts] = item.trim().split("=");
 
     if (key === name) {
-      return decodeURIComponent(valueParts.join("="));
+      try {
+        return decodeURIComponent(valueParts.join("="));
+      } catch {
+        return null;
+      }
     }
   }
 
@@ -87,6 +115,7 @@ export default {
             AVG(b.amount) AS average
           FROM posts p
           LEFT JOIN bids b ON b.post_id = p.id
+          WHERE p.status = 'active'
           GROUP BY p.id
           ORDER BY p.rowid DESC
           LIMIT 100
@@ -100,7 +129,7 @@ export default {
             id: post.id,
             title: post.title,
             category: post.category,
-            ask: Number(post.ask),
+            ask: revealed ? Number(post.ask) : null,
             views: Number(post.views || 0),
             votes,
             revealed,
@@ -157,10 +186,10 @@ export default {
         }
 
         const post = await env.DB.prepare(
-          "SELECT id FROM posts WHERE id = ?"
+          "SELECT id, status FROM posts WHERE id = ?"
         ).bind(id).first();
 
-        if (!post) {
+        if (!post || post.status !== "active") {
           return json({ error: "NOT_FOUND" }, 404);
         }
 
@@ -209,7 +238,7 @@ export default {
           "SELECT id FROM posts WHERE id = ?"
         ).bind(id).first();
 
-        if (!post) return json({ error: "NOT_FOUND" }, 404);
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
 
                 const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
