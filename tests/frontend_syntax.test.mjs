@@ -302,3 +302,12 @@ test("creator workspace sorts filtered posts by recent activity, views, and esti
   assert.match(html, /cards\.sort\(/);
   assert.match(html, /grid\.append\(card\)/);
 });
+
+
+test("creator workspace labels paused posts correctly and explains empty filter results", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /item\.status === "closed" \? "已暂停"/);
+  assert.match(html, /item\.status === "hidden" \? "平台隐藏"/);
+  assert.match(html, /data-creator-no-results/);
+  assert.match(html, /本设备最近 100 条/);
+});
