@@ -1,0 +1,162 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const worker = (await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`)).default;
+
+class FakeD1 {
+  constructor() {
+    this.posts = new Map();
+    this.bids = [];
+    this.views = new Set();
+    this.limits = new Map();
+  }
+
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    return {
+      bind(...values) { args = values; return this; },
+      async first() {
+        const q = sql.replace(/\s+/g, " ").trim();
+        if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
+        if (q.includes("INSERT INTO api_rate_limits")) {
+          const key = `${args[0]}:${args[1]}`;
+          const count = (db.limits.get(key) || 0) + 1;
+          db.limits.set(key, count);
+          return { request_count: count };
+        }
+        if (q.includes("SELECT id, status FROM posts")) {
+          const post = db.posts.get(args[0]);
+          return post ? { id: post.id, status: post.status } : null;
+        }
+        if (q.includes("SELECT COUNT(*) AS votes, AVG(amount) AS average")) {
+          const bids = db.bids.filter(b => b.post_id === args[0]);
+          return {
+            votes: bids.length,
+            average: bids.length ? bids.reduce((sum, b) => sum + b.amount, 0) / bids.length : null
+          };
+        }
+        throw new Error("Unexpected first SQL: " + q);
+      },
+      async all() {
+        if (sql.includes("WITH ranked_bids")) {
+          return { results: [...db.posts.values()]
+            .filter(p => p.status === "active")
+            .map(p => {
+              const amounts = db.bids.filter(b => b.post_id === p.id).map(b => b.amount).sort((a,b) => a-b);
+              const n = amounts.length;
+              const median = n ? (amounts[Math.floor((n-1)/2)] + amounts[Math.floor(n/2)]) / 2 : null;
+              return {
+                id:p.id,title:p.title,category:p.category,ask:p.ask,views:p.views,
+                votes:n,average:n ? amounts.reduce((a,b)=>a+b,0)/n : null,
+                median,minimum:n ? amounts[0] : null,maximum:n ? amounts[n-1] : null
+              };
+            }) };
+        }
+        throw new Error("Unexpected all SQL: " + sql);
+      },
+      async run() {
+        const q = sql.replace(/\s+/g, " ").trim();
+        if (q.startsWith("INSERT INTO posts")) {
+          const [id,title,category,ask] = args;
+          db.posts.set(id, {id,title,category,ask,views:0,status:"active"});
+          return { meta:{changes:1} };
+        }
+        if (q.startsWith("INSERT INTO bids")) {
+          const [post_id,amount,voter_id] = args;
+          if (db.bids.some(b => b.post_id === post_id && b.voter_id === voter_id)) {
+            throw new Error("UNIQUE constraint failed: bids.post_id, bids.voter_id");
+          }
+          db.bids.push({post_id,amount,voter_id});
+          return { meta:{changes:1} };
+        }
+        if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
+          const [post_id,viewer_id] = args;
+          const key = post_id + ":" + viewer_id;
+          if (db.views.has(key)) return {meta:{changes:0}};
+          db.views.add(key);
+          return {meta:{changes:1}};
+        }
+        if (q.startsWith("UPDATE posts SET views = views + 1")) {
+          const post = db.posts.get(args[0]);
+          if (post) post.views++;
+          return {meta:{changes:post ? 1 : 0}};
+        }
+        if (q.startsWith("DELETE FROM api_rate_limits")) return {meta:{changes:0}};
+        throw new Error("Unexpected run SQL: " + q);
+      }
+    };
+  }
+}
+
+function env() { return { DB:new FakeD1(), ASSETS:{fetch:async()=>new Response("asset")} }; }
+function request(path, {method="GET",body,headers={}}={}) {
+  const h = new Headers(headers);
+  h.set("CF-Connecting-IP", h.get("CF-Connecting-IP") || "203.0.113.10");
+  if (body !== undefined) h.set("Content-Type","application/json");
+  return new Request("https://value.test"+path,{method,headers:h,body:body === undefined ? undefined : JSON.stringify(body)});
+}
+
+test("health endpoint confirms database connectivity", async () => {
+  const response = await worker.fetch(request("/api/health"),env());
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true});
+});
+
+test("publishing validates input and returns a new active post", async () => {
+  const e = env();
+  const invalid = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"",ask:0,category:"other"}}),e);
+  assert.equal(invalid.status,400);
+  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"二手键盘",ask:500,category:"闲置好物"}}),e);
+  assert.equal(created.status,201);
+  assert.equal((await created.json()).title,"二手键盘");
+  const list = await worker.fetch(request("/api/posts"),e);
+  const posts = await list.json();
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].ask,null,"publisher price must stay hidden before five bids");
+});
+
+test("duplicate bids are rejected and group statistics reveal at five bids", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"显示器",ask:900,category:"闲置好物"}}),e);
+  const post = await created.json();
+  const first = await worker.fetch(request(`/api/posts/${post.id}/bids`,{method:"POST",body:{amount:700},headers:{Cookie:"value_voter=user-1"}}),e);
+  assert.equal(first.status,201);
+  const duplicate = await worker.fetch(request(`/api/posts/${post.id}/bids`,{method:"POST",body:{amount:800},headers:{Cookie:"value_voter=user-1"}}),e);
+  assert.equal(duplicate.status,409);
+  for (let i=2;i<=5;i++) {
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`,{method:"POST",body:{amount:600+i*50},headers:{Cookie:`value_voter=user-${i}`}}),e);
+    assert.equal(response.status,201);
+  }
+  const list = await (await worker.fetch(request("/api/posts"),e)).json();
+  assert.equal(list[0].votes,5);
+  assert.equal(list[0].revealed,true);
+  assert.equal(list[0].ask,900);
+  assert.equal(list[0].median,750);
+});
+
+test("view counting is idempotent for the same viewer cookie", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"相机",ask:1000,category:"闲置好物"}}),e);
+  const post = await created.json();
+  const path = `/api/posts/${post.id}/view`;
+  const first = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-1"}}),e);
+  const second = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-1"}}),e);
+  assert.equal((await first.json()).counted,true);
+  assert.equal((await second.json()).counted,false);
+  const list = await (await worker.fetch(request("/api/posts"),e)).json();
+  assert.equal(list[0].views,1);
+});
+
+test("per-IP publishing limit returns 429 and Retry-After", async () => {
+  const e = env();
+  for (let i=0;i<5;i++) {
+    const response = await worker.fetch(request("/api/posts",{method:"POST",body:{title:`商品${i}`,ask:100,category:"闲置好物"}}),e);
+    assert.equal(response.status,201);
+  }
+  const blocked = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"第六件",ask:100,category:"闲置好物"}}),e);
+  assert.equal(blocked.status,429);
+  assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
+});

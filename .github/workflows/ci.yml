@@ -20,5 +20,7 @@ jobs:
           python-version: "3.12"
       - name: Check Worker syntax
         run: node --check src/index.js
+      - name: Test Worker API behavior
+        run: node --test tests/*.test.mjs
       - name: Test database migrations and rate-limit SQL
         run: python -m unittest discover -s tests -v
