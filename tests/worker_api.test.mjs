@@ -476,7 +476,7 @@ test("hidden posts disappear from discovery and reject view and bid writes", asy
 
 test("browser HTML escaping neutralizes markup in user-controlled text", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const match = html.match(/function esc\\(value\\) \\{[\\s\\S]*?\\n\\}/);
+  const match = html.match(/function esc\(value\) \{[\s\S]*?\n\}/);
   assert.ok(match, "expected shared HTML escaping helper");
   const escapeHtml = new Function(`${match[0]}; return esc;`)();
   assert.equal(
