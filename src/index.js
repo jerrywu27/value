@@ -1114,6 +1114,11 @@ export default {
 
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
       if (bidMatch && method === "POST") {
+        // A short burst ceiling complements the hourly network ceiling and
+        // per-post cap. It slows scripted cross-post flooding without treating
+        // an unusual estimate amount as proof of abuse.
+        const burstRate = await enforceRateLimit(env, request, "submit-bid-burst", 12, 10 * 60);
+        if (!burstRate.allowed) return rateLimited(burstRate.retryAfter);
         const rate = await enforceRateLimit(env, request, "submit-bid", 30, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
