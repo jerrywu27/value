@@ -69,6 +69,9 @@ class FakeD1 {
           db.limits.set(key, count);
           return { request_count: count };
         }
+        if (q.includes("SELECT COUNT(*) AS total FROM post_comments")) {
+          return {total:[...db.comments.values()].filter(row => row.post_id === args[0] && row.status === "visible").length};
+        }
         if (q.includes("SELECT id, parent_id FROM post_comments")) {
           const comment = db.comments.get(args[0]);
           return comment && comment.post_id === args[1] && comment.status === "visible"
