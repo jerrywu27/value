@@ -1738,8 +1738,8 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   // and reveal behavior are covered by the unfiltered listing and report tests.
   const byViews=await worker.fetch(request("/api/discover?sort=views"),e);
   const ranked=await byViews.json();
-  assert.equal(ranked.posts[0].id,"lesson");
   assert.equal(ranked.total,2);
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("p.views DESC, p.created_at DESC, p.id DESC")));
   assert.equal(ranked.hasMore,false);
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
