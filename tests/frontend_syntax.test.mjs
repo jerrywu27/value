@@ -70,3 +70,19 @@ test("all user-facing participation and share language avoids implying identity 
   assert.match(html, /再有 \$\{remaining\} 份报价/);
   assert.match(worker, /提交估价/);
 });
+
+
+test("admin moderation serializes all actions for the same report", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function moderateReport(button)");
+  const end = html.indexOf("\nfunction render(page", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /adminModeratingReports\.has\(reportId\)/);
+  assert.match(source, /adminModeratingReports\.add\(reportId\)/);
+  assert.match(source, /item\.dataset\.reportId === reportId/);
+  assert.match(source, /for \(const item of relatedButtons\) item\.disabled = true/);
+  assert.match(source, /finally \{/);
+  assert.match(source, /adminModeratingReports\.delete\(reportId\)/);
+  assert.match(source, /item\.isConnected/);
+});
