@@ -437,6 +437,29 @@ export default {
         });
       }
 
+      const creatorDeleteMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)$/);
+      if (creatorDeleteMatch && method === "DELETE") {
+        let postId;
+        try { postId = decodeURIComponent(creatorDeleteMatch[1]); }
+        catch { return json({ error: "INVALID_POST_ID" }, 400); }
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-delete", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = 'deleted'
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_DELETABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, status: "deleted" });
+      }
+
       const creatorEditMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/edit$/);
       if (creatorEditMatch && method === "POST") {
         let postId;
