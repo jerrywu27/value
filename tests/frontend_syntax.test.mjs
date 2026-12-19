@@ -43,3 +43,20 @@ test("price statistics communicate sample maturity and avoid falsely claiming id
   assert.match(source, /not identity verification/);
   assert.doesNotMatch(source, /"份独立报价"|"independent bids"/);
 });
+
+
+test("bid submission prevents concurrent duplicate form submissions and uses accurate estimate wording", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function submitBid(event, id)");
+  const end = html.indexOf("\nfunction shareText", start);
+  assert.ok(start >= 0 && end > start);
+  const submit = html.slice(start, end);
+  assert.match(submit, /form\.dataset\.submitting === "true"/);
+  assert.match(submit, /form\.dataset\.submitting = "true"/);
+  assert.match(submit, /form\.dataset\.submitting = "false"/);
+  const shareStart = end;
+  const shareEnd = html.indexOf("\nasync function sharePost", shareStart);
+  const share = html.slice(shareStart, shareEnd);
+  assert.match(share, /已有 \$\{votes\} 份报价/);
+  assert.doesNotMatch(share, /独立报价|independent estimates/);
+});

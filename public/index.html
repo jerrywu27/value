@@ -1280,6 +1280,7 @@ async function submitReport(event, id) {
   }
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
+    form.dataset.submitting = "false";
     return;
   }
   const button = event.currentTarget.querySelector("button[type='submit']");
@@ -1300,12 +1301,16 @@ async function submitReport(event, id) {
 
 async function submitBid(event, id) {
   event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  form.dataset.submitting = "true";
 
   const input = document.querySelector("#bidAmount");
   const amount = input.value;
 
   if (!validMoneyInput(amount, posts.find(post => post.id === id)?.currency || "CNY")) {
     toast("请输入有效价格；非日元支持最多两位小数");
+    form.dataset.submitting = "false";
     return;
   }
 
@@ -1327,6 +1332,7 @@ async function submitBid(event, id) {
     toast(errorMessage(error, "提交失败，请稍后重试"));
     resetTurnstile("bidTurnstile");
     button.disabled = false;
+    form.dataset.submitting = "false";
     return;
   }
 
@@ -1348,14 +1354,14 @@ function shareText(post, locale = "zh-CN") {
   const revealed = validPriceStats(post);
   if (locale === "en") {
     const summary = revealed
-      ? `${votes} independent estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
+      ? `${votes} estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
       : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
     return `“${post.title}” — ${summary} What do you think it is worth? Share your independent estimate on Value Check.`;
   }
   const summary = revealed
-    ? `已有 ${votes} 份独立报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
+    ? `已有 ${votes} 份报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
     : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
-  return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的独立估价。`;
+  return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的估价。`;
 }
 
 async function sharePost(id) {
