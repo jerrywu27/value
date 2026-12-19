@@ -72,7 +72,7 @@ class FakeD1 {
               const n = amounts.length;
               const median = n ? (amounts[Math.floor((n-1)/2)] + amounts[Math.floor(n/2)]) / 2 : null;
               return {
-                id:p.id,title:p.title,category:p.category,ask_minor:p.ask_minor,currency:p.currency || "CNY",views:p.views,
+                id:p.id,title:p.title,category:p.category,ask_minor:p.ask_minor ?? (p.ask * (p.currency === "JPY" ? 1 : 100)),currency:p.currency || "CNY",views:p.views,
                 votes:n,average_minor:n ? Math.round(amounts.reduce((a,b)=>a+b,0)/n) : null,
                 median_minor:n ? Math.round(median) : null,minimum_minor:n ? amounts[0] : null,maximum_minor:n ? amounts[n-1] : null
               };
