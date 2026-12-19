@@ -230,6 +230,8 @@ test("inline browser JavaScript parses without syntax errors", async () => {
   assert.match(script, /function cleanupTurnstileWidgets\(/);
   assert.match(script, /document\.getElementById\(containerId\) !== container/);
   assert.match(script, /window\.turnstile\.remove\(widgetId\)/);
+  assert.match(script, /turnstileScriptPromise = null/);
+  assert.match(script, /script\.remove\(\)/);
 });
 
 
