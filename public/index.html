@@ -426,15 +426,22 @@ function renderPublish() {
         method:"POST",
         body:JSON.stringify({ title, ask, category, turnstileToken })
       });
-      resetTurnstile("postTurnstile");
-      await loadPosts();
-      toast("发布成功");
-      go("discover");
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
       resetTurnstile("postTurnstile");
       button.disabled = false;
+      return;
     }
+
+    resetTurnstile("postTurnstile");
+    let refreshed = true;
+    try {
+      await loadPosts();
+    } catch {
+      refreshed = false;
+    }
+    toast(refreshed ? "发布成功" : "发布成功，但列表刷新失败，请稍后重试");
+    go("discover");
   });
 }
 
@@ -763,15 +770,22 @@ async function submitBid(event, id) {
       method:"POST",
       body:JSON.stringify({ amount, turnstileToken })
     });
-    resetTurnstile("bidTurnstile");
-    await loadPosts();
-    render("detail", id);
-    toast("估价已提交");
   } catch (error) {
     toast(errorMessage(error, "提交失败，请稍后重试"));
     resetTurnstile("bidTurnstile");
     button.disabled = false;
+    return;
   }
+
+  resetTurnstile("bidTurnstile");
+  let refreshed = true;
+  try {
+    await loadPosts();
+  } catch {
+    refreshed = false;
+  }
+  render("detail", id);
+  toast(refreshed ? "估价已提交" : "估价已提交，但统计刷新失败，请稍后刷新页面");
 }
 
 function shareText(post) {
