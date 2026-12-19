@@ -161,11 +161,25 @@ function money(value, currency = "CNY") {
   const locale = currency === "CNY" ? "zh-CN" : currency === "JPY" ? "ja-JP" : "en";
   try {
     return new Intl.NumberFormat(locale, {
-      style:"currency", currency, maximumFractionDigits:0
+      style:"currency", currency, minimumFractionDigits:0, maximumFractionDigits:currency === "JPY" ? 0 : 2
     }).format(Number(value || 0));
   } catch {
     return `${currency} ${Number(value || 0).toLocaleString(locale)}`;
   }
+}
+
+function validMoneyInput(value, currency = "CNY") {
+  const text = String(value ?? "").trim();
+  const digits = currency === "JPY" ? 0 : 2;
+  const pattern = digits === 0 ? /^(0|[1-9]\\d*)$/ : /^(0|[1-9]\\d*)(?:\\.\\d{1,2})?$/;
+  const amount = Number(text);
+  return pattern.test(text) && Number.isFinite(amount) && amount >= (digits === 0 ? 1 : 0.01) && amount <= 10000000;
+}
+
+function setMoneyInputCurrency(input, currency) {
+  const isYen = currency === "JPY";
+  input.step = isYen ? "1" : "0.01";
+  input.min = isYen ? "1" : "0.01";
 }
 
 function esc(value) {
@@ -427,7 +441,7 @@ function renderPublish() {
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
       <input id="title" maxlength="60" placeholder="标题，例如：用了两年的机械键盘" required>
-      <input id="ask" type="number" min="1" max="10000000" step="1" placeholder="你的心理价（所选币种）" required>
+      <input id="ask" type="number" min="0.01" max="10000000" step="0.01" placeholder="你的心理价（所选币种）" required>
       <select id="currency" aria-label="价格币种">
         <option value="CNY">CNY · 人民币</option>
         <option value="USD">USD · 美元</option>
@@ -449,15 +463,19 @@ function renderPublish() {
   </section>`;
 
   mountTurnstile("postTurnstile", "create_post");
+  const currencyInput = document.querySelector("#currency");
+  const askInput = document.querySelector("#ask");
+  setMoneyInputCurrency(askInput, currencyInput.value);
+  currencyInput.addEventListener("change", () => setMoneyInputCurrency(askInput, currencyInput.value));
   document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     const title = document.querySelector("#title").value.trim();
-    const ask = Number(document.querySelector("#ask").value);
+    const ask = document.querySelector("#ask").value;
     const currency = document.querySelector("#currency").value;
     const category = document.querySelector("#category").value;
 
-    if (!title || !Number.isSafeInteger(ask) || ask < 1 || ask > 10000000) {
+    if (!title || !validMoneyInput(ask, currency)) {
       toast("请填写有效标题和价格");
       return;
     }
@@ -526,7 +544,7 @@ function renderDetail(id) {
     ${result}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
-      <input id="bidAmount" type="number" min="1" max="10000000" step="1" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
+      <input id="bidAmount" type="number" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
@@ -880,10 +898,10 @@ async function submitBid(event, id) {
   event.preventDefault();
 
   const input = document.querySelector("#bidAmount");
-  const amount = Number(input.value);
+  const amount = input.value;
 
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
-    toast("请输入 1 到 10000000 之间的整数");
+  if (!validMoneyInput(amount, posts.find(post => post.id === id)?.currency || "CNY")) {
+    toast("请输入有效价格；非日元支持最多两位小数");
     return;
   }
 
