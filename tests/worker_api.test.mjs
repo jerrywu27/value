@@ -1724,12 +1724,12 @@ test("sitemap lists the homepage and active share pages but excludes hidden post
 test("discover API filters across the full dataset, sorts on the server, and reports total pages", async () => {
   const e=env();
   const add=(id,title,category,currency,views)=>e.DB.posts.set(id,{id,title,category,currency,views,status:"active",created_at:"2026-12-19 10:00:00",ask_minor:10000});
-  add("keyboard","机械键盘","闲置好物","CNY",10);
+  add("keyboard","Mechanical Keyboard","闲置好物","CNY",10);
   add("lesson","英语口语陪练","技能服务","SGD",30);
   add("hidden","隐藏键盘","闲置好物","CNY",99);
   e.DB.posts.get("hidden").status="hidden";
   for(let i=0;i<5;i++)e.DB.bids.push({post_id:"keyboard",amount_minor:8000+i*1000});
-  const searched=await worker.fetch(request("/api/discover?q=机械键盘"),e);
+  const searched=await worker.fetch(request("/api/discover?q=Mechanical"),e);
   const data=await searched.json();
   assert.equal(data.total,1);
   assert.equal(data.posts.length,1);
