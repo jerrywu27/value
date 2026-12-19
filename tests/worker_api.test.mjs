@@ -1211,7 +1211,7 @@ test("discovery filters restore from and synchronize to shareable URL parameters
   }
   assert.ok(source.includes("new URLSearchParams(location.search)"));
   assert.ok(source.includes("new URL(location.href)"));
-  assert.ok(source.includes("url.searchParams.set(key, value)"));
+  assert.ok(source.includes("url.searchParams.set(key,value)"));
   assert.ok(source.includes("url.searchParams.delete(key)"));
   assert.ok(source.includes("history.replaceState(null, \"\", url.pathname + url.search + url.hash)"));
   assert.ok(source.includes('allowedSorts.has(queryParams.get("sort"))'));
