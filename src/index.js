@@ -421,7 +421,16 @@ export default {
           WHERE p.owner_hash = ?
           ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
         `).bind(ownerHash, ownerHash, limit, offset).all();
-        const totalCount = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0);
+        const [totalRow, aggregateRow] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first(),
+          env.DB.prepare(`
+            SELECT COUNT(*) AS posts, COALESCE(SUM(p.views), 0) AS views,
+              COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              COALESCE(SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END), 0) AS revealed
+            FROM posts p WHERE p.owner_hash = ?
+          `).bind(ownerHash).first()
+        ]);
+        const totalCount = Number(totalRow?.total || 0);
         const items = (rows.results || []).map(row => ({
           id: row.id, title: row.title, category: row.category,
           currency: row.currency || "CNY", status: row.status,
@@ -436,9 +445,10 @@ export default {
           totalCount,
           limit, offset, hasMore: offset + items.length < totalCount, nextOffset: offset + items.length,
           totals: {
-            views: items.reduce((sum, item) => sum + item.views, 0),
-            estimates: items.reduce((sum, item) => sum + item.votes, 0),
-            revealed: items.filter(item => item.revealed).length
+            posts: Number(aggregateRow?.posts || 0),
+            views: Number(aggregateRow?.views || 0),
+            estimates: Number(aggregateRow?.estimates || 0),
+            revealed: Number(aggregateRow?.revealed || 0)
           },
           items,
           identity: "anonymous_device_cookie",
