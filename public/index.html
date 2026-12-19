@@ -1154,6 +1154,30 @@ async function renderDetail(id) {
       }
       return;
     }
+    const reportButton = event.target.closest("[data-report-comment]");
+    if (reportButton) {
+      const reason = prompt("请选择举报原因：色情低俗、欺诈诈骗、违法违规、骚扰辱骂、虚假信息、其他", "骚扰辱骂");
+      if (reason === null) return;
+      const allowed = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
+      if (!allowed.includes(reason.trim())) { toast("举报原因无效，请按提示填写"); return; }
+      const details = prompt("补充说明（选填，最多 300 字）", "") || "";
+      if (details.length > 300) { toast("补充说明不能超过 300 字"); return; }
+      const turnstileToken = getTurnstileToken("reportTurnstile");
+      if (turnstileConfig.enabled && !turnstileToken) { toast("请先完成人机验证"); return; }
+      reportButton.disabled = true;
+      try {
+        await api(`/api/comments/${encodeURIComponent(reportButton.dataset.reportComment)}/reports`, {
+          method:"POST", body:JSON.stringify({reason:reason.trim(),details,turnstileToken})
+        });
+        toast("评论举报已提交，平台会进行审核");
+        resetTurnstile("reportTurnstile");
+      } catch (error) {
+        toast(errorMessage(error, "举报失败，请稍后重试"));
+        resetTurnstile("reportTurnstile");
+        reportButton.disabled = false;
+      }
+      return;
+    }
     const deleteButton = event.target.closest("[data-delete-comment]");
     if (deleteButton) {
       const commentId = deleteButton.dataset.deleteComment;
@@ -1244,6 +1268,7 @@ async function renderComments(postId, offset = 0) {
             ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
           </button>
           ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+          <button class="secondary" type="button" data-report-comment="${esc(item.id)}">举报</button>
           ${item.authoredByMe ? `<button class="secondary" type="button" data-delete-comment="${esc(item.id)}">删除我的评论</button>` : ""}
         </div>
       </article>`;
