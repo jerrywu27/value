@@ -821,7 +821,7 @@ export default {
       }
 
 
-      const historyMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/history$/);
+      const historyMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/history$/);
       if (historyMatch && method === "GET") {
         const id = historyMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
