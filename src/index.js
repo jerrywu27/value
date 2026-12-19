@@ -300,7 +300,7 @@ export default {
             p.id,
             p.title,
             p.category,
-            p.ask,
+            p.ask_minor,
             p.currency,
             p.views,
             COALESCE(b.votes, 0) AS votes,
