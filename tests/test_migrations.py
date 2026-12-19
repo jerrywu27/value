@@ -41,6 +41,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0007_admin_audit_log.sql").read_text())
         self.db.executescript((MIGRATIONS / "0008_bid_statistics_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0009_post_currency.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0010_exact_money_minor_units.sql").read_text())
 
     def tearDown(self):
         self.db.close()
