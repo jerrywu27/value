@@ -631,3 +631,42 @@ test("publisher target price stays hidden in cards and details until five bids",
   assert.match(detailSource, /hasRevealedPrice\(post\) && Number\.isSafeInteger\(Number\(post\.ask\)\)/);
   assert.match(detailSource, /const revealed = hasRevealedPrice\(post\)/);
 });
+
+
+test("discover filters and sorts by reveal status and validated median price", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function filterDiscoverPosts");
+  const end = html.indexOf("\nfunction renderDiscover", start);
+  assert.ok(start >= 0 && end > start, "expected discover helpers");
+  const validPriceStats = post => post.votes >= 5 &&
+    [post.minimum,post.maximum,post.median,post.average].every(Number.isSafeInteger) &&
+    post.minimum >= 1 && post.maximum >= post.minimum &&
+    post.median >= post.minimum && post.median <= post.maximum &&
+    post.average >= post.minimum && post.average <= post.maximum;
+  const hasRevealedPrice = post => Number.isSafeInteger(post.votes) && post.votes >= 5;
+  const helpers = new Function("validPriceStats","hasRevealedPrice",
+    html.slice(start,end) + "; return {filterDiscoverPosts,sortDiscoverPosts};"
+  )(validPriceStats,hasRevealedPrice);
+  const posts = [
+    {id:"a",title:"相机",category:"闲置好物",votes:8,minimum:100,maximum:500,median:250,average:275,views:10},
+    {id:"b",title:"相机镜头",category:"闲置好物",votes:2,views:20},
+    {id:"c",title:"设计服务",category:"技能服务",votes:9,minimum:50,maximum:300,median:120,average:150,views:5},
+    {id:"d",title:"旧相机",category:"闲置好物",votes:6,minimum:500,maximum:100,median:200,average:250,views:30}
+  ];
+  const newest = new Map([["a",0],["b",1],["c",2],["d",3]]);
+  assert.deepEqual(helpers.filterDiscoverPosts(posts,"相机","闲置好物","waiting").map(x=>x.id),["b"]);
+  assert.deepEqual(helpers.filterDiscoverPosts(posts,"","闲置好物","revealed").map(x=>x.id),["a","d"]);
+  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-low",newest).map(x=>x.id),["c","a","d","b"]);
+  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-high",newest).map(x=>x.id),["a","c","d","b"]);
+  assert.deepEqual(helpers.sortDiscoverPosts(posts,"newest",newest).map(x=>x.id),["a","b","c","d"]);
+});
+
+test("discover page exposes reveal filters, median sorting, and accessible reset feedback", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="revealFilter" aria-label="按估价揭晓状态筛选"/);
+  assert.match(html, /value="price-low"/);
+  assert.match(html, /value="price-high"/);
+  assert.match(html, /id="resultCount" aria-live="polite"/);
+  assert.match(html, /id="resetDiscover"/);
+  assert.match(html, /data-reset-discover/);
+});

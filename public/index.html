@@ -570,8 +570,47 @@ function renderHome(sorted) {
   </div>`;
 }
 
+function filterDiscoverPosts(items, query = "", category = "", reveal = "all") {
+  const normalized = String(query ?? "").trim().toLocaleLowerCase("zh-CN");
+  return items.filter(post => {
+    const title = String(post.title ?? "").toLocaleLowerCase("zh-CN");
+    const matchesQuery = !normalized || title.includes(normalized);
+    const matchesCategory = !category || post.category === category;
+    const matchesReveal = reveal === "revealed"
+      ? hasRevealedPrice(post)
+      : reveal === "waiting"
+        ? !hasRevealedPrice(post)
+        : true;
+    return matchesQuery && matchesCategory && matchesReveal;
+  });
+}
+
+function sortDiscoverPosts(items, sort, newestOrder) {
+  const ordered = [...items];
+  const newestFirst = (a, b) =>
+    (newestOrder.get(a.id) ?? Infinity) - (newestOrder.get(b.id) ?? Infinity);
+
+  if (sort === "views") {
+    ordered.sort((a, b) => Number(b.views || 0) - Number(a.views || 0) || newestFirst(a, b));
+  } else if (sort === "votes") {
+    ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b));
+  } else if (sort === "price-low" || sort === "price-high") {
+    ordered.sort((a, b) => {
+      const aValid = validPriceStats(a);
+      const bValid = validPriceStats(b);
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      if (!aValid) return newestFirst(a, b);
+      const difference = Number(a.median) - Number(b.median);
+      return (sort === "price-low" ? difference : -difference) || newestFirst(a, b);
+    });
+  } else {
+    ordered.sort(newestFirst);
+  }
+  return ordered;
+}
+
 function renderDiscover(sorted) {
-  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，按热度或参与人数找到值得判断的内容。</p></section>
+  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
       <input id="search" placeholder="搜索标题…" aria-label="搜索标题">
@@ -582,45 +621,65 @@ function renderDiscover(sorted) {
         <option>奇怪需求</option>
       </select>
     </div>
-    <div class="filters" style="grid-template-columns:1fr auto;align-items:center">
+    <div class="filters">
+      <select id="revealFilter" aria-label="按估价揭晓状态筛选">
+        <option value="all">全部揭晓状态</option>
+        <option value="revealed">已达到揭晓门槛</option>
+        <option value="waiting">等待更多报价</option>
+      </select>
       <select id="sort" aria-label="排序方式">
         <option value="newest">最新发布</option>
         <option value="views">最多人围观</option>
         <option value="votes">最多人参与</option>
+        <option value="price-low">中位估价从低到高</option>
+        <option value="price-high">中位估价从高到低</option>
       </select>
-      <span class="muted" id="resultCount" aria-live="polite"></span>
     </div>
-    <div id="results"></div>
+    <div class="filters" style="grid-template-columns:1fr auto;align-items:center">
+      <span class="muted" id="resultCount" aria-live="polite"></span>
+      <button class="secondary" id="resetDiscover" type="button">清除筛选</button>
+    </div>
+    <div id="results" aria-live="polite"></div>
   </section>`;
 
-  const update = () => {
-    const query = document.querySelector("#search").value.trim().toLocaleLowerCase("zh-CN");
-    const category = document.querySelector("#filter").value;
-    const sort = document.querySelector("#sort").value;
-    const filtered = sorted.filter(post =>
-      (!category || post.category === category) &&
-      (!query || post.title.toLocaleLowerCase("zh-CN").includes(query))
-    );
-    const ordered = [...filtered];
-    if (sort === "views") {
-      ordered.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
-    } else if (sort === "votes") {
-      ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0));
-    } else {
-      // The API returns newest posts first; preserve that order for "newest".
-      const newestFirst = new Map(posts.map((post, index) => [post.id, index]));
-      ordered.sort((a, b) => (newestFirst.get(a.id) ?? Infinity) - (newestFirst.get(b.id) ?? Infinity));
-    }
+  const search = document.querySelector("#search");
+  const category = document.querySelector("#filter");
+  const reveal = document.querySelector("#revealFilter");
+  const sort = document.querySelector("#sort");
+  const resultCount = document.querySelector("#resultCount");
+  const results = document.querySelector("#results");
+  const newestOrder = new Map(posts.map((post, index) => [post.id, index]));
 
-    document.querySelector("#resultCount").textContent = `找到 ${ordered.length} 条内容`;
-    document.querySelector("#results").innerHTML = ordered.length
+  const update = () => {
+    const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value);
+    const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
+    resultCount.textContent = `找到 ${ordered.length} 条内容`;
+    results.innerHTML = ordered.length
       ? ordered.map(card).join("")
-      : `<div class="empty">没有找到相关内容，试试换个关键词或分类。</div>`;
+      : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px">清除筛选条件</button></div></div>`;
   };
 
-  document.querySelector("#search").addEventListener("input", update);
-  document.querySelector("#filter").addEventListener("change", update);
-  document.querySelector("#sort").addEventListener("change", update);
+  search.addEventListener("input", update);
+  category.addEventListener("change", update);
+  reveal.addEventListener("change", update);
+  sort.addEventListener("change", update);
+  document.querySelector("#resetDiscover").addEventListener("click", () => {
+    search.value = "";
+    category.value = "";
+    reveal.value = "all";
+    sort.value = "newest";
+    update();
+    search.focus();
+  });
+  results.addEventListener("click", event => {
+    if (!event.target.closest("[data-reset-discover]")) return;
+    search.value = "";
+    category.value = "";
+    reveal.value = "all";
+    sort.value = "newest";
+    update();
+    search.focus();
+  });
   update();
 }
 
