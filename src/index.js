@@ -289,8 +289,8 @@ export default {
               post_id,
               COUNT(*) AS votes,
               ROUND(AVG(amount_minor)) AS average_minor,
-              AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN amount_minor END) AS median_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
               MIN(amount_minor) AS minimum_minor,
               MAX(amount_minor) AS maximum_minor
             FROM ranked_bids
