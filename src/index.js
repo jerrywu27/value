@@ -360,6 +360,7 @@ export default {
         `;
         const [categoryRows, summaryRow, trendRows] = await Promise.all([
           env.DB.prepare(`
+            /* market-category-v1 */
             ${eligibleCte}, ranked AS (
               SELECT category, votes, median_minor,
                 ROW_NUMBER() OVER (PARTITION BY category ORDER BY median_minor) AS position,
@@ -373,6 +374,7 @@ export default {
             FROM ranked GROUP BY category HAVING COUNT(*) >= 3 ORDER BY post_count DESC, category
           `).bind(...args).all(),
           env.DB.prepare(`
+            /* market-summary-v1 */
             ${eligibleCte}, ranked AS (
               SELECT votes, median_minor, ROW_NUMBER() OVER (ORDER BY median_minor) AS position,
                 COUNT(*) OVER () AS total FROM post_stats
@@ -384,6 +386,7 @@ export default {
             FROM ranked
           `).bind(...args).first(),
           env.DB.prepare(`
+            /* market-trends-v1 */
             WITH weekly_bids AS (
               SELECT p.id, p.category, strftime('%Y-%W', b.created_at) AS bucket, b.amount_minor,
                 ROW_NUMBER() OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at) ORDER BY b.amount_minor) AS position,
