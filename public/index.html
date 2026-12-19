@@ -1125,9 +1125,16 @@ async function submitBid(event, id) {
 }
 
 function shareText(post) {
-  const votes = Number(post.votes || 0);
+  const rawVotes = Number(post.votes || 0);
+  const votes = Number.isSafeInteger(rawVotes) ? Math.max(0, rawVotes) : 0;
   const values = [post.average, post.median, post.minimum, post.maximum].map(Number);
   const revealed = validPriceStats(post);
+  if (uiLocale === "en") {
+    const summary = revealed
+      ? `${votes} independent estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
+      : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
+    return `“${post.title}” — ${summary} What do you think it is worth? Share your independent estimate on Value Check.`;
+  }
   const summary = revealed
     ? `已有 ${votes} 份独立报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
     : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
@@ -1141,7 +1148,7 @@ async function sharePost(id) {
   const localeParam = uiLocale === "en" ? "?lang=en" : "";
   const url = `${location.origin}/share/${encodeURIComponent(id)}${localeParam}`;
   const data = {
-    title:"值不值｜给生活标个价",
+    title:uiLocale === "en" ? "Value Check | Crowd price discovery" : "值不值｜给生活标个价",
     text:shareText(post),
     url
   };
