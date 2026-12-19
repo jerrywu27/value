@@ -290,3 +290,15 @@ test("creator workspace supports searchable status filters and visible-only bulk
   assert.ok(html.includes("显示 ${visible} / ${cards.length} 条"));
   assert.match(html, /!input.closest\("\[data-creator-card\]"\)\?\.hidden/);
 });
+
+
+test("creator workspace sorts filtered posts by recent activity, views, and estimates", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="creator-sort"/);
+  assert.match(html, /value="views">浏览最多/);
+  assert.match(html, /value="votes">估价最多/);
+  assert.match(html, /data-views=/);
+  assert.match(html, /data-votes=/);
+  assert.match(html, /cards\.sort\(/);
+  assert.match(html, /grid\.append\(card\)/);
+});
