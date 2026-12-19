@@ -783,13 +783,13 @@ export default {
           return json({ error: "INVALID_PAGINATION" }, 400);
         }
 
-        const { results = [] } = await env.DB.prepare(\`
+        const { results = [] } = await env.DB.prepare(`
           SELECT a.id, a.report_id, a.post_id, a.action, a.post_hidden, a.created_at
           FROM admin_audit_log a
           WHERE (? = 'all' OR a.action = ?)
           ORDER BY a.created_at DESC, a.id DESC
           LIMIT ? OFFSET ?
-        \`).bind(action, action, requestedLimit + 1, offset).all();
+        `).bind(action, action, requestedLimit + 1, offset).all();
         const hasMore = results.length > requestedLimit;
         return json({
           entries: results.slice(0, requestedLimit),
