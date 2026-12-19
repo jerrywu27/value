@@ -477,6 +477,14 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 });
 
 
+test("homepage exposes search and social preview metadata", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /<meta name="robots" content="index,follow,max-image-preview:large">/);
+  assert.match(html, /<meta property="og:type" content="website">/);
+  assert.match(html, /<meta property="og:title" content="值不值｜给生活标个价">/);
+  assert.match(html, /<meta name="twitter:card" content="summary">/);
+});
+
 test("static assets receive baseline browser security headers", async () => {
   const response = await worker.fetch(request("/"), env());
   assert.equal(response.status, 200);
