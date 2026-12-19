@@ -92,6 +92,45 @@ const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
 const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
 
+// Cloudflare overwrites CF-Connecting-IP at the edge. Hash it before storage so
+// the rate-limit table never contains raw IP addresses.
+async function enforceRateLimit(env, request, scope, limit, windowSeconds) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const input = new TextEncoder().encode(`${scope}: ${ip}`);
+  const digest = await crypto.subtle.digest("SHA-256", input);
+  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+
+  const result = await env.DB.prepare(`
+    INSERT INTO api_rate_limits (key_hash, window_start, request_count)
+    VALUES (?, ?, 1)
+    ON CONFLICT (key_hash, window_start)
+    DO UPDATE SET request_count = request_count + 1
+    RETURNING request_count
+  `).bind(key, windowStart).first();
+
+  // Opportunistic pruning keeps old counters from accumulating indefinitely.
+  if (Math.random() < 0.01) {
+    await env.DB.prepare(
+      "DELETE FROM api_rate_limits WHERE window_start < ?"
+    ).bind(now - 48 * 60 * 60 * 1000).run();
+  }
+
+  const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
+  return {
+    allowed: Number(result?.request_count || 0) <= limit,
+    retryAfter
+  };
+}
+
+function rateLimited(retryAfter) {
+  const response = json({ error: "RATE_LIMITED", retryAfter }, 429);
+  response.headers.set("Retry-After", String(retryAfter));
+  return response;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -164,6 +203,9 @@ export default {
       }
 
       if (url.pathname === "/api/posts" && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "create-post", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const body = await readJson(request);
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
@@ -199,9 +241,12 @@ export default {
         }, 201);
       }
 
-            const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
+      const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
 
       if (viewMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "post-view", 120, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const id = viewMatch[1];
 
         if (!validId(id)) {
@@ -243,6 +288,9 @@ export default {
 
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
       if (bidMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "submit-bid", 30, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const id = bidMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
 
@@ -263,7 +311,7 @@ export default {
 
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
 
-                const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
+        const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
         try {
           await env.DB.prepare(
@@ -290,7 +338,7 @@ export default {
         const votes = Number(result?.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
 
-                return setVoterCookie(
+        return setVoterCookie(
           json({
             ok: true,
             votes,

@@ -1,0 +1,77 @@
+import pathlib
+import sqlite3
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "migrations"
+
+
+class MigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        for name in (
+            "0001_initial.sql",
+            "0002_prevent_duplicate_bids.sql",
+            "0003_unique_post_views.sql",
+        ):
+            self.db.executescript((MIGRATIONS / name).read_text())
+
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category) VALUES (?, ?, ?, ?)",
+            ("post-1", "Test item", 100, "闲置好物"),
+        )
+        self.db.execute(
+            "INSERT INTO bids (id, post_id, visitor_id, voter_id, amount) VALUES (?, ?, ?, ?, ?)",
+            ("bid-1", "post-1", "legacy-voter", "canonical-voter", 80),
+        )
+        self.db.execute(
+            "INSERT INTO post_views (post_id, visitor_id, created_at) VALUES (?, ?, ?)",
+            ("post-1", "legacy-viewer", "2026-01-02 03:04:05"),
+        )
+        self.db.commit()
+
+        self.db.executescript((MIGRATIONS / "0004_normalize_identity_columns.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0005_api_rate_limits.sql").read_text())
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_legacy_bid_identity_and_amount_are_preserved(self):
+        row = self.db.execute(
+            "SELECT voter_id, amount FROM bids WHERE id = 'bid-1'"
+        ).fetchone()
+        self.assertEqual(row, ("canonical-voter", 80))
+
+    def test_legacy_view_is_preserved_and_converted_to_epoch_ms(self):
+        row = self.db.execute(
+            "SELECT viewer_id, viewed_at FROM post_views WHERE post_id = 'post-1'"
+        ).fetchone()
+        self.assertEqual(row[0], "legacy-viewer")
+        self.assertEqual(row[1], 1767323045000)
+
+    def test_duplicate_bid_is_rejected_after_migration(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO bids (id, post_id, voter_id, amount) VALUES (?, ?, ?, ?)",
+                ("bid-2", "post-1", "canonical-voter", 90),
+            )
+
+    def test_rate_limit_counter_increments_atomically(self):
+        sql = """
+          INSERT INTO api_rate_limits (key_hash, window_start, request_count)
+          VALUES (?, ?, 1)
+          ON CONFLICT (key_hash, window_start)
+          DO UPDATE SET request_count = request_count + 1
+          RETURNING request_count
+        """
+        first = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
+        second = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
+        self.assertEqual((first, second), (1, 2))
+
+    def test_foreign_keys_remain_valid(self):
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
