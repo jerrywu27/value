@@ -117,6 +117,9 @@ let posts = [];
 let currentPage = "home";
 let toastTimer;
 let adminToken = "";
+let turnstileConfig = { enabled: false, siteKey: "" };
+let turnstileScriptPromise = null;
+const turnstileWidgets = new Map();
 
 const app = document.querySelector("#app");
 
@@ -155,6 +158,64 @@ async function api(path, options = {}) {
   }
 
   return data;
+}
+
+async function loadTurnstileConfig() {
+  const data = await api("/api/config");
+  turnstileConfig = data.turnstile || { enabled: false, siteKey: "" };
+}
+
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("验证码组件加载失败"));
+    document.head.appendChild(script);
+  });
+  return turnstileScriptPromise;
+}
+
+async function mountTurnstile(containerId, action) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (!turnstileConfig.enabled) {
+    container.innerHTML = '<p class="muted">人机验证未启用（开发模式）。</p>';
+    return;
+  }
+  if (!turnstileConfig.siteKey) {
+    container.innerHTML = '<p class="muted">服务器已要求人机验证，但尚未配置公开 Site Key。</p>';
+    return;
+  }
+  try {
+    await loadTurnstileScript();
+    if (!document.getElementById(containerId)) return;
+    const widgetId = window.turnstile.render(container, {
+      sitekey: turnstileConfig.siteKey,
+      action,
+      callback: () => {},
+      "expired-callback": () => {},
+      "error-callback": () => {}
+    });
+    turnstileWidgets.set(containerId, widgetId);
+  } catch {
+    container.innerHTML = '<p class="muted">验证码加载失败，请刷新页面后重试。</p>';
+  }
+}
+
+function getTurnstileToken(containerId) {
+  if (!turnstileConfig.enabled) return "";
+  const widgetId = turnstileWidgets.get(containerId);
+  return widgetId && window.turnstile ? window.turnstile.getResponse(widgetId) : "";
+}
+
+function resetTurnstile(containerId) {
+  const widgetId = turnstileWidgets.get(containerId);
+  if (widgetId && window.turnstile) window.turnstile.reset(widgetId);
 }
 
 function go(page, id) {
@@ -258,11 +319,13 @@ function renderPublish() {
         <option>技能服务</option>
         <option>奇怪需求</option>
       </select>
+      <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
     </form>
     <p class="muted">请勿填写手机号、住址等个人信息。</p>
   </section>`;
 
+  mountTurnstile("postTurnstile", "create_post");
   document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -275,19 +338,27 @@ function renderPublish() {
       return;
     }
 
+    const turnstileToken = getTurnstileToken("postTurnstile");
+    if (turnstileConfig.enabled && !turnstileToken) {
+      toast("请先完成人机验证");
+      return;
+    }
+
     const button = event.currentTarget.querySelector('button[type="submit"]');
     button.disabled = true;
 
     try {
       await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, category })
+        body:JSON.stringify({ title, ask, category, turnstileToken })
       });
+      resetTurnstile("postTurnstile");
       await loadPosts();
       toast("发布成功");
       go("discover");
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
+      resetTurnstile("postTurnstile");
       button.disabled = false;
     }
   });
@@ -330,6 +401,7 @@ function renderDetail(id) {
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
       <input id="bidAmount" type="number" min="1" max="10000000" step="1" placeholder="输入你的估价（元）" required>
+      <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
     <div class="actions"><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
@@ -341,11 +413,14 @@ function renderDetail(id) {
         <option>骚扰辱骂</option><option>虚假信息</option><option>其他</option>
       </select>
       <textarea id="reportDetails" maxlength="300" placeholder="补充说明（选填，最多 300 字）"></textarea>
+      <div id="reportTurnstile"></div>
       <button class="secondary" type="submit">提交举报</button>
       <p class="muted">每条内容每个浏览器只能提交一次举报。举报会进入待审核队列，不会自动删除内容。</p>
     </form>
   </section>`;
 
+  mountTurnstile("bidTurnstile", "create_bid");
+  mountTurnstile("reportTurnstile", "report_post");
   document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
   document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
 }
@@ -543,6 +618,35 @@ function errorMessage(error, fallback) {
 
   return fallback;
 }
+async function submitReport(event, id) {
+  event.preventDefault();
+  const reason = document.querySelector("#reportReason").value;
+  const details = document.querySelector("#reportDetails").value.trim();
+  const turnstileToken = getTurnstileToken("reportTurnstile");
+  if (!reason) {
+    toast("请选择举报原因");
+    return;
+  }
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
+    return;
+  }
+  const button = event.currentTarget.querySelector("button[type='submit']");
+  button.disabled = true;
+  try {
+    await api(`/api/posts/${encodeURIComponent(id)}/reports`, {
+      method:"POST",
+      body:JSON.stringify({ reason, details, turnstileToken })
+    });
+    toast("举报已提交，平台会进行审核");
+    render("detail", id);
+  } catch (error) {
+    toast(errorMessage(error, "举报失败，请稍后重试"));
+    resetTurnstile("reportTurnstile");
+    button.disabled = false;
+  }
+}
+
 async function submitBid(event, id) {
   event.preventDefault();
 
@@ -554,19 +658,27 @@ async function submitBid(event, id) {
     return;
   }
 
+  const turnstileToken = getTurnstileToken("bidTurnstile");
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
+    return;
+  }
+
   const button = event.currentTarget.querySelector("button");
   button.disabled = true;
 
   try {
     await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
-      body:JSON.stringify({ amount })
+      body:JSON.stringify({ amount, turnstileToken })
     });
+    resetTurnstile("bidTurnstile");
     await loadPosts();
     render("detail", id);
     toast("估价已提交");
   } catch (error) {
     toast(errorMessage(error, "提交失败，请稍后重试"));
+    resetTurnstile("bidTurnstile");
     button.disabled = false;
   }
 }
@@ -648,6 +760,7 @@ window.addEventListener("popstate", routeFromHash);
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
+    await loadTurnstileConfig();
     await loadPosts();
     routeFromHash();
   } catch {

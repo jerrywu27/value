@@ -333,3 +333,50 @@ test("admin cannot hide a post with a non-actioned moderation result", async () 
   assert.equal(response.status, 400);
   assert.equal(e.DB.posts.get(post.id).status, "active");
 });
+
+
+test("Turnstile is enforced server-side for publishing and validates the action", async () => {
+  const e = env({TURNSTILE_REQUIRED:"true",TURNSTILE_SECRET_KEY:"test-secret"});
+  const missing = await worker.fetch(request("/api/posts", {
+    method:"POST",body:{title:"无验证码",ask:100,category:"闲置好物"}
+  }), e);
+  assert.equal(missing.status,400);
+  assert.equal((await missing.json()).error,"TURNSTILE_REQUIRED");
+
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_url, options) => {
+      assert.equal(options.method,"POST");
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get("secret"),"test-secret");
+      return Response.json({success:true,action:"wrong_action",hostname:"value.test"});
+    };
+    const wrongAction = await worker.fetch(request("/api/posts", {
+      method:"POST",body:{title:"动作不匹配",ask:100,category:"闲置好物",turnstileToken:"valid-token"}
+    }), e);
+    assert.equal(wrongAction.status,403);
+    assert.equal((await wrongAction.json()).error,"TURNSTILE_INVALID");
+
+    globalThis.fetch = async () => Response.json({
+      success:true,action:"create_post",hostname:"value.test"
+    });
+    const accepted = await worker.fetch(request("/api/posts", {
+      method:"POST",body:{title:"通过验证",ask:100,category:"闲置好物",turnstileToken:"valid-token"}
+    }), e);
+    assert.equal(accepted.status,201);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Turnstile configuration exposes only the public site key", async () => {
+  const response = await worker.fetch(request("/api/config"), env({
+    TURNSTILE_REQUIRED:"true",
+    TURNSTILE_SITE_KEY:"public-site-key",
+    TURNSTILE_SECRET_KEY:"private-secret-key"
+  }));
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(), {
+    turnstile:{enabled:true,siteKey:"public-site-key"}
+  });
+});

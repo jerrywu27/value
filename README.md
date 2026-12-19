@@ -1,0 +1,37 @@
+# 值不值
+
+一个让大家独立估价、在达到人数门槛后揭晓群体判断的价格社交产品。
+
+## 本地开发
+
+项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/index.js`，网页为 `public/index.html`，数据库迁移位于 `migrations/`。
+
+运行测试：
+
+```bash
+node --check src/index.js
+node --test tests/*.test.mjs
+python -m unittest discover -s tests -v
+```
+
+## Cloudflare Turnstile（生产环境建议启用）
+
+Turnstile 对发布、报价、举报三个写入接口执行服务端 Siteverify。浏览器提交的 token 不会被直接信任；Worker 会向 Cloudflare 核验，并检查验证动作是否分别为 `create_post`、`create_bid`、`report_post`。
+
+1. 在 Cloudflare Dashboard 打开 Turnstile，创建一个 Widget。
+2. 将实际部署域名添加到 Widget 的允许主机名。
+3. 获取 Site Key（公开）和 Secret Key（私密）。
+4. 在 Worker 的 Variables 中设置：
+   - `TURNSTILE_REQUIRED=true`
+   - `TURNSTILE_SITE_KEY=<实际 Site Key>`
+   - 可选：`TURNSTILE_HOSTNAME=<部署域名>`，用于额外校验 Siteverify 返回的 hostname。
+5. 将 Secret Key 作为 Worker Secret 设置，名称为 `TURNSTILE_SECRET_KEY`。不要把 Secret Key 写入仓库、网页或普通明文配置。
+6. 部署前先在 Cloudflare Preview 环境配置同样的变量和 Secret，并验证发布、报价、举报流程。
+
+**安全行为：** 当 `TURNSTILE_REQUIRED=true` 时，如果 Secret Key 未配置、用户未完成挑战、Cloudflare 核验失败或动作/主机名不匹配，写入请求会被拒绝。Site Key 未配置时网页会提示配置缺失，服务器仍然拒绝写入。若 `TURNSTILE_REQUIRED` 未设置为 `true`，服务端不会强制 Turnstile（适合本地开发/测试，不适合公开生产环境）。
+
+`GET /api/config` 只公开启用状态和 Site Key，不会返回 Secret Key。
+
+## 当前验证边界
+
+GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflare 环境验证。D1 migrations、Turnstile Dashboard 配置、浏览器真实挑战以及 Worker 部署仍需在 Cloudflare Preview/生产环境分别验证。不要在未核对目标数据库的情况下执行生产迁移。

@@ -161,6 +161,44 @@ async function isAdminRequest(request, env) {
   return { configured: true, authorized: difference === 0 };
 }
 
+async function verifyTurnstile(request, env, token, expectedAction) {
+  if (env.TURNSTILE_REQUIRED !== "true") return { ok: true, skipped: true };
+
+  if (typeof env.TURNSTILE_SECRET_KEY !== "string" || !env.TURNSTILE_SECRET_KEY) {
+    return { ok: false, status: 503, error: "TURNSTILE_NOT_CONFIGURED" };
+  }
+  if (typeof token !== "string" || !token || token.length > 2048) {
+    return { ok: false, status: 400, error: "TURNSTILE_REQUIRED" };
+  }
+
+  const form = new URLSearchParams({
+    secret: env.TURNSTILE_SECRET_KEY,
+    response: token
+  });
+  const remoteIp = request.headers.get("CF-Connecting-IP");
+  if (remoteIp) form.set("remoteip", remoteIp);
+
+  let result;
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form
+    });
+    if (!response.ok) return { ok: false, status: 502, error: "TURNSTILE_VERIFY_UNAVAILABLE" };
+    result = await response.json();
+  } catch {
+    return { ok: false, status: 502, error: "TURNSTILE_VERIFY_UNAVAILABLE" };
+  }
+
+  if (result?.success !== true ||
+      result.action !== expectedAction ||
+      (env.TURNSTILE_HOSTNAME && result.hostname !== env.TURNSTILE_HOSTNAME)) {
+    return { ok: false, status: 403, error: "TURNSTILE_INVALID" };
+  }
+  return { ok: true };
+}
+
 function rateLimited(retryAfter) {
   const response = json({ error: "RATE_LIMITED", retryAfter }, 429);
   response.headers.set("Retry-After", String(retryAfter));
@@ -173,6 +211,18 @@ export default {
     const method = request.method;
 
     try {
+      if (url.pathname === "/api/config" && method === "GET") {
+        const enabled = env.TURNSTILE_REQUIRED === "true";
+        return json({
+          turnstile: {
+            enabled,
+            siteKey: enabled && typeof env.TURNSTILE_SITE_KEY === "string"
+              ? env.TURNSTILE_SITE_KEY
+              : ""
+          }
+        });
+      }
+
       if (url.pathname === "/api/health" && method === "GET") {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
         return json({ ok: result?.ok === 1 });
@@ -243,6 +293,9 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
         const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
         const ask = Number(body?.ask);
@@ -331,6 +384,8 @@ export default {
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
 
         const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
         const amount = Number(body?.amount);
 
         if (
@@ -402,6 +457,8 @@ export default {
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
 
         const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "report_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
         const reason = body?.reason;
         const allowedReasons = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
         const details = typeof body?.details === "string" ? body.details.trim() : "";
