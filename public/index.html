@@ -1929,7 +1929,7 @@ function routeFromHash() {
     const id = hash.slice(5);
     currentPage = "detail";
     render("detail", id);
-  } else if (["home", "discover", "rank", "publish", "admin", "space"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "publish", "admin", "space"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
