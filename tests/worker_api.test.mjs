@@ -1050,3 +1050,8 @@ test("primary navigation announces the current page to assistive technology", as
   assert.ok(source.includes('setAttribute("aria-current", "page")'));
   assert.ok(source.includes('removeAttribute("aria-current")'));
 });
+
+test("discovery live result count follows the selected interface language", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`'));
+});
