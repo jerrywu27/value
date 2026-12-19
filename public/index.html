@@ -1154,6 +1154,24 @@ async function renderDetail(id) {
       }
       return;
     }
+    const deleteButton = event.target.closest("[data-delete-comment]");
+    if (deleteButton) {
+      const commentId = deleteButton.dataset.deleteComment;
+      if (!confirm("删除这条评论？删除后将不再公开显示。")) return;
+      deleteButton.disabled = true;
+      try {
+        await api(`/api/comments/${encodeURIComponent(commentId)}`, {method:"DELETE"});
+        const cached = commentPages.get(post.id) || [];
+        const item = cached.find(comment => comment.id === commentId);
+        if (item) item.authoredByMe = false;
+        await renderComments(post.id, 0);
+        toast("评论已删除");
+      } catch (error) {
+        deleteButton.disabled = false;
+        toast(errorMessage(error, "删除失败，请稍后重试"));
+      }
+      return;
+    }
     const button = event.target.closest("[data-reply-comment]");
     if (!button) return;
     document.querySelector("#commentParentId").value = button.dataset.replyComment;
@@ -1226,6 +1244,7 @@ async function renderComments(postId, offset = 0) {
             ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
           </button>
           ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+          ${item.authoredByMe ? `<button class="secondary" type="button" data-delete-comment="${esc(item.id)}">删除我的评论</button>` : ""}
         </div>
       </article>`;
     const threadMarkup = roots.map(item => renderOne(item) +
