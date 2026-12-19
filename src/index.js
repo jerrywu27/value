@@ -492,7 +492,7 @@ export default {
         }));
       }
 
-      const postDetailMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)$/);
+      const postDetailMatch = url.pathname.match(/^\/api\/posts\/([^/]+)$/);
       if (postDetailMatch && method === "GET") {
         const id = postDetailMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
