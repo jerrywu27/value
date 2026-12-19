@@ -717,7 +717,7 @@ export default {
       }
 
 
-      const insightsMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/insights$/);
+      const insightsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/insights$/);
       if (insightsMatch && method === "GET") {
         const id = insightsMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
