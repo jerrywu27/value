@@ -308,8 +308,24 @@ export default {
       }
 
       if (url.pathname === "/api/health" && method === "GET") {
-        const result = await env.DB.prepare("SELECT 1 AS ok").first();
-        return json({ ok: result?.ok === 1 });
+        // Keep this endpoint safe for public regional probes: report dependency
+        // state, but never expose database errors, bindings, or configuration.
+        try {
+          const result = await env.DB.prepare("SELECT 1 AS ok").first();
+          const database = result?.ok === 1 ? "ok" : "unavailable";
+          const ok = database === "ok";
+          return json({
+            ok,
+            service: "ok",
+            database
+          }, ok ? 200 : 503);
+        } catch {
+          return json({
+            ok: false,
+            service: "ok",
+            database: "unavailable"
+          }, 503);
+        }
       }
 
       if (url.pathname === "/api/discover" && method === "GET") {

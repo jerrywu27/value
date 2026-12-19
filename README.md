@@ -42,6 +42,13 @@ Turnstile 对发布、报价、举报三个写入接口执行服务端 Siteverif
 - 所有管理接口需要配置至少 32 字符的 Worker Secret `ADMIN_TOKEN`；未配置时接口关闭并返回 503。
 - 审计接口依赖迁移 `0007_admin_audit_log.sql`。开发分支的数据库迁移仍须先在独立 D1 Preview 验证，不能因为 CI 通过就视为已部署。
 
+## 公开可用性探测
+
+- `GET /api/health` 是供监控和不同地区网络探测使用的轻量端点。
+- 返回 Worker 服务与 D1 依赖是否可用；D1 不可用时返回 HTTP 503，并使用不包含内部错误、数据库标识或配置的固定响应。
+- 该端点不写数据库、不需要管理员凭证，并设置 `Cache-Control: no-store`，适合从中国大陆、海外及不同运营商分别探测。
+- 健康探测只能确认请求是否到达 Worker 以及 D1 是否可用；DNS、TLS、静态资源、Turnstile 和跨境链路仍需分别测试。
+
 ## 当前验证边界
 
 GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflare 环境验证。D1 migrations、Turnstile Dashboard 配置、浏览器真实挑战以及 Worker 部署仍需在 Cloudflare Preview/生产环境分别验证。不要在未核对目标数据库的情况下执行生产迁移。

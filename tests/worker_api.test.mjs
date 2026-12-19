@@ -28,7 +28,10 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
-        if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
+        if (q.includes("SELECT 1 AS ok")) {
+          if (db.failHealthCheck) throw new Error("private database diagnostic");
+          return { ok: 1 };
+        }
         if (q.includes("FROM posts p LEFT JOIN bid_stats") && q.includes("WHERE p.id = ? AND p.status = 'active'")) {
           const post=db.posts.get(args[0]);
           if(!post || post.status!=="active")return null;
@@ -388,10 +391,20 @@ test("admin report access is rate limited before credential checks", async () =>
   assert.ok(Number(last.headers.get("Retry-After")) > 0);
 });
 
-test("health endpoint confirms database connectivity", async () => {
+test("health endpoint confirms Worker and database connectivity without exposing internals", async () => {
   const response = await worker.fetch(request("/api/health"),env());
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{ok:true});
+  assert.deepEqual(await response.json(),{ok:true,service:"ok",database:"ok"});
+  assert.equal(response.headers.get("Cache-Control"),"no-store");
+});
+
+test("health endpoint reports a safe dependency failure when D1 is unavailable", async () => {
+  const e=env();
+  e.DB.failHealthCheck=true;
+  const response=await worker.fetch(request("/api/health"),e);
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{ok:false,service:"ok",database:"unavailable"});
+  assert.doesNotMatch(await response.clone().text(),/private database diagnostic|database_id|binding/i);
 });
 
 test("write APIs reject simple text/plain JSON requests to prevent cross-site form-style writes", async () => {
