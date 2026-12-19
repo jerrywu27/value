@@ -157,8 +157,15 @@ const turnstileWidgets = new Map();
 
 const app = document.querySelector("#app");
 
-function money(value) {
-  return Number(value || 0).toLocaleString("zh-CN");
+function money(value, currency = "CNY") {
+  const locale = currency === "CNY" ? "zh-CN" : currency === "JPY" ? "ja-JP" : "en";
+  try {
+    return new Intl.NumberFormat(locale, {
+      style:"currency", currency, maximumFractionDigits:0
+    }).format(Number(value || 0));
+  } catch {
+    return `${currency} ${Number(value || 0).toLocaleString(locale)}`;
+  }
 }
 
 function esc(value) {
@@ -338,14 +345,14 @@ function priceInsight(post) {
   const averagePosition = position(average);
 
   return `<section class="price-insight" aria-label="群体估价统计">
-    <div class="price-insight-head"><span>群体估价区间</span><strong>¥${money(minimum)}–¥${money(maximum)}</strong></div>
+    <div class="price-insight-head"><span>群体估价区间</span><strong>${money(minimum, post.currency)}–${money(maximum, post.currency)}</strong></div>
     <div class="price-track" role="img" aria-label="中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%">
       <span class="price-marker median" style="left:${medianPosition.toFixed(2)}%"></span>
       <span class="price-marker average" style="left:${averagePosition.toFixed(2)}%"></span>
     </div>
     <div class="price-legend">
-      <span><i></i>中位 ¥${money(median)}</span>
-      <span><i class="average-key"></i>均值 ¥${money(average)}</span>
+      <span><i></i>中位 ${money(median, post.currency)}</span>
+      <span><i class="average-key"></i>均值 ${money(average, post.currency)}</span>
       <span>${votes} 份独立报价</span>
     </div>
   </section>`;
@@ -361,7 +368,7 @@ function card(post) {
     : revealProgress(post);
 
   const publisherPriceHtml = revealed && Number.isSafeInteger(Number(post.ask)) && Number(post.ask) >= 1 && Number(post.ask) <= 10000000
-    ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">¥${money(post.ask)}</span></div>`
+    ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
     : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`;
 
   return `<article class="card">
@@ -420,7 +427,16 @@ function renderPublish() {
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
       <input id="title" maxlength="60" placeholder="标题，例如：用了两年的机械键盘" required>
-      <input id="ask" type="number" min="1" max="10000000" step="1" placeholder="你的心理价（元）" required>
+      <input id="ask" type="number" min="1" max="10000000" step="1" placeholder="你的心理价（所选币种）" required>
+      <select id="currency" aria-label="价格币种">
+        <option value="CNY">CNY · 人民币</option>
+        <option value="USD">USD · 美元</option>
+        <option value="SGD">SGD · 新加坡元</option>
+        <option value="HKD">HKD · 港币</option>
+        <option value="EUR">EUR · 欧元</option>
+        <option value="GBP">GBP · 英镑</option>
+        <option value="JPY">JPY · 日元</option>
+      </select>
       <select id="category">
         <option>闲置好物</option>
         <option>技能服务</option>
@@ -438,6 +454,7 @@ function renderPublish() {
 
     const title = document.querySelector("#title").value.trim();
     const ask = Number(document.querySelector("#ask").value);
+    const currency = document.querySelector("#currency").value;
     const category = document.querySelector("#category").value;
 
     if (!title || !Number.isSafeInteger(ask) || ask < 1 || ask > 10000000) {
@@ -457,7 +474,7 @@ function renderPublish() {
     try {
       await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, category, turnstileToken })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
@@ -509,7 +526,7 @@ function renderDetail(id) {
     ${result}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
-      <input id="bidAmount" type="number" min="1" max="10000000" step="1" placeholder="输入你的估价（元）" required>
+      <input id="bidAmount" type="number" min="1" max="10000000" step="1" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
@@ -889,7 +906,7 @@ function shareText(post) {
   const values = [post.average, post.median, post.minimum, post.maximum].map(Number);
   const revealed = validPriceStats(post);
   const summary = revealed
-    ? `已有 ${votes} 份独立报价：中位数 ¥${money(values[1])}，均值 ¥${money(values[0])}，区间 ¥${money(values[2])}–¥${money(values[3])}。`
+    ? `已有 ${votes} 份独立报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
     : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
   return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的独立估价。`;
 }
