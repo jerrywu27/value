@@ -32,6 +32,16 @@ Turnstile 对发布、报价、举报三个写入接口执行服务端 Siteverif
 
 `GET /api/config` 只公开启用状态和 Site Key，不会返回 Secret Key。
 
+## 管理员举报与审计接口
+
+- `GET /api/admin/reports` 仅允许管理员读取举报队列，支持 `status`、`limit`、`offset`；默认每页 50 条，最大 100 条。
+- `GET /api/admin/audit` 只读返回审核审计记录，支持 `action=all|reviewed|dismissed|actioned` 与分页参数；按创建时间和审计 ID 倒序排列。
+- 两个管理读取接口分别限流；审核操作仍通过独立的管理员授权与限流路径执行。
+- 审计记录不保存管理员密钥，只记录举报 ID、帖子 ID、审核动作、是否同时隐藏帖子及时间。
+- 管理页面提供审核记录查看、动作筛选和分页。审计查询不会修改举报或帖子数据。
+- 所有管理接口需要配置至少 32 字符的 Worker Secret `ADMIN_TOKEN`；未配置时接口关闭并返回 503。
+- 审计接口依赖迁移 `0007_admin_audit_log.sql`。开发分支的数据库迁移仍须先在独立 D1 Preview 验证，不能因为 CI 通过就视为已部署。
+
 ## 当前验证边界
 
 GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflare 环境验证。D1 migrations、Turnstile Dashboard 配置、浏览器真实挑战以及 Worker 部署仍需在 Cloudflare Preview/生产环境分别验证。不要在未核对目标数据库的情况下执行生产迁移。
