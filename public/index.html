@@ -95,6 +95,12 @@
     .price-legend span { display:inline-flex; align-items:center; gap:5px; }
     .price-legend i { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--lime); }
     .price-legend .average-key { background:#fff; }
+    .skip-link { position:absolute; z-index:20; top:10px; left:10px; padding:10px 14px; border-radius:10px; background:var(--lime); color:#15170f; font-weight:800; transform:translateY(-160%); }
+    .skip-link:focus { transform:translateY(0); }
+    :focus-visible { outline:3px solid var(--lime); outline-offset:3px; }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
     footer { color:var(--muted); font-size:12px; padding:20px 0 35px }
     .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
@@ -110,6 +116,7 @@
   </style>
 </head>
 <body>
+<a class="skip-link" href="#app">跳转到主要内容</a>
 <div class="wrap">
   <header>
     <div class="logo" data-go="home">值不值<span>®</span></div>

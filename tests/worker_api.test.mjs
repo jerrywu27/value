@@ -588,3 +588,12 @@ test("successful publish and bid writes are not reported as failures when list r
   assert.match(bidFlow, /catch \(error\)[\s\S]*?return;/);
   assert.match(bidFlow, /let refreshed = true;[\s\S]*?await loadPosts\(\);[\s\S]*?refreshed = false;/);
 });
+
+
+test("page supports keyboard focus, skip navigation, and reduced-motion preferences", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /class="skip-link" href="#app"/);
+  assert.match(html, /:focus-visible \{ outline:3px solid var\(--lime\)/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.match(html, /跳转到主要内容/);
+});
