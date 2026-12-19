@@ -597,3 +597,31 @@ test("page supports keyboard focus, skip navigation, and reduced-motion preferen
   assert.match(html, /prefers-reduced-motion:reduce/);
   assert.match(html, /跳转到主要内容/);
 });
+
+
+test("price reveal requires the five-bid threshold and internally consistent bounded statistics", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const region = html.slice(html.indexOf("function hasRevealedPrice"), html.indexOf("\nfunction card(post)"));
+  const helpers = new Function("MIN_REVEAL_VOTES", `${region}; return {hasRevealedPrice,validPriceStats,priceInsight};`)(5);
+  const valid = {votes:5,minimum:100,maximum:500,median:250,average:275};
+  assert.equal(helpers.hasRevealedPrice({...valid,revealed:false}), true, "threshold count is authoritative");
+  assert.equal(helpers.validPriceStats(valid), true);
+  assert.equal(helpers.validPriceStats({...valid,votes:4}), false);
+  assert.equal(helpers.validPriceStats({...valid,median:900}), false);
+  assert.equal(helpers.validPriceStats({...valid,average:0}), false);
+  assert.equal(helpers.validPriceStats({...valid,minimum:500,maximum:100}), false);
+  assert.equal(helpers.validPriceStats({...valid,average:275.5}), false);
+  assert.equal(helpers.priceInsight({...valid,median:900}), "");
+});
+
+test("publisher target price stays hidden in cards and details until five bids", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const cardStart = html.indexOf("function card(post)");
+  const cardEnd = html.indexOf("\nasync function loadPosts()",cardStart);
+  const cardSource = html.slice(cardStart,cardEnd);
+  assert.match(cardSource, /revealed && Number\.isSafeInteger\(Number\(post\.ask\)\)/);
+  const detailStart = html.indexOf("function renderDetail(id)");
+  const detailEnd = html.indexOf("\nfunction renderRank",detailStart);
+  const detailSource = html.slice(detailStart,detailEnd);
+  assert.match(detailSource, /hasRevealedPrice\(post\) && Number\.isSafeInteger\(Number\(post\.ask\)\)/);
+});
