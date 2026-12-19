@@ -429,3 +429,59 @@ test("API responses receive baseline browser security headers", async () => {
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
   assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
 });
+
+test("malformed and oversized JSON request bodies are rejected", async () => {
+  const e = env();
+  const malformed = await worker.fetch(new Request("https://value.test/api/posts", {
+    method:"POST",
+    headers:{"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.20"},
+    body:"{"
+  }), e);
+  assert.equal(malformed.status,400);
+
+  const oversized = await worker.fetch(new Request("https://value.test/api/posts", {
+    method:"POST",
+    headers:{"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.21"},
+    body:"x".repeat(16 * 1024 + 1)
+  }), e);
+  assert.equal(oversized.status,400);
+});
+
+test("hidden posts disappear from discovery and reject view and bid writes", async () => {
+  const e = env({ADMIN_TOKEN:"d".repeat(48)});
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST",body:{title:"已隐藏的商品",ask:400,category:"闲置好物"}
+  }), e);
+  const post = await created.json();
+  await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+    method:"POST",body:{reason:"虚假信息"},headers:{Cookie:"value_reporter=hidden-test"}
+  }), e);
+  const reportId = [...e.DB.reportRows.keys()][0];
+  const action = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"actioned",hidePost:true},
+    headers:{Authorization:"Bearer "+"d".repeat(48)}
+  }), e);
+  assert.equal(action.status,200);
+
+  const list = await (await worker.fetch(request("/api/posts"),e)).json();
+  assert.equal(list.some(item => item.id === post.id),false);
+
+  const view = await worker.fetch(request(`/api/posts/${post.id}/view`,{method:"POST"}),e);
+  assert.equal(view.status,404);
+  const bid = await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+    method:"POST",body:{amount:350},headers:{Cookie:"value_voter=hidden-voter"}
+  }),e);
+  assert.equal(bid.status,404);
+});
+
+test("browser HTML escaping neutralizes markup in user-controlled text", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const match = html.match(/function esc\\(value\\) \\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, "expected shared HTML escaping helper");
+  const escapeHtml = new Function(`${match[0]}; return esc;`)();
+  assert.equal(
+    escapeHtml('<img src=x onerror="alert(1)"> & \'quoted\''),
+    "&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;quoted&#39;"
+  );
+});
+
