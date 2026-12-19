@@ -1756,7 +1756,7 @@ test("community quality ranking incorporates helpful feedback and visible discus
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
   assert.ok(query, "missing discovery query");
   assert.match(query, /comment_reactions cr/);
-  assert.match(query, /qc\.status = 'visible'/);
+  assert.match(query, /c\.status = 'visible'/);
   assert.match(query, /comment_signals AS/);
   assert.match(query, /COUNT\(DISTINCT c\.id\) AS visible_comments/);
   assert.match(query, /LEFT JOIN comment_signals cs ON cs\.post_id = p\.id/);
