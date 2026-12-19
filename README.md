@@ -53,6 +53,12 @@ Turnstile 对发布、报价、举报三个写入接口执行服务端 Siteverif
 
 GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflare 环境验证。D1 migrations、Turnstile Dashboard 配置、浏览器真实挑战以及 Worker 部署仍需在 Cloudflare Preview/生产环境分别验证。不要在未核对目标数据库的情况下执行生产迁移。
 
+## 报价反滥用保护
+
+- 报价提交采用三层网络节流：10 分钟最多 12 次跨帖子突发请求、每小时最多 30 次、单帖每小时最多 10 次。
+- 限流只使用 IP 的 SHA-256 摘要，不把原始 IP 写入限流表；匿名重复报价仍由数据库唯一约束兜底。
+- 不因估价金额偏离群体而自动封禁，避免把合理的极端判断误判成作弊；反滥用节流是网络层保护，不等同于独立用户身份认证。
+
 ## 金额精度与兼容说明
 
 - `posts.ask_minor` 和 `bids.amount_minor` 是金额的权威存储字段，统一使用最小货币单位整数：CNY、USD、SGD、HKD、EUR、GBP 以 1/100 主币为单位，JPY 以 1 主币为单位。
