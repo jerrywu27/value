@@ -627,8 +627,8 @@ function renderPublish() {
   <section class="panel" style="max-width:650px">
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
-      <input id="title" maxlength="60" placeholder="标题，例如：用了两年的机械键盘" required>
-      <input id="ask" type="number" min="0.01" max="10000000" step="0.01" placeholder="你的心理价（所选币种）" required>
+      <input id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题，最多 60 字" placeholder="标题，例如：用了两年的机械键盘" required>
+      <input id="ask" type="number" inputmode="decimal" min="0.01" max="10000000" step="0.01" autocomplete="off" aria-label="你的心理价，按所选币种填写" placeholder="你的心理价（所选币种）" required>
       <select id="currency" aria-label="价格币种">
         <option value="CNY">CNY · 人民币</option>
         <option value="USD">USD · 美元</option>
@@ -638,7 +638,7 @@ function renderPublish() {
         <option value="GBP">GBP · 英镑</option>
         <option value="JPY">JPY · 日元</option>
       </select>
-      <select id="category">
+      <select id="category" aria-label="内容分类" required>
         <option>闲置好物</option>
         <option>技能服务</option>
         <option>奇怪需求</option>
@@ -731,7 +731,7 @@ function renderDetail(id) {
     ${result}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
-      <input id="bidAmount" type="number" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
+      <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
