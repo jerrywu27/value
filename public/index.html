@@ -171,7 +171,7 @@ function money(value, currency = "CNY") {
 function validMoneyInput(value, currency = "CNY") {
   const text = String(value ?? "").trim();
   const digits = currency === "JPY" ? 0 : 2;
-  const pattern = digits === 0 ? /^(0|[1-9]\\d*)$/ : /^(0|[1-9]\\d*)(?:\\.\\d{1,2})?$/;
+  const pattern = digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\\.\d{1,2})?$/;
   const amount = Number(text);
   return pattern.test(text) && Number.isFinite(amount) && amount >= (digits === 0 ? 1 : 0.01) && amount <= 10000000;
 }
@@ -381,7 +381,7 @@ function card(post) {
     ? priceInsight(post)
     : revealProgress(post);
 
-  const publisherPriceHtml = revealed && Number.isSafeInteger(Number(post.ask)) && Number(post.ask) >= 1 && Number(post.ask) <= 10000000
+  const publisherPriceHtml = revealed && Number.isFinite(Number(post.ask)) && Number(post.ask) >= 1 && Number(post.ask) <= 10000000
     ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
     : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`;
 
