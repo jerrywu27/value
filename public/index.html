@@ -171,6 +171,66 @@ const UI_COPY = {
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", toggle:"中文"
   }
 };
+const APP_EN = new Map(Object.entries({
+  "把它发出来，":"Post it and let","看看值多少。":"’s see what it’s worth.",
+  "发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。":"List a pre-owned item, a service, or a specific request. Community estimates become visible after 5 independent bids.",
+  "发布内容":"Create a post","免费发布":"Free to post","你的心理价（所选币种）":"Your expected price (selected currency)",
+  "价格币种":"Currency","闲置好物":"Pre-owned item","技能服务":"Service","奇怪需求":"Unusual request",
+  "发布，让大家来估价 ↗":"Publish for community estimates ↗","请勿填写手机号、住址等个人信息。":"Do not include phone numbers, addresses, or other personal information.",
+  "发现":"Explore","大家在估什么。":"What is everyone estimating?","搜索你关心的东西，筛选揭晓状态，比较群体估价。":"Search for what matters to you, filter by reveal status, and compare community estimates.",
+  "搜索标题…":"Search titles…","搜索标题":"Search titles","按分类筛选":"Filter by category","全部分类":"All categories",
+  "全部币种（价格排序按币种分组）":"All currencies (price sorting groups currencies)","按币种筛选":"Filter by currency",
+  "人民币 CNY":"Chinese yuan CNY","美元 USD":"US dollar USD","新加坡元 SGD":"Singapore dollar SGD","港币 HKD":"Hong Kong dollar HKD","欧元 EUR":"Euro EUR","英镑 GBP":"Pound sterling GBP","日元 JPY":"Japanese yen JPY",
+  "按估价揭晓状态筛选":"Filter by estimate status","全部揭晓状态":"All statuses","已达到揭晓门槛":"Revealed","等待更多报价":"Awaiting more bids",
+  "排序方式":"Sort by","最新发布":"Newest","最多人围观":"Most viewed","最多人参与":"Most bids",
+  "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low",
+  "清除筛选":"Clear filters","清除筛选条件":"Clear filters","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
+  "今日人气":"Popular today","看看大家正在围观什么。":"See what the community is viewing.",
+  "内容审核":"Moderation","管理入口。":"Admin access","管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。":"The admin token stays in this page's memory and must be entered again after refresh.",
+  "输入 ADMIN_TOKEN":"Enter ADMIN_TOKEN","验证并加载待审核举报":"Verify and load reports","正在加载待审核举报…":"Loading reports…",
+  "已删除的内容":"Deleted post","未填写补充说明":"No additional details","标记已审核":"Mark reviewed","驳回举报":"Dismiss report",
+  "判定违规并隐藏帖子":"Confirm violation and hide post","目前没有待审核举报。":"No reports awaiting review.",
+  "密钥不正确，请重新输入。":"Invalid token. Please try again.","服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。":"ADMIN_TOKEN is not configured. Admin access is disabled.",
+  "加载失败，请稍后重试。":"Loading failed. Please try again.","举报编号：":"Report ID: "," · 内容编号：":" · Post ID: ",
+  "群体估价区间":"Community estimate range","发布者心理价（已揭晓）":"Publisher's expected price (revealed)",
+  "发布者心理价将在群体估价揭晓后公开":"Publisher's expected price will be revealed with community estimates",
+  "进去估价 ↗":"Estimate ↗","分享":"Share","份独立报价":" independent bids","人已报价":" bids","次围观":" views",
+  "找不到这条内容。":"This post could not be found.","返回逛逛":"Back to explore"
+}));
+const APP_EN_ATTRIBUTES = new Map([
+  ["标题，例如：用了两年的机械键盘","Title, e.g. a two-year-old mechanical keyboard"],
+  ["你的心理价（所选币种）","Your expected price (selected currency)"],
+  ["搜索标题","Search titles"],["按分类筛选","Filter by category"],["价格币种","Currency"]
+]);
+function localizeAppContent() {
+  if (uiLocale !== "en" || !app) return;
+  const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const original = node.nodeValue;
+    const trimmed = original.trim();
+    if (!trimmed) continue;
+    if (APP_EN.has(trimmed)) {
+      node.nodeValue = original.replace(trimmed, APP_EN.get(trimmed));
+      continue;
+    }
+    let translated = original;
+    translated = translated.replace(/找到 (\\d+) 条内容/g, "Found $1 posts");
+    translated = translated.replace(/(\\d+) 份独立报价/g, "$1 independent bids");
+    translated = translated.replace(/(\\d+) 人已报价/g, "$1 bids");
+    translated = translated.replace(/(\\d+) 次围观/g, "$1 views");
+    if (translated !== original) node.nodeValue = translated;
+  }
+  app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
+    for (const attr of ["placeholder","aria-label","title"]) {
+      const value = element.getAttribute(attr);
+      if (value && APP_EN_ATTRIBUTES.has(value)) element.setAttribute(attr, APP_EN_ATTRIBUTES.get(value));
+    }
+  });
+}
+const appLocaleObserver = new MutationObserver(() => localizeAppContent());
+appLocaleObserver.observe(app, {childList:true,subtree:true,characterData:true});
 let uiLocale = (() => {
   try { return localStorage.getItem(UI_LOCALE_KEY) === "en" ? "en" : "zh-CN"; }
   catch { return "zh-CN"; }
@@ -194,6 +254,7 @@ function applyChromeLocale() {
     toggle.setAttribute("aria-label", copy.switchLabel);
     toggle.setAttribute("aria-pressed", String(uiLocale === "en"));
   }
+  localizeAppContent();
 }
 document.querySelector("#language-toggle").addEventListener("click", () => {
   uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
@@ -236,6 +297,26 @@ function esc(value) {
 
 function toast(message) {
   const element = document.querySelector("#toast");
+  const toastEnglish = {
+    "请填写有效标题和价格":"Enter a valid title and price",
+    "请先完成人机验证":"Complete the human verification first",
+    "发布成功":"Post published",
+    "发布成功，但列表刷新失败，请稍后重试":"Post published, but the list could not refresh. Please try again.",
+    "请选择举报原因":"Select a report reason",
+    "举报已提交，平台会进行审核":"Report submitted for review",
+    "举报失败，请稍后重试":"Report failed. Please try again.",
+    "请输入有效价格；非日元支持最多两位小数":"Enter a valid price (up to 2 decimals except JPY)",
+    "提交失败，请稍后重试":"Submission failed. Please try again.",
+    "估价已提交":"Estimate submitted",
+    "分享文案和链接已复制":"Share text and link copied",
+    "分享失败，请稍后重试":"Sharing failed. Please try again.",
+    "这条内容不存在或已被删除":"This post does not exist or has been deleted",
+    "请先验证管理员密钥":"Verify the admin token first",
+    "审核操作已保存":"Moderation action saved",
+    "审核操作失败":"Moderation action failed",
+    "密钥不正确，请重新输入。":"Invalid token. Please try again."
+  };
+  if (uiLocale === "en") message = toastEnglish[message] || message;
   element.textContent = message;
   element.style.display = "block";
   clearTimeout(toastTimer);
