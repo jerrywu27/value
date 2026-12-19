@@ -1120,7 +1120,7 @@ async function renderDetail(id) {
   mountTurnstile("commentTurnstile", "create_comment");
   renderComments(post.id);
   document.querySelector("#commentForm").addEventListener("submit", event => submitComment(event, post.id));
-  document.querySelector("#commentsList").addEventListener("click", event => {
+  document.querySelector("#commentsList").addEventListener("click", async event => {
     const older = event.target.closest("[data-load-older-comments]");
     if (older) {
       renderComments(post.id, Number(older.dataset.loadOlderComments));
