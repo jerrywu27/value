@@ -496,10 +496,10 @@ test("frontend offers per-post currencies and formats all prices by currency", a
   for (const currency of ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]) {
     assert.match(html, new RegExp(`<option value="${currency}">`));
   }
-  assert.match(html, /new Intl\\.NumberFormat\\(locale, \\{[\\s\\S]*?style:"currency", currency/);
-  assert.doesNotMatch(html, /¥\\$\\{money\\(/);
-  assert.match(html, /money\\(values\\[1\\], post\\.currency\\)/);
-  assert.match(html, /money\\(post\\.ask, post\\.currency\\)/);
+  assert.match(html, /new Intl\.NumberFormat\(locale, \{[\s\S]*?style:"currency", currency/);
+  assert.doesNotMatch(html, /¥\$\{money\(/);
+  assert.match(html, /money\(values\[1\], post\.currency\)/);
+  assert.match(html, /money\(post\.ask, post\.currency\)/);
 });
 
 test("homepage exposes search and social preview metadata", async () => {
