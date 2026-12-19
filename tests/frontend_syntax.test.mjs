@@ -277,3 +277,16 @@ test("creator workspace exposes pause and reopen management actions", async () =
   assert.match(worker, /POST_NOT_FOUND_OR_NOT_MANAGEABLE/);
   assert.match(worker, /owner_hash = \?/);
 });
+
+
+test("creator workspace supports searchable status filters and visible-only bulk selection", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="creator-search"/);
+  assert.match(html, /id="creator-status-filter"/);
+  assert.match(html, /data-creator-card/);
+  assert.match(html, /data-search=/);
+  assert.match(html, /applyCreatorFilters/);
+  assert.match(html, /全选筛选结果/);
+  assert.match(html, /显示 \\${visible} \/ \\${ cards.length} 条/);
+  assert.match(html, /!input.closest\("\[data-creator-card\]"\)\?\.hidden/);
+});
