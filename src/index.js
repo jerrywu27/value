@@ -1412,11 +1412,12 @@ export default {
             CASE WHEN ? IS NOT NULL AND EXISTS (
               SELECT 1 FROM comment_reactions mine
               WHERE mine.comment_id = c.id AND mine.voter_hash = ?
-            ) THEN 1 ELSE 0 END AS reacted_by_me
+            ) THEN 1 ELSE 0 END AS reacted_by_me,
+            CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
           FROM post_comments c
           WHERE c.post_id = ? AND c.status = 'visible'
           ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
-        `).bind(viewerHash, viewerHash, id, offset).all();
+        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
         const total = Number(totalRow?.total || 0);
         return json({
           comments: results.reverse().map(comment => ({
@@ -1424,7 +1425,8 @@ export default {
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
             content: comment.content, createdAt: comment.created_at,
             reactionCount: Number(comment.reaction_count || 0),
-            reactedByMe: Number(comment.reacted_by_me || 0) === 1
+            reactedByMe: Number(comment.reacted_by_me || 0) === 1,
+            authoredByMe: Number(comment.authored_by_me || 0) === 1
           })),
           total, offset, limit: 50, hasMore: offset + results.length < total
         });
@@ -1467,6 +1469,28 @@ export default {
           comment: { id: commentId, parentId, author: `访客-${authorHash.slice(0, 6)}`,
             content, createdAt: new Date().toISOString() }
         }, 201), voterId);
+      }
+
+      const commentDeleteMatch = url.pathname.match(/^\/api\/comments\/([^/]+)$/);
+      if (commentDeleteMatch && method === "DELETE") {
+        const commentId = commentDeleteMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const voterId = getCookie(request, "value_voter");
+        if (!voterId || voterId.length < 20 || voterId.length > 100) {
+          return json({ error: "COMMENT_AUTHOR_REQUIRED" }, 401);
+        }
+        const rate = await enforceRateLimit(env, request, "comment-delete", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const authorHash = await sha256Hex(voterId);
+        const result = await env.DB.prepare(`
+          UPDATE post_comments SET status = 'hidden'
+          WHERE id = ? AND author_hash = ? AND status = 'visible'
+            AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.status = 'active')
+        `).bind(commentId, authorHash).run();
+        if (Number(result?.meta?.changes || 0) !== 1) {
+          return json({ error: "COMMENT_NOT_FOUND_OR_NOT_OWNED" }, 404);
+        }
+        return json({ ok: true, deleted: true });
       }
 
       const commentReactionMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/reaction$/);
