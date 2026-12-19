@@ -1105,7 +1105,7 @@ test("reveal progress clearly communicates the five-person unlock threshold", as
   const empty = renderProgress({votes:0});
   assert.match(empty, /0\/5 人/);
   assert.match(empty, /width:0%/);
-  assert.match(empty, /再有 5 份独立报价/);
+  assert.match(empty, /再有 5 份报价/);
 
   const almost = renderProgress({votes:4});
   assert.match(almost, /4\/5 人/);
