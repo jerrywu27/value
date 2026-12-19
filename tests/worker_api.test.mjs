@@ -376,7 +376,7 @@ test("Turnstile verifies bid and report actions independently", async () => {
     const bid = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
       method:"POST",
       body:{amount:250,turnstileToken:"bid-token"},
-      headers:{Cookie:"value_voter:bid-user"}
+      headers:{Cookie:"value_voter=bid-user"}
     }), e);
     assert.equal(bid.status,201);
 
