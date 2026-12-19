@@ -130,9 +130,14 @@ async function enforceRateLimit(env, request, scope, limit, windowSeconds) {
 
   // Opportunistic pruning keeps old counters from accumulating indefinitely.
   if (Math.random() < 0.01) {
-    await env.DB.prepare(
-      "DELETE FROM api_rate_limits WHERE window_start < ?"
-    ).bind(now - 48 * 60 * 60 * 1000).run();
+    // Cleanup is best-effort: a pruning failure must not fail the user's request.
+    try {
+      await env.DB.prepare(
+        "DELETE FROM api_rate_limits WHERE window_start < ?"
+      ).bind(now - 48 * 60 * 60 * 1000).run();
+    } catch {
+      // A later request can retry pruning.
+    }
   }
 
   const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));

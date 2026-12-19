@@ -14,6 +14,7 @@ class FakeD1 {
     this.reports = new Set();
     this.reportRows = new Map();
     this.audit = [];
+    this.failRateLimitCleanup = false;
   }
 
   prepare(sql) {
@@ -104,7 +105,10 @@ class FakeD1 {
           if (post) post.views++;
           return {meta:{changes:post ? 1 : 0}};
         }
-        if (q.startsWith("DELETE FROM api_rate_limits")) return {meta:{changes:0}};
+        if (q.startsWith("DELETE FROM api_rate_limits")) {
+          if (db.failRateLimitCleanup) throw new Error("simulated cleanup failure");
+          return {meta:{changes:0}};
+        }
         throw new Error("Unexpected run SQL: " + q);
       }
     };
@@ -681,4 +685,22 @@ test("admin post hiding requires an explicit destructive-action confirmation", a
   assert.match(source, /window\.confirm\(/);
   assert.match(source, /当前管理页没有恢复入口/);
   assert.ok(source.indexOf("window.confirm") < source.indexOf("button.disabled = true"));
+});
+
+
+test("rate-limit cleanup failure does not fail the user's write request", async () => {
+  const e = env();
+  e.DB.failRateLimitCleanup = true;
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    const response = await worker.fetch(request("/api/posts", {
+      method:"POST",
+      body:{title:"清理失败仍可发布",ask:120,category:"闲置好物"}
+    }), e);
+    assert.equal(response.status, 201);
+    assert.equal(e.DB.posts.size, 1);
+  } finally {
+    Math.random = originalRandom;
+  }
 });
