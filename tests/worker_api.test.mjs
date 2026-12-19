@@ -1807,7 +1807,7 @@ test("comment reactions are anonymous, idempotent, reversible, and limited to vi
   }), e);
   const commentId = (await created.json()).comment.id;
   const first = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
-    method:"POST", headers:{Cookie:"value_voter=reaction-user"}
+    method:"POST", body:{}, headers:{Cookie:"value_voter=reaction-user"}
   }), e);
   assert.equal(first.status, 200);
   assert.deepEqual(await first.json(), {ok:true,reacted:true,reactionCount:1,changed:true});
@@ -1827,7 +1827,7 @@ test("comment reactions are anonymous, idempotent, reversible, and limited to vi
   assert.deepEqual(await removed.json(), {ok:true,reacted:false,reactionCount:0,changed:true});
   e.DB.posts.get("post-comments").status = "hidden";
   const hidden = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
-    method:"POST", headers:{Cookie:"value_voter=another-user"}
+    method:"POST", body:{}, headers:{Cookie:"value_voter=another-user"}
   }), e);
   assert.equal(hidden.status, 404);
 });
