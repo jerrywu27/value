@@ -366,6 +366,77 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/analytics" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
+        const [summary, dailyViews, dailyBids, leaders] = await Promise.all([
+          env.DB.prepare(`
+            /* creator-analytics-summary-v1 */
+            SELECT COUNT(*) AS posts,
+              COALESCE(SUM(views), 0) AS views,
+              COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
+              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+              SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused
+            FROM posts p WHERE owner_hash = ?
+          `).bind(ownerHash).first(),
+          env.DB.prepare(`
+            /* creator-analytics-daily-views-v1 */
+            WITH RECURSIVE days(day, n) AS (
+              SELECT date('now', '-13 days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+            )
+            SELECT days.day, COUNT(v.post_id) AS views
+            FROM days LEFT JOIN post_views v ON date(v.viewed_at / 1000, 'unixepoch') = days.day
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
+            GROUP BY days.day ORDER BY days.day
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-daily-bids-v1 */
+            WITH RECURSIVE days(day, n) AS (
+              SELECT date('now', '-13 days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+            )
+            SELECT days.day, COUNT(b.id) AS estimates
+            FROM days LEFT JOIN bids b ON date(b.created_at) = days.day
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
+            GROUP BY days.day ORDER BY days.day
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-leaders-v1 */
+            SELECT p.id, p.title, p.category, p.status, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p WHERE p.owner_hash = ?
+            ORDER BY estimates DESC, p.views DESC, p.created_at DESC LIMIT 5
+          `).bind(ownerHash).all()
+        ]);
+        const views = Number(summary?.views || 0);
+        const estimates = Number(summary?.estimates || 0);
+        return json({
+          windowDays: 14,
+          summary: {
+            posts: Number(summary?.posts || 0), views,
+            estimates, revealed: Number(summary?.revealed || 0),
+            active: Number(summary?.active || 0), paused: Number(summary?.paused || 0),
+            estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
+          },
+          daily: (dailyViews.results || []).map((row, index) => ({
+            day: row.day, views: Number(row.views || 0),
+            estimates: Number(dailyBids.results?.[index]?.estimates || 0)
+          })),
+          leaders: (leaders.results || []).map(row => ({
+            id: row.id, title: row.title, category: row.category, status: row.status,
+            views: Number(row.views || 0), estimates: Number(row.estimates || 0)
+          }))
+        });
+      }
+
       const creatorStatusMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/status$/);
       if (creatorStatusMatch && method === "POST") {
         const postId = decodeURIComponent(creatorStatusMatch[1]);
