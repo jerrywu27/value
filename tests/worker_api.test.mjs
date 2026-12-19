@@ -987,7 +987,7 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.match(response.headers.get("Cache-Control"), /s-maxage=300/);
   const html = await response.text();
   assert.match(html, /property="og:title"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/example\.com\/share\/share-post-1">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/value\.test\/share\/share-post-1">/);
   assert.match(html, /hreflang="zh-CN"/);
   assert.match(html, /hreflang="en"/);
   assert.match(html, /og:locale:alternate/);
@@ -1003,7 +1003,7 @@ test("post share landing page provides escaped crawler metadata without exposing
   const englishHtml = await englishResponse.text();
   assert.match(englishHtml, /<html lang="en">/);
   assert.match(englishHtml, /property="og:locale" content="en_US"/);
-  assert.match(englishHtml, /<link rel="canonical" href="https:\/\/example\.com\/share\/share-post-1\?lang=en">/);
+  assert.match(englishHtml, /<link rel="canonical" href="https:\/\/value\.test\/share\/share-post-1\?lang=en">/);
   assert.match(englishHtml, /See what “相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;” is worth on Value Check/);
   assert.match(englishHtml, /Value Check/);
   assert.match(englishHtml, /\/share\/share-post-1\?lang=en/);
