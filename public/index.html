@@ -897,7 +897,8 @@ async function renderComments(postId, offset = 0) {
   if (!list || !count) return;
   try {
     const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments`);
-    if (currentPage !== "detail" || !document.querySelector("#commentsList")) return;
+    const currentList = document.querySelector("#commentsList");
+    if (currentPage !== "detail" || !currentList || currentList.dataset.postId !== postId) return;
     const incoming = Array.isArray(data.comments) ? data.comments : [];
     const comments = offset > 0 ? [...(commentPages.get(postId) || []), ...incoming] : incoming;
     commentPages.set(postId, comments);

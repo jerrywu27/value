@@ -1644,3 +1644,24 @@ test("comment writes enforce both global and per-post network limits", async () 
   assert.equal(blocked.status,429);
   assert.equal(e.DB.comments.size,5);
 });
+
+
+test("comment list is bounded to 50 rows and supports stable older-page offsets", async () => {
+  const e = env();
+  e.DB.posts.set("post-page", {id:"post-page",status:"active"});
+  for (let i=0;i<52;i++) {
+    const id = "comment-" + String(i).padStart(3,"0");
+    e.DB.comments.set(id,{id,post_id:"post-page",parent_id:null,author_hash:"a".repeat(64),content:"讨论 "+i,status:"visible",created_at:"2026-12-19 00:00:00"});
+  }
+  const first = await worker.fetch(request("/api/posts/post-page/comments"),e);
+  const firstData = await first.json();
+  assert.equal(firstData.total,52);
+  assert.equal(firstData.comments.length,50);
+  assert.equal(firstData.hasMore,true);
+  const second = await worker.fetch(request("/api/posts/post-page/comments?offset=50"),e);
+  const secondData = await second.json();
+  assert.equal(secondData.comments.length,2);
+  assert.equal(secondData.hasMore,false);
+  const invalid = await worker.fetch(request("/api/posts/post-page/comments?offset=-1"),e);
+  assert.equal(invalid.status,400);
+});
