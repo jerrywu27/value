@@ -1623,6 +1623,38 @@ async function moderateReport(button) {
 }
 
 
+async function exportCreatorData(format) {
+  const buttons = [...document.querySelectorAll("[data-creator-export]")];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const response = await fetch("/api/me/export?format=" + encodeURIComponent(format), {
+      method: "GET", credentials: "same-origin", headers: { "Accept": format === "csv" ? "text/csv" : "application/json" }
+    });
+    if (!response.ok) {
+      let detail = {};
+      try { detail = await response.json(); } catch {}
+      const error = new Error(detail.error || "EXPORT_FAILED");
+      error.status = response.status;
+      throw error;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = format === "csv" ? "value-creator-export.csv" : "value-creator-export.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast("创作者数据已导出");
+  } catch (error) {
+    toast(error.status === 401 ? "当前设备没有可用的创作者身份" :
+      error.status === 429 ? "导出次数过多，请稍后再试" : "导出失败，请稍后重试");
+  } finally {
+    buttons.forEach(button => { if (button.isConnected) button.disabled = false; });
+  }
+}
+
 async function loadCreatorAnalytics() {
   try {
     const analytics = await api("/api/me/analytics");
@@ -1667,7 +1699,7 @@ async function renderSpace() {
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
     </div>
     <section class="panel space-section">
-      <div class="section-title"><h2>创作者中心</h2><span class="muted">本设备发布记录</span></div>
+      <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
       <div class="space-intro" style="margin:0 0 14px">
         <div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-views">—</strong><span class="muted">次</span></div>
         <div class="space-stat"><span class="muted">收到估价</span><strong id="creator-estimates">—</strong><span class="muted">份</span></div>
@@ -2066,6 +2098,11 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const creatorExportButton = event.target.closest("[data-creator-export]");
+  if (creatorExportButton) {
+    await exportCreatorData(creatorExportButton.dataset.creatorExport);
+    return;
+  }
   const creatorDeleteButton = event.target.closest("[data-creator-delete]");
   if (creatorDeleteButton) {
     const postId = creatorDeleteButton.dataset.creatorDelete;
