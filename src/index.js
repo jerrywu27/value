@@ -254,7 +254,7 @@ export default {
       if (url.pathname === "/api/posts" && method === "GET") {
         const { results = [] } = await env.DB.prepare(`
           WITH active_posts AS (
-            SELECT id, title, category, ask, views, created_at
+            SELECT id, title, category, ask, currency, views, created_at
             FROM posts
             WHERE status = 'active'
             ORDER BY created_at DESC
@@ -286,6 +286,7 @@ export default {
             p.title,
             p.category,
             p.ask,
+            p.currency,
             p.views,
             COALESCE(b.votes, 0) AS votes,
             b.average,
@@ -305,6 +306,7 @@ export default {
             id: post.id,
             title: post.title,
             category: post.category,
+            currency: post.currency || "CNY",
             ask: revealed ? Number(post.ask) : null,
             views: Number(post.views || 0),
             votes,
@@ -328,6 +330,7 @@ export default {
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
         const ask = Number(body?.ask);
+        const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
 
         if (
           !title ||
@@ -335,6 +338,7 @@ export default {
           !Number.isSafeInteger(ask) ||
           ask < 1 ||
           ask > MAX_AMOUNT ||
+          !["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"].includes(currency) ||
           !ALLOWED_CATEGORIES.includes(category)
         ) {
           return json({ error: "INVALID_POST" }, 400);
@@ -343,14 +347,15 @@ export default {
         const id = crypto.randomUUID();
 
         await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, views)
-          VALUES (?, ?, ?, ?, 0)
-        `).bind(id, title, category, ask).run();
+          INSERT INTO posts (id, title, category, ask, currency, views)
+          VALUES (?, ?, ?, ?, ?, 0)
+        `).bind(id, title, category, ask, currency).run();
 
         return json({
           id,
           title,
           category,
+          currency,
           ask,
           views: 0,
           votes: 0,
