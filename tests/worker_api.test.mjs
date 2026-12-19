@@ -624,7 +624,8 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
 
 test("share copy and native share title follow the selected interface language", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /if \(uiLocale === "en"\) \{/);
+  assert.match(html, /function shareText\(post, locale = "zh-CN"\)/);
+  assert.match(html, /if \(locale === "en"\) \{/);
   assert.match(html, /independent estimates: median/);
   assert.match(html, /more estimates unlock the crowd result/);
   assert.match(html, /What do you think it is worth\?/);
@@ -780,6 +781,13 @@ test("share copy promotes participation with aggregate results but never leaks p
   });
   assert.match(hidden, /再有 3 人即可揭晓/);
   assert.doesNotMatch(hidden, /9999|中位数|均值/);
+
+  const english = makeShareText({
+    title:"Used camera",votes:2,average:null,median:null,minimum:null,maximum:null,ask:9999
+  }, "en");
+  assert.match(english, /2 people have joined/);
+  assert.match(english, /3 more estimates unlock the crowd result/);
+  assert.doesNotMatch(english, /9999|median|average/);
 });
 
 
