@@ -180,7 +180,8 @@ function card(post) {
   const averageHtml = hasAverage
     ? `
       <div class="notice">
-        群体平均估价 <b>¥${money(post.average)}</b>
+        <span>平均 ¥${money(post.average)} · 中位 ¥${money(post.median)}</span>
+        <b>¥${money(post.minimum)}–¥${money(post.maximum)}</b>
       </div>
     `
     : `
@@ -303,7 +304,11 @@ function renderDetail(id) {
 
   let result;
   if (revealed && post.average !== null && post.average !== undefined) {
-    result = `<div class="notice">大家的平均估价是 <b>¥${money(post.average)}</b>，共收到 ${votes} 个报价。</div>`;
+    result = `<div class="notice">
+      <div>平均估价 <b>¥${money(post.average)}</b><br>
+      中位数 ¥${money(post.median)} · 区间 ¥${money(post.minimum)}–¥${money(post.maximum)}<br>
+      共收到 ${votes} 个有效报价</div>
+    </div>`;
   } else {
     const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
     result = `<div class="notice">报价达到 ${MIN_REVEAL_VOTES} 人后公开统计。${remaining ? `还差 ${remaining} 人。` : ""}提交你的估价，一起参与判断。</div>`;

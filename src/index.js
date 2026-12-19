@@ -105,18 +105,40 @@ export default {
 
       if (url.pathname === "/api/posts" && method === "GET") {
         const { results = [] } = await env.DB.prepare(`
+          WITH ranked_bids AS (
+            SELECT
+              post_id,
+              amount,
+              ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY amount) AS position,
+              COUNT(*) OVER (PARTITION BY post_id) AS total
+            FROM bids
+          ),
+          bid_stats AS (
+            SELECT
+              post_id,
+              COUNT(*) AS votes,
+              AVG(amount) AS average,
+              AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount END) AS median,
+              MIN(amount) AS minimum,
+              MAX(amount) AS maximum
+            FROM ranked_bids
+            GROUP BY post_id
+          )
           SELECT
             p.id,
             p.title,
             p.category,
             p.ask,
             p.views,
-            COUNT(b.id) AS votes,
-            AVG(b.amount) AS average
+            COALESCE(b.votes, 0) AS votes,
+            b.average,
+            b.median,
+            b.minimum,
+            b.maximum
           FROM posts p
-          LEFT JOIN bids b ON b.post_id = p.id
+          LEFT JOIN bid_stats b ON b.post_id = p.id
           WHERE p.status = 'active'
-          GROUP BY p.id
           ORDER BY p.rowid DESC
           LIMIT 100
         `).all();
@@ -133,9 +155,10 @@ export default {
             views: Number(post.views || 0),
             votes,
             revealed,
-            average: revealed && post.average !== null
-              ? Math.round(Number(post.average))
-              : null
+            average: revealed && post.average !== null ? Math.round(Number(post.average)) : null,
+            median: revealed && post.median !== null ? Math.round(Number(post.median)) : null,
+            minimum: revealed && post.minimum !== null ? Number(post.minimum) : null,
+            maximum: revealed && post.maximum !== null ? Number(post.maximum) : null
           };
         }));
       }
