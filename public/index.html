@@ -908,8 +908,42 @@ function renderDiscover(sorted) {
   const resultCount = document.querySelector("#resultCount");
   const results = document.querySelector("#results");
   const newestOrder = new Map(posts.map((post, index) => [post.id, index]));
+  const queryParams = new URLSearchParams(location.search);
+  const allowedSorts = new Set(["newest", "views", "votes", "price-low", "price-high"]);
+  const allowedCurrencies = new Set(["", "CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]);
+  const allowedRevealStates = new Set(["all", "revealed", "waiting"]);
+  search.value = queryParams.get("q") || "";
+  if ([...category.options].some(option => option.value === queryParams.get("cat"))) {
+    category.value = queryParams.get("cat");
+  }
+  if (allowedCurrencies.has(queryParams.get("currency") || "")) {
+    currency.value = queryParams.get("currency") || "";
+  }
+  if (allowedRevealStates.has(queryParams.get("reveal"))) {
+    reveal.value = queryParams.get("reveal");
+  }
+  if (allowedSorts.has(queryParams.get("sort"))) {
+    sort.value = queryParams.get("sort");
+  }
+
+  const syncDiscoverUrl = () => {
+    const url = new URL(location.href);
+    const values = {
+      q: search.value,
+      cat: category.value,
+      currency: currency.value,
+      reveal: reveal.value === "all" ? "" : reveal.value,
+      sort: sort.value === "newest" ? "" : sort.value
+    };
+    for (const [key, value] of Object.entries(values)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  };
 
   const update = () => {
+    syncDiscoverUrl();
     const filtered = filterDiscoverPosts(sorted, search.value, category.value, reveal.value, currency.value);
     const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
     resultCount.textContent = uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`;
