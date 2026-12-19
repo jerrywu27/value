@@ -1656,7 +1656,7 @@ async function exportCreatorData(format) {
 }
 
 function updateCreatorSelectionCount() {
-  const selected = document.querySelectorAll("[data-creator-select]:checked").length;
+  const selected = [...document.querySelectorAll("[data-creator-select]:checked")].filter(input => !input.closest("[data-creator-card]")?.hidden).length;
   const count = document.querySelector("[data-creator-selection-count]");
   if (count) count.textContent = "已选 " + selected + " 条";
 }
@@ -1766,6 +1766,7 @@ async function renderSpace() {
           const matches = (!query || card.dataset.search.includes(query)) &&
             (!status || card.dataset.status === status);
           card.hidden = !matches;
+          if (!matches) { const checkbox = card.querySelector("[data-creator-select]"); if (checkbox) checkbox.checked = false; }
           if (matches) visible++;
         });
         const count = document.querySelector("#creator-filter-count");
@@ -2138,7 +2139,7 @@ document.addEventListener("click", async event => {
   }
   const creatorSelectAll = event.target.closest("[data-creator-select-all]");
   if (creatorSelectAll) {
-    document.querySelectorAll("[data-creator-select]:not(:disabled)").forEach(input => { input.checked = creatorSelectAll.checked; });
+    document.querySelectorAll("[data-creator-select]:not(:disabled)").forEach(input => { if (!input.closest("[data-creator-card]")?.hidden) input.checked = creatorSelectAll.checked; });
     updateCreatorSelectionCount();
     return;
   }
