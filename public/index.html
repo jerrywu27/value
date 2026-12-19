@@ -1705,6 +1705,7 @@ async function renderSpace() {
             <div class="actions">
               <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
               <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
+              <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
             </div>
             <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
               <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
@@ -2064,6 +2065,22 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const creatorDeleteButton = event.target.closest("[data-creator-delete]");
+  if (creatorDeleteButton) {
+    const postId = creatorDeleteButton.dataset.creatorDelete;
+    if (!postId || !window.confirm("确定删除这条内容吗？删除后将从公开列表下架，已有报价保留用于平台统计，且无法自行恢复。")) return;
+    creatorDeleteButton.disabled = true;
+    try {
+      await api("/api/me/posts/" + encodeURIComponent(postId), {method:"DELETE"});
+      toast("内容已删除并下架");
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法删除此内容" :
+        error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "删除失败，请稍后重试");
+      creatorDeleteButton.disabled = false;
+    }
+    return;
+  }
   const creatorEditToggle = event.target.closest("[data-creator-edit-toggle]");
   if (creatorEditToggle) {
     const form = document.querySelector('[data-creator-edit="' + CSS.escape(creatorEditToggle.dataset.creatorEditToggle) + '"]');
