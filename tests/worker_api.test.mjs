@@ -232,6 +232,12 @@ test("inline browser JavaScript parses without syntax errors", async () => {
   assert.match(script, /window\.turnstile\.remove\(widgetId\)/);
   assert.match(script, /turnstileScriptPromise = null/);
   assert.match(script, /script\.remove\(\)/);
+  assert.match(script, /id="sort" aria-label="排序方式"/);
+  assert.match(script, /value="newest"/);
+  assert.match(script, /value="views"/);
+  assert.match(script, /value="votes"/);
+  assert.match(script, /resultCount/);
+  assert.match(script, /最多人参与/);
 });
 
 
