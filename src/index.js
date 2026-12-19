@@ -717,7 +717,7 @@ export default {
       }
 
 
-      const commentsMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/comments$/);
+      const commentsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/comments$/);
       if (commentsMatch && method === "GET") {
         const id = commentsMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
