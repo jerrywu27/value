@@ -40,9 +40,18 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0006_post_reports.sql").read_text())
         self.db.executescript((MIGRATIONS / "0007_admin_audit_log.sql").read_text())
         self.db.executescript((MIGRATIONS / "0008_bid_statistics_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0009_post_currency.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_existing_posts_default_to_cny_and_currency_is_validated(self):
+        row = self.db.execute("SELECT currency FROM posts WHERE id = 'post-1'").fetchone()
+        self.assertEqual(row, ("CNY",))
+        self.db.execute("UPDATE posts SET currency = 'SGD' WHERE id = 'post-1'")
+        self.assertEqual(self.db.execute("SELECT currency FROM posts WHERE id = 'post-1'").fetchone(), ("SGD",))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE posts SET currency = 'XYZ' WHERE id = 'post-1'")
 
     def test_legacy_bid_identity_and_amount_are_preserved(self):
         row = self.db.execute(
