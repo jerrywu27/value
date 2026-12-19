@@ -112,7 +112,7 @@ class FakeD1 {
         }
         if (q.includes("SELECT id, status, currency FROM posts")) {
           const post = db.posts.get(args[0]);
-          return post ? { id: post.id, status: post.status, currency:post.currency || "CNY" } : null;
+          return post ? { id: post.id, status: post.status, currency:post.currency || "CNY", category:post.category } : null;
         }
         if (q.includes("SELECT id, status FROM posts")) {
           const post = db.posts.get(args[0]);
