@@ -1690,7 +1690,7 @@ export default {
         return json({ reports:results.slice(0, requestedLimit), offset, limit:requestedLimit, hasMore:results.length > requestedLimit });
       }
 
-      const commentAdminActionMatch = url.pathname.match(/^\\/api\\/admin\\/comment-reports\\/([^/]+)\\/action$/);
+      const commentAdminActionMatch = url.pathname.match(/^\/api\/admin\/comment-reports\/([^/]+)\/action$/);
       if (commentAdminActionMatch && method === "POST") {
         const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
