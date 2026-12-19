@@ -562,16 +562,34 @@ function priceInsight(post) {
       : "报价分歧较大：最高与最低报价跨度达到中位数的 2 倍，建议结合样本量判断。"}</p>`
     : "";
 
-  return `<section class="price-insight" aria-label="群体估价统计">
-    <div class="price-insight-head"><span>群体估价区间</span><strong>${money(minimum, post.currency)}–${money(maximum, post.currency)}</strong></div>
-    <div class="price-track" role="img" aria-label="中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%">
+  const labels = uiLocale === "en"
+    ? {
+        section: "Community estimate statistics",
+        range: "Community price range",
+        medianPosition: `Median at ${medianPosition.toFixed(1)}%, average at ${averagePosition.toFixed(1)}%`,
+        median: "Median",
+        average: "Average",
+        bids: "independent bids"
+      }
+    : {
+        section: "群体估价统计",
+        range: "群体估价区间",
+        medianPosition: `中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%`,
+        median: "中位",
+        average: "均值",
+        bids: "份独立报价"
+      };
+
+  return `<section class="price-insight" aria-label="${labels.section}">
+    <div class="price-insight-head"><span>${labels.range}</span><strong>${money(minimum, post.currency)}–${money(maximum, post.currency)}</strong></div>
+    <div class="price-track" role="img" aria-label="${labels.medianPosition}">
       <span class="price-marker median" style="left:${medianPosition.toFixed(2)}%"></span>
       <span class="price-marker average" style="left:${averagePosition.toFixed(2)}%"></span>
     </div>
     <div class="price-legend">
-      <span><i></i>中位 ${money(median, post.currency)}</span>
-      <span><i class="average-key"></i>均值 ${money(average, post.currency)}</span>
-      <span>${votes} 份独立报价</span>
+      <span><i></i>${labels.median} ${money(median, post.currency)}</span>
+      <span><i class="average-key"></i>${labels.average} ${money(average, post.currency)}</span>
+      <span>${votes} ${labels.bids}</span>
     </div>
     ${spreadNote}
   </section>`;
