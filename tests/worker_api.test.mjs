@@ -243,14 +243,15 @@ class FakeD1 {
           return {results:rows.slice(0,5)};
         }
         if (sql.includes("FROM post_comments")) {
-          const viewerHash = args[0], postId = args[2], offset = Number(args[3] || 0);
+          const viewerHash = args[0], authorHash = args[2], postId = args[4], offset = Number(args[5] || 0);
           const rows = [...db.comments.values()]
             .filter(row => row.post_id === postId && row.status === "visible")
             .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
           return { results: rows.slice(offset, offset + 50).map(row => ({
             ...row,
             reaction_count:[...db.commentReactions].filter(key => key.startsWith(row.id + ":")).length,
-            reacted_by_me:viewerHash && db.commentReactions.has(row.id + ":" + viewerHash) ? 1 : 0
+            reacted_by_me:viewerHash && db.commentReactions.has(row.id + ":" + viewerHash) ? 1 : 0,
+            authored_by_me:authorHash && row.author_hash === authorHash ? 1 : 0
           })) };
         }
         if (sql.includes("FROM admin_audit_log a")) {
