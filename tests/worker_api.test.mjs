@@ -110,7 +110,11 @@ class FakeD1 {
             ? { id:post.id, title:post.title, category:post.category }
             : null;
         }
-        if (q.includes("SELECT id, status, currency FROM posts WHERE id = ?")) {\n          const post = db.posts.get(args[0]);\n          return post ? { id:post.id, status:post.status, currency:post.currency || "CNY" } : null;\n        }\n        if (q.includes("SELECT id, status, currency, category FROM posts")) {
+        if (q.includes("SELECT id, status, currency FROM posts WHERE id = ?")) {
+          const post = db.posts.get(args[0]);
+          return post ? { id:post.id, status:post.status, currency:post.currency || "CNY" } : null;
+        }
+        if (q.includes("SELECT id, status, currency, category FROM posts")) {
           const post = db.posts.get(args[0]);
           return post ? { id: post.id, status: post.status, currency:post.currency || "CNY", category:post.category } : null;
         }
