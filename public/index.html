@@ -1063,6 +1063,10 @@ async function renderAdmin() {
         <input id="adminSecret" type="password" minlength="32" autocomplete="off" placeholder="输入 ADMIN_TOKEN" required>
         <button type="submit">验证并加载待审核举报</button>
       </form>
+      <div class="actions">
+        <button type="button" class="secondary" id="showAdminReports">举报队列</button>
+        <button type="button" class="secondary" id="showAdminAudit">审核记录</button>
+      </div>
       <div id="adminQueue" aria-live="polite"></div>
     </section>`;
   document.querySelector("#adminLogin").addEventListener("submit", async event => {
@@ -1070,6 +1074,8 @@ async function renderAdmin() {
     adminToken = document.querySelector("#adminSecret").value;
     await loadAdminReports();
   });
+  document.querySelector("#showAdminReports").addEventListener("click", () => loadAdminReports(0));
+  document.querySelector("#showAdminAudit").addEventListener("click", () => loadAdminAudit(0, "all"));
   if (adminToken) await loadAdminReports();
 }
 
@@ -1113,6 +1119,61 @@ async function loadAdminReports(offset = adminReportOffset) {
   } catch (error) {
     if (error.status === 401 || error.status === 503) adminToken = "";
     queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+let adminAuditAction = "all";
+async function loadAdminAudit(offset = 0, action = adminAuditAction) {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  adminAuditAction = action;
+  queue.innerHTML = '<p class="muted">正在加载审核记录…</p>';
+  try {
+    const data = await api("/api/admin/audit?limit=" + adminReportPageSize +
+      "&offset=" + offset + "&action=" + encodeURIComponent(action), {
+      headers:{Authorization:"Bearer " + adminToken}
+    });
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    const names = {reviewed:"标记已审核",dismissed:"驳回举报",actioned:"判定违规"};
+    const filters = [
+      ["all","全部"],["reviewed","已审核"],["dismissed","已驳回"],["actioned","判定违规"]
+    ].map(([value,label]) =>
+      '<button type="button" class="' + (action === value ? "" : "secondary") +
+      '" data-audit-filter="' + value + '">' + label + '</button>'
+    ).join("");
+    const cards = entries.map(entry =>
+      '<article class="card" style="margin-top:14px">' +
+        '<div class="card-top"><span>' + esc(names[entry.action] || entry.action) +
+        '</span><span>' + esc(entry.created_at || "") + '</span></div>' +
+        '<p class="muted">审计编号：' + esc(entry.id) + ' · 举报编号：' +
+        esc(entry.report_id) + '</p><p class="muted">内容编号：' +
+        esc(entry.post_id) + '</p><p>' +
+        (entry.post_hidden ? "同时隐藏了对应内容" : "未隐藏对应内容") +
+        '</p></article>'
+    ).join("");
+    const page = Number(data.offset || 0);
+    const pager = '<div class="actions" style="justify-content:space-between;margin-top:18px">' +
+      '<button type="button" class="secondary" data-audit-page="' +
+      Math.max(0,page-adminReportPageSize) + '"' + (page === 0 ? " disabled" : "") +
+      '>上一页</button><span class="muted">第 ' +
+      (Math.floor(page/adminReportPageSize)+1) + ' 页 · 本页 ' +
+      entries.length + ' 条</span><button type="button" class="secondary" data-audit-page="' +
+      (page+adminReportPageSize) + '"' + (data.hasMore ? "" : " disabled") +
+      '>下一页</button></div>';
+    queue.innerHTML = '<div class="actions" aria-label="按审核操作筛选">' + filters +
+      '</div>' + (cards || '<div class="empty">暂无审核记录。</div>') + pager;
+    queue.onclick = event => {
+      const filter = event.target.closest("[data-audit-filter]");
+      if (filter) return loadAdminAudit(0, filter.dataset.auditFilter);
+      const pageButton = event.target.closest("[data-audit-page]");
+      if (pageButton && !pageButton.disabled) loadAdminAudit(Number(pageButton.dataset.auditPage));
+    };
+  } catch (error) {
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = '<div class="notice">' +
+      (error.status === 401 ? "密钥不正确，请重新输入。" :
+       error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" :
+       "审核记录加载失败，请稍后重试。") + '</div>';
   }
 }
 
