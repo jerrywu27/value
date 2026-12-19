@@ -659,7 +659,7 @@ test("share copy and native share title follow the selected interface language",
 test("share fallback is localized and recovers when native sharing is unavailable", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("async function sharePost(id)");
-  const end = html.indexOf("\\n}", start) + 2;
+  const end = html.indexOf("\n}", start) + 2;
   assert.ok(start >= 0 && end > start, "expected sharePost implementation");
   const implementation = html.slice(start, end);
   assert.match(implementation, /if \(error\.name === "AbortError"\) return/);
