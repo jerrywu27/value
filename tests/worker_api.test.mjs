@@ -158,6 +158,13 @@ function request(path, {method="GET",body,headers={}}={}) {
   return new Request("https://value.test"+path,{method,headers:h,body:body === undefined ? undefined : JSON.stringify(body)});
 }
 
+
+test("post listing scopes bid statistics to the latest active posts and uses the covering index", async () => {
+  assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
+  assert.match(source, /INNER JOIN active_posts p ON p\.id = b\.post_id/);
+  assert.match(source, /CREATE INDEX idx_bids_post_amount/);
+});
+
 test("health endpoint confirms database connectivity", async () => {
   const response = await worker.fetch(request("/api/health"),env());
   assert.equal(response.status,200);
