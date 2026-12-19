@@ -1231,6 +1231,14 @@ export default {
         const spreadRatio = median > 0 && q1 !== null && q3 !== null
           ? (q3 - q1) / median
           : null;
+        const outlierCount = Math.max(0, Math.min(votes, Number(stats.outlier_count || 0)));
+        const outlierRatio = votes ? outlierCount / votes : 0;
+        // This is a descriptive data-quality signal, not a statistical confidence interval.
+        const dispersion = spreadRatio === null ? "unknown"
+          : spreadRatio >= 0.75 ? "high" : spreadRatio >= 0.35 ? "moderate" : "low";
+        const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2
+          ? "limited" : votes < 30 || dispersion === "moderate" || outlierRatio >= 0.1
+            ? "developing" : "strong";
         const comparableRows = await env.DB.prepare(`
           /* valuation-comparables-v1 */
           WITH eligible_posts AS (
@@ -1276,8 +1284,10 @@ export default {
           q1, q3,
           minimum: amount(stats.minimum_minor),
           maximum: amount(stats.maximum_minor),
-          outlierCount: Number(stats.outlier_count || 0),
+          outlierCount,
+          outlierRatio,
           spreadRatio,
+          signalQuality: { level: signalLevel, dispersion, sampleSize: votes },
           methodology: "median_iqr_trimmed_mean_v1",
           peerCount: comparables.length,
           peerMedian,
