@@ -165,7 +165,7 @@ test("personal space keeps saved posts and recent history local, bounded, and na
 test("deep valuation report communicates robust statistics without claiming verified appraisal", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function valuationReportMarkup(report)");
-  const end = html.indexOf("\\nfunction card(post)", start);
+  const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start);
   const render = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return valuationReportMarkup;")(
     (value, currency) => `${currency} ${value}`, 5
