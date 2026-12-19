@@ -12,6 +12,14 @@ function json(data, status = 200) {
 }
 
 async function readJson(request) {
+  // Only accept JSON bodies. Without this check, a hostile site can send a
+  // simple cross-origin text/plain POST that the browser does not preflight.
+  // The response may be unreadable to that site, but the write could still run.
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!/^application\/(?:[a-z0-9.+-]*\+)?json(?:\s*;|$)/i.test(contentType.trim())) {
+    return null;
+  }
+
   const declaredLength = request.headers.get("Content-Length");
   if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 16 * 1024)) {
     return null;
