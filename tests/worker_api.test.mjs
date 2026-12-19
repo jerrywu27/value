@@ -566,6 +566,7 @@ test("publishing validates input and returns a new active post", async () => {
   const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"二手键盘",ask:500,currency:"SGD",category:"闲置好物"}}),e);
   assert.equal(created.status,201);
   assert.equal((await created.json()).title,"二手键盘");
+  assert.match(created.headers.get("Set-Cookie") || "", /value_owner=.*HttpOnly.*Secure.*SameSite=Lax/);
   const list = await worker.fetch(request("/api/posts"),e);
   const posts = await list.json();
   assert.equal(posts.length,1);
@@ -1907,4 +1908,12 @@ test("valuation report benchmarks only active same-category same-currency posts 
   assert.equal(report.peerMedian,170);
   assert.deepEqual(report.comparables.map(item=>item.id),["peer-b","peer-a"]);
   assert.ok(report.comparables.every(item=>item.votes>=5));
+});
+
+
+test("creator workspace refuses requests without the anonymous device credential", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/me/posts"), e);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "CREATOR_IDENTITY_REQUIRED");
 });
