@@ -656,6 +656,18 @@ test("share copy and native share title follow the selected interface language",
   assert.match(html, /Number\.isSafeInteger\(rawVotes\) \? Math\.max\(0, rawVotes\) : 0/);
 });
 
+test("share fallback is localized and recovers when native sharing is unavailable", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function sharePost(id)");
+  const end = html.indexOf("\\n}", start) + 2;
+  assert.ok(start >= 0 && end > start, "expected sharePost implementation");
+  const implementation = html.slice(start, end);
+  assert.match(implementation, /if \(error\.name === "AbortError"\) return/);
+  assert.match(implementation, /await navigator\.clipboard\.writeText\(payload\)/);
+  assert.match(implementation, /uiLocale === "en" \? "Copy the share text and link below:" : "复制下面的分享内容："/);
+  assert.match(implementation, /toast\("分享文案和链接已复制"\)/);
+});
+
 test("publish and bid forms expose mobile decimal input and accessible labels", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题/);
