@@ -74,3 +74,32 @@ test("creator deletion soft-deletes only owned active or paused content", () => 
   assert.match(frontend, /data-creator-delete/);
   assert.match(frontend, /已有报价保留用于平台统计/);
 });
+
+
+test("creator export is private, owner-scoped, rate-limited, and protects low-sample prices", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/export"');
+  const end = worker.indexOf('url.pathname === "/api/me/posts" && method === "GET"', start);
+  assert.ok(start >= 0 && end > start, "creator export route must exist before creator workspace route");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-export/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /LIMIT 5000/);
+  assert.match(route, /\["csv", "json"\]/);
+  assert.match(route, /revealedMedian/);
+  assert.match(route, /estimates\) >= 5/);
+  assert.match(route, /Content-Disposition/);
+  assert.match(route, /text\/csv/);
+  assert.match(route, /application\/json/);
+  assert.match(route, /text\.replace\(\/"\/g, '""'\)/);
+  assert.match(route, /Cache-Control.*no-store/);
+});
+
+test("creator workspace offers CSV and JSON downloads", () => {
+  assert.match(frontend, /data-creator-export="csv"/);
+  assert.match(frontend, /data-creator-export="json"/);
+  assert.match(frontend, /async function exportCreatorData\(format\)/);
+  assert.match(frontend, /URL\.createObjectURL/);
+  assert.match(readme, /创作者数据导出/);
+});
