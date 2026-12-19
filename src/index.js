@@ -725,7 +725,7 @@ export default {
         if (!post) return json({ error: "NOT_FOUND" }, 404);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
           return json({ error: "INVALID_OFFSET" }, 400);
         }
         const totalRow = await env.DB.prepare(
