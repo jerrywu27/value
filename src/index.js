@@ -717,6 +717,69 @@ export default {
       }
 
 
+      const insightsMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/insights$/);
+      if (insightsMatch && method === "GET") {
+        const id = insightsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "valuation-insights", 60, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const post = await env.DB.prepare(
+          "SELECT id, status, currency FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const currency = post.currency || "CNY";
+        const stats = await env.DB.prepare(`
+          /* valuation-report-v1 */
+          WITH ranked_bids AS (
+            SELECT amount_minor,
+              ROW_NUMBER() OVER (ORDER BY amount_minor, id) AS position,
+              COUNT(*) OVER () AS total
+            FROM bids WHERE post_id = ?
+          ),
+          quartiles AS (
+            SELECT COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor,
+              MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids
+          )
+          SELECT q.*,
+            (SELECT ROUND(AVG(amount_minor)) FROM ranked_bids
+              WHERE position > total * 0.1 AND position <= total * 0.9) AS trimmed_mean_minor,
+            (SELECT COUNT(*) FROM ranked_bids
+              WHERE amount_minor < q.q1_minor - 1.5 * (q.q3_minor - q.q1_minor)
+                 OR amount_minor > q.q3_minor + 1.5 * (q.q3_minor - q.q1_minor)) AS outlier_count
+          FROM quartiles q
+        `).bind(id).first();
+        const votes = Number(stats?.votes || 0);
+        if (votes < MIN_REVEAL_VOTES) {
+          return json({ revealed: false, votes, minimumVotes: MIN_REVEAL_VOTES });
+        }
+        const scale = currencyScale(currency);
+        const amount = value => value === null || value === undefined ? null : Number(value) / scale;
+        const q1 = amount(stats.q1_minor), q3 = amount(stats.q3_minor);
+        const median = amount(stats.median_minor);
+        const spreadRatio = median > 0 && q1 !== null && q3 !== null
+          ? (q3 - q1) / median
+          : null;
+        return json({
+          revealed: true, currency, votes,
+          average: amount(stats.average_minor),
+          median,
+          trimmedMean: amount(stats.trimmed_mean_minor),
+          q1, q3,
+          minimum: amount(stats.minimum_minor),
+          maximum: amount(stats.maximum_minor),
+          outlierCount: Number(stats.outlier_count || 0),
+          spreadRatio,
+          methodology: "median_iqr_trimmed_mean_v1"
+        });
+      }
+
       const commentsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/comments$/);
       if (commentsMatch && method === "GET") {
         const id = commentsMatch[1];
