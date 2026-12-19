@@ -1073,16 +1073,21 @@ async function renderAdmin() {
   if (adminToken) await loadAdminReports();
 }
 
-async function loadAdminReports() {
+let adminReportOffset = 0;
+const adminReportPageSize = 50;
+
+async function loadAdminReports(offset = adminReportOffset) {
   const queue = document.querySelector("#adminQueue");
   if (!queue) return;
   queue.innerHTML = '<p class="muted">正在加载待审核举报…</p>';
   try {
-    const data = await api("/api/admin/reports", {
+    const data = await api(`/api/admin/reports?limit=${adminReportPageSize}&offset=${offset}`, {
       headers:{Authorization:`Bearer ${adminToken}`}
     });
     const reports = Array.isArray(data.reports) ? data.reports : [];
-    queue.innerHTML = reports.length ? reports.map(report => `
+    if (!reports.length && offset > 0) return loadAdminReports(Math.max(0, offset - adminReportPageSize));
+    adminReportOffset = Number(data.offset || 0);
+    const cards = reports.map(report => `
       <article class="card" style="margin-top:14px">
         <div class="card-top"><span>${esc(report.reason)}</span><span>${esc(report.created_at)}</span></div>
         <h3>${esc(report.title || "已删除的内容")}</h3>
@@ -1093,7 +1098,18 @@ async function loadAdminReports() {
           <button class="secondary" data-admin-action="dismissed" data-report-id="${esc(report.id)}">驳回举报</button>
           <button class="secondary" data-admin-action="actioned" data-hide-post="true" data-report-id="${esc(report.id)}">判定违规并隐藏帖子</button>
         </div>
-      </article>`).join("") : '<div class="empty">目前没有待审核举报。</div>';
+      </article>`).join("");
+    const pager = `
+      <div class="actions" style="justify-content:space-between;margin-top:18px">
+        <button class="secondary" data-admin-page="${Math.max(0, adminReportOffset - adminReportPageSize)}" ${adminReportOffset === 0 ? "disabled" : ""}>上一页</button>
+        <span class="muted">第 ${Math.floor(adminReportOffset / adminReportPageSize) + 1} 页 · 本页 ${reports.length} 条</span>
+        <button class="secondary" data-admin-page="${adminReportOffset + adminReportPageSize}" ${data.hasMore ? "" : "disabled"}>下一页</button>
+      </div>`;
+    queue.innerHTML = (cards || '<div class="empty">目前没有待审核举报。</div>') + pager;
+    queue.onclick = event => {
+      const pageButton = event.target.closest("[data-admin-page]");
+      if (pageButton && !pageButton.disabled) loadAdminReports(Number(pageButton.dataset.adminPage));
+    };
   } catch (error) {
     if (error.status === 401 || error.status === 503) adminToken = "";
     queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
