@@ -100,6 +100,23 @@ test("detail page includes a threaded discussion UI with guarded submission and 
   assert.match(html, /create_comment/);
   assert.match(html, /data-load-older-comments/);
   assert.ok(html.includes('comments?offset=${offset}'));
+});
+
+test("discussion pagination deduplicates pages, prevents concurrent loads, and preserves older comments on retry", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("const commentPages = new Map();");
+  const end = html.indexOf("\\nasync function submitComment", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /const commentLoading = new Set\\(\\)/);
+  assert.match(source, /commentLoading\\.has\\(postId\\)/);
+  assert.match(source, /new Set\\(previous\\.map\\(item => item\\.id\\)\\)/);
+  assert.match(source, /incoming\\.filter\\(item => !known\\.has\\(item\\.id\\)\\)/);
+  assert.match(source, /offset > 0 && list\\.querySelector\\("\\[data-load-older-comments\\]"\\)/);
+  assert.match(source, /retry\\.textContent = "加载失败，点击重试"/);
+  assert.match(source, /finally \\{/);
+  assert.match(source, /commentLoading\\.delete\\(postId\\)/);
+});
   assert.match(worker, /LIMIT 50 OFFSET/);
   assert.match(html, /讨论暂时无法加载/);
 });
