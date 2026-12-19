@@ -845,6 +845,7 @@ export default {
             SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
               COUNT(cr.comment_id) AS helpful_reactions
             FROM post_comments c
+            INNER JOIN filtered_posts fp ON fp.id = c.post_id
             LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
             WHERE c.status = 'visible'
             GROUP BY c.post_id
