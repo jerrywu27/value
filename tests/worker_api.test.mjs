@@ -558,6 +558,28 @@ test("discovery filters currencies and never compares medians across currencies"
   assert.ok(html.includes('const matchesCurrency = !currency || (post.currency || "CNY") === currency'));
   assert.ok(html.includes("if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency)"));
   assert.match(html, /全部币种（价格排序按币种分组）/);
+  assert.match(html, /搜索标题、分类或币种/);
+  assert.match(html, /normalize\("NFKC"\)/);
+});
+
+test("discovery search matches title, category, currency, and normalized full-width text", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function hasRevealedPrice");
+  const end = html.indexOf("\\nfunction card(post)", start);
+  assert.ok(start >= 0 && end > start, "expected discovery helpers");
+  const hasRevealedPrice = post => Number.isSafeInteger(post.votes) && post.votes >= 5;
+  const validPriceStats = () => false;
+  const filter = new Function("validPriceStats","hasRevealedPrice",
+    html.slice(start,end) + "; return filterDiscoverPosts;"
+  )(validPriceStats,hasRevealedPrice);
+  const items = [
+    {id:"a",title:"CAMERA lens",category:"闲置好物",currency:"SGD",votes:2},
+    {id:"b",title:"logo design",category:"技能服务",currency:"USD",votes:2},
+    {id:"c",title:"桌面收纳",category:"奇怪需求",currency:"CNY",votes:2}
+  ];
+  assert.deepEqual(filter(items,"ＣＡＭＥＲＡ").map(item=>item.id),["a"]);
+  assert.deepEqual(filter(items,"技能服务").map(item=>item.id),["b"]);
+  assert.deepEqual(filter(items,"sgd").map(item=>item.id),["a"]);
 });
 
 test("English localization covers post details and can restore Chinese after switching back", async () => {
