@@ -78,6 +78,17 @@
   color:var(--lime);
   font-size:18px;
 }
+    .price-insight { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
+    .price-insight-head,.price-legend { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .price-insight-head { font-size:13px; color:var(--muted); }
+    .price-insight-head strong { color:var(--text); font-size:15px; }
+    .price-track { position:relative; height:8px; margin:18px 8px 12px; border-radius:99px; background:linear-gradient(90deg,#353a2d,#657a36); }
+    .price-marker { position:absolute; top:50%; width:4px; height:18px; border-radius:4px; transform:translate(-50%,-50%); background:var(--lime); box-shadow:0 0 0 3px #ccff5d22; }
+    .price-marker.average { width:3px; height:14px; background:#fff; box-shadow:0 0 0 3px #ffffff22; }
+    .price-legend { color:var(--muted); font-size:12px; }
+    .price-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .price-legend i { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--lime); }
+    .price-legend .average-key { background:#fff; }
     footer { color:var(--muted); font-size:12px; padding:20px 0 35px }
     .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
@@ -255,18 +266,43 @@ function updateNavigation(page) {
   });
 }
 
+function priceInsight(post) {
+  const votes = Number(post.votes || 0);
+  const minimum = Number(post.minimum);
+  const maximum = Number(post.maximum);
+  const median = Number(post.median);
+  const average = Number(post.average);
+  if (votes < MIN_REVEAL_VOTES ||
+      ![minimum, maximum, median, average].every(Number.isFinite) ||
+      maximum < minimum) return "";
+
+  const position = value => maximum === minimum
+    ? 50
+    : Math.max(0, Math.min(100, (value - minimum) / (maximum - minimum) * 100));
+  const medianPosition = position(median);
+  const averagePosition = position(average);
+
+  return `<section class="price-insight" aria-label="群体估价统计">
+    <div class="price-insight-head"><span>群体估价区间</span><strong>¥${money(minimum)}–¥${money(maximum)}</strong></div>
+    <div class="price-track" role="img" aria-label="中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%">
+      <span class="price-marker median" style="left:${medianPosition.toFixed(2)}%"></span>
+      <span class="price-marker average" style="left:${averagePosition.toFixed(2)}%"></span>
+    </div>
+    <div class="price-legend">
+      <span><i></i>中位 ¥${money(median)}</span>
+      <span><i class="average-key"></i>均值 ¥${money(Math.round(average))}</span>
+      <span>${votes} 份独立报价</span>
+    </div>
+  </section>`;
+}
+
 function card(post) {
   const votes = Number(post.votes || 0);
   const revealed = Boolean(post.revealed) || votes >= MIN_REVEAL_VOTES;
   const hasAverage = revealed && post.average !== null && post.average !== undefined;
 
   const averageHtml = hasAverage
-    ? `
-      <div class="notice">
-        <span>平均 ¥${money(post.average)} · 中位 ¥${money(post.median)}</span>
-        <b>¥${money(post.minimum)}–¥${money(post.maximum)}</b>
-      </div>
-    `
+    ? priceInsight(post)
     : `
       <div class="sub">
         ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人后揭晓群体估价
@@ -397,11 +433,7 @@ function renderDetail(id) {
 
   let result;
   if (revealed && post.average !== null && post.average !== undefined) {
-    result = `<div class="notice">
-      <div>平均估价 <b>¥${money(post.average)}</b><br>
-      中位数 ¥${money(post.median)} · 区间 ¥${money(post.minimum)}–¥${money(post.maximum)}<br>
-      共收到 ${votes} 个有效报价</div>
-    </div>`;
+    result = priceInsight(post);
   } else {
     const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
     result = `<div class="notice">报价达到 ${MIN_REVEAL_VOTES} 人后公开统计。${remaining ? `还差 ${remaining} 人。` : ""}提交你的估价，一起参与判断。</div>`;

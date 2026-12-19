@@ -491,3 +491,23 @@ test("browser HTML escaping neutralizes markup in user-controlled text", async (
   );
 });
 
+
+
+test("price insight visualizes aggregate estimates without exposing individual bids", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const match = html.match(/function priceInsight\(post\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "expected aggregate price insight helper");
+  const insight = new Function("money", `${match[0]}; return priceInsight;`)(value => String(value));
+  const markup = insight({votes:8,minimum:100,maximum:500,median:250,average:275});
+  assert.match(markup, /left:37\.50%/);
+  assert.match(markup, /left:43\.75%/);
+  assert.match(markup, /8 份独立报价/);
+  assert.match(markup, /中位 ¥250/);
+  assert.match(markup, /均值 ¥275/);
+  assert.doesNotMatch(markup, /value_voter|reporter_hash|bidAmounts/);
+
+  const equalRange = insight({votes:5,minimum:300,maximum:300,median:300,average:300});
+  assert.match(equalRange, /left:50\.00%/);
+  assert.equal(insight({votes:4,minimum:100,maximum:500,median:250,average:275}), "");
+  assert.equal(insight({votes:5,minimum:500,maximum:100,median:250,average:275}), "");
+});
