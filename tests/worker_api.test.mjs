@@ -1757,10 +1757,12 @@ test("community quality ranking incorporates helpful feedback and visible discus
   assert.ok(query, "missing discovery query");
   assert.match(query, /comment_reactions cr/);
   assert.match(query, /qc\.status = 'visible'/);
-  assert.match(query, /MIN\(\(SELECT COUNT\(\*\) FROM post_comments qc/);
+  assert.match(query, /comment_signals AS/);
+  assert.match(query, /COUNT\(DISTINCT c\.id\) AS visible_comments/);
+  assert.match(query, /LEFT JOIN comment_signals cs ON cs\.post_id = p\.id/);
   assert.match(query, /COALESCE\(b\.votes, 0\) \* 3/);
   assert.match(query, /MIN\(COALESCE\(p\.views, 0\), 1000\)/);
-  assert.match(query, /b\.votes >= 5/);
+  assert.match(query, /COALESCE\(b\.votes, 0\) >= 5/);
 });
 
 test("discover API validates filter values and pagination offsets", async () => {
