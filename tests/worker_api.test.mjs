@@ -495,9 +495,11 @@ test("browser HTML escaping neutralizes markup in user-controlled text", async (
 
 test("price insight visualizes aggregate estimates without exposing individual bids", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const match = html.match(/function priceInsight\(post\) \{[\s\S]*?\n\}/);
-  assert.ok(match, "expected aggregate price insight helper");
-  const insight = new Function("money", "MIN_REVEAL_VOTES", `${match[0]}; return priceInsight;`)(value => String(value), 5);
+  const start = html.indexOf("function hasRevealedPrice");
+  const end = html.indexOf("\nfunction card(post)", start);
+  assert.ok(start >= 0 && end > start, "expected price validation helpers");
+  const helpers = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return {priceInsight};")(value => String(value), 5);
+  const insight = helpers.priceInsight;
   const markup = insight({votes:8,minimum:100,maximum:500,median:250,average:275});
   assert.match(markup, /left:37\.50%/);
   assert.match(markup, /left:43\.75%/);
@@ -515,9 +517,12 @@ test("price insight visualizes aggregate estimates without exposing individual b
 
 test("share copy promotes participation with aggregate results but never leaks publisher price", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const match = html.match(/function shareText\(post\) \{[\s\S]*?\n\}/);
-  assert.ok(match, "expected share text helper");
-  const makeShareText = new Function("money", "MIN_REVEAL_VOTES", `${match[0]}; return shareText;`)(value => String(value), 5);
+  const start = html.indexOf("function hasRevealedPrice");
+  const end = html.indexOf("\nfunction card(post)", start);
+  const shareStart = html.indexOf("function shareText(post)");
+  const shareEnd = html.indexOf("\nasync function sharePost", shareStart);
+  assert.ok(start >= 0 && end > start && shareStart > end && shareEnd > shareStart, "expected price and share helpers");
+  const makeShareText = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + ";" + html.slice(shareStart, shareEnd) + "; return shareText;")(value => String(value), 5);
 
   const revealed = makeShareText({
     title:"二手相机",votes:8,revealed:true,average:275,median:250,minimum:100,maximum:500,ask:9999
