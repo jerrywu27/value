@@ -342,7 +342,7 @@ export default {
         if (!limit.allowed) return rateLimited(limit.retryAfter);
         const modifier = `-${days} days`;
         const categoryClause = category ? " AND p.category = ?" : "";
-        const args = category ? [currency, modifier, category] : [currency, modifier];
+        const args = category ? [currency, modifier, modifier, category] : [currency, modifier, modifier];
         const eligibleCte = `
           WITH ranked_bids AS (
             SELECT p.id, p.category, b.amount_minor,
@@ -350,7 +350,8 @@ export default {
               COUNT(*) OVER (PARTITION BY p.id) AS total
             FROM posts p INNER JOIN bids b ON b.post_id = p.id
             WHERE p.status = 'active' AND p.currency = ?
-              AND p.created_at >= datetime('now', ?)${categoryClause}
+              AND p.created_at >= datetime('now', ?)
+              AND b.created_at >= datetime('now', ?)${categoryClause}
           ), post_stats AS (
             SELECT id, category, COUNT(*) AS votes,
               ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
@@ -380,9 +381,9 @@ export default {
                 COUNT(*) OVER () AS total FROM post_stats
             )
             SELECT COUNT(*) AS mature_posts, COALESCE(SUM(votes), 0) AS quote_count,
-              ROUND(AVG(median_minor)) AS average_post_median_minor,
-              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN median_minor END)) AS market_median_minor
+              CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(median_minor)) ELSE NULL END AS average_post_median_minor,
+              CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN median_minor END)) ELSE NULL END AS market_median_minor
             FROM ranked
           `).bind(...args).first(),
           env.DB.prepare(`
