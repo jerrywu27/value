@@ -733,6 +733,10 @@ async function moderateReport(button) {
     toast("请先验证管理员密钥");
     return;
   }
+  if (button.dataset.hidePost === "true" &&
+      !window.confirm("隐藏后，用户将无法访问这条内容，且当前管理页没有恢复入口。确定继续吗？")) {
+    return;
+  }
   button.disabled = true;
   try {
     await api(`/api/admin/reports/${encodeURIComponent(button.dataset.reportId)}/action`, {

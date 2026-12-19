@@ -670,3 +670,15 @@ test("discover page exposes reveal filters, median sorting, and accessible reset
   assert.match(html, /id="resetDiscover"/);
   assert.match(html, /data-reset-discover/);
 });
+
+
+test("admin post hiding requires an explicit destructive-action confirmation", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function moderateReport");
+  const end = html.indexOf("\nfunction render(", start);
+  const source = html.slice(start, end);
+  assert.match(source, /button\.dataset\.hidePost === "true"/);
+  assert.match(source, /window\.confirm\(/);
+  assert.match(source, /当前管理页没有恢复入口/);
+  assert.ok(source.indexOf("window.confirm") < source.indexOf("button.disabled = true"));
+});
