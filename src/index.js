@@ -820,6 +820,128 @@ export default {
         });
       }
 
+
+      const historyMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/history$/);
+      if (historyMatch && method === "GET") {
+        const id = historyMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "valuation-history", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const post = await env.DB.prepare(
+          "SELECT id, status, currency FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const rawDays = url.searchParams.get("days") || "90";
+        const days = Number(rawDays);
+        const granularity = url.searchParams.get("granularity") || "week";
+        if (!["30", "90", "365"].includes(rawDays) || !["day", "week"].includes(granularity)) {
+          return json({ error: "INVALID_HISTORY_RANGE" }, 400);
+        }
+        const format = granularity === "day" ? "%Y-%m-%d" : "%Y-W%W";
+        const rows = await env.DB.prepare(`
+          /* valuation-history-v1 */
+          WITH filtered_bids AS (
+            SELECT id, amount_minor, strftime(?, created_at) AS bucket
+            FROM bids
+            WHERE post_id = ? AND created_at >= datetime('now', ?)
+              AND created_at IS NOT NULL
+          ),
+          ranked_bids AS (
+            SELECT bucket, amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY bucket ORDER BY amount_minor, id) AS position,
+              COUNT(*) OVER (PARTITION BY bucket) AS total
+            FROM filtered_bids
+            WHERE bucket IS NOT NULL
+          )
+          SELECT bucket, COUNT(*) AS votes,
+            ROUND(AVG(amount_minor)) AS average_minor,
+            ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+              THEN amount_minor END)) AS median_minor
+          FROM ranked_bids
+          GROUP BY bucket, total
+          HAVING COUNT(*) >= ?
+          ORDER BY bucket ASC
+        `).bind(format, id, `-${days} days`, MIN_REVEAL_VOTES).all();
+        const scale = currencyScale(post.currency || "CNY");
+        const buckets = (rows.results || []).map(row => ({
+          bucket: row.bucket, votes: Number(row.votes || 0),
+          median: Number(row.median_minor) / scale,
+          average: Number(row.average_minor) / scale
+        })).filter(row => Number.isFinite(row.median) && row.median > 0 &&
+          Number.isFinite(row.average) && row.average > 0);
+        return json({
+          revealed: buckets.length > 0, currency: post.currency || "CNY",
+          days, granularity, minimumBucketVotes: MIN_REVEAL_VOTES, buckets
+        });
+      }
+
+      if (url.pathname === "/api/compare" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "valuation-compare", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rawIds = url.searchParams.get("ids") || "";
+        const ids = rawIds.split(",").map(value => value.trim());
+        if (ids.length < 2 || ids.length > 4 ||
+            ids.some(id => !validId(id)) || new Set(ids).size !== ids.length) {
+          return json({ error: "INVALID_COMPARE_IDS", minimum: 2, maximum: 4 }, 400);
+        }
+        const placeholders = ids.map(() => "?").join(", ");
+        const rows = await env.DB.prepare(`
+          /* valuation-compare-v1 */
+          WITH selected_posts AS (
+            SELECT id, title, category, currency, created_at
+            FROM posts WHERE status = 'active' AND id IN (${placeholders})
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN selected_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.created_at,
+            COALESCE(s.votes, 0) AS votes, s.average_minor, s.median_minor,
+            s.q1_minor, s.q3_minor, s.minimum_minor, s.maximum_minor
+          FROM selected_posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          ORDER BY p.created_at DESC, p.id DESC
+        `).bind(...ids).all();
+        const selected = rows.results || [];
+        if (selected.length !== ids.length) return json({ error: "POST_NOT_FOUND" }, 404);
+        const category = selected[0].category;
+        const currency = selected[0].currency || "CNY";
+        if (selected.some(row => row.category !== category)) {
+          return json({ error: "COMPARE_CATEGORY_MISMATCH" }, 422);
+        }
+        if (selected.some(row => (row.currency || "CNY") !== currency)) {
+          return json({ error: "COMPARE_CURRENCY_MISMATCH" }, 422);
+        }
+        const scale = currencyScale(currency);
+        const items = selected.map(row => ({
+          id: row.id, title: row.title, category: row.category, currency,
+          votes: Number(row.votes || 0),
+          median: row.median_minor == null ? null : Number(row.median_minor) / scale,
+          average: row.average_minor == null ? null : Number(row.average_minor) / scale,
+          q1: row.q1_minor == null ? null : Number(row.q1_minor) / scale,
+          q3: row.q3_minor == null ? null : Number(row.q3_minor) / scale,
+          minimum: row.minimum_minor == null ? null : Number(row.minimum_minor) / scale,
+          maximum: row.maximum_minor == null ? null : Number(row.maximum_minor) / scale,
+          createdAt: row.created_at || null
+        }));
+        if (items.some(item => item.votes < MIN_REVEAL_VOTES || !Number.isFinite(item.median))) {
+          return json({ error: "COMPARE_SAMPLES_LOCKED", minimumVotes: MIN_REVEAL_VOTES }, 409);
+        }
+        return json({ currency, category, count: items.length, items,
+          methodology: "same_category_currency_median_iqr_v1" });
+      }
+
       const commentsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/comments$/);
       if (commentsMatch && method === "GET") {
         const id = commentsMatch[1];
