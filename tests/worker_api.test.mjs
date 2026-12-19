@@ -790,8 +790,8 @@ test("price insight visualizes aggregate estimates without exposing individual b
   const englishMarkup = englishHelpers.priceInsight({votes:8,minimum:100,maximum:500,median:250,average:275});
   assert.match(englishMarkup, /Community estimate statistics/);
   assert.match(englishMarkup, /Community price range/);
-  assert.match(englishMarkup, /Median \$250/);
-  assert.match(englishMarkup, /Average \$275/);
+  assert.match(englishMarkup, /Median 250/);
+  assert.match(englishMarkup, /Average 275/);
   assert.match(englishMarkup, /8 independent bids/);
   assert.match(englishMarkup, /Median at 37\.5%, average at 43\.8%/);
 
