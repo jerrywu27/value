@@ -135,7 +135,7 @@
 <div class="wrap">
   <header>
     <div class="logo" data-go="home">值不值<span>®</span></div>
-    <nav>
+    <nav id="primary-navigation" aria-label="主导航">
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
       <button class="navbtn" data-page="home" data-go="home">首页</button>
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
@@ -166,7 +166,7 @@ const app = document.querySelector("#app");
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","＋ 发布"], skip:"跳转到主要内容",
+    nav:["首页","逛逛","排行榜","＋ 发布"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
@@ -296,6 +296,8 @@ function applyChromeLocale() {
     const element = document.querySelector(selector);
     if (element) element.content = value;
   }
+  const primaryNavigation = document.querySelector("#primary-navigation");
+  if (primaryNavigation) primaryNavigation.setAttribute("aria-label", copy.navLabel);
   document.querySelectorAll('nav [data-page]').forEach((button, index) => {
     if (copy.nav[index]) button.textContent = copy.nav[index];
   });
