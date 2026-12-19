@@ -560,6 +560,19 @@ test("discovery filters currencies and never compares medians across currencies"
   assert.match(html, /全部币种（价格排序按币种分组）/);
 });
 
+test("frontend exposes a persistent bilingual chrome toggle without changing default locale", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /<html lang="zh-CN">/);
+  assert.match(html, /id="language-toggle"/);
+  assert.match(html, /const UI_LOCALE_KEY = "value_ui_locale"/);
+  assert.match(html, /function applyChromeLocale\(\)/);
+  assert.match(html, /document\.documentElement\.lang = uiLocale/);
+  assert.match(html, /localStorage\.setItem\(UI_LOCALE_KEY, uiLocale\)/);
+  assert.match(html, /Skip to main content/);
+  assert.match(html, /Verify transaction details independently/);
+  assert.match(html, /"Home","Explore","Rankings","\+ Publish"/);
+});
+
 test("frontend offers per-post currencies and formats all prices by currency", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   for (const currency of ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]) {
