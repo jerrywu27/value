@@ -90,6 +90,7 @@ test("admin moderation serializes all actions for the same report", async () => 
 
 test("detail page includes a threaded discussion UI with guarded submission and retry", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /id="discussionTitle"/);
   assert.match(html, /id="commentForm"/);
   assert.match(html, /data-reply-comment/);
@@ -98,6 +99,6 @@ test("detail page includes a threaded discussion UI with guarded submission and 
   assert.match(html, /form\.dataset\.submitting === "true"/);
   assert.match(html, /create_comment/);
   assert.match(html, /data-load-older-comments/);
-  assert.match(html, /LIMIT 50 OFFSET/);
+  assert.match(worker, /LIMIT 50 OFFSET/);
   assert.match(html, /讨论暂时无法加载/);
 });
