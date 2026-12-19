@@ -47,6 +47,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0013_post_comments.sql").read_text())
         self.db.executescript((MIGRATIONS / "0014_valuation_history_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0015_market_intelligence_indexes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0016_creator_ownership.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -219,3 +220,11 @@ if __name__ == "__main__":
                 "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
                 ("comment-long", "post-1", "a" * 64, "x" * 501),
             )
+
+
+    def test_creator_ownership_is_nullable_for_legacy_posts_and_indexed(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(posts)")}
+        self.assertIn("owner_hash", columns)
+        self.assertIsNone(self.db.execute("SELECT owner_hash FROM posts WHERE id = 'post-1'").fetchone()[0])
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(posts)")}
+        self.assertIn("idx_posts_owner_created", indexes)
