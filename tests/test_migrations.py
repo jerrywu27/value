@@ -53,6 +53,17 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("UPDATE posts SET currency = 'XYZ' WHERE id = 'post-1'")
 
+    def test_exact_minor_unit_migration_backfills_currency_aware_values(self):
+        self.assertEqual(self.db.execute("SELECT ask_minor FROM posts WHERE id = ?", ("post-1",)).fetchone(), (10000,))
+        self.assertEqual(self.db.execute("SELECT amount_minor FROM bids WHERE id = ?", ("bid-1",)).fetchone(), (8000,))
+        self.db.execute("UPDATE posts SET currency = 'JPY' WHERE id = ?", ("post-1",))
+        self.db.execute("UPDATE posts SET ask_minor = ask WHERE id = ?", ("post-1",))
+        self.assertEqual(self.db.execute("SELECT ask_minor FROM posts WHERE id = ?", ("post-1",)).fetchone(), (100,))
+
+    def test_minor_unit_index_exists(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('bids')")}
+        self.assertIn("idx_bids_post_amount_minor", indexes)
+
     def test_legacy_bid_identity_and_amount_are_preserved(self):
         row = self.db.execute(
             "SELECT voter_id, amount FROM bids WHERE id = 'bid-1'"
