@@ -1079,6 +1079,20 @@ test("discovery filters restore from and synchronize to shareable URL parameters
   assert.ok(source.includes("allowedCurrencies.has(queryParams.get(\"currency\") || \"\")"));
 });
 
+test("price insight labels unusually wide quote ranges without accusing users of fraud", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function priceInsight(post)");
+  const end = html.indexOf("function card(post)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.ok(source.includes("(maximum - minimum) / median >= 2"));
+  assert.ok(source.includes("报价分歧较大"));
+  assert.ok(source.includes("Wide price disagreement"));
+  assert.ok(source.includes("建议结合样本量判断"));
+  assert.ok(source.includes("Consider the sample size"));
+  assert.ok(source.includes('role="note"'));
+});
+
 test("discovery disables redundant reset actions until filters are active", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function renderDiscover(sorted)");

@@ -555,6 +555,12 @@ function priceInsight(post) {
     : (value - minimum) / (maximum - minimum) * 100;
   const medianPosition = position(median);
   const averagePosition = position(average);
+  const wideSpread = median > 0 && (maximum - minimum) / median >= 2;
+  const spreadNote = wideSpread
+    ? `<p class="muted" role="note">${uiLocale === "en"
+      ? "Wide price disagreement: the range exceeds twice the median. Consider the sample size before drawing conclusions."
+      : "报价分歧较大：最高与最低报价跨度达到中位数的 2 倍，建议结合样本量判断。"}</p>`
+    : "";
 
   return `<section class="price-insight" aria-label="群体估价统计">
     <div class="price-insight-head"><span>群体估价区间</span><strong>${money(minimum, post.currency)}–${money(maximum, post.currency)}</strong></div>
@@ -567,6 +573,7 @@ function priceInsight(post) {
       <span><i class="average-key"></i>均值 ${money(average, post.currency)}</span>
       <span>${votes} 份独立报价</span>
     </div>
+    ${spreadNote}
   </section>`;
 }
 
