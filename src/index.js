@@ -328,7 +328,108 @@ export default {
         }
       }
 
-      if (url.pathname === "/api/discover" && method === "GET") {
+
+      if (url.pathname === "/api/market/overview" && method === "GET") {
+        const currency = url.searchParams.get("currency") || "CNY";
+        const category = url.searchParams.get("category") || "";
+        const rawDays = url.searchParams.get("days") || "90";
+        const days = Number(rawDays);
+        if (!ALLOWED_CURRENCIES.includes(currency) || !["30","90","365"].includes(rawDays) ||
+            !["", ...ALLOWED_CATEGORIES].includes(category)) {
+          return json({ error: "INVALID_MARKET_FILTER" }, 400);
+        }
+        const limit = await enforceRateLimit(env, request, "market-overview", 60, 60);
+        if (!limit.allowed) return rateLimited(limit.retryAfter);
+        const modifier = `-${days} days`;
+        const categoryClause = category ? " AND p.category = ?" : "";
+        const args = category ? [currency, modifier, category] : [currency, modifier];
+        const eligibleCte = `
+          WITH ranked_bids AS (
+            SELECT p.id, p.category, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY p.id ORDER BY b.amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY p.id) AS total
+            FROM posts p INNER JOIN bids b ON b.post_id = p.id
+            WHERE p.status = 'active' AND p.currency = ?
+              AND p.created_at >= datetime('now', ?)${categoryClause}
+          ), post_stats AS (
+            SELECT id, category, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY id, category HAVING COUNT(*) >= 5
+          )
+        `;
+        const [categoryRows, summaryRow, trendRows] = await Promise.all([
+          env.DB.prepare(`
+            ${eligibleCte}, ranked AS (
+              SELECT category, votes, median_minor,
+                ROW_NUMBER() OVER (PARTITION BY category ORDER BY median_minor) AS position,
+                COUNT(*) OVER (PARTITION BY category) AS category_total
+              FROM post_stats
+            )
+            SELECT category, COUNT(*) AS post_count, SUM(votes) AS quote_count,
+              ROUND(AVG(median_minor)) AS average_post_median_minor,
+              ROUND(AVG(CASE WHEN position IN ((category_total + 1) / 2, (category_total + 2) / 2)
+                THEN median_minor END)) AS median_post_median_minor
+            FROM ranked GROUP BY category HAVING COUNT(*) >= 3 ORDER BY post_count DESC, category
+          `).bind(...args).all(),
+          env.DB.prepare(`
+            ${eligibleCte}, ranked AS (
+              SELECT votes, median_minor, ROW_NUMBER() OVER (ORDER BY median_minor) AS position,
+                COUNT(*) OVER () AS total FROM post_stats
+            )
+            SELECT COUNT(*) AS mature_posts, COALESCE(SUM(votes), 0) AS quote_count,
+              ROUND(AVG(median_minor)) AS average_post_median_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN median_minor END)) AS market_median_minor
+            FROM ranked
+          `).bind(...args).first(),
+          env.DB.prepare(`
+            WITH weekly_bids AS (
+              SELECT p.id, p.category, strftime('%Y-%W', b.created_at) AS bucket, b.amount_minor,
+                ROW_NUMBER() OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at) ORDER BY b.amount_minor) AS position,
+                COUNT(*) OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at)) AS total
+              FROM posts p INNER JOIN bids b ON b.post_id = p.id
+              WHERE p.status = 'active' AND p.currency = ?
+                AND p.created_at >= datetime('now', ?)${categoryClause}
+                AND b.created_at >= datetime('now', ?)
+            ), post_weeks AS (
+              SELECT id, category, bucket, COUNT(*) AS votes,
+                ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                  THEN amount_minor END)) AS median_minor
+              FROM weekly_bids GROUP BY id, category, bucket HAVING COUNT(*) >= 5
+            ), ranked AS (
+              SELECT category, bucket, votes, median_minor,
+                ROW_NUMBER() OVER (PARTITION BY category, bucket ORDER BY median_minor) AS position,
+                COUNT(*) OVER (PARTITION BY category, bucket) AS bucket_total
+              FROM post_weeks
+            )
+            SELECT category, bucket, COUNT(*) AS post_count, SUM(votes) AS quote_count,
+              ROUND(AVG(median_minor)) AS average_post_median_minor,
+              ROUND(AVG(CASE WHEN position IN ((bucket_total + 1) / 2, (bucket_total + 2) / 2)
+                THEN median_minor END)) AS median_post_median_minor
+            FROM ranked GROUP BY category, bucket HAVING COUNT(*) >= 3 ORDER BY bucket, category
+          `).bind(...(category ? [currency, modifier, category, modifier] : [currency, modifier, modifier])).all()
+        ]);
+        const scale = currencyScale(currency);
+        const categories = (categoryRows.results || []).map(row => ({
+          category: row.category, posts: Number(row.post_count || 0), quotes: Number(row.quote_count || 0),
+          average: row.average_post_median_minor == null ? null : Number(row.average_post_median_minor) / scale,
+          median: row.median_post_median_minor == null ? null : Number(row.median_post_median_minor) / scale
+        }));
+        const trends = (trendRows.results || []).map(row => ({
+          category: row.category, week: row.bucket, posts: Number(row.post_count || 0), quotes: Number(row.quote_count || 0),
+          median: Number(row.median_post_median_minor) / scale
+        }));
+        return json({
+          currency, category: category || null, days, minimumPostVotes: 5, minimumBucketPosts: 3,
+          summary: { maturePosts: Number(summaryRow?.mature_posts || 0), quotes: Number(summaryRow?.quote_count || 0),
+            average: summaryRow?.average_post_median_minor == null ? null : Number(summaryRow.average_post_median_minor) / scale,
+            median: summaryRow?.market_median_minor == null ? null : Number(summaryRow.market_median_minor) / scale },
+          categories, trends
+        });
+      }
+
+            if (url.pathname === "/api/discover" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
