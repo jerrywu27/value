@@ -890,25 +890,42 @@ async function renderDetail(id) {
 }
 
 const commentPages = new Map();
+const commentLoading = new Set();
 
 async function renderComments(postId, offset = 0) {
   const list = document.querySelector("#commentsList");
   const count = document.querySelector("#commentCount");
-  if (!list || !count) return;
+  if (!list || !count || commentLoading.has(postId)) return;
+
+  const olderButton = offset > 0
+    ? list.querySelector("[data-load-older-comments]")
+    : null;
+  commentLoading.add(postId);
+  if (olderButton) {
+    olderButton.disabled = true;
+    olderButton.textContent = "正在加载…";
+  }
+
   try {
     const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments?offset=${offset}`);
     const currentList = document.querySelector("#commentsList");
     if (currentPage !== "detail" || !currentList || currentList.dataset.postId !== postId) return;
+
     const incoming = Array.isArray(data.comments) ? data.comments : [];
-    const comments = offset > 0 ? [...(commentPages.get(postId) || []), ...incoming] : incoming;
+    const previous = offset > 0 ? (commentPages.get(postId) || []) : [];
+    const known = new Set(previous.map(item => item.id));
+    const comments = [...previous, ...incoming.filter(item => !known.has(item.id))];
     commentPages.set(postId, comments);
-    count.textContent = data.total > comments.length
-      ? `${comments.length} / ${data.total} 条讨论`
-      : `${data.total} 条讨论`;
+
+    const total = Math.max(0, Number(data.total) || 0);
+    count.textContent = total > comments.length
+      ? `${comments.length} / ${total} 条讨论`
+      : `${total} 条讨论`;
     if (!comments.length) {
       list.innerHTML = '<div class="empty">还没有讨论。分享你的使用体验或估价理由，开启第一条交流。</div>';
       return;
     }
+
     const roots = comments.filter(item => !item.parentId);
     const replies = new Map();
     for (const item of comments) {
@@ -929,8 +946,21 @@ async function renderComments(postId, offset = 0) {
       (data.hasMore ? `<button class="secondary" type="button" data-load-older-comments="${comments.length}" style="margin-top:14px">加载更早讨论</button>` : "");
   } catch {
     count.textContent = "加载失败";
-    list.innerHTML = '<div class="empty">讨论暂时无法加载。<button class="secondary" type="button" id="retryComments">重试</button></div>';
-    document.querySelector("#retryComments")?.addEventListener("click", () => renderComments(postId));
+    if (offset > 0 && list.querySelector("[data-load-older-comments]")) {
+      const retry = list.querySelector("[data-load-older-comments]");
+      retry.disabled = false;
+      retry.textContent = "加载失败，点击重试";
+    } else {
+      list.innerHTML = '<div class="empty">讨论暂时无法加载。<button class="secondary" type="button" id="retryComments">重试</button></div>';
+      document.querySelector("#retryComments")?.addEventListener("click", () => renderComments(postId));
+    }
+  } finally {
+    commentLoading.delete(postId);
+    const currentButton = document.querySelector("#commentsList [data-load-older-comments]");
+    if (currentButton && currentButton.dataset.loadOlderComments === String(offset)) {
+      currentButton.disabled = false;
+      if (currentButton.textContent === "正在加载…") currentButton.textContent = "加载更早讨论";
+    }
   }
 }
 
