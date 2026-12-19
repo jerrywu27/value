@@ -405,11 +405,13 @@ export default {
               ROUND(AVG(amount_minor)) AS average_minor,
               ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
                 THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
               MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
-            p.votes, b.average_minor, b.median_minor, b.minimum_minor, b.maximum_minor
+            p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           ORDER BY ${orderBy}
@@ -427,6 +429,8 @@ export default {
             views: Number(post.views || 0), votes, revealed,
             average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
             median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+            q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(postCurrency) : null,
+            q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(postCurrency) : null,
             minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
             maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
           };
@@ -465,6 +469,8 @@ export default {
               ROUND(AVG(amount_minor)) AS average_minor,
               ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
                 THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
               MIN(amount_minor) AS minimum_minor,
               MAX(amount_minor) AS maximum_minor
             FROM ranked_bids
@@ -502,6 +508,8 @@ export default {
             revealed,
             average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(post.currency || "CNY") : null,
             median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(post.currency || "CNY") : null,
+            q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(post.currency || "CNY") : null,
+            q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(post.currency || "CNY") : null,
             minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(post.currency || "CNY") : null,
             maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(post.currency || "CNY") : null
           };
@@ -524,12 +532,14 @@ export default {
               ROUND(AVG(amount_minor)) AS average_minor,
               ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
                 THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
               MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
-            b.minimum_minor, b.maximum_minor
+            b.q1_minor, b.q3_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
           WHERE p.id = ? AND p.status = 'active'
         `).bind(id, id).first();
@@ -543,6 +553,8 @@ export default {
           views: Number(post.views || 0), votes, revealed,
           average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
           median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+          q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(postCurrency) : null,
+          q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(postCurrency) : null,
           minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
           maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
         });

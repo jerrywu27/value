@@ -534,11 +534,16 @@ function validPriceStats(post) {
   const values = [post.minimum, post.maximum, post.median, post.average].map(Number);
   if (!values.every(Number.isFinite)) return false;
   const [minimum, maximum, median, average] = values;
-  return minimum >= (post.currency === "JPY" ? 1 : 0.01) &&
+  const baseValid = minimum >= (post.currency === "JPY" ? 1 : 0.01) &&
     maximum <= 10000000 &&
     maximum >= minimum &&
     median >= minimum && median <= maximum &&
     average >= minimum && average <= maximum;
+  if (!baseValid) return false;
+  const hasQuartiles = Number.isFinite(Number(post.q1)) && Number.isFinite(Number(post.q3));
+  return !hasQuartiles || (Number(post.q1) >= minimum &&
+    Number(post.q1) <= median && Number(post.q3) >= median &&
+    Number(post.q3) <= maximum);
 }
 
 function priceInsight(post) {
@@ -562,6 +567,14 @@ function priceInsight(post) {
       : "报价分歧较大：最高与最低报价跨度达到中位数的 2 倍，建议结合样本量判断。"}</p>`
     : "";
 
+  const hasQuartiles = Number.isFinite(Number(post.q1)) && Number.isFinite(Number(post.q3)) &&
+    Number(post.q1) >= minimum && Number(post.q1) <= median &&
+    Number(post.q3) >= median && Number(post.q3) <= maximum;
+  const quartileNote = hasQuartiles
+    ? `<p class="muted" role="note">${uiLocale === "en"
+      ? `Middle 50% of estimates: ${money(Number(post.q1), post.currency)}–${money(Number(post.q3), post.currency)}. This interquartile range is less affected by extreme values than the full range.`
+      : `中间 50% 报价区间：${money(Number(post.q1), post.currency)}–${money(Number(post.q3), post.currency)}。四分位区间比最高最低价范围更不容易受极端报价影响。`}</p>`
+    : "";
   const sampleBand = votes < 10 ? "early" : votes < 20 ? "growing" : "larger";
   const labels = uiLocale === "en"
     ? {

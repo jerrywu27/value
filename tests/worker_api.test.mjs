@@ -1559,3 +1559,17 @@ test("detail rendering fetches uncached posts so deep share links work past the 
   assert.match(detail,/posts\.push\(post\)/);
   assert.match(detail,/currentPage !== "detail"/);
 });
+
+
+test("price statistics expose quartiles for a robust middle-half estimate range", async () => {
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(source, /AS q1_minor/);
+  assert.match(source, /AS q3_minor/);
+  assert.match(source, /q1: revealed && post\.q1_minor/);
+  assert.match(source, /q3: revealed && post\.q3_minor/);
+  assert.match(page, /中间 50% 报价区间/);
+  assert.match(page, /Middle 50% of estimates/);
+  assert.match(page, /Number\(post\.q1\) <= median/);
+  assert.match(page, /Number\(post\.q3\) >= median/);
+});
