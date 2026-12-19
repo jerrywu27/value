@@ -105,7 +105,7 @@
   </header>
 
   <main id="app"></main>
-  <footer>请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。</footer>
+  <footer>请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。 <button class="secondary" data-go="admin" type="button">管理员审核</button></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -116,6 +116,7 @@ const MIN_REVEAL_VOTES = 5;
 let posts = [];
 let currentPage = "home";
 let toastTimer;
+let adminToken = "";
 
 const app = document.querySelector("#app");
 
@@ -428,11 +429,81 @@ function renderDiscover(sorted) {
   update();
 }
 
+
+async function renderAdmin() {
+  app.innerHTML = `<section class="hero"><h1>内容审核<br><em>管理入口。</em></h1><p>管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。</p></section>
+    <section class="panel" style="max-width:760px">
+      <form class="form" id="adminLogin">
+        <input id="adminSecret" type="password" minlength="32" autocomplete="off" placeholder="输入 ADMIN_TOKEN" required>
+        <button type="submit">验证并加载待审核举报</button>
+      </form>
+      <div id="adminQueue" aria-live="polite"></div>
+    </section>`;
+  document.querySelector("#adminLogin").addEventListener("submit", async event => {
+    event.preventDefault();
+    adminToken = document.querySelector("#adminSecret").value;
+    await loadAdminReports();
+  });
+  if (adminToken) await loadAdminReports();
+}
+
+async function loadAdminReports() {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  queue.innerHTML = '<p class="muted">正在加载待审核举报…</p>';
+  try {
+    const data = await api("/api/admin/reports", {
+      headers:{Authorization:`Bearer ${adminToken}`}
+    });
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    queue.innerHTML = reports.length ? reports.map(report => `
+      <article class="card" style="margin-top:14px">
+        <div class="card-top"><span>${esc(report.reason)}</span><span>${esc(report.created_at)}</span></div>
+        <h3>${esc(report.title || "已删除的内容")}</h3>
+        <p class="muted">举报编号：${esc(report.id)} · 内容编号：${esc(report.post_id)}</p>
+        <p>${esc(report.details || "未填写补充说明")}</p>
+        <div class="actions">
+          <button data-admin-action="reviewed" data-report-id="${esc(report.id)}">标记已审核</button>
+          <button class="secondary" data-admin-action="dismissed" data-report-id="${esc(report.id)}">驳回举报</button>
+          <button class="secondary" data-admin-action="actioned" data-hide-post="true" data-report-id="${esc(report.id)}">判定违规并隐藏帖子</button>
+        </div>
+      </article>`).join("") : '<div class="empty">目前没有待审核举报。</div>';
+  } catch (error) {
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+async function moderateReport(button) {
+  if (!adminToken) {
+    toast("请先验证管理员密钥");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await api(`/api/admin/reports/${encodeURIComponent(button.dataset.reportId)}/action`, {
+      method:"POST",
+      headers:{Authorization:`Bearer ${adminToken}`},
+      body:JSON.stringify({
+        action:button.dataset.adminAction,
+        hidePost:button.dataset.hidePost === "true"
+      })
+    });
+    toast("审核操作已保存");
+    await loadAdminReports();
+  } catch (error) {
+    toast(error.status === 401 ? "管理员密钥已失效，请重新验证" : error.code === "ALREADY_PROCESSED" ? "该举报已被处理" : "审核操作失败");
+    if (error.status === 401) adminToken = "";
+    await loadAdminReports();
+  }
+}
+
 function render(page = currentPage, id) {
   currentPage = page;
   updateNavigation(page);
 
   if (page === "publish") return renderPublish();
+  if (page === "admin") return renderAdmin();
   if (page === "detail") return renderDetail(id);
 
   const sorted = [...posts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
@@ -537,7 +608,7 @@ function routeFromHash() {
     const id = hash.slice(5);
     currentPage = "detail";
     render("detail", id);
-  } else if (["home", "discover", "rank", "publish"].includes(hash)) {
+  } else if (["home", "discover", "rank", "publish", "admin"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -557,6 +628,12 @@ document.addEventListener("click", event => {
   if (openButton) {
     event.preventDefault();
     openPost(openButton.dataset.openPost);
+    return;
+  }
+
+  const adminButton = event.target.closest("[data-admin-action]");
+  if (adminButton) {
+    moderateReport(adminButton);
     return;
   }
 
