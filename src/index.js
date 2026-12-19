@@ -1484,8 +1484,17 @@ export default {
         `).bind(commentId).first();
         if (!comment) return json({ error: "NOT_FOUND" }, 404);
         const existingVoterId = getCookie(request, "value_voter");
+        if (method === "POST") {
+          const body = await readJson(request);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return json({ error: "INVALID_REACTION" }, 400);
+          }
+        }
         if (method === "DELETE" && !existingVoterId) {
-          return json({ ok: true, reacted: false, reactionCount: null, changed: false });
+          const countRow = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM comment_reactions WHERE comment_id = ?"
+          ).bind(commentId).first();
+          return json({ ok: true, reacted: false, reactionCount: Number(countRow?.total || 0), changed: false });
         }
         const voterId = existingVoterId || crypto.randomUUID();
         const voterHash = await sha256Hex(voterId);
