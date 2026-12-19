@@ -160,3 +160,37 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /nav:\["Home","Explore","Rankings","\+ Publish","My space"\]/);
   assert.match(html, /不会上传服务器，也不会跨设备同步/);
 });
+
+
+test("deep valuation report communicates robust statistics without claiming verified appraisal", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function valuationReportMarkup(report)");
+  const end = html.indexOf("\\nfunction card(post)", start);
+  assert.ok(start >= 0 && end > start);
+  const render = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return valuationReportMarkup;")(
+    (value, currency) => `${currency} ${value}`, 5
+  );
+  const markup = render({
+    revealed:true, votes:24, currency:"CNY",
+    median:150, trimmedMean:155, q1:130, q3:180,
+    minimum:80, maximum:900, outlierCount:2, spreadRatio:0.33
+  });
+  assert.match(markup, /深度估价报告/);
+  assert.match(markup, /稳健估价中枢/);
+  assert.match(markup, /截尾均值/);
+  assert.match(markup, /群体中位数/);
+  assert.match(markup, /中间 50% 报价/);
+  assert.match(markup, /极端报价提示/);
+  assert.match(markup, /2 \/ 24/);
+  assert.match(markup, /不是专业鉴定或真实成交价保证/);
+  assert.doesNotMatch(markup, /visitorIds|value_voter|个人报价明细/);
+
+  const locked = render({revealed:false,votes:4});
+  assert.equal(locked, "");
+  const inconsistent = render({
+    revealed:true,votes:8,currency:"CNY",
+    median:100,trimmedMean:100,q1:120,q3:150,
+    minimum:80,maximum:200,outlierCount:0
+  });
+  assert.equal(inconsistent, "");
+});
