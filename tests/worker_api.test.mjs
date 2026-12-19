@@ -494,7 +494,7 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 test("discovery filters currencies and never compares medians across currencies", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="currencyFilter"/);
-  assert.match(html, /filterDiscoverPosts.*currency\\.value/);
+  assert.match(html, /filterDiscoverPosts.*currency[.]value/);
   assert.match(html, /const matchesCurrency = !currency \\|\\| \\(post\\.currency \\|\\| "CNY"\\) === currency/);
   assert.match(html, /if \\(aCurrency !== bCurrency\\) return aCurrency\\.localeCompare\\(bCurrency\\)/);
   assert.match(html, /全部币种（价格排序按币种分组）/);
