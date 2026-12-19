@@ -173,7 +173,9 @@ test("deep valuation report communicates robust statistics without claiming veri
   const markup = render({
     revealed:true, votes:24, currency:"CNY",
     median:150, trimmedMean:155, q1:130, q3:180,
-    minimum:80, maximum:900, outlierCount:2, spreadRatio:0.33
+    minimum:80, maximum:900, outlierCount:2, spreadRatio:0.33,
+    peerCount:2, peerMedian:160,
+    comparables:[{id:"peer-a",title:"同类商品 A",median:150},{id:"peer-b",title:"同类商品 B",median:170}]
   });
   assert.match(markup, /深度估价报告/);
   assert.match(markup, /稳健估价中枢/);
@@ -181,6 +183,9 @@ test("deep valuation report communicates robust statistics without claiming veri
   assert.match(markup, /群体中位数/);
   assert.match(markup, /中间 50% 报价/);
   assert.match(markup, /极端报价提示/);
+  assert.match(markup, /同类样本中位数/);
+  assert.match(markup, /同类商品 A/);
+  assert.match(markup, /CNY 160/);
   assert.match(markup, /2 \/ 24/);
   assert.match(markup, /不是专业鉴定或真实成交价保证/);
   assert.doesNotMatch(markup, /visitorIds|value_voter|个人报价明细/);
