@@ -1733,6 +1733,46 @@ test("comment list is bounded to 50 rows and supports stable older-page offsets"
 });
 
 
+test("valuation history exposes only time buckets with at least five estimates", async () => {
+  const e=env();
+  e.DB.posts.set("history-post",{id:"history-post",status:"active",currency:"CNY"});
+  for(let i=0;i<4;i++)e.DB.bids.push({id:"small-"+i,post_id:"history-post",amount_minor:10000+i*100,created_at:"2026-12-18 10:00:00"});
+  for(let i=0;i<5;i++)e.DB.bids.push({id:"mature-"+i,post_id:"history-post",amount_minor:12000+i*100,created_at:"2026-12-19 10:00:00"});
+  const response=await worker.fetch(request("/api/posts/history-post/history?days=90&granularity=day"),e);
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.revealed,true);
+  assert.equal(data.buckets.length,1);
+  assert.equal(data.buckets[0].votes,5);
+  assert.equal(data.buckets[0].median,122);
+  assert.equal(data.minimumBucketVotes,5);
+  assert.equal((await worker.fetch(request("/api/posts/history-post/history?days=7"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/posts/missing/history"),e)).status,404);
+});
+
+test("comparison API enforces two to four active same-category same-currency revealed posts", async () => {
+  const e=env();
+  for(const [id,currency,category] of [
+    ["compare-a","CNY","闲置好物"],["compare-b","CNY","闲置好物"],
+    ["compare-usd","USD","闲置好物"],["compare-other","CNY","技能服务"],
+    ["compare-small","CNY","闲置好物"]
+  ]) e.DB.posts.set(id,{id,title:id,category,currency,status:"active",created_at:"2026-12-19 10:00:00"});
+  for(const id of ["compare-a","compare-b","compare-usd","compare-other"]) {
+    for(let i=0;i<5;i++)e.DB.bids.push({id:id+"-"+i,post_id:id,amount_minor:10000+i*1000});
+  }
+  for(let i=0;i<2;i++)e.DB.bids.push({id:"small-"+i,post_id:"compare-small",amount_minor:10000});
+  const good=await worker.fetch(request("/api/compare?ids=compare-a,compare-b"),e);
+  assert.equal(good.status,200);
+  const data=await good.json();
+  assert.equal(data.count,2);
+  assert.equal(data.currency,"CNY");
+  assert.deepEqual(data.items.map(item=>item.id),["compare-a","compare-b"]);
+  assert.equal((await worker.fetch(request("/api/compare?ids=compare-a,compare-usd"),e)).status,422);
+  assert.equal((await worker.fetch(request("/api/compare?ids=compare-a,compare-other"),e)).status,422);
+  assert.equal((await worker.fetch(request("/api/compare?ids=compare-a,compare-small"),e)).status,409);
+  assert.equal((await worker.fetch(request("/api/compare?ids=compare-a"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/compare?ids=compare-a,compare-b,compare-a"),e)).status,400);
+});
 test("valuation insights disclose only aggregates, hide small samples, and calculate robust statistics", async () => {
   const e = env();
   e.DB.posts.set("insight-post", {
