@@ -1313,3 +1313,17 @@ test("discover API validates filter values and pagination offsets", async () => 
   assert.equal((await worker.fetch(request("/api/discover?currency=XYZ"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/discover?offset=100001"),e)).status,400);
 });
+
+test("discovery UI delegates search, filtering, sorting, and pagination to the server", async () => {
+  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = page.indexOf("function renderDiscover()");
+  const end = page.indexOf("async function copyDiscoverLink()", start);
+  assert.ok(start >= 0 && end > start);
+  const discover = page.slice(start, end);
+  assert.match(discover, /api\(\`\/api\/discover\?/);
+  assert.match(discover, /category:category\.value/);
+  assert.match(discover, /sort:sort\.value/);
+  assert.match(discover, /data-load-more/);
+  assert.match(discover, /requestId!==sequence/);
+  assert.doesNotMatch(discover, /filterDiscoverPosts\(sorted/);
+});

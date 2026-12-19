@@ -989,7 +989,9 @@ function renderDiscover() {
     if(hasMore)results.insertAdjacentHTML("beforeend",`<div class="load-more"><button class="secondary" type="button" data-load-more${busy?" disabled":""}>${busy?(uiLocale==="en"?"Loading…":"正在加载…"):(uiLocale==="en"?"Load more":"加载更多")}</button></div>`);
   };
   const fetchPage=async append=>{
-    if(busy)return;
+    // A fresh filter/search request may supersede an in-flight request.
+    // Only block duplicate "load more" actions; sequence IDs discard stale responses.
+    if(append && busy)return;
     busy=true;
     if(!append){offset=0;items=[];}
     const requestId=++sequence;
