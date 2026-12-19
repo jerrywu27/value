@@ -104,6 +104,13 @@ class MigrationTests(unittest.TestCase):
                 ("report-x", "post-1", "delete-everything"),
             )
 
+    def test_bid_statistics_index_covers_post_and_amount(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('bids')")
+        }
+        self.assertEqual(indexes.get("idx_bids_post_amount"), ["post_id", "amount"])
+
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
