@@ -421,6 +421,7 @@ export default {
           WHERE p.owner_hash = ?
           ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
         `).bind(ownerHash, ownerHash, limit, offset).all();
+        const totalCount = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0);
         const items = (rows.results || []).map(row => ({
           id: row.id, title: row.title, category: row.category,
           currency: row.currency || "CNY", status: row.status,
