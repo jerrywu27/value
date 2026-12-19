@@ -126,6 +126,14 @@ function setViewerCookie(response, viewerId) {
   return response;
 }
 
+function setOwnerCookie(response, ownerId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_owner=${encodeURIComponent(ownerId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+  return response;
+}
+
 const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
 const ALLOWED_CURRENCIES = ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"];
@@ -304,6 +312,57 @@ export default {
               ? env.TURNSTILE_SITE_KEY
               : ""
           }
+        });
+      }
+
+      if (url.pathname === "/api/me/posts" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-posts", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rows = await env.DB.prepare(`
+          /* creator-workspace-posts-v1 */
+          WITH ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN posts p ON p.id = b.post_id
+            WHERE p.owner_hash = ?
+          ), bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+            COALESCE(s.votes, 0) AS votes,
+            CASE WHEN COALESCE(s.votes, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
+          FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          WHERE p.owner_hash = ?
+          ORDER BY p.created_at DESC, p.id DESC LIMIT 100
+        `).bind(ownerHash, ownerHash).all();
+        const items = (rows.results || []).map(row => ({
+          id: row.id, title: row.title, category: row.category,
+          currency: row.currency || "CNY", status: row.status,
+          views: Number(row.views || 0), votes: Number(row.votes || 0),
+          median: row.median_minor == null ? null :
+            Number(row.median_minor) / currencyScale(row.currency || "CNY"),
+          revealed: Number(row.votes || 0) >= MIN_REVEAL_VOTES,
+          createdAt: row.created_at || null
+        }));
+        return json({
+          count: items.length,
+          totals: {
+            views: items.reduce((sum, item) => sum + item.views, 0),
+            estimates: items.reduce((sum, item) => sum + item.votes, 0),
+            revealed: items.filter(item => item.revealed).length
+          },
+          items,
+          identity: "anonymous_device_cookie",
+          recovery: "not_available"
         });
       }
 
@@ -690,13 +749,15 @@ export default {
         }
 
         const id = crypto.randomUUID();
+        const ownerId = getCookie(request, "value_owner") || crypto.randomUUID();
+        const ownerHash = await sha256Hex(ownerId);
 
         await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor)
-          VALUES (?, ?, ?, ?, ?, 0, ?)
-        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor).run();
+          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash)
+          VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash).run();
 
-        return json({
+        return setOwnerCookie(json({
           id,
           title,
           category,
@@ -706,7 +767,7 @@ export default {
           votes: 0,
           revealed: false,
           average: null
-        }, 201);
+        }, 201), ownerId);
       }
 
       const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
