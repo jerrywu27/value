@@ -913,8 +913,9 @@ export default {
           FROM selected_posts p LEFT JOIN bid_stats s ON s.post_id = p.id
           ORDER BY p.created_at DESC, p.id DESC
         `).bind(...ids).all();
-        const selected = rows.results || [];
-        if (selected.length !== ids.length) return json({ error: "POST_NOT_FOUND" }, 404);
+        const selectedById = new Map((rows.results || []).map(row => [row.id, row]));
+        if (ids.some(id => !selectedById.has(id))) return json({ error: "POST_NOT_FOUND" }, 404);
+        const selected = ids.map(id => selectedById.get(id));
         const category = selected[0].category;
         const currency = selected[0].currency || "CNY";
         if (selected.some(row => row.category !== category)) {
