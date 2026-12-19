@@ -14,8 +14,6 @@ class FakeD1 {
     this.reports = new Set();
     this.reportRows = new Map();
     this.audit = [];
-    this.reportRows = new Map();
-    this.audit = [];
   }
 
   prepare(sql) {
@@ -33,10 +31,6 @@ class FakeD1 {
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
           return { request_count: count };
-        }
-        if (q.includes("SELECT id, post_id, status FROM post_reports")) {
-          const report = db.reportRows.get(args[0]);
-          return report ? { ...report } : null;
         }
         if (q.includes("SELECT id, post_id, status FROM post_reports")) {
           const report = db.reportRows.get(args[0]);
@@ -411,4 +405,21 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("static assets receive baseline browser security headers", async () => {
+  const response = await worker.fetch(request("/"), env());
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
+});
+
+test("API responses receive baseline browser security headers", async () => {
+  const response = await worker.fetch(request("/api/health"), env());
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
 });
