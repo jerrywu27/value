@@ -335,3 +335,12 @@ test("shared responsive styles keep creator bulk controls usable on narrow scree
   assert.match(html, /@media\(max-width:380px\)/);
   assert.match(html, /button:focus-visible/);
 });
+
+test("admin interface exposes a separate comment moderation queue", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /showAdminCommentReports/);
+  assert.match(html, /api\/admin\/comment-reports/);
+  assert.match(html, /data-comment-admin-action/);
+  assert.match(html, /moderateCommentReport/);
+  assert.match(html, /不会隐藏整篇帖子/);
+});
