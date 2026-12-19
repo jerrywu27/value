@@ -132,3 +132,31 @@ test("older parent threads do not cause paginated replies to disappear", async (
   assert.match(source, /以下回复的原讨论在更早的页面中/);
   assert.match(source, /threadMarkup \+ orphanMarkup/);
 });
+
+
+test("personal space keeps saved posts and recent history local, bounded, and navigable", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /const SAVED_POSTS_KEY = "value_saved_posts_v1"/);
+  assert.match(html, /const RECENT_POSTS_KEY = "value_recent_posts_v1"/);
+  assert.match(html, /const MAX_LOCAL_POSTS = 30/);
+  assert.match(html, /function readLocalPostIds\(key\)/);
+  assert.match(html, /catch \{\s*return \[\];\s*\}/);
+  assert.match(html, /function writeLocalPostIds\(key, ids\)/);
+  assert.match(html, /\.slice\(0, MAX_LOCAL_POSTS\)/);
+  assert.match(html, /function toggleSavedPost\(id\)/);
+  assert.match(html, /function recordRecentPost\(id\)/);
+  assert.match(html, /async function resolveLocalPosts\(ids\)/);
+  assert.match(html, /Promise\.allSettled\(missing\.map/);
+  assert.match(html, /async function renderSpace\(\)/);
+  assert.match(html, /id="saved-posts"/);
+  assert.match(html, /id="recent-posts"/);
+  assert.match(html, /id="clear-recent"/);
+  assert.match(html, /data-toggle-save=/);
+  assert.match(html, /recordRecentPost\(id\)/);
+  assert.match(html, /"space"\) return renderSpace\(\)/);
+  assert.match(html, /"admin", "space"\]/);
+  assert.match(html, /data-page="space" data-go="space"/);
+  assert.match(html, /nav:\["首页","逛逛","排行榜","＋ 发布","我的空间"\]/);
+  assert.match(html, /nav:\["Home","Explore","Rankings","\+ Publish","My space"\]/);
+  assert.match(html, /不会上传服务器，也不会跨设备同步/);
+});
