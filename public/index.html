@@ -121,6 +121,10 @@
     .valuation-metric { padding:13px; border:1px solid var(--line); border-radius:12px; min-width:0 }
     .valuation-metric strong { display:block; font-size:clamp(17px,3vw,24px); margin-top:5px; overflow-wrap:anywhere }
     .valuation-report .report-note { color:var(--muted); font-size:13px; line-height:1.6; margin:14px 0 0 }
+    .peer-list { margin-top:10px; display:grid; gap:8px }
+    .peer-row { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding-top:7px; border-top:1px solid var(--line) }
+    .peer-row span { min-width:0; overflow-wrap:anywhere; color:var(--muted) }
+    .peer-row strong { white-space:nowrap; font-size:13px }
     .valuation-report .report-pill { display:inline-flex; border:1px solid var(--line); padding:4px 8px; border-radius:999px; font-size:12px; color:var(--muted) }
     .space-intro { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; margin-bottom:18px }
     .space-stat { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:18px }
@@ -317,7 +321,8 @@ const APP_EN = new Map(Object.entries({
   "极端报价提示":"Outlier signals","按 1.5 倍四分位距规则识别":"Identified with the 1.5× IQR rule",
   "报价分歧明显，建议重点参考中位数和中间 50% 区间。":"Estimates vary widely. Focus on the median and middle 50% range.",
   "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。":"Estimates are relatively concentrated, but condition, model, and transaction terms still matter.",
-  "统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。":"Methods: median, interquartile range, trimmed mean, and outlier signals. Individual bids are never exposed. This is a community summary, not a professional appraisal or guarantee of transaction prices."
+  "统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。":"Methods: median, interquartile range, trimmed mean, and outlier signals. Individual bids are never exposed. This is a community summary, not a professional appraisal or guarantee of transaction prices.",
+  "同类样本中位数":"Comparable median","条已揭晓内容":" revealed posts"
 }));
 const APP_EN_ATTRIBUTES = new Map([
   ["标题，例如：用了两年的机械键盘","Title, e.g. a two-year-old mechanical keyboard"],
@@ -722,6 +727,12 @@ function valuationReportMarkup(report) {
     ? "报价分歧明显，建议重点参考中位数和中间 50% 区间。"
     : "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。";
   const outliers = Math.max(0, Math.min(votes, Number(report.outlierCount) || 0));
+  const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
+    item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
+  ) : [];
+  const peerMarkup = comparables.length
+    ? `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本中位数 · ${Number(report.peerCount) || comparables.length} 条已揭晓内容</span><strong>${Number.isFinite(Number(report.peerMedian)) ? money(Number(report.peerMedian), report.currency) : "—"}</strong><div class="peer-list">${comparables.map(item => `<div class="peer-row"><span>${esc(item.title)}</span><strong>${money(Number(item.median), report.currency)}</strong></div>`).join("")}</div></div>`
+    : "";
   return `<section class="valuation-report" aria-labelledby="valuationReportTitle">
     <div class="section-title"><div><h2 id="valuationReportTitle">深度估价报告</h2><p class="muted">不只看平均数，进一步识别价格分布和极端报价</p></div><span class="report-pill">${maturity} · ${votes} 份样本</span></div>
     <div class="valuation-report-grid">
@@ -732,6 +743,7 @@ function valuationReportMarkup(report) {
     </div>
     <p class="report-note">${disagreement}</p>
     <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
+    ${peerMarkup}
   </section>`;
 }
 
