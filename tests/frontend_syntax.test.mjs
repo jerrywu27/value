@@ -311,3 +311,12 @@ test("creator workspace labels paused posts correctly and explains empty filter 
   assert.match(html, /data-creator-no-results/);
   assert.match(html, /本设备最近 100 条/);
 });
+
+
+test("shared responsive styles keep creator bulk controls usable on narrow screens", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /\.creator-bulk-toolbar\s*\{/);
+  assert.match(html, /@media\(max-width:760px\)\s*\{[\s\S]*?\.creator-bulk-toolbar/);
+  assert.match(html, /@media\(max-width:380px\)/);
+  assert.match(html, /button:focus-visible/);
+});
