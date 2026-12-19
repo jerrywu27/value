@@ -29,6 +29,25 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q.includes("valuation-report-v1")) {
+          const amounts=db.bids.filter(b=>b.post_id===args[0]).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
+          const n=amounts.length;
+          const median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
+          const q1=n?amounts[Math.floor((n+3)/4)-1]:null;
+          const q3=n?amounts[Math.floor((3*n+3)/4)-1]:null;
+          const trimmed=n?amounts.filter((_,i)=>i>n*0.1 && i+1<=n*0.9):[];
+          const low=q1!==null&&q3!==null?q1-1.5*(q3-q1):null;
+          const high=q1!==null&&q3!==null?q3+1.5*(q3-q1):null;
+          return {
+            votes:n,
+            average_minor:n?Math.round(amounts.reduce((sum,v)=>sum+v,0)/n):null,
+            median_minor:median===null?null:Math.round(median),
+            q1_minor:q1,q3_minor:q3,
+            minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null,
+            trimmed_mean_minor:trimmed.length?Math.round(trimmed.reduce((sum,v)=>sum+v,0)/trimmed.length):null,
+            outlier_count:n?amounts.filter(v=>v<low||v>high).length:0
+          };
+        }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
@@ -1667,4 +1686,41 @@ test("comment list is bounded to 50 rows and supports stable older-page offsets"
   assert.equal(secondData.hasMore,false);
   const invalid = await worker.fetch(request("/api/posts/post-page/comments?offset=-1"),e);
   assert.equal(invalid.status,400);
+});
+
+
+test("valuation insights disclose only aggregates, hide small samples, and calculate robust statistics", async () => {
+  const e = env();
+  e.DB.posts.set("insight-post", {
+    id:"insight-post", title:"估价报告测试", category:"闲置好物",
+    currency:"CNY", status:"active"
+  });
+  const add = values => values.forEach((amount, i) => e.DB.bids.push({
+    id:"insight-bid-"+i, post_id:"insight-post", amount_minor:amount
+  }));
+  add([10000, 11000, 12000, 13000]);
+  const locked = await worker.fetch(request("/api/posts/insight-post/insights"), e);
+  assert.equal(locked.status, 200);
+  assert.deepEqual(await locked.json(), {revealed:false,votes:4,minimumVotes:5});
+
+  add([14000, 15000, 16000, 17000, 18000, 1000000]);
+  const response = await worker.fetch(request("/api/posts/insight-post/insights"), e);
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.equal(report.revealed, true);
+  assert.equal(report.votes, 10);
+  assert.equal(report.currency, "CNY");
+  assert.equal(report.median, 145);
+  assert.equal(report.minimum, 100);
+  assert.equal(report.maximum, 10000);
+  assert.ok(Number.isFinite(report.trimmedMean));
+  assert.ok(report.outlierCount >= 1);
+  assert.equal(report.methodology, "median_iqr_trimmed_mean_v1");
+  assert.equal("amounts" in report, false);
+  assert.equal("visitorIds" in report, false);
+
+  const missing = await worker.fetch(request("/api/posts/missing/insights"), e);
+  assert.equal(missing.status, 404);
+  const invalid = await worker.fetch(request("/api/posts/insight-post/insights?offset=-1"), e);
+  assert.equal(invalid.status, 200, "the aggregate endpoint does not accept or need pagination");
 });
