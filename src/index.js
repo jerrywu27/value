@@ -730,19 +730,36 @@ export default {
         if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
 
         const status = url.searchParams.get("status") || "pending";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset);
+        const requestedLimit = Number(rawLimit);
         if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
           return json({ error: "INVALID_STATUS" }, 400);
         }
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
+            requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
 
+        // Fetch one extra row to determine whether another page exists without
+        // running a separate COUNT query on every admin navigation.
         const { results = [] } = await env.DB.prepare(`
           SELECT r.id, r.post_id, p.title, r.reason, r.details, r.status, r.created_at
           FROM post_reports r
           JOIN posts p ON p.id = r.post_id
           WHERE r.status = ?
-          ORDER BY r.created_at ASC
-          LIMIT 100
-        `).bind(status).all();
-        return json({ reports: results });
+          ORDER BY r.created_at ASC, r.id ASC
+          LIMIT ? OFFSET ?
+        `).bind(status, requestedLimit + 1, offset).all();
+        const hasMore = results.length > requestedLimit;
+        return json({
+          reports: results.slice(0, requestedLimit),
+          offset,
+          limit: requestedLimit,
+          hasMore
+        });
       }
 
       const adminActionMatch = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);

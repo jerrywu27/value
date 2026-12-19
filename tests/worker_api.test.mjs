@@ -94,7 +94,12 @@ class FakeD1 {
       },
       async all() {
         if (sql.includes("FROM post_reports r")) {
-          return { results: [...db.reportRows.values()].filter(r => r.status === args[0]).map(r => ({...r})) };
+          const offset = Number(args[2] || 0);
+          const limit = Number(args[1] || 100);
+          const rows = [...db.reportRows.values()]
+            .filter(r => r.status === args[0])
+            .sort((a,b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id)));
+          return { results: rows.slice(offset, offset + limit).map(r => ({...r})) };
         }
         if (/^\s*SELECT id\s+FROM posts\s+WHERE status = 'active'/.test(sql)) {
           return { results: [...db.posts.values()]
@@ -271,6 +276,51 @@ test("post listing paginates active posts and rejects invalid offsets", async ()
   assert.equal(remaining[0].id, "post-100");
   const invalid = await worker.fetch(request("/api/posts?offset=-1"), e);
   assert.equal(invalid.status, 400);
+});
+
+test("admin reports support bounded stable pagination and reject invalid parameters", async () => {
+  const e = env({ ADMIN_TOKEN:"a".repeat(40) });
+  for (let i = 0; i < 7; i++) {
+    const id = "report-" + i;
+    e.DB.reportRows.set(id, {
+      id, post_id:"post-" + i, title:"举报内容 " + i,
+      reason:"虚假信息", details:null, status:"pending",
+      created_at:"2026-12-19 10:00:00"
+    });
+  }
+
+  const first = await worker.fetch(request("/api/admin/reports?limit=3", {
+    headers:{ Authorization:"Bearer " + "a".repeat(40) }
+  }), e);
+  assert.equal(first.status, 200);
+  const firstBody = await first.json();
+  assert.equal(firstBody.reports.length, 3);
+  assert.equal(firstBody.offset, 0);
+  assert.equal(firstBody.limit, 3);
+  assert.equal(firstBody.hasMore, true);
+
+  const second = await worker.fetch(request("/api/admin/reports?limit=3&offset=3", {
+    headers:{ Authorization:"Bearer " + "a".repeat(40) }
+  }), e);
+  const secondBody = await second.json();
+  assert.equal(secondBody.reports.length, 3);
+  assert.equal(secondBody.reports[0].id, "report-3");
+  assert.equal(secondBody.hasMore, true);
+
+  const last = await worker.fetch(request("/api/admin/reports?limit=3&offset=6", {
+    headers:{ Authorization:"Bearer " + "a".repeat(40) }
+  }), e);
+  const lastBody = await last.json();
+  assert.equal(lastBody.reports.length, 1);
+  assert.equal(lastBody.hasMore, false);
+
+  for (const query of ["offset=-1", "offset=10001", "offset=1.5", "limit=0", "limit=101", "limit=1.2"]) {
+    const invalid = await worker.fetch(request("/api/admin/reports?" + query, {
+      headers:{ Authorization:"Bearer " + "a".repeat(40) }
+    }), e);
+    assert.equal(invalid.status, 400, query);
+    assert.equal((await invalid.json()).error, "INVALID_PAGINATION");
+  }
 });
 
 test("admin report access is rate limited before credential checks", async () => {
