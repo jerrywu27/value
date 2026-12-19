@@ -492,7 +492,7 @@ function renderHome(sorted) {
 }
 
 function renderDiscover(sorted) {
-  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>选一条感兴趣的内容，留下你的判断。</p></section>
+  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，按热度或参与人数找到值得判断的内容。</p></section>
   <section class="panel">
     <div class="filters">
       <input id="search" placeholder="搜索标题…" aria-label="搜索标题">
@@ -503,24 +503,45 @@ function renderDiscover(sorted) {
         <option>奇怪需求</option>
       </select>
     </div>
+    <div class="filters" style="grid-template-columns:1fr auto;align-items:center">
+      <select id="sort" aria-label="排序方式">
+        <option value="newest">最新发布</option>
+        <option value="views">最多人围观</option>
+        <option value="votes">最多人参与</option>
+      </select>
+      <span class="muted" id="resultCount" aria-live="polite"></span>
+    </div>
     <div id="results"></div>
   </section>`;
 
   const update = () => {
-    const query = document.querySelector("#search").value.trim().toLowerCase();
+    const query = document.querySelector("#search").value.trim().toLocaleLowerCase("zh-CN");
     const category = document.querySelector("#filter").value;
+    const sort = document.querySelector("#sort").value;
     const filtered = sorted.filter(post =>
       (!category || post.category === category) &&
-      (!query || post.title.toLowerCase().includes(query))
+      (!query || post.title.toLocaleLowerCase("zh-CN").includes(query))
     );
+    const ordered = [...filtered];
+    if (sort === "views") {
+      ordered.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+    } else if (sort === "votes") {
+      ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0));
+    } else {
+      // The API returns newest posts first; preserve that order for "newest".
+      const newestFirst = new Map(posts.map((post, index) => [post.id, index]));
+      ordered.sort((a, b) => (newestFirst.get(a.id) ?? Infinity) - (newestFirst.get(b.id) ?? Infinity));
+    }
 
-    document.querySelector("#results").innerHTML = filtered.length
-      ? filtered.map(card).join("")
-      : `<div class="empty">没有找到相关内容。</div>`;
+    document.querySelector("#resultCount").textContent = `找到 ${ordered.length} 条内容`;
+    document.querySelector("#results").innerHTML = ordered.length
+      ? ordered.map(card).join("")
+      : `<div class="empty">没有找到相关内容，试试换个关键词或分类。</div>`;
   };
 
   document.querySelector("#search").addEventListener("input", update);
   document.querySelector("#filter").addEventListener("change", update);
+  document.querySelector("#sort").addEventListener("change", update);
   update();
 }
 
