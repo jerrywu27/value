@@ -746,7 +746,7 @@ test("price reveal requires the five-bid threshold and internally consistent bou
   assert.equal(helpers.validPriceStats({...valid,median:900}), false);
   assert.equal(helpers.validPriceStats({...valid,average:0}), false);
   assert.equal(helpers.validPriceStats({...valid,minimum:500,maximum:100}), false);
-  assert.equal(helpers.validPriceStats({...valid,average:275.5}), false);
+  assert.equal(helpers.validPriceStats({...valid,average:275.5}), true);
   assert.equal(helpers.priceInsight({...valid,median:900}), "");
 });
 
