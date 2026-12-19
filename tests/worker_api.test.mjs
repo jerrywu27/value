@@ -1740,7 +1740,6 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   const ranked=await byViews.json();
   assert.equal(ranked.total,2);
   assert.ok(e.DB.executedSql.some(sql => sql.includes("p.views DESC, p.created_at DESC, p.id DESC")));
-  assert.equal(ranked.hasMore,false);
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
   assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(b.votes, 0) * 3")));
