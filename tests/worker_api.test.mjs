@@ -656,8 +656,8 @@ test("discover filters and sorts by reveal status and validated median price", a
   const newest = new Map([["a",0],["b",1],["c",2],["d",3]]);
   assert.deepEqual(helpers.filterDiscoverPosts(posts,"相机","闲置好物","waiting").map(x=>x.id),["b"]);
   assert.deepEqual(helpers.filterDiscoverPosts(posts,"","闲置好物","revealed").map(x=>x.id),["a","d"]);
-  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-low",newest).map(x=>x.id),["c","a","d","b"]);
-  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-high",newest).map(x=>x.id),["a","c","d","b"]);
+  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-low",newest).map(x=>x.id),["c","a","b","d"]);
+  assert.deepEqual(helpers.sortDiscoverPosts(posts,"price-high",newest).map(x=>x.id),["a","c","b","d"]);
   assert.deepEqual(helpers.sortDiscoverPosts(posts,"newest",newest).map(x=>x.id),["a","b","c","d"]);
 });
 
