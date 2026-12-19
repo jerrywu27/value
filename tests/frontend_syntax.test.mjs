@@ -288,7 +288,7 @@ test("creator workspace supports searchable status filters and visible-only bulk
   assert.match(html, /applyCreatorFilters/);
   assert.match(html, /全选筛选结果/);
   assert.match(html, /creator-filter-count/);
-  assert.match(html, /creator\.items\.length \/ \$\{creator\.totalCount\}/);
+  assert.ok(html.includes("creator.items.length} / ${creator.totalCount}"));
   assert.match(html, /!input.closest\("\[data-creator-card\]"\)\?\.hidden/);
 });
 
