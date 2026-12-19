@@ -122,6 +122,21 @@ function setViewerCookie(response, viewerId) {
 
 const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
+const ALLOWED_CURRENCIES = ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"];
+function currencyScale(currency) { return currency === "JPY" ? 1 : 100; }
+function parseMinorAmount(value, currency) {
+  const text = typeof value === "number" && Number.isFinite(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+  const digits = currencyScale(currency) === 1 ? 0 : 2;
+  const match = text.match(digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/);
+  if (!match) return null;
+  const whole = Number(match[1]);
+  const fraction = digits === 0 ? 0 : Number(((match[2] || "") + "00").slice(0, 2));
+  const minor = whole * currencyScale(currency) + fraction;
+  return Number.isSafeInteger(minor) && minor >= 1 && minor <= MAX_AMOUNT * currencyScale(currency) ? minor : null;
+}
+function legacyMajorAmount(minor, currency) {
+  return Math.max(1, Math.min(MAX_AMOUNT, Math.round(minor / currencyScale(currency))));
+}
 const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
 
 // Cloudflare overwrites CF-Connecting-IP at the edge. Hash it before storage so
@@ -254,7 +269,7 @@ export default {
       if (url.pathname === "/api/posts" && method === "GET") {
         const { results = [] } = await env.DB.prepare(`
           WITH active_posts AS (
-            SELECT id, title, category, ask, currency, views, created_at
+            SELECT id, title, category, ask_minor, currency, views, created_at
             FROM posts
             WHERE status = 'active'
             ORDER BY created_at DESC
@@ -263,8 +278,8 @@ export default {
           ranked_bids AS (
             SELECT
               b.post_id,
-              b.amount,
-              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount) AS position,
+              b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
               COUNT(*) OVER (PARTITION BY b.post_id) AS total
             FROM bids b
             INNER JOIN active_posts p ON p.id = b.post_id
@@ -273,11 +288,11 @@ export default {
             SELECT
               post_id,
               COUNT(*) AS votes,
-              AVG(amount) AS average,
+              ROUND(AVG(amount_minor)) AS average_minor,
               AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN amount END) AS median,
-              MIN(amount) AS minimum,
-              MAX(amount) AS maximum
+                THEN amount_minor END) AS median_minor,
+              MIN(amount_minor) AS minimum_minor,
+              MAX(amount_minor) AS maximum_minor
             FROM ranked_bids
             GROUP BY post_id
           )
@@ -289,10 +304,10 @@ export default {
             p.currency,
             p.views,
             COALESCE(b.votes, 0) AS votes,
-            b.average,
-            b.median,
-            b.minimum,
-            b.maximum
+            b.average_minor,
+            b.median_minor,
+            b.minimum_minor,
+            b.maximum_minor
           FROM active_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           ORDER BY p.created_at DESC
@@ -307,14 +322,14 @@ export default {
             title: post.title,
             category: post.category,
             currency: post.currency || "CNY",
-            ask: revealed ? Number(post.ask) : null,
+            ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(post.currency || "CNY") : null,
             views: Number(post.views || 0),
             votes,
             revealed,
-            average: revealed && post.average !== null ? Math.round(Number(post.average)) : null,
-            median: revealed && post.median !== null ? Math.round(Number(post.median)) : null,
-            minimum: revealed && post.minimum !== null ? Number(post.minimum) : null,
-            maximum: revealed && post.maximum !== null ? Number(post.maximum) : null
+            average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(post.currency || "CNY") : null,
+            median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(post.currency || "CNY") : null,
+            minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(post.currency || "CNY") : null,
+            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(post.currency || "CNY") : null
           };
         }));
       }
@@ -329,16 +344,13 @@ export default {
 
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
-        const ask = Number(body?.ask);
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
+        const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
 
         if (
           !title ||
           title.length > 60 ||
-          !Number.isSafeInteger(ask) ||
-          ask < 1 ||
-          ask > MAX_AMOUNT ||
-          !["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"].includes(currency) ||
+          askMinor === null ||
           !ALLOWED_CATEGORIES.includes(category)
         ) {
           return json({ error: "INVALID_POST" }, 400);
@@ -347,16 +359,16 @@ export default {
         const id = crypto.randomUUID();
 
         await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, currency, views)
-          VALUES (?, ?, ?, ?, ?, 0)
-        `).bind(id, title, category, ask, currency).run();
+          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor)
+          VALUES (?, ?, ?, ?, ?, 0, ?)
+        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor).run();
 
         return json({
           id,
           title,
           category,
           currency,
-          ask,
+          ask: askMinor / currencyScale(currency),
           views: 0,
           votes: 0,
           revealed: false,
@@ -423,28 +435,20 @@ export default {
         const body = await readJson(request);
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
-        const amount = Number(body?.amount);
-
-        if (
-          !Number.isSafeInteger(amount) ||
-          amount < 1 ||
-          amount > MAX_AMOUNT
-        ) {
-          return json({ error: "INVALID_AMOUNT" }, 400);
-        }
-
         const post = await env.DB.prepare(
-          "SELECT id, status FROM posts WHERE id = ?"
+          "SELECT id, status, currency FROM posts WHERE id = ?"
         ).bind(id).first();
-
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const currency = post.currency || "CNY";
+        const amountMinor = parseMinorAmount(body?.amount, currency);
+        if (amountMinor === null) return json({ error: "INVALID_AMOUNT" }, 400);
 
         const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
         try {
           await env.DB.prepare(
-            "INSERT INTO bids (post_id, amount, voter_id) VALUES (?, ?, ?)"
-          ).bind(id, amount, voterId).run();
+            "INSERT INTO bids (post_id, amount, voter_id, amount_minor) VALUES (?, ?, ?, ?)"
+          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor).run();
         } catch (error) {
           if (String(error?.message || "").toLowerCase().includes("unique")) {
             return setVoterCookie(
@@ -458,7 +462,7 @@ export default {
 
         const result = await env.DB.prepare(`
 
-          SELECT COUNT(*) AS votes, AVG(amount) AS average
+          SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
           FROM bids
           WHERE post_id = ?
         `).bind(id).first();
@@ -471,8 +475,8 @@ export default {
             ok: true,
             votes,
             revealed,
-            average: revealed && result?.average !== null
-              ? Math.round(Number(result.average))
+            average: revealed && result?.average_minor !== null
+              ? Number(result.average_minor) / currencyScale(currency)
               : null
           }, 201),
           voterId
