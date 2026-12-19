@@ -452,6 +452,10 @@ test("post listing scopes bid statistics to the latest active posts and uses sta
   assert.match(migration, /ON bids\(post_id, amount\)/);
   const paginationMigration = await readFile(new URL("../migrations/0011_stable_discovery_pagination.sql", import.meta.url), "utf8");
   assert.match(paginationMigration, /ON posts\(status, created_at DESC, id DESC\)/);
+  const reactionsMigration = await readFile(new URL("../migrations/0017_comment_reactions.sql", import.meta.url), "utf8");
+  assert.match(reactionsMigration, /PRIMARY KEY \(comment_id, voter_hash\)/);
+  assert.match(reactionsMigration, /REFERENCES post_comments\(id\) ON DELETE CASCADE/);
+  assert.match(reactionsMigration, /ON comment_reactions\(voter_hash, comment_id\)/);
 });
 
 test("post listing paginates active posts and rejects invalid offsets", async () => {
