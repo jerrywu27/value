@@ -43,15 +43,19 @@ class FakeD1 {
             ? { id:post.id, title:post.title, category:post.category }
             : null;
         }
+        if (q.includes("SELECT id, status, currency FROM posts")) {
+          const post = db.posts.get(args[0]);
+          return post ? { id: post.id, status: post.status, currency:post.currency || "CNY" } : null;
+        }
         if (q.includes("SELECT id, status FROM posts")) {
           const post = db.posts.get(args[0]);
           return post ? { id: post.id, status: post.status } : null;
         }
-        if (q.includes("SELECT COUNT(*) AS votes, AVG(amount) AS average")) {
+        if (q.includes("SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor")) {
           const bids = db.bids.filter(b => b.post_id === args[0]);
           return {
             votes: bids.length,
-            average: bids.length ? bids.reduce((sum, b) => sum + b.amount, 0) / bids.length : null
+            average_minor: bids.length ? Math.round(bids.reduce((sum, b) => sum + b.amount_minor, 0) / bids.length) : null
           };
         }
         throw new Error("Unexpected first SQL: " + q);
@@ -64,13 +68,13 @@ class FakeD1 {
           return { results: [...db.posts.values()]
             .filter(p => p.status === "active")
             .map(p => {
-              const amounts = db.bids.filter(b => b.post_id === p.id).map(b => b.amount).sort((a,b) => a-b);
+              const amounts = db.bids.filter(b => b.post_id === p.id).map(b => b.amount_minor).sort((a,b) => a-b);
               const n = amounts.length;
               const median = n ? (amounts[Math.floor((n-1)/2)] + amounts[Math.floor(n/2)]) / 2 : null;
               return {
-                id:p.id,title:p.title,category:p.category,ask:p.ask,currency:p.currency || "CNY",views:p.views,
-                votes:n,average:n ? amounts.reduce((a,b)=>a+b,0)/n : null,
-                median,minimum:n ? amounts[0] : null,maximum:n ? amounts[n-1] : null
+                id:p.id,title:p.title,category:p.category,ask_minor:p.ask_minor,currency:p.currency || "CNY",views:p.views,
+                votes:n,average_minor:n ? Math.round(amounts.reduce((a,b)=>a+b,0)/n) : null,
+                median_minor:n ? Math.round(median) : null,minimum_minor:n ? amounts[0] : null,maximum_minor:n ? amounts[n-1] : null
               };
             }) };
         }
@@ -79,8 +83,8 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT INTO posts")) {
-          const [id,title,category,ask,currency] = args;
-          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",views:0,status:"active"});
+          const [id,title,category,ask,currency,ask_minor] = args;
+          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,views:0,status:"active"});
           return { meta:{changes:1} };
         }
         if (q.startsWith("INSERT INTO post_reports")) {
@@ -92,11 +96,11 @@ class FakeD1 {
           return {meta:{changes:1}};
         }
         if (q.startsWith("INSERT INTO bids")) {
-          const [post_id,amount,voter_id] = args;
+          const [post_id,amount,voter_id,amount_minor] = args;
           if (db.bids.some(b => b.post_id === post_id && b.voter_id === voter_id)) {
             throw new Error("UNIQUE constraint failed: bids.post_id, bids.voter_id");
           }
-          db.bids.push({post_id,amount,voter_id});
+          db.bids.push({post_id,amount,voter_id,amount_minor});
           return { meta:{changes:1} };
         }
         if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
