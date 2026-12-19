@@ -1158,7 +1158,6 @@ async function renderDetail(id) {
     if (reportButton) {
       const comment = reportButton.closest(".comment");
       if (!comment || comment.querySelector("[data-comment-report-form]")) return;
-      const formId = `commentReport-${reportButton.dataset.reportComment.replace(/[^a-zA-Z0-9_-]/g, "")}`;
       comment.insertAdjacentHTML("beforeend", `
         <form class="form" data-comment-report-form data-comment-id="${esc(reportButton.dataset.reportComment)}" style="margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px">
           <strong>举报这条评论</strong>
