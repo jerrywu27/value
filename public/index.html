@@ -216,10 +216,10 @@ function localizeAppContent() {
       continue;
     }
     let translated = original;
-    translated = translated.replace(/找到 (\\d+) 条内容/g, "Found $1 posts");
-    translated = translated.replace(/(\\d+) 份独立报价/g, "$1 independent bids");
-    translated = translated.replace(/(\\d+) 人已报价/g, "$1 bids");
-    translated = translated.replace(/(\\d+) 次围观/g, "$1 views");
+    translated = translated.replace(/找到 (\d+) 条内容/g, "Found $1 posts");
+    translated = translated.replace(/(\d+) 份独立报价/g, "$1 independent bids");
+    translated = translated.replace(/(\d+) 人已报价/g, "$1 bids");
+    translated = translated.replace(/(\d+) 次围观/g, "$1 views");
     if (translated !== original) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
