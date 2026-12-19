@@ -497,7 +497,7 @@ test("price insight visualizes aggregate estimates without exposing individual b
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const match = html.match(/function priceInsight\(post\) \{[\s\S]*?\n\}/);
   assert.ok(match, "expected aggregate price insight helper");
-  const insight = new Function("money", `${match[0]}; return priceInsight;`)(value => String(value));
+  const insight = new Function("money", "MIN_REVEAL_VOTES", `${match[0]}; return priceInsight;`)(value => String(value), 5);
   const markup = insight({votes:8,minimum:100,maximum:500,median:250,average:275});
   assert.match(markup, /left:37\.50%/);
   assert.match(markup, /left:43\.75%/);
