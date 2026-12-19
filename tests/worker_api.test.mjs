@@ -1812,7 +1812,7 @@ test("comment reactions are anonymous, idempotent, reversible, and limited to vi
   assert.equal(first.status, 200);
   assert.deepEqual(await first.json(), {ok:true,reacted:true,reactionCount:1,changed:true});
   const duplicate = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
-    method:"POST", headers:{Cookie:"value_voter=reaction-user"}
+    method:"POST", body:{}, headers:{Cookie:"value_voter=reaction-user"}
   }), e);
   assert.deepEqual(await duplicate.json(), {ok:true,reacted:true,reactionCount:1,changed:false});
   const read = await worker.fetch(request("/api/posts/post-comments/comments", {
