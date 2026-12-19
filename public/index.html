@@ -1702,7 +1702,15 @@ async function renderSpace() {
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
             <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
             <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
-            <div class="actions"><button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button></div>
+            <div class="actions">
+              <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
+              <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
+            </div>
+            <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
+              <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
+              <div class="actions"><button type="submit">保存标题</button><button class="secondary" type="button" data-creator-edit-cancel>取消</button></div>
+              <p class="muted">修改标题不会更改报价记录；已隐藏或删除的内容不可编辑。</p>
+            </form>
           </article>`).join("")}</div>`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
     }
@@ -2014,6 +2022,29 @@ function routeFromHash() {
   }
 }
 
+document.addEventListener("submit", async event => {
+  const form = event.target.closest("form[data-creator-edit]");
+  if (!form) return;
+  event.preventDefault();
+  const postId = form.dataset.creatorEdit;
+  const input = form.querySelector('input[name="title"]');
+  const title = input?.value.trim() || "";
+  const button = form.querySelector('button[type="submit"]');
+  if (!postId || !title || title.length > 60 || !button) return;
+  button.disabled = true;
+  try {
+    await api("/api/me/posts/" + encodeURIComponent(postId) + "/edit", {
+      method:"POST", body:{title}
+    });
+    toast("内容标题已更新");
+    await renderSpace();
+  } catch (error) {
+    toast(error.status === 401 ? "创作者身份不可用，无法编辑此内容" :
+      error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "保存失败，请稍后重试");
+    button.disabled = false;
+  }
+});
+
 document.addEventListener("click", async event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
@@ -2033,6 +2064,21 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const creatorEditToggle = event.target.closest("[data-creator-edit-toggle]");
+  if (creatorEditToggle) {
+    const form = document.querySelector('[data-creator-edit="' + CSS.escape(creatorEditToggle.dataset.creatorEditToggle) + '"]');
+    if (form) {
+      form.hidden = !form.hidden;
+      if (!form.hidden) form.querySelector('input[name="title"]')?.focus();
+    }
+    return;
+  }
+  const creatorEditCancel = event.target.closest("[data-creator-edit-cancel]");
+  if (creatorEditCancel) {
+    const form = creatorEditCancel.closest("form[data-creator-edit]");
+    if (form) form.hidden = true;
+    return;
+  }
   const creatorStatusButton = event.target.closest("[data-creator-status]");
   if (creatorStatusButton) {
     const postId = creatorStatusButton.dataset.creatorStatus;
