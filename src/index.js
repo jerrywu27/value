@@ -603,30 +603,37 @@ export default {
           headers:{"Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff"}
         });
 
+        const locale = url.searchParams.get("lang") === "en" ? "en" : "zh-CN";
+        const isEnglish = locale === "en";
         const title = escapeHtml(post.title);
-        const description = escapeHtml(`来「值不值」看看“${post.title}”值多少。提交独立估价，达到人数门槛后揭晓群体价格。`);
-        const shareUrl = `${url.origin}/share/${encodeURIComponent(id)}`;
-        const appUrl = `/#item=${encodeURIComponent(id)}`;
+        const descriptionText = isEnglish
+          ? `See what “${post.title}” is worth on Value Check. Submit an independent estimate and reveal the crowd estimate when enough people participate.`
+          : `来「值不值」看看“${post.title}”值多少。提交独立估价，达到人数门槛后揭晓群体价格。`;
+        const description = escapeHtml(descriptionText);
+        const shareUrl = `${url.origin}/share/${encodeURIComponent(id)}${isEnglish ? "?lang=en" : ""}`;
+        const appUrl = `/?lang=${locale}#item=${encodeURIComponent(id)}`;
+        const siteName = isEnglish ? "Value Check" : "值不值";
+        const pageTitle = isEnglish ? `${title} | Value Check` : `${title}｜值不值`;
         const html = `<!doctype html>
-<html lang="zh-CN">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="index,follow">
 <meta name="description" content="${description}">
 <meta property="og:type" content="article">
-<meta property="og:locale" content="zh_CN">
-<meta property="og:site_name" content="值不值">
-<meta property="og:title" content="${title}｜值不值">
+<meta property="og:locale" content="${isEnglish ? "en_US" : "zh_CN"}">
+<meta property="og:site_name" content="${siteName}">
+<meta property="og:title" content="${pageTitle}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${escapeHtml(shareUrl)}">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="${title}｜值不值">
+<meta name="twitter:title" content="${pageTitle}">
 <meta name="twitter:description" content="${description}">
-<title>${title}｜值不值</title>
-<script>location.replace("${appUrl}")<\/script>
+<title>${pageTitle}</title>
+<script>location.replace("${appUrl}")<\\/script>
 </head>
-<body><p>正在打开「值不值」…</p><p><a href="${appUrl}">如果没有自动跳转，请点击这里继续</a></p></body>
+<body><p>${isEnglish ? "Opening Value Check…" : "正在打开「值不值」…"}</p><p><a href="${appUrl}">${isEnglish ? "If you are not redirected, continue here." : "如果没有自动跳转，请点击这里继续"}</a></p></body>
 </html>`;
         return new Response(html, {
           headers:{
