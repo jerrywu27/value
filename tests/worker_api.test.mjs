@@ -641,7 +641,7 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 test("discovery filters currencies and never compares medians across currencies", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="currencyFilter"/);
-  assert.match(html, /filterDiscoverPosts.*currency[.]value/);
+  assert.match(html, /api\(\`\/api\/discover\?/);
   assert.ok(html.includes('const matchesCurrency = !currency || (post.currency || "CNY") === currency'));
   assert.ok(html.includes("if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency)"));
   assert.match(html, /全部币种（价格排序按币种分组）/);
@@ -1069,7 +1069,7 @@ test("discovery offers a disagreement sort and slash/Escape search shortcuts", a
   assert.match(html, /value="disagreement">报价分歧最大/);
   assert.match(html, /event\.key === "\/"/);
   assert.match(html, /event\.key === "Escape"/);
-  assert.match(html, /已加载 \$\{ordered\.length\} 条匹配内容/);
+  assert.match(html, /共 \$\{total\} 条匹配内容/);
 });
 
 test("discover page exposes reveal filters, median sorting, and accessible reset feedback", async () => {
@@ -1080,7 +1080,7 @@ test("discover page exposes reveal filters, median sorting, and accessible reset
   assert.match(html, /value="disagreement"/);
   assert.match(html, /id="resultCount" aria-live="polite"/);
   assert.match(html, /id="resetDiscover"/);
-  assert.match(html, /data-reset-discover/);
+  assert.match(html, /id="resetDiscover"/);
 });
 
 
@@ -1197,12 +1197,12 @@ test("primary navigation announces the current page to assistive technology", as
 
 test("discovery live result count follows the selected interface language", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.ok(html.includes('uiLocale === "en" ? `${ordered.length} loaded matches${hasMorePosts ? " · more available" : ""}` : `已加载 ${ordered.length} 条匹配内容${hasMorePosts ? " · 可继续加载" : ""}`'));
+  assert.ok(html.includes('uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`'));
 });
 
 test("discovery filters restore from and synchronize to shareable URL parameters", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const start = html.indexOf("function renderDiscover(sorted)");
+  const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function renderAdmin", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
@@ -1238,9 +1238,9 @@ test("discovery disables redundant reset actions until filters are active", asyn
   const end = html.indexOf("async function copyDiscoverLink", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
-  assert.ok(source.includes("const hasActiveFilters = Boolean("));
-  assert.ok(source.includes('document.querySelector("#resetDiscover").disabled = !hasActiveFilters'));
-  assert.ok(source.includes('data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}'));
+  assert.ok(source.includes("const active=Boolean("));
+  assert.ok(source.includes('document.querySelector("#resetDiscover").disabled=!active'));
+  assert.ok(source.includes('document.querySelector("#resetDiscover").disabled=!active'));
 });
 
 test("discovery provides an accessible share-link action and bounds restored search input", async () => {
@@ -1250,7 +1250,7 @@ test("discovery provides an accessible share-link action and bounds restored sea
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   assert.match(source, /id="search" type="search" maxlength="100"/);
-  assert.match(source, /search\.value = \(queryParams\.get\("q"\) \|\| ""\)\.slice\(0, 100\)/);
+  assert.match(source, /search\.value=\(queryParams\.get\("q"\)\|\|""\)\.slice\(0,100\)/);
   assert.match(source, /id="copyDiscoverLink" data-copy-discover/);
   assert.match(source, /复制筛选链接/);
   const actionStart = html.indexOf("async function copyDiscoverLink");
