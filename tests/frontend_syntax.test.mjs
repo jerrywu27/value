@@ -99,6 +99,7 @@ test("detail page includes a threaded discussion UI with guarded submission and 
   assert.match(html, /form\.dataset\.submitting === "true"/);
   assert.match(html, /create_comment/);
   assert.match(html, /data-load-older-comments/);
+  assert.match(html, /comments\\?offset=\\$\\{offset\\}/);
   assert.match(worker, /LIMIT 50 OFFSET/);
   assert.match(html, /讨论暂时无法加载/);
 });
