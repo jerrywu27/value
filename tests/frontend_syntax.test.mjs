@@ -166,6 +166,7 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /data-page="market" data-go="market"/);
+  assert.match(html, /"rank", "market", "publish"/);
   assert.match(html, /function renderMarket\(\)/);
   assert.match(html, /function loadMarketData\(\)/);
   assert.match(html, /市场价格趋势/);
