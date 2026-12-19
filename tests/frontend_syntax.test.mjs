@@ -337,6 +337,7 @@ test("shared responsive styles keep creator bulk controls usable on narrow scree
 });
 
 test("comment reporting uses an inline accessible form instead of blocking prompts", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /data-comment-report-form/);
   assert.match(html, /data-cancel-comment-report/);
   assert.match(html, /addEventListener\("submit", async event => \{/);
