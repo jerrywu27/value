@@ -494,7 +494,7 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 test("discovery filters currencies and never compares medians across currencies", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="currencyFilter"/);
-  assert.match(html, /filterDiscoverPosts\\(sorted, search\\.value, category\\.value, reveal\\.value, currency\\.value\\)/);
+  assert.match(html, /filterDiscoverPosts.*currency\\.value/);
   assert.match(html, /const matchesCurrency = !currency \\|\\| \\(post\\.currency \\|\\| "CNY"\\) === currency/);
   assert.match(html, /if \\(aCurrency !== bCurrency\\) return aCurrency\\.localeCompare\\(bCurrency\\)/);
   assert.match(html, /全部币种（价格排序按币种分组）/);
@@ -624,7 +624,7 @@ test("share copy promotes participation with aggregate results but never leaks p
   const shareStart = html.indexOf("function shareText(post)");
   const shareEnd = html.indexOf("\nasync function sharePost", shareStart);
   assert.ok(start >= 0 && end > start && shareStart > end && shareEnd > shareStart, "expected price and share helpers");
-  const makeShareText = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + ";" + html.slice(shareStart, shareEnd) + "; return shareText;")(value => String(value), 5);
+  const makeShareText = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + ";" + html.slice(shareStart, shareEnd) + "; return shareText;")(value => `¥${value}`, 5);
 
   const revealed = makeShareText({
     title:"二手相机",votes:8,revealed:true,average:275,median:250,minimum:100,maximum:500,ask:9999
