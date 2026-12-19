@@ -126,11 +126,12 @@
   </style>
 </head>
 <body>
-<a class="skip-link" href="#app">跳转到主要内容</a>
+<a class="skip-link" id="skip-link" href="#app">跳转到主要内容</a>
 <div class="wrap">
   <header>
     <div class="logo" data-go="home">值不值<span>®</span></div>
     <nav>
+      <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
       <button class="navbtn" data-page="home" data-go="home">首页</button>
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
@@ -139,7 +140,7 @@
   </header>
 
   <main id="app"></main>
-  <footer>请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。 <button class="secondary" data-go="admin" type="button">管理员审核</button></footer>
+  <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -155,7 +156,52 @@ let turnstileConfig = { enabled: false, siteKey: "" };
 let turnstileScriptPromise = null;
 const turnstileWidgets = new Map();
 
+
 const app = document.querySelector("#app");
+const UI_LOCALE_KEY = "value_ui_locale";
+const UI_COPY = {
+  "zh-CN": {
+    nav:["首页","逛逛","排行榜","＋ 发布"], skip:"跳转到主要内容",
+    footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
+    admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", toggle:"EN · beta"
+  },
+  "en": {
+    nav:["Home","Explore","Rankings","+ Publish"], skip:"Skip to main content",
+    footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
+    admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", toggle:"中文"
+  }
+};
+let uiLocale = (() => {
+  try { return localStorage.getItem(UI_LOCALE_KEY) === "en" ? "en" : "zh-CN"; }
+  catch { return "zh-CN"; }
+})();
+function applyChromeLocale() {
+  const copy = UI_COPY[uiLocale];
+  document.documentElement.lang = uiLocale;
+  document.title = copy.title;
+  document.querySelectorAll('nav [data-page]').forEach((button, index) => {
+    if (copy.nav[index]) button.textContent = copy.nav[index];
+  });
+  const skip = document.querySelector("#skip-link");
+  if (skip) skip.textContent = copy.skip;
+  const footer = document.querySelector("#footer-copy");
+  if (footer) footer.textContent = copy.footer;
+  const admin = document.querySelector("#admin-footer-button");
+  if (admin) admin.textContent = copy.admin;
+  const toggle = document.querySelector("#language-toggle");
+  if (toggle) {
+    toggle.textContent = copy.toggle;
+    toggle.setAttribute("aria-label", copy.switchLabel);
+    toggle.setAttribute("aria-pressed", String(uiLocale === "en"));
+  }
+}
+document.querySelector("#language-toggle").addEventListener("click", () => {
+  uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
+  try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
+  applyChromeLocale();
+});
+applyChromeLocale();
+
 
 function money(value, currency = "CNY") {
   const locale = currency === "CNY" ? "zh-CN" : currency === "JPY" ? "ja-JP" : "en";
