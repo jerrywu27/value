@@ -92,7 +92,7 @@ class FakeD1 {
           return {total:matches.length};
         }
 
-        if (q.includes("INSERT INTO api_rate_limits")) {
+        if (q.includes("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?")) {\n          return {total:[...db.posts.values()].filter(post => post.owner_hash === args[0]).length};\n        }\n        if (q.includes("INSERT INTO api_rate_limits")) {
           const key = `${args[0]}:${args[1]}`;
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
@@ -146,7 +146,7 @@ class FakeD1 {
           const ownerHash = args[0];
           const rows = [...db.posts.values()].filter(post => post.owner_hash === ownerHash)
             .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
-            .slice(0,100).map(post => {
+            .slice(Number(args[2] || 100) + Number(args[3] || 0) - Number(args[2] || 100), Number(args[3] || 0) + Number(args[2] || 100)).map(post => {
               const values = db.bids.filter(bid => bid.post_id === post.id).map(bid => Number(bid.amount_minor)).sort((a,b) => a-b);
               const n = values.length;
               return {
