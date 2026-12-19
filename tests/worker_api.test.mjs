@@ -227,6 +227,31 @@ test("publishing validates input and returns a new active post", async () => {
   assert.equal(posts[0].currency,"SGD","post currency must be preserved");
 });
 
+test("fractional prices are stored and aggregated as exact minor units", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"美元小数价格",ask:123.45,currency:"USD",category:"闲置好物"}}), e);
+  assert.equal(created.status, 201);
+  const post = await created.json();
+  assert.equal(post.ask, 123.45);
+  const values = [1.05, 2.15, 3.25, 4.35, 5.45];
+  for (let i = 0; i < values.length; i++) {
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`, {method:"POST",body:{amount:values[i]},headers:{Cookie:`value_voter=decimal-${i}`}}), e);
+    assert.equal(response.status, 201);
+  }
+  const [listed] = await (await worker.fetch(request("/api/posts"), e)).json();
+  assert.equal(listed.ask, 123.45);
+  assert.equal(listed.minimum, 1.05);
+  assert.equal(listed.median, 3.25);
+  assert.equal(listed.average, 3.25);
+  assert.equal(listed.maximum, 5.45);
+});
+
+test("JPY prices reject fractional digits", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"日元整数价格",ask:10.5,currency:"JPY",category:"闲置好物"}}), e);
+  assert.equal(response.status, 400);
+});
+
 test("publishing rejects unsupported currencies", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"错误币种",ask:100,currency:"XYZ",category:"闲置好物"}}),e);
