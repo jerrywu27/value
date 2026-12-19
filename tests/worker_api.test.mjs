@@ -560,3 +560,12 @@ test("reveal progress clearly communicates the five-person unlock threshold", as
   const invalid = renderProgress({votes:-10});
   assert.match(invalid, /0\/5 人/);
 });
+
+
+test("startup network failure offers an in-app retry action", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /async function startApp\(\)/);
+  assert.match(html, /data-retry-load/);
+  assert.match(html, /if \(retryButton\) startApp\(\)/);
+  assert.match(html, /内容暂时加载失败，请检查网络后重试/);
+});

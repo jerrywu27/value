@@ -852,13 +852,19 @@ document.addEventListener("click", event => {
   }
 
   const shareButton = event.target.closest("[data-share-post]");
-  if (shareButton) sharePost(shareButton.dataset.sharePost);
+  if (shareButton) {
+    sharePost(shareButton.dataset.sharePost);
+    return;
+  }
+
+  const retryButton = event.target.closest("[data-retry-load]");
+  if (retryButton) startApp();
 });
 
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromHash);
 
-(async function start() {
+async function startApp() {
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
@@ -866,9 +872,14 @@ window.addEventListener("popstate", routeFromHash);
     await loadPosts();
     routeFromHash();
   } catch {
-    app.innerHTML = `<div class="empty">内容加载失败，请检查网络后刷新页面。</div>`;
+    app.innerHTML = `<div class="empty">
+      内容暂时加载失败，请检查网络后重试。
+      <div><button type="button" data-retry-load style="margin-top:14px">重新加载</button></div>
+    </div>`;
   }
-})();
+}
+
+startApp();
 </script>
 </body>
 </html>
