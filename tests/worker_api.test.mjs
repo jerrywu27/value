@@ -1031,3 +1031,11 @@ test("mobile navigation and controls meet touch-target and safe-area layout requ
   assert.ok(html.includes("env(safe-area-inset-bottom)"));
   assert.ok(html.includes("overflow-wrap:anywhere"));
 });
+
+test("primary navigation exposes a localized accessible landmark", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="primary-navigation" aria-label="主导航"/);
+  assert.match(html, /navLabel:"主导航"/);
+  assert.match(html, /navLabel:"Primary navigation"/);
+  assert.match(html, /primaryNavigation\.setAttribute\("aria-label", copy\.navLabel\)/);
+});
