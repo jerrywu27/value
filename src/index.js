@@ -669,7 +669,7 @@ export default {
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
         const post = await env.DB.prepare(
-          "SELECT id, status, currency FROM posts WHERE id = ?"
+          "SELECT id, status, currency, category FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
         const currency = post.currency || "CNY";
@@ -766,6 +766,43 @@ export default {
         const spreadRatio = median > 0 && q1 !== null && q3 !== null
           ? (q3 - q1) / median
           : null;
+        const comparableRows = await env.DB.prepare(`
+          /* valuation-comparables-v1 */
+          WITH eligible_posts AS (
+            SELECT id, title, created_at
+            FROM posts
+            WHERE status = 'active' AND category = ? AND currency = ? AND id <> ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 50
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN eligible_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, s.votes, s.median_minor
+          FROM eligible_posts p INNER JOIN bid_stats s ON s.post_id = p.id
+          WHERE s.votes >= ?
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT 5
+        `).bind(post.category, currency, id, MIN_REVEAL_VOTES).all();
+        const comparables = (comparableRows.results || []).map(row => ({
+          id: row.id, title: row.title, votes: Number(row.votes || 0),
+          median: Number(row.median_minor) / scale
+        })).filter(row => Number.isFinite(row.median) && row.median > 0);
+        const peerValues = comparables.map(row => row.median).sort((a, b) => a - b);
+        const peerMedian = peerValues.length
+          ? peerValues.length % 2
+            ? peerValues[(peerValues.length - 1) / 2]
+            : (peerValues[peerValues.length / 2 - 1] + peerValues[peerValues.length / 2]) / 2
+          : null;
         return json({
           revealed: true, currency, votes,
           average: amount(stats.average_minor),
@@ -776,7 +813,10 @@ export default {
           maximum: amount(stats.maximum_minor),
           outlierCount: Number(stats.outlier_count || 0),
           spreadRatio,
-          methodology: "median_iqr_trimmed_mean_v1"
+          methodology: "median_iqr_trimmed_mean_v1",
+          peerCount: comparables.length,
+          peerMedian,
+          comparables
         });
       }
 
