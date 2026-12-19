@@ -368,19 +368,22 @@ export default {
 
         const viewerId = getCookie(request, "value_viewer") || crypto.randomUUID();
 
-        const viewResult = await env.DB.prepare(`
-          INSERT OR IGNORE INTO post_views
-            (post_id, viewer_id, viewed_at)
-          VALUES (?, ?, ?)
-        `).bind(id, viewerId, Date.now()).run();
+        // D1 batch executes these statements transactionally. The second
+        // statement only increments the counter when the INSERT created a row.
+        // This prevents a stored deduplication key with a stale view counter
+        // if the counter update fails between two independent requests.
+        const viewResults = await env.DB.batch([
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO post_views
+              (post_id, viewer_id, viewed_at)
+            VALUES (?, ?, ?)
+          `).bind(id, viewerId, Date.now()),
+          env.DB.prepare(
+            "UPDATE posts SET views = views + 1 WHERE id = ? AND changes() = 1"
+          ).bind(id)
+        ]);
 
-        const isNewView = Number(viewResult.meta?.changes || 0) > 0;
-
-        if (isNewView) {
-          await env.DB.prepare(
-            "UPDATE posts SET views = views + 1 WHERE id = ?"
-          ).bind(id).run();
-        }
+        const isNewView = Number(viewResults?.[0]?.meta?.changes || 0) > 0;
 
         return setViewerCookie(
           json({
