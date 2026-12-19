@@ -15,6 +15,7 @@ class FakeD1 {
     this.reportRows = new Map();
     this.audit = [];
     this.comments = new Map();
+    this.commentReactions = new Set();
     this.failRateLimitCleanup = false;
     this.executedSql = [];
   }
@@ -109,6 +110,14 @@ class FakeD1 {
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
           return { request_count: count };
+        }
+        if (q.includes("SELECT c.id FROM post_comments c")) {
+          const comment = db.comments.get(args[0]);
+          const post = comment && db.posts.get(comment.post_id);
+          return comment?.status === "visible" && post?.status === "active" ? {id:comment.id} : null;
+        }
+        if (q.includes("SELECT COUNT(*) AS total FROM comment_reactions")) {
+          return {total:[...db.commentReactions].filter(key => key.startsWith(args[0] + ":")).length};
         }
         if (q.includes("SELECT COUNT(*) AS total FROM post_comments")) {
           return {total:[...db.comments.values()].filter(row => row.post_id === args[0] && row.status === "visible").length};
@@ -234,10 +243,15 @@ class FakeD1 {
           return {results:rows.slice(0,5)};
         }
         if (sql.includes("FROM post_comments")) {
+          const viewerHash = args[0], postId = args[2], offset = Number(args[3] || 0);
           const rows = [...db.comments.values()]
-            .filter(row => row.post_id === args[0] && row.status === "visible")
+            .filter(row => row.post_id === postId && row.status === "visible")
             .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
-          return { results: rows.slice(Number(args[1] || 0), Number(args[1] || 0) + 50).map(row => ({...row})) };
+          return { results: rows.slice(offset, offset + 50).map(row => ({
+            ...row,
+            reaction_count:[...db.commentReactions].filter(key => key.startsWith(row.id + ":")).length,
+            reacted_by_me:viewerHash && db.commentReactions.has(row.id + ":" + viewerHash) ? 1 : 0
+          })) };
         }
         if (sql.includes("FROM admin_audit_log a")) {
           const action = args[0] || "all";
@@ -331,6 +345,17 @@ class FakeD1 {
           }
           post.status = status;
           return {meta:{changes:1}};
+        }
+        if (q.startsWith("INSERT OR IGNORE INTO comment_reactions")) {
+          const key = args[0] + ":" + args[1];
+          if (db.commentReactions.has(key)) return {meta:{changes:0}};
+          db.commentReactions.add(key);
+          return {meta:{changes:1}};
+        }
+        if (q.startsWith("DELETE FROM comment_reactions")) {
+          const key = args[0] + ":" + args[1];
+          const changed = db.commentReactions.delete(key);
+          return {meta:{changes:changed ? 1 : 0}};
         }
         if (q.startsWith("INSERT INTO post_comments")) {
           const [id,post_id,parent_id,author_hash,content] = args;
@@ -1768,6 +1793,39 @@ test("comments API supports public reads, pseudonymous authors, and one-level re
   assert.equal(data.total, 2);
   assert.equal(data.comments.find(item => item.id === replyIdForTest)?.parentId, created.id);
   assert.equal(data.comments.find(item => item.id === created.id)?.author, created.author);
+});
+
+test("comment reactions are anonymous, idempotent, reversible, and limited to visible comments", async () => {
+  const e = env();
+  e.DB.posts.set("post-comments", {id:"post-comments",status:"active"});
+  const created = await worker.fetch(request("/api/posts/post-comments/comments", {
+    method:"POST", body:{content:"值得参考的评论"}, headers:{Cookie:"value_voter=reaction-author"}
+  }), e);
+  const commentId = (await created.json()).comment.id;
+  const first = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
+    method:"POST", headers:{Cookie:"value_voter=reaction-user"}
+  }), e);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), {ok:true,reacted:true,reactionCount:1,changed:true});
+  const duplicate = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
+    method:"POST", headers:{Cookie:"value_voter=reaction-user"}
+  }), e);
+  assert.deepEqual(await duplicate.json(), {ok:true,reacted:true,reactionCount:1,changed:false});
+  const read = await worker.fetch(request("/api/posts/post-comments/comments", {
+    headers:{Cookie:"value_voter=reaction-user"}
+  }), e);
+  const comment = (await read.json()).comments.find(item => item.id === commentId);
+  assert.equal(comment.reactionCount, 1);
+  assert.equal(comment.reactedByMe, true);
+  const removed = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
+    method:"DELETE", headers:{Cookie:"value_voter=reaction-user"}
+  }), e);
+  assert.deepEqual(await removed.json(), {ok:true,reacted:false,reactionCount:0,changed:true});
+  e.DB.posts.get("post-comments").status = "hidden";
+  const hidden = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
+    method:"POST", headers:{Cookie:"value_voter=another-user"}
+  }), e);
+  assert.equal(hidden.status, 404);
 });
 
 test("comments reject invalid text, hidden posts, and replies to replies", async () => {
