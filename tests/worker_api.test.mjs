@@ -1025,9 +1025,9 @@ test("post share landing page returns 404 for hidden or missing posts", async ()
  
 test("mobile navigation and controls meet touch-target and safe-area layout requirements", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /button \\{ min-height:44px \\}/);
-  assert.match(html, /nav \\{ width:100%; gap:6px \\}/);
-  assert.match(html, /\\.navbtn \\{ flex:1 1 calc\\(50% - 6px\\); min-width:0; min-height:44px/);
-  assert.match(html, /env\\(safe-area-inset-bottom\\)/);
-  assert.match(html, /overflow-wrap:anywhere/);
+  assert.ok(html.includes("button { min-height:44px }"));
+  assert.ok(html.includes("nav { width:100%; gap:6px }"));
+  assert.ok(html.includes(".navbtn { flex:1 1 calc(50% - 6px); min-width:0; min-height:44px"));
+  assert.ok(html.includes("env(safe-area-inset-bottom)"));
+  assert.ok(html.includes("overflow-wrap:anywhere"));
 });
