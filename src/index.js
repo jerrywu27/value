@@ -1404,17 +1404,27 @@ export default {
         const totalRow = await env.DB.prepare(
           "SELECT COUNT(*) AS total FROM post_comments WHERE post_id = ? AND status = 'visible'"
         ).bind(id).first();
+        const viewerId = getCookie(request, "value_voter");
+        const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
         const { results = [] } = await env.DB.prepare(`
-          SELECT id, parent_id, author_hash, content, created_at
-          FROM post_comments WHERE post_id = ? AND status = 'visible'
-          ORDER BY created_at DESC, id DESC LIMIT 50 OFFSET ?
-        `).bind(id, offset).all();
+          SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
+            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
+            CASE WHEN ? IS NOT NULL AND EXISTS (
+              SELECT 1 FROM comment_reactions mine
+              WHERE mine.comment_id = c.id AND mine.voter_hash = ?
+            ) THEN 1 ELSE 0 END AS reacted_by_me
+          FROM post_comments c
+          WHERE c.post_id = ? AND c.status = 'visible'
+          ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
+        `).bind(viewerHash, viewerHash, id, offset).all();
         const total = Number(totalRow?.total || 0);
         return json({
           comments: results.reverse().map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
-            content: comment.content, createdAt: comment.created_at
+            content: comment.content, createdAt: comment.created_at,
+            reactionCount: Number(comment.reaction_count || 0),
+            reactedByMe: Number(comment.reacted_by_me || 0) === 1
           })),
           total, offset, limit: 50, hasMore: offset + results.length < total
         });
@@ -1457,6 +1467,48 @@ export default {
           comment: { id: commentId, parentId, author: `访客-${authorHash.slice(0, 6)}`,
             content, createdAt: new Date().toISOString() }
         }, 201), voterId);
+      }
+
+      const commentReactionMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/reaction$/);
+      if (commentReactionMatch && (method === "POST" || method === "DELETE")) {
+        const commentId = commentReactionMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "comment-reaction", 30, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const commentRate = await enforceRateLimit(env, request, `comment-reaction:${commentId}`, 15, 60 * 60);
+        if (!commentRate.allowed) return rateLimited(commentRate.retryAfter);
+        const comment = await env.DB.prepare(`
+          SELECT c.id FROM post_comments c
+          JOIN posts p ON p.id = c.post_id
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+        `).bind(commentId).first();
+        if (!comment) return json({ error: "NOT_FOUND" }, 404);
+        const existingVoterId = getCookie(request, "value_voter");
+        if (method === "DELETE" && !existingVoterId) {
+          return json({ ok: true, reacted: false, reactionCount: null, changed: false });
+        }
+        const voterId = existingVoterId || crypto.randomUUID();
+        const voterHash = await sha256Hex(voterId);
+        let changed = false;
+        if (method === "POST") {
+          const result = await env.DB.prepare(
+            "INSERT OR IGNORE INTO comment_reactions (comment_id, voter_hash) VALUES (?, ?)"
+          ).bind(commentId, voterHash).run();
+          changed = Number(result?.meta?.changes || 0) > 0;
+        } else {
+          const result = await env.DB.prepare(
+            "DELETE FROM comment_reactions WHERE comment_id = ? AND voter_hash = ?"
+          ).bind(commentId, voterHash).run();
+          changed = Number(result?.meta?.changes || 0) > 0;
+        }
+        const countRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM comment_reactions WHERE comment_id = ?"
+        ).bind(commentId).first();
+        const response = json({
+          ok: true, reacted: method === "POST" ? true : false,
+          reactionCount: Number(countRow?.total || 0), changed
+        });
+        return existingVoterId ? response : setVoterCookie(response, voterId);
       }
 
       const reportMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/reports$/);
