@@ -622,6 +622,14 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
   assert.match(html, /"Home","Explore","Rankings","\+ Publish"/);
 });
 
+test("publish and bid forms expose mobile decimal input and accessible labels", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题/);
+  assert.match(html, /id="ask" type="number" inputmode="decimal"[^>]*aria-label="你的心理价/);
+  assert.match(html, /id="category" aria-label="内容分类" required/);
+  assert.match(html, /id="bidAmount" type="number" inputmode="decimal"[^>]*aria-label="输入你的估价/);
+});
+
 test("frontend offers per-post currencies and formats all prices by currency", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   for (const currency of ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]) {
