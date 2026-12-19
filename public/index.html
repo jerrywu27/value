@@ -202,30 +202,39 @@ const APP_EN_ATTRIBUTES = new Map([
   ["你的心理价（所选币种）","Your expected price (selected currency)"],
   ["搜索标题","Search titles"],["按分类筛选","Filter by category"],["价格币种","Currency"]
 ]);
+const localizedOriginalText = new WeakMap();
+const localizedOriginalAttributes = new WeakMap();
 function localizeAppContent() {
-  if (uiLocale !== "en" || !app) return;
+  if (!app) return;
   const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    const original = node.nodeValue;
-    const trimmed = original.trim();
-    if (!trimmed) continue;
-    if (APP_EN.has(trimmed)) {
-      node.nodeValue = original.replace(trimmed, APP_EN.get(trimmed));
+    if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
+    const original = localizedOriginalText.get(node);
+    if (uiLocale !== "en") {
+      if (node.nodeValue !== original) node.nodeValue = original;
       continue;
     }
-    let translated = original;
-    translated = translated.replace(/找到 (\d+) 条内容/g, "Found $1 posts");
-    translated = translated.replace(/(\d+) 份独立报价/g, "$1 independent bids");
-    translated = translated.replace(/(\d+) 人已报价/g, "$1 bids");
-    translated = translated.replace(/(\d+) 次围观/g, "$1 views");
-    if (translated !== original) node.nodeValue = translated;
+    const trimmed = original.trim();
+    if (!trimmed) continue;
+    let translated;
+    if (APP_EN.has(trimmed)) translated = original.replace(trimmed, APP_EN.get(trimmed));
+    else translated = original
+      .replace(/找到 (\d+) 条内容/g, "Found $1 posts")
+      .replace(/(\d+) 份独立报价/g, "$1 independent bids")
+      .replace(/(\d+) 人已报价/g, "$1 bids")
+      .replace(/(\d+) 次围观/g, "$1 views");
+    if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
+    let originals = localizedOriginalAttributes.get(element);
+    if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
-      const value = element.getAttribute(attr);
-      if (value && APP_EN_ATTRIBUTES.has(value)) element.setAttribute(attr, APP_EN_ATTRIBUTES.get(value));
+      if (!originals.has(attr)) originals.set(attr, element.getAttribute(attr));
+      const original = originals.get(attr);
+      const translated = uiLocale === "en" ? (APP_EN_ATTRIBUTES.get(original) || original) : original;
+      if (original !== null && element.getAttribute(attr) !== translated) element.setAttribute(attr, translated);
     }
   });
 }
