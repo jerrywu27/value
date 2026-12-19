@@ -41,3 +41,20 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /互动强度/);
   assert.match(readme, /创作者经营分析工作台/);
 });
+
+test("creator title editing is owner-scoped, rate-limited, and excludes moderated content", () => {
+  const start = worker.indexOf("const creatorEditMatch");
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  assert.ok(start >= 0 && end > start, "creator edit route must exist before status route");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-edit/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /title\.normalize\("NFKC"\)/);
+  assert.match(route, /title\.length > 60/);
+  assert.match(frontend, /data-creator-edit-toggle/);
+  assert.match(frontend, /\/edit/);
+  assert.match(frontend, /内容标题已更新/);
+});
