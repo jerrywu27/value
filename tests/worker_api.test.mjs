@@ -163,7 +163,7 @@ test("post listing scopes bid statistics to the latest active posts and uses the
   assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
   assert.match(source, /INNER JOIN active_posts p ON p\.id = b\.post_id/);
   const migration = await readFile(new URL("../migrations/0008_bid_statistics_index.sql", import.meta.url), "utf8");
-  assert.match(migration, /ON bids\\(post_id, amount\\)/);
+  assert.match(migration, /ON bids\(post_id, amount\)/);
 });
 
 test("health endpoint confirms database connectivity", async () => {
