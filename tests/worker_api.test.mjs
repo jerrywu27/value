@@ -54,7 +54,7 @@ class FakeD1 {
         if (sql.includes("FROM post_reports r")) {
           return { results: [...db.reportRows.values()].filter(r => r.status === args[0]).map(r => ({...r})) };
         }
-        if (sql.includes("WITH ranked_bids")) {
+        if (sql.includes("WITH active_posts")) {
           return { results: [...db.posts.values()]
             .filter(p => p.status === "active")
             .map(p => {
