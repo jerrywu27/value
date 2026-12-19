@@ -48,6 +48,15 @@ class FakeD1 {
             outlier_count:n?amounts.filter(v=>v<low||v>high).length:0
           };
         }
+        if (q.includes("market-summary-v1")) {
+          const [currency,modifier,category]=args;
+          const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
+          const posts=[...db.posts.values()].filter(p=>p.status==="active"&&(p.currency||"CNY")===currency&&Date.parse(p.created_at||"")>=cutoff&&(!category||p.category===category));
+          const medians=[];
+          for(const post of posts){const values=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length<5)continue;const n=values.length;medians.push({votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}
+          medians.sort((a,b)=>a.median-b.median);const n=medians.length;
+          return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
+        }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
@@ -132,6 +141,22 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("market-category-v1") || sql.includes("market-trends-v1")) {
+          const trend=sql.includes("market-trends-v1");
+          const [currency,modifier,category]=args;
+          const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
+          const eligible=[];
+          for(const post of db.posts.values()){
+            if(post.status!=="active"||(post.currency||"CNY")!==currency||Date.parse(post.created_at||"")<cutoff||(category&&post.category!==category))continue;
+            const bids=db.bids.filter(b=>b.post_id===post.id);
+            if(!trend){const values=bids.map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length>=5){const n=values.length;eligible.push({category:post.category,votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}}
+            else {const weeks=new Map();for(const bid of bids){if(!bid.created_at||Date.parse(bid.created_at)<cutoff)continue;const date=new Date(bid.created_at);const week=date.getUTCFullYear()+"-"+String(Math.floor((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/604800000)).padStart(2,"0");if(!weeks.has(week))weeks.set(week,[]);weeks.get(week).push(Number(bid.amount_minor));}for(const [week,values] of weeks){if(values.length<5)continue;values.sort((a,b)=>a-b);const n=values.length;eligible.push({category:post.category,week,votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}}
+          }
+          const grouped=new Map();for(const row of eligible){const key=trend?row.category+"|"+row.week:row.category;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(row);}
+          const results=[];for(const rows of grouped.values()){if(rows.length<3)continue;const medians=rows.map(row=>row.median).sort((a,b)=>a-b);const n=medians.length;results.push(trend?{category:rows[0].category,bucket:rows[0].week,post_count:n,quote_count:rows.reduce((sum,row)=>sum+row.votes,0),median_post_median_minor:Math.round((medians[Math.floor((n-1)/2)]+medians[Math.floor(n/2)])/2)}:{category:rows[0].category,post_count:n,quote_count:rows.reduce((sum,row)=>sum+row.votes,0),average_post_median_minor:Math.round(medians.reduce((a,b)=>a+b,0)/n),median_post_median_minor:Math.round((medians[Math.floor((n-1)/2)]+medians[Math.floor(n/2)])/2)});}
+          results.sort((a,b)=>trend?a.bucket.localeCompare(b.bucket):b.post_count-a.post_count);
+          return {results};
+        }
         if (sql.includes("valuation-history-v1")) {
           const [format,postId,modifier,minVotes]=args;
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
@@ -1737,6 +1762,31 @@ test("comment list is bounded to 50 rows and supports stable older-page offsets"
 });
 
 
+test("market overview aggregates only mature active same-currency posts and protects small buckets", async () => {
+  const e=env();
+  for(let p=0;p<3;p++){
+    const id="market-"+p;
+    e.DB.posts.set(id,{id,title:id,category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-19 10:00:00"});
+    for(let i=0;i<5;i++)e.DB.bids.push({id:id+"-bid-"+i,post_id:id,amount_minor:(100+p*20+i)*100,created_at:"2026-12-19 11:00:00"});
+  }
+  e.DB.posts.set("market-hidden",{id:"market-hidden",category:"闲置好物",currency:"CNY",status:"hidden",created_at:"2026-12-19 10:00:00"});
+  for(let i=0;i<10;i++)e.DB.bids.push({id:"hidden-"+i,post_id:"market-hidden",amount_minor:1,created_at:"2026-12-19 11:00:00"});
+  e.DB.posts.set("market-usd",{id:"market-usd",category:"闲置好物",currency:"USD",status:"active",created_at:"2026-12-19 10:00:00"});
+  for(let i=0;i<10;i++)e.DB.bids.push({id:"usd-"+i,post_id:"market-usd",amount_minor:1,created_at:"2026-12-19 11:00:00"});
+  const response=await worker.fetch(request("/api/market/overview?currency=CNY&days=90"),e);
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.summary.maturePosts,3);
+  assert.equal(data.summary.quotes,15);
+  assert.equal(data.categories.length,1);
+  assert.equal(data.categories[0].posts,3);
+  assert.equal(data.trends.length,1);
+  assert.equal(data.trends[0].posts,3);
+  assert.equal(data.minimumPostVotes,5);
+  assert.equal(data.minimumBucketPosts,3);
+  assert.equal((await worker.fetch(request("/api/market/overview?currency=BAD"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/market/overview?currency=CNY&category=invalid"),e)).status,400);
+});
 test("valuation history exposes only time buckets with at least five estimates", async () => {
   const e=env();
   e.DB.posts.set("history-post",{id:"history-post",status:"active",currency:"CNY"});
