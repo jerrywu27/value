@@ -315,7 +315,7 @@ export default {
       if (url.pathname === "/api/discover" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
           return json({ error: "INVALID_OFFSET" }, 400);
         }
 
@@ -737,8 +737,8 @@ export default {
         if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
           return json({ error: "INVALID_STATUS" }, 400);
         }
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
-            !/^[1-9]\\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
             requestedLimit > 100) {
           return json({ error: "INVALID_PAGINATION" }, 400);
         }
