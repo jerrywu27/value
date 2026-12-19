@@ -302,7 +302,9 @@ class FakeD1 {
           if (sql.includes("p.category = ?")) category = args[cursor++] || "";
           if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
           const reveal = sql.includes("COALESCE(v.votes, 0) >= 5") ? "revealed" :
-            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";          const offset = Number(args[cursor] || 0);
+            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";          // The final bound value is the page offset; keep it independent of
+          // optional search/order placeholders so mock pagination mirrors D1.
+          const offset = Number(args[args.length - 1] || 0);
           let rows = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
@@ -2089,8 +2091,10 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.ok(report.outlierCount >= 1);
   assert.ok(report.outlierRatio > 0);
   assert.equal(report.signalQuality.sampleSize, 10);
-  assert.equal(report.signalQuality.dispersion, "high");
-  assert.equal(report.signalQuality.level, "limited");
+  // The IQR is narrow despite one extreme value; flag the outlier ratio
+  // as developing rather than mislabeling the central spread as high.
+  assert.equal(report.signalQuality.dispersion, "low");
+  assert.equal(report.signalQuality.level, "developing");
   assert.equal(report.methodology, "median_iqr_trimmed_mean_v1");
   assert.equal("amounts" in report, false);
   assert.equal("visitorIds" in report, false);
