@@ -982,7 +982,7 @@ function renderDiscover(sorted) {
 }
 
 
-async async function copyDiscoverLink() {
+async function copyDiscoverLink() {
   const url = new URL(location.href);
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -996,7 +996,7 @@ async async function copyDiscoverLink() {
   }
 }
 
-function renderAdmin() {
+async function renderAdmin() {
   app.innerHTML = `<section class="hero"><h1>内容审核<br><em>管理入口。</em></h1><p>管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。</p></section>
     <section class="panel" style="max-width:760px">
       <form class="form" id="adminLogin">
