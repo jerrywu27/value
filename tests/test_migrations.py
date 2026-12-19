@@ -48,6 +48,8 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0014_valuation_history_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0015_market_intelligence_indexes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0016_creator_ownership.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0017_comment_reactions.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0018_comment_reports.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -185,6 +187,26 @@ class MigrationTests(unittest.TestCase):
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+
+    def test_comment_reports_are_unique_private_and_cascade(self):
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+            ("comment-1", "post-1", "author-hash", "A useful comment"),
+        )
+        self.db.execute(
+            "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?, ?)",
+            ("comment-report-1", "comment-1", "post-1", "reporter-hash", "骚扰辱骂"),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?, ?)",
+                ("comment-report-2", "comment-1", "post-1", "reporter-hash", "骚扰辱骂"),
+            )
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('comment_reports')")}
+        self.assertIn("idx_comment_reports_status_created", indexes)
+        self.db.execute("DELETE FROM post_comments WHERE id = 'comment-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM comment_reports").fetchone(), (0,))
 
 
 if __name__ == "__main__":
