@@ -576,6 +576,15 @@ test("English locale leaves user-generated post titles unchanged", async () => {
   assert.match(html, /closest\("\.detail-title, article\.card h3, \.leader a\[data-open-post\]"\)/);
 });
 
+test("English locale updates SEO metadata and currency number locale", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /description:"Real people, real things, community estimates/);
+  assert.match(html, /meta\[property="og:description"\]/);
+  assert.match(html, /meta\[property="og:locale"\]/);
+  assert.match(html, /meta\[name="twitter:description"\]/);
+  assert.match(html, /uiLocale === "en" \? "en" : currency === "CNY"/);
+});
+
 test("English locale covers homepage and rankings copy", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /"怎么玩":"How it works"/);
