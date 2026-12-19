@@ -840,8 +840,16 @@ function valuationReportMarkup(report) {
   const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
     item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
   ) : [];
+  const peerMedian = Number(report.peerMedian);
+  const peerGap = Number.isFinite(peerMedian) && peerMedian > 0
+    ? (Number(report.median) - peerMedian) / peerMedian
+    : null;
+  const peerPosition = peerGap === null ? "" : Math.abs(peerGap) < 0.05
+    ? "与同类中位数接近"
+    : peerGap < 0 ? "低于同类中位数" : "高于同类中位数";
+  const peerInsightMarkup = peerGap === null ? "" : `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类价格位置</span><strong>${peerPosition} ${Math.abs(peerGap) < 0.05 ? "" : `${Math.abs(peerGap * 100).toFixed(1)}%`}</strong><span class="muted">当前内容中位数 ${money(Number(report.median), report.currency)} · 同类中位数 ${money(peerMedian, report.currency)}。仅作同类样本对照，不代表真实成交价。</span></div>`;
   const peerMarkup = comparables.length
-    ? `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本中位数 · ${Number(report.peerCount) || comparables.length} 条已揭晓内容</span><strong>${Number.isFinite(Number(report.peerMedian)) ? money(Number(report.peerMedian), report.currency) : "—"}</strong><div class="peer-list">${comparables.map(item => `<div class="peer-row"><span>${esc(item.title)}</span><strong>${money(Number(item.median), report.currency)}</strong></div>`).join("")}</div></div>`
+    ? `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本中位数 · ${Number(report.peerCount) || comparables.length} 条已揭晓内容</span><strong>${Number.isFinite(peerMedian) && peerMedian > 0 ? money(peerMedian, report.currency) : "—"}</strong><div class="peer-list">${comparables.map(item => `<div class="peer-row"><span>${esc(item.title)}</span><strong>${money(Number(item.median), report.currency)}</strong></div>`).join("")}</div></div>`
     : "";
   return `<section class="valuation-report" aria-labelledby="valuationReportTitle">
     <div class="section-title"><div><h2 id="valuationReportTitle">深度估价报告</h2><p class="muted">不只看平均数，进一步识别价格分布和极端报价</p></div><span class="report-pill">${maturity} · ${votes} 份样本</span></div>
@@ -854,6 +862,7 @@ function valuationReportMarkup(report) {
     <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度和极端值占比综合提示")}</span></div>
     <p class="report-note">${disagreement}</p>
     <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
+    ${peerInsightMarkup}
     ${peerMarkup}
   </section>`;
 }
