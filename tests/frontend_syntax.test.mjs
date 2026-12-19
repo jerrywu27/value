@@ -244,3 +244,23 @@ test("deep valuation report communicates robust statistics without claiming veri
   });
   assert.equal(inconsistent, "");
 });
+
+
+test("creator workspace uses anonymous device ownership and privacy-gated aggregates", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../migrations/0016_creator_ownership.sql", import.meta.url), "utf8");
+  assert.match(worker, /\/api\/me\/posts/);
+  assert.match(worker, /creator-workspace-posts-v1/);
+  assert.match(worker, /owner_hash/);
+  assert.match(worker, /setOwnerCookie/);
+  assert.match(worker, /recovery: "not_available"/);
+  assert.match(worker, /CASE WHEN COALESCE\(s\.votes, 0\) >= 5 THEN s\.median_minor ELSE NULL END/);
+  assert.match(html, /创作者中心/);
+  assert.match(html, /creator-views/);
+  assert.match(html, /creator-estimates/);
+  assert.match(html, /本设备发布记录/);
+  assert.match(html, /清除 Cookie、换浏览器或换设备后/);
+  assert.match(migration, /owner_hash TEXT/);
+  assert.match(migration, /idx_posts_owner_created/);
+});
