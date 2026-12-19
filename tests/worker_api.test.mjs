@@ -560,6 +560,19 @@ test("discovery filters currencies and never compares medians across currencies"
   assert.match(html, /全部币种（价格排序按币种分组）/);
 });
 
+test("English locale translates core publish, discovery, moderation, and live feedback", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /const APP_EN = new Map/);
+  assert.match(html, /function localizeAppContent\(\)/);
+  assert.match(html, /new MutationObserver\(\(\) => localizeAppContent\(\)\)/);
+  assert.match(html, /"发布内容":"Create a post"/);
+  assert.match(html, /"全部分类":"All categories"/);
+  assert.match(html, /"验证并加载待审核举报":"Verify and load reports"/);
+  assert.match(html, /"发布成功":"Post published"/);
+  assert.match(html, /Found \$1 posts/);
+  assert.match(html, /Enter a valid price/);
+});
+
 test("frontend exposes a persistent bilingual chrome toggle without changing default locale", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /<html lang="zh-CN">/);
