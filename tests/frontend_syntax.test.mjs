@@ -355,3 +355,17 @@ test("admin interface exposes a separate comment moderation queue", async () => 
   assert.match(html, /moderateCommentReport/);
   assert.match(html, /不会隐藏整篇帖子/);
 });
+
+test("valuation report explains the current price position against mature peer medians", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function valuationReportMarkup(report)");
+  const end = html.indexOf("\nfunction card(post)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /const peerGap = Number\.isFinite\(peerMedian\)/);
+  assert.match(source, /低于同类中位数/);
+  assert.match(source, /高于同类中位数/);
+  assert.match(source, /与同类中位数接近/);
+  assert.match(source, /不代表真实成交价/);
+  assert.match(source, /peerInsightMarkup/);
+});
