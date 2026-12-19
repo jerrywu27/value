@@ -1226,6 +1226,7 @@ async function moderateReport(button) {
   adminModeratingReports.add(reportId);
   const relatedButtons = [...document.querySelectorAll("[data-admin-action]")]
     .filter(item => item.dataset.reportId === reportId);
+  button.disabled = true;
   for (const item of relatedButtons) item.disabled = true;
   try {
     await api(`/api/admin/reports/${encodeURIComponent(button.dataset.reportId)}/action`, {
