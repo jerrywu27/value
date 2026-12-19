@@ -128,6 +128,16 @@ class FakeD1 {
       } else if (q.startsWith("INSERT INTO admin_audit_log")) {
         if (changes === 1) this.audit.push({report_id:a[0],post_id:a[1],action:a[2],post_hidden:a[3]});
         changes = changes === 1 ? 1 : 0;
+      } else if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
+        const [post_id,viewer_id] = a;
+        const key = post_id + ":" + viewer_id;
+        changes = this.views.has(key) ? 0 : 1;
+        if (changes) this.views.add(key);
+      } else if (q.startsWith("UPDATE posts SET views = views + 1")) {
+        const post = this.posts.get(a[0]);
+        const applied = changes === 1 && post ? 1 : 0;
+        if (applied) post.views++;
+        changes = applied;
       } else if (q.startsWith("UPDATE posts SET status = 'hidden'")) {
         const post = this.posts.get(a[0]);
         const applied = changes === 1 && post ? 1 : 0;
@@ -226,8 +236,12 @@ test("view counting is idempotent for the same viewer cookie", async () => {
   const second = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-1"}}),e);
   assert.equal((await first.json()).counted,true);
   assert.equal((await second.json()).counted,false);
+  const third = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-2"}}),e);
+  assert.equal((await third.json()).counted,true);
+  const fourth = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-2"}}),e);
+  assert.equal((await fourth.json()).counted,false);
   const list = await (await worker.fetch(request("/api/posts"),e)).json();
-  assert.equal(list[0].views,1);
+  assert.equal(list[0].views,2,"each distinct viewer increments exactly once");
 });
 
 test("per-IP publishing limit returns 429 and Retry-After", async () => {
