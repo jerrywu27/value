@@ -12,13 +12,19 @@ class FakeD1 {
     this.views = new Set();
     this.limits = new Map();
     this.reports = new Set();
+    this.reportRows = new Map();
+    this.audit = [];
+    this.reportRows = new Map();
+    this.audit = [];
   }
 
   prepare(sql) {
     const db = this;
     let args = [];
-    return {
-      bind(...values) { args = values; return this; },
+    const statement = {
+      sql,
+      boundArgs: [],
+      bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
@@ -27,6 +33,14 @@ class FakeD1 {
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
           return { request_count: count };
+        }
+        if (q.includes("SELECT id, post_id, status FROM post_reports")) {
+          const report = db.reportRows.get(args[0]);
+          return report ? { ...report } : null;
+        }
+        if (q.includes("SELECT id, post_id, status FROM post_reports")) {
+          const report = db.reportRows.get(args[0]);
+          return report ? { ...report } : null;
         }
         if (q.includes("SELECT id, status FROM posts")) {
           const post = db.posts.get(args[0]);
@@ -42,6 +56,9 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM post_reports r")) {
+          return { results: [...db.reportRows.values()].filter(r => r.status === args[0]).map(r => ({...r})) };
+        }
         if (sql.includes("WITH ranked_bids")) {
           return { results: [...db.posts.values()]
             .filter(p => p.status === "active")
@@ -70,6 +87,7 @@ class FakeD1 {
           const key = post_id + ":" + reporter_hash;
           if (db.reports.has(key)) throw new Error("UNIQUE constraint failed: post_reports.post_id, post_reports.reporter_hash");
           db.reports.add(key);
+          db.reportRows.set(report_id, {id:report_id,post_id,reason,details,status:"pending",created_at:"2026-12-19 00:00:00",title:db.posts.get(post_id)?.title});
           return {meta:{changes:1}};
         }
         if (q.startsWith("INSERT INTO bids")) {
@@ -96,10 +114,35 @@ class FakeD1 {
         throw new Error("Unexpected run SQL: " + q);
       }
     };
+    return statement;
+  }
+
+  async batch(statements) {
+    const results = [];
+    let changes = 0;
+    for (const statement of statements) {
+      const q = statement.sql.replace(/\s+/g, " ").trim();
+      const a = statement.boundArgs;
+      if (q.startsWith("UPDATE post_reports SET status")) {
+        const report = this.reportRows.get(a[1]);
+        changes = report && report.status === "pending" ? 1 : 0;
+        if (changes) report.status = a[0];
+      } else if (q.startsWith("INSERT INTO admin_audit_log")) {
+        if (changes === 1) this.audit.push({report_id:a[0],post_id:a[1],action:a[2],post_hidden:a[3]});
+        changes = changes === 1 ? 1 : 0;
+      } else if (q.startsWith("UPDATE posts SET status = 'hidden'")) {
+        const post = this.posts.get(a[0]);
+        const applied = changes === 1 && post ? 1 : 0;
+        if (applied) post.status = "hidden";
+        changes = applied;
+      }
+      results.push({meta:{changes}});
+    }
+    return results;
   }
 }
 
-function env() { return { DB:new FakeD1(), ASSETS:{fetch:async()=>new Response("asset")} }; }
+function env(extra = {}) { return { DB:new FakeD1(), ASSETS:{fetch:async()=>new Response("asset")}, ...extra }; }
 function request(path, {method="GET",body,headers={}}={}) {
   const h = new Headers(headers);
   h.set("CF-Connecting-IP", h.get("CF-Connecting-IP") || "203.0.113.10");
@@ -189,4 +232,104 @@ test("inline browser JavaScript parses without syntax errors", async () => {
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
   assert.ok(scripts.length > 0, "expected at least one inline script");
   for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+});
+
+
+test("admin moderation endpoints fail closed and require the configured bearer secret", async () => {
+  const missing = await worker.fetch(request("/api/admin/reports"), env());
+  assert.equal(missing.status, 503);
+  const e = env({ADMIN_TOKEN:"a".repeat(48)});
+  const denied = await worker.fetch(request("/api/admin/reports"), e);
+  assert.equal(denied.status, 401);
+  const accepted = await worker.fetch(request("/api/admin/reports", {headers:{Authorization:"Bearer "+"a".repeat(48)}}), e);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual((await accepted.json()).reports, []);
+});
+
+test("admin can process a report, hide its post, and create an audit record", async () => {
+  const e = env({ADMIN_TOKEN:"b".repeat(48)});
+  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核商品",ask:250,category:"闲置好物"}}), e);
+  const post = await created.json();
+  const reportResponse = await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+    method:"POST",body:{reason:"欺诈诈骗"},headers:{Cookie:"value_reporter=admin-test-reporter"}
+  }), e);
+  assert.equal(reportResponse.status, 201);
+  const reportId = [...e.DB.reportRows.keys()][0];
+  const action = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"actioned",hidePost:true},headers:{Authorization:"Bearer "+"b".repeat(48)}
+  }), e);
+  assert.equal(action.status, 200);
+  assert.deepEqual(await action.json(), {ok:true,status:"actioned",postHidden:true});
+  assert.equal(e.DB.posts.get(post.id).status, "hidden");
+  assert.equal(e.DB.audit.length, 1);
+  assert.equal(e.DB.audit[0].action, "actioned");
+  const duplicate = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"dismissed"},headers:{Authorization:"Bearer "+"b".repeat(48)}
+  }), e);
+  assert.equal(duplicate.status, 409);
+});
+
+test("admin cannot hide a post with a non-actioned moderation result", async () => {
+  const e = env({ADMIN_TOKEN:"c".repeat(48)});
+  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核内容",ask:150,category:"闲置好物"}}), e);
+  const post = await created.json();
+  await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+    method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-check"}
+  }), e);
+  const reportId = [...e.DB.reportRows.keys()][0];
+  const response = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"dismissed",hidePost:true},headers:{Authorization:"Bearer "+"c".repeat(48)}
+  }), e);
+  assert.equal(response.status, 400);
+  assert.equal(e.DB.posts.get(post.id).status, "active");
+});
+
+
+test("admin moderation endpoints fail closed and require the configured bearer secret", async () => {
+  const missing = await worker.fetch(request("/api/admin/reports"), env());
+  assert.equal(missing.status, 503);
+  const e = env({ADMIN_TOKEN:"a".repeat(48)});
+  const denied = await worker.fetch(request("/api/admin/reports"), e);
+  assert.equal(denied.status, 401);
+  const accepted = await worker.fetch(request("/api/admin/reports", {headers:{Authorization:"Bearer "+"a".repeat(48)}}), e);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual((await accepted.json()).reports, []);
+});
+
+test("admin can process a report, hide its post, and create an audit record", async () => {
+  const e = env({ADMIN_TOKEN:"b".repeat(48)});
+  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核商品",ask:250,category:"闲置好物"}}), e);
+  const post = await created.json();
+  const reportResponse = await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+    method:"POST",body:{reason:"欺诈诈骗"},headers:{Cookie:"value_reporter=admin-test-reporter"}
+  }), e);
+  assert.equal(reportResponse.status, 201);
+  const reportId = [...e.DB.reportRows.keys()][0];
+  const action = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"actioned",hidePost:true},headers:{Authorization:"Bearer "+"b".repeat(48)}
+  }), e);
+  assert.equal(action.status, 200);
+  assert.deepEqual(await action.json(), {ok:true,status:"actioned",postHidden:true});
+  assert.equal(e.DB.posts.get(post.id).status, "hidden");
+  assert.equal(e.DB.audit.length, 1);
+  assert.equal(e.DB.audit[0].action, "actioned");
+  const duplicate = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"dismissed"},headers:{Authorization:"Bearer "+"b".repeat(48)}
+  }), e);
+  assert.equal(duplicate.status, 409);
+});
+
+test("admin cannot hide a post with a non-actioned moderation result", async () => {
+  const e = env({ADMIN_TOKEN:"c".repeat(48)});
+  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核内容",ask:150,category:"闲置好物"}}), e);
+  const post = await created.json();
+  await worker.fetch(request(`/api/posts/${post.id}/reports`, {
+    method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-check"}
+  }), e);
+  const reportId = [...e.DB.reportRows.keys()][0];
+  const response = await worker.fetch(request(`/api/admin/reports/${reportId}/action`, {
+    method:"POST",body:{action:"dismissed",hidePost:true},headers:{Authorization:"Bearer "+"c".repeat(48)}
+  }), e);
+  assert.equal(response.status, 400);
+  assert.equal(e.DB.posts.get(post.id).status, "active");
 });

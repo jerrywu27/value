@@ -139,6 +139,28 @@ async function enforceRateLimit(env, request, scope, limit, windowSeconds) {
   };
 }
 
+
+async function isAdminRequest(request, env) {
+  const secret = env.ADMIN_TOKEN;
+  if (typeof secret !== "string" || secret.length < 32) {
+    return { configured: false, authorized: false };
+  }
+
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) return { configured: true, authorized: false };
+
+  const expected = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(secret)
+  ));
+  const supplied = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(match[1])
+  ));
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= expected[i] ^ supplied[i];
+  return { configured: true, authorized: difference === 0 };
+}
+
 function rateLimited(retryAfter) {
   const response = json({ error: "RATE_LIMITED", retryAfter }, 429);
   response.headers.set("Retry-After", String(retryAfter));
@@ -401,6 +423,74 @@ export default {
         }
 
         return setReporterCookie(json({ ok: true, status: "pending" }, 201), reporterId);
+      }
+
+
+      if (url.pathname === "/api/admin/reports" && method === "GET") {
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const status = url.searchParams.get("status") || "pending";
+        if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
+          return json({ error: "INVALID_STATUS" }, 400);
+        }
+
+        const { results = [] } = await env.DB.prepare(`
+          SELECT r.id, r.post_id, p.title, r.reason, r.details, r.status, r.created_at
+          FROM post_reports r
+          JOIN posts p ON p.id = r.post_id
+          WHERE r.status = ?
+          ORDER BY r.created_at ASC
+          LIMIT 100
+        `).bind(status).all();
+        return json({ reports: results });
+      }
+
+      const adminActionMatch = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);
+      if (adminActionMatch && method === "POST") {
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const reportId = adminActionMatch[1];
+        if (!validId(reportId)) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request);
+        const action = body?.action;
+        const hidePost = body?.hidePost === true;
+        if (!["reviewed", "dismissed", "actioned"].includes(action) ||
+            (body?.hidePost !== undefined && typeof body.hidePost !== "boolean") ||
+            (hidePost && action !== "actioned")) {
+          return json({ error: "INVALID_ACTION" }, 400);
+        }
+
+        const report = await env.DB.prepare(
+          "SELECT id, post_id, status FROM post_reports WHERE id = ?"
+        ).bind(reportId).first();
+        if (!report) return json({ error: "NOT_FOUND" }, 404);
+        if (report.status !== "pending") return json({ error: "ALREADY_PROCESSED" }, 409);
+
+        const statements = [
+          env.DB.prepare(
+            "UPDATE post_reports SET status = ? WHERE id = ? AND status = 'pending'"
+          ).bind(action, reportId),
+          env.DB.prepare(`
+            INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden)
+            SELECT ?, ?, ?, ?
+            WHERE changes() = 1
+          `).bind(reportId, report.post_id, action, hidePost ? 1 : 0)
+        ];
+        if (hidePost) {
+          statements.push(env.DB.prepare(
+            "UPDATE posts SET status = 'hidden' WHERE id = ? AND changes() = 1"
+          ).bind(report.post_id));
+        }
+
+        const results = await env.DB.batch(statements);
+        if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+          return json({ error: "ALREADY_PROCESSED" }, 409);
+        }
+        return json({ ok: true, status: action, postHidden: hidePost });
       }
 
       if (url.pathname.startsWith("/api/")) {

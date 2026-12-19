@@ -34,6 +34,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0004_normalize_identity_columns.sql").read_text())
         self.db.executescript((MIGRATIONS / "0005_api_rate_limits.sql").read_text())
         self.db.executescript((MIGRATIONS / "0006_post_reports.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0007_admin_audit_log.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -69,6 +70,29 @@ class MigrationTests(unittest.TestCase):
         first = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
         second = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
         self.assertEqual((first, second), (1, 2))
+
+
+    def test_admin_audit_log_records_valid_moderation_actions(self):
+        self.db.execute(
+            "INSERT INTO post_reports (id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?)",
+            ("report-1", "post-1", "hashed-reporter", "其他"),
+        )
+        self.db.execute(
+            "INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden) VALUES (?, ?, ?, ?)",
+            ("report-1", "post-1", "actioned", 1),
+        )
+        row = self.db.execute(
+            "SELECT action, post_hidden FROM admin_audit_log WHERE report_id = ?",
+            ("report-1",),
+        ).fetchone()
+        self.assertEqual(row, ("actioned", 1))
+
+    def test_admin_audit_log_rejects_unknown_actions(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO admin_audit_log (report_id, post_id, action) VALUES (?, ?, ?)",
+                ("report-x", "post-1", "delete-everything"),
+            )
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
