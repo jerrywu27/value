@@ -1649,6 +1649,19 @@ test("Wrangler config declares Worker Previews without sharing the production D1
   assert.equal(config.previews.d1_databases, undefined);
 });
 
+test("discovery relevance ranking prioritizes exact title, title match, category, then currency", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/discover?q=相机&sort=relevance"), e);
+  assert.equal(response.status, 200);
+  const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(query);
+  assert.ok(query.includes("lower(p.title) = lower(?)"));
+  assert.ok(query.includes("instr(lower(p.title), lower(?)) > 0"));
+  assert.ok(query.includes("instr(lower(p.category), lower(?)) > 0"));
+  assert.ok(query.includes("instr(lower(p.currency), lower(?)) > 0"));
+  assert.ok(query.includes("p.created_at DESC, p.id DESC"));
+});
+
 test("discovery price sorts interpolate the reveal threshold into executable SQL", async () => {
   for (const sort of ["price-low", "price-high", "disagreement"]) {
     const e = env();
