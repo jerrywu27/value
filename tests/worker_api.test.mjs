@@ -1378,7 +1378,7 @@ test("single-post API supports direct links beyond the first page and hides unre
 test("detail rendering fetches uncached posts so deep share links work past the first page", async () => {
   const page=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
   const start=page.indexOf("async function renderDetail(id)");
-  const end=page.indexOf("function renderPublish()",start);
+  const end=page.indexOf("\nfunction render(page",start);
   assert.ok(start>=0&&end>start);
   const detail=page.slice(start,end);
   assert.match(detail,/api\(\`\/api\/posts\/\${encodeURIComponent\(id\)}\`\)/);
