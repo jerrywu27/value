@@ -25,3 +25,21 @@ test("admin queue ignores stale responses when switching between reports and aud
   assert.match(html, /requestId !== adminQueueRequestId \|\| document\.querySelector\("#adminQueue"\) !== queue/);
   assert.match(html, /if \(adminCurrentView === "reports"\) await loadAdminReports\(\)/);
 });
+
+
+test("price statistics communicate sample maturity and avoid falsely claiming identity-verified independent bids", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function priceInsight(post)");
+  const end = html.indexOf("function card(post)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /votes < 10 \? "early" : votes < 20 \? "growing" : "larger"/);
+  assert.match(source, /"初步样本"/);
+  assert.match(source, /"样本有所增加"/);
+  assert.match(source, /"较多样本"/);
+  assert.match(source, /"份报价"/);
+  assert.match(source, /不等于实名或身份核验/);
+  assert.match(source, /"bids"/);
+  assert.match(source, /not identity verification/);
+  assert.doesNotMatch(source, /"份独立报价"|"independent bids"/);
+});

@@ -562,6 +562,7 @@ function priceInsight(post) {
       : "报价分歧较大：最高与最低报价跨度达到中位数的 2 倍，建议结合样本量判断。"}</p>`
     : "";
 
+  const sampleBand = votes < 10 ? "early" : votes < 20 ? "growing" : "larger";
   const labels = uiLocale === "en"
     ? {
         section: "Community estimate statistics",
@@ -569,7 +570,9 @@ function priceInsight(post) {
         medianPosition: `Median at ${medianPosition.toFixed(1)}%, average at ${averagePosition.toFixed(1)}%`,
         median: "Median",
         average: "Average",
-        bids: "independent bids"
+        bids: "bids",
+        sample: sampleBand === "early" ? "Early sample" : sampleBand === "growing" ? "Growing sample" : "Larger sample",
+        caveat: "Repeat submissions are limited by a browser identifier. This is not identity verification or a professional appraisal."
       }
     : {
         section: "群体估价统计",
@@ -577,7 +580,9 @@ function priceInsight(post) {
         medianPosition: `中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%`,
         median: "中位",
         average: "均值",
-        bids: "份独立报价"
+        bids: "份报价",
+        sample: sampleBand === "early" ? "初步样本" : sampleBand === "growing" ? "样本有所增加" : "较多样本",
+        caveat: "当前按浏览器标识限制重复报价，不等于实名或身份核验，也不构成专业鉴定。"
       };
 
   return `<section class="price-insight" aria-label="${labels.section}">
@@ -590,7 +595,9 @@ function priceInsight(post) {
       <span><i></i>${labels.median} ${money(median, post.currency)}</span>
       <span><i class="average-key"></i>${labels.average} ${money(average, post.currency)}</span>
       <span>${votes} ${labels.bids}</span>
+      <span class="pill" aria-label="${labels.sample}">${labels.sample}</span>
     </div>
+    <p class="muted" role="note">${labels.caveat}</p>
     ${spreadNote}
   </section>`;
 }
