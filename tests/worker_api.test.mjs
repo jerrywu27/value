@@ -128,7 +128,20 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
-        if (sql.includes("FROM post_comments")) {
+        if (sql.includes("valuation-comparables-v1")) {
+          const [category,currency,excludeId,minVotes]=args;
+          const rows=[];
+          for (const post of db.posts.values()) {
+            if (post.id===excludeId || post.status!=="active" || post.category!==category || (post.currency||"CNY")!==currency) continue;
+            const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
+            if (amounts.length<Number(minVotes)) continue;
+            const median=(amounts[Math.floor((amounts.length-1)/2)]+amounts[Math.floor(amounts.length/2)])/2;
+            rows.push({id:post.id,title:post.title,votes:amounts.length,median_minor:Math.round(median),created_at:post.created_at||""});
+          }
+          rows.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id.localeCompare(a.id));
+          return {results:rows.slice(0,5)};
+        }
+
           const rows = [...db.comments.values()]
             .filter(row => row.post_id === args[0] && row.status === "visible")
             .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
@@ -1723,4 +1736,29 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.equal(missing.status, 404);
   const invalid = await worker.fetch(request("/api/posts/insight-post/insights?offset=-1"), e);
   assert.equal(invalid.status, 200, "the aggregate endpoint does not accept or need pagination");
+});
+
+
+test("valuation report benchmarks only active same-category same-currency posts with revealed samples", async () => {
+  const e = env();
+  e.DB.posts.set("target", {id:"target",title:"目标商品",category:"闲置好物",currency:"CNY",status:"active"});
+  for (const [id,title,currency,category,status,values] of [
+    ["peer-a","同类商品 A","CNY","闲置好物","active",[10000,11000,12000,13000,14000]],
+    ["peer-b","同类商品 B","CNY","闲置好物","active",[20000,21000,22000,23000,24000]],
+    ["peer-small","样本不足","CNY","闲置好物","active",[10000,11000]],
+    ["peer-usd","美元商品","USD","闲置好物","active",[10000,11000,12000,13000,14000]],
+    ["peer-hidden","隐藏商品","CNY","闲置好物","hidden",[10000,11000,12000,13000,14000]],
+    ["peer-other","其他分类","CNY","技能服务","active",[10000,11000,12000,13000,14000]]
+  ]) {
+    e.DB.posts.set(id,{id,title,category,currency,status,created_at:"2026-12-19 10:00:00"});
+    values.forEach((amount,i)=>e.DB.bids.push({id:id+"-bid-"+i,post_id:id,amount_minor:amount}));
+  }
+  [10000,11000,12000,13000,14000].forEach((amount,i)=>e.DB.bids.push({id:"target-bid-"+i,post_id:"target",amount_minor:amount}));
+  const response=await worker.fetch(request("/api/posts/target/insights"),e);
+  assert.equal(response.status,200);
+  const report=await response.json();
+  assert.equal(report.peerCount,2);
+  assert.equal(report.peerMedian,170);
+  assert.deepEqual(report.comparables.map(item=>item.id),["peer-b","peer-a"]);
+  assert.ok(report.comparables.every(item=>item.votes>=5));
 });
