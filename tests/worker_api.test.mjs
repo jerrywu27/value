@@ -68,7 +68,7 @@ class FakeD1 {
               const n = amounts.length;
               const median = n ? (amounts[Math.floor((n-1)/2)] + amounts[Math.floor(n/2)]) / 2 : null;
               return {
-                id:p.id,title:p.title,category:p.category,ask:p.ask,views:p.views,
+                id:p.id,title:p.title,category:p.category,ask:p.ask,currency:p.currency || "CNY",views:p.views,
                 votes:n,average:n ? amounts.reduce((a,b)=>a+b,0)/n : null,
                 median,minimum:n ? amounts[0] : null,maximum:n ? amounts[n-1] : null
               };
@@ -79,8 +79,8 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT INTO posts")) {
-          const [id,title,category,ask] = args;
-          db.posts.set(id, {id,title,category,ask,views:0,status:"active"});
+          const [id,title,category,ask,currency] = args;
+          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",views:0,status:"active"});
           return { meta:{changes:1} };
         }
         if (q.startsWith("INSERT INTO post_reports")) {
@@ -213,13 +213,21 @@ test("publishing validates input and returns a new active post", async () => {
   const e = env();
   const invalid = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"",ask:0,category:"other"}}),e);
   assert.equal(invalid.status,400);
-  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"二手键盘",ask:500,category:"闲置好物"}}),e);
+  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"二手键盘",ask:500,currency:"SGD",category:"闲置好物"}}),e);
   assert.equal(created.status,201);
   assert.equal((await created.json()).title,"二手键盘");
   const list = await worker.fetch(request("/api/posts"),e);
   const posts = await list.json();
   assert.equal(posts.length,1);
   assert.equal(posts[0].ask,null,"publisher price must stay hidden before five bids");
+  assert.equal(posts[0].currency,"SGD","post currency must be preserved");
+});
+
+test("publishing rejects unsupported currencies", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"错误币种",ask:100,currency:"XYZ",category:"闲置好物"}}),e);
+  assert.equal(response.status,400);
+  assert.equal(e.DB.posts.size,0);
 });
 
 test("duplicate bids are rejected and group statistics reveal at five bids", async () => {
