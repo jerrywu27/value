@@ -109,8 +109,8 @@ class FakeD1 {
         if (sql.includes("FROM post_comments")) {
           const rows = [...db.comments.values()]
             .filter(row => row.post_id === args[0] && row.status === "visible")
-            .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id));
-          return { results: rows.slice(0, 100).map(row => ({...row})) };
+            .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
+          return { results: rows.slice(Number(args[1] || 0), Number(args[1] || 0) + 50).map(row => ({...row})) };
         }
         if (sql.includes("FROM admin_audit_log a")) {
           const action = args[0] || "all";

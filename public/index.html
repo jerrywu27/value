@@ -846,7 +846,7 @@ async function renderDetail(id) {
         <div class="actions"><button type="submit">发布评论</button><button class="secondary" type="button" id="cancelReply" hidden>取消回复</button></div>
         <p class="muted">请勿发布联系方式或个人隐私。访客标识仅用于显示匿名参与者，不代表实名身份。</p>
       </form>
-      <div id="commentsList" aria-live="polite"><div class="empty">正在加载讨论…</div></div>
+      <div id="commentsList" data-post-id="${esc(post.id)}" aria-live="polite"><div class="empty">正在加载讨论…</div></div>
     </section>
     <form class="form" id="reportForm" style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">
       <div class="section-title"><h2>举报不当内容</h2><span class="muted">帮助社区保持可信</span></div>
@@ -868,6 +868,11 @@ async function renderDetail(id) {
   renderComments(post.id);
   document.querySelector("#commentForm").addEventListener("submit", event => submitComment(event, post.id));
   document.querySelector("#commentsList").addEventListener("click", event => {
+    const older = event.target.closest("[data-load-older-comments]");
+    if (older) {
+      renderComments(post.id, Number(older.dataset.loadOlderComments));
+      return;
+    }
     const button = event.target.closest("[data-reply-comment]");
     if (!button) return;
     document.querySelector("#commentParentId").value = button.dataset.replyComment;
@@ -884,15 +889,21 @@ async function renderDetail(id) {
   document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
 }
 
-async function renderComments(postId) {
+const commentPages = new Map();
+
+async function renderComments(postId, offset = 0) {
   const list = document.querySelector("#commentsList");
   const count = document.querySelector("#commentCount");
   if (!list || !count) return;
   try {
     const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments`);
     if (currentPage !== "detail" || !document.querySelector("#commentsList")) return;
-    const comments = Array.isArray(data.comments) ? data.comments : [];
-    count.textContent = `${comments.length} 条讨论`;
+    const incoming = Array.isArray(data.comments) ? data.comments : [];
+    const comments = offset > 0 ? [...(commentPages.get(postId) || []), ...incoming] : incoming;
+    commentPages.set(postId, comments);
+    count.textContent = data.total > comments.length
+      ? `${comments.length} / ${data.total} 条讨论`
+      : `${data.total} 条讨论`;
     if (!comments.length) {
       list.innerHTML = '<div class="empty">还没有讨论。分享你的使用体验或估价理由，开启第一条交流。</div>';
       return;
@@ -911,9 +922,10 @@ async function renderComments(postId) {
         <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
         ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
       </article>`;
-    list.innerHTML = roots.map(item => renderOne(item) +
+    list.innerHTML = (roots.map(item => renderOne(item) +
       (replies.get(item.id) || []).map(reply => renderOne(reply, true)).join("")
-    ).join("") || '<div class="empty">暂时没有可显示的讨论。</div>';
+    ).join("") || '<div class="empty">暂时没有可显示的讨论。</div>') +
+      (data.hasMore ? `<button class="secondary" type="button" data-load-older-comments="${comments.length}" style="margin-top:14px">加载更早讨论</button>` : "");
   } catch {
     count.textContent = "加载失败";
     list.innerHTML = '<div class="empty">讨论暂时无法加载。<button class="secondary" type="button" id="retryComments">重试</button></div>';
