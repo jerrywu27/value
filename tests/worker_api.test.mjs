@@ -92,6 +92,15 @@ class FakeD1 {
           return {total:matches.length};
         }
 
+        if (q.includes("AS estimates") && q.includes("FROM posts p WHERE p.owner_hash = ?")) {
+          const owned = [...db.posts.values()].filter(post => post.owner_hash === args[0]);
+          return {
+            posts: owned.length,
+            views: owned.reduce((sum, post) => sum + Number(post.views || 0), 0),
+            estimates: owned.reduce((sum, post) => sum + db.bids.filter(bid => bid.post_id === post.id).length, 0),
+            revealed: owned.filter(post => db.bids.filter(bid => bid.post_id === post.id).length >= 5).length
+          };
+        }
         if (q.includes("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?")) {\n          return {total:[...db.posts.values()].filter(post => post.owner_hash === args[0]).length};\n        }\n        if (q.includes("INSERT INTO api_rate_limits")) {
           const key = `${args[0]}:${args[1]}`;
           const count = (db.limits.get(key) || 0) + 1;
@@ -1989,6 +1998,7 @@ test("creator workspace lists only owned posts and withholds small-sample median
   assert.equal(body.totalCount,2);
   assert.equal(body.hasMore,false);
   assert.equal(body.nextOffset,2);
+  assert.equal(body.totals.posts,2);
   assert.equal(body.totals.views,15);
   const invalidPage = await worker.fetch(request("/api/me/posts?limit=101",{headers}),e);
   assert.equal(invalidPage.status,400);
