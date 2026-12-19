@@ -279,6 +279,18 @@ test("creator workspace exposes pause and reopen management actions", async () =
 });
 
 
+test("discussion comments expose reversible helpful reactions with accessible state", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(html, /data-comment-reaction=/);
+  assert.match(html, /aria-pressed=/);
+  assert.match(html, /已觉得有帮助/);
+  assert.match(html, /api\/comments\/\$\{encodeURIComponent\(commentId\)\}\/reaction/);
+  assert.match(worker, /comment-reaction/);
+  assert.match(worker, /comment_reactions/);
+  assert.match(worker, /reacted_by_me/);
+});
+
 test("creator workspace supports searchable status filters and visible-only bulk selection", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="creator-search"/);
