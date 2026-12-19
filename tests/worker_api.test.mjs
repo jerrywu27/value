@@ -1734,7 +1734,7 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   const byCategory=await worker.fetch(request("/api/discover?category=闲置好物"),e);
   const categoryData=await byCategory.json();
   assert.equal(categoryData.total,1);
-  assert.equal(categoryData.posts.length,1);
+  assert.equal(categoryData.posts.length,1, JSON.stringify({posts:categoryData.posts, sql:e.DB.executedSql.at(-1)}));
   assert.equal(categoryData.posts[0].id,"keyboard");
   assert.equal(categoryData.posts[0].revealed,true);
   const byViews=await worker.fetch(request("/api/discover?sort=views"),e);
