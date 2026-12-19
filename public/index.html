@@ -1057,6 +1057,7 @@ async function copyDiscoverLink() {
 }
 
 async function renderAdmin() {
+  adminCurrentView = "reports";
   app.innerHTML = `<section class="hero"><h1>内容审核<br><em>管理入口。</em></h1><p>管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。</p></section>
     <section class="panel" style="max-width:760px">
       <form class="form" id="adminLogin">
@@ -1081,15 +1082,20 @@ async function renderAdmin() {
 
 let adminReportOffset = 0;
 const adminReportPageSize = 50;
+let adminCurrentView = "reports";
+let adminQueueRequestId = 0;
 
 async function loadAdminReports(offset = adminReportOffset) {
   const queue = document.querySelector("#adminQueue");
   if (!queue) return;
+  adminCurrentView = "reports";
+  const requestId = ++adminQueueRequestId;
   queue.innerHTML = '<p class="muted">正在加载待审核举报…</p>';
   try {
     const data = await api(`/api/admin/reports?limit=${adminReportPageSize}&offset=${offset}`, {
       headers:{Authorization:`Bearer ${adminToken}`}
     });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
     const reports = Array.isArray(data.reports) ? data.reports : [];
     if (!reports.length && offset > 0) return loadAdminReports(Math.max(0, offset - adminReportPageSize));
     adminReportOffset = Number(data.offset || 0);
@@ -1117,6 +1123,7 @@ async function loadAdminReports(offset = adminReportOffset) {
       if (pageButton && !pageButton.disabled) loadAdminReports(Number(pageButton.dataset.adminPage));
     };
   } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
     if (error.status === 401 || error.status === 503) adminToken = "";
     queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
   }
@@ -1126,6 +1133,8 @@ let adminAuditAction = "all";
 async function loadAdminAudit(offset = 0, action = adminAuditAction) {
   const queue = document.querySelector("#adminQueue");
   if (!queue) return;
+  adminCurrentView = "audit";
+  const requestId = ++adminQueueRequestId;
   adminAuditAction = action;
   queue.innerHTML = '<p class="muted">正在加载审核记录…</p>';
   try {
@@ -1133,6 +1142,7 @@ async function loadAdminAudit(offset = 0, action = adminAuditAction) {
       "&offset=" + offset + "&action=" + encodeURIComponent(action), {
       headers:{Authorization:"Bearer " + adminToken}
     });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
     const entries = Array.isArray(data.entries) ? data.entries : [];
     const names = {reviewed:"标记已审核",dismissed:"驳回举报",actioned:"判定违规"};
     const filters = [
@@ -1169,6 +1179,7 @@ async function loadAdminAudit(offset = 0, action = adminAuditAction) {
       if (pageButton && !pageButton.disabled) loadAdminAudit(Number(pageButton.dataset.auditPage));
     };
   } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
     if (error.status === 401 || error.status === 503) adminToken = "";
     queue.innerHTML = '<div class="notice">' +
       (error.status === 401 ? "密钥不正确，请重新输入。" :
@@ -1197,11 +1208,11 @@ async function moderateReport(button) {
       })
     });
     toast("审核操作已保存");
-    await loadAdminReports();
+    if (adminCurrentView === "reports") await loadAdminReports();
   } catch (error) {
     toast(error.status === 401 ? "管理员密钥已失效，请重新验证" : error.code === "ALREADY_PROCESSED" ? "该举报已被处理" : "审核操作失败");
     if (error.status === 401) adminToken = "";
-    await loadAdminReports();
+    if (adminCurrentView === "reports") await loadAdminReports();
   }
 }
 

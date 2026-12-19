@@ -16,3 +16,12 @@ test("inline browser scripts parse without syntax errors", async () => {
     );
   }
 });
+
+test("admin queue ignores stale responses when switching between reports and audit", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /let adminQueueRequestId = 0/);
+  assert.match(html, /adminCurrentView = "reports"/);
+  assert.match(html, /adminCurrentView = "audit"/);
+  assert.match(html, /requestId !== adminQueueRequestId \|\| document\.querySelector\("#adminQueue"\) !== queue/);
+  assert.match(html, /if \(adminCurrentView === "reports"\) await loadAdminReports\(\)/);
+});
