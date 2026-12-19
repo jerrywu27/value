@@ -1234,7 +1234,7 @@ test("price insight labels unusually wide quote ranges without accusing users of
 
 test("discovery disables redundant reset actions until filters are active", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const start = html.indexOf("function renderDiscover(sorted)");
+  const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function copyDiscoverLink", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
@@ -1245,7 +1245,7 @@ test("discovery disables redundant reset actions until filters are active", asyn
 
 test("discovery provides an accessible share-link action and bounds restored search input", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const start = html.indexOf("function renderDiscover(sorted)");
+  const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function copyDiscoverLink", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
