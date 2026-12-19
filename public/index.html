@@ -1719,7 +1719,7 @@ async function renderSpace() {
         <div class="section-title"><h3>近 14 天经营表现</h3><span class="muted">仅统计本设备名下内容</span></div>
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
-      <div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
+      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
       <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名设备凭据识别本设备创建的内容，不收集实名信息。清除 Cookie、换浏览器或换设备后，当前版本无法恢复这份身份；请勿把它当作账号云同步。</p>
     </section>
     <section class="panel space-section">
@@ -1739,7 +1739,7 @@ async function renderSpace() {
       document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
       document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
       creatorContainer.innerHTML = creator.items?.length
-        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选本页</label><span class="muted" data-creator-selection-count>已选 0 条</span><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button></div></div><div class="grid">${creator.items.map(item => `<article class="card">
+        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 条</span><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button></div></div><div class="grid">${creator.items.map(item => `<article class="card" data-creator-card data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}">
             <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
             <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
@@ -1757,6 +1757,29 @@ async function renderSpace() {
               </form>` : `<p class="muted">${item.status === "hidden" ? "该内容已被平台审核隐藏，无法自行修改。" : "该内容已删除，不可恢复。"}</p>`}
           </article>`).join("")}</div>`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
+      const applyCreatorFilters = () => {
+        const query = document.querySelector("#creator-search")?.value.trim().toLocaleLowerCase() || "";
+        const status = document.querySelector("#creator-status-filter")?.value || "";
+        const cards = [...creatorContainer.querySelectorAll("[data-creator-card]")];
+        let visible = 0;
+        cards.forEach(card => {
+          const matches = (!query || card.dataset.search.includes(query)) &&
+            (!status || card.dataset.status === status);
+          card.hidden = !matches;
+          if (matches) visible++;
+        });
+        const count = document.querySelector("#creator-filter-count");
+        if (count) count.textContent = `显示 ${visible} / ${cards.length} 条`;
+        const selectAll = creatorContainer.querySelector("[data-creator-select-all]");
+        if (selectAll) {
+          selectAll.checked = false;
+          selectAll.indeterminate = false;
+        }
+        updateCreatorSelectionCount();
+      };
+      document.querySelector("#creator-search")?.addEventListener("input", applyCreatorFilters);
+      document.querySelector("#creator-status-filter")?.addEventListener("change", applyCreatorFilters);
+      applyCreatorFilters();
     }
   } catch (error) {
     if (currentPage === "space" && creatorContainer) {
