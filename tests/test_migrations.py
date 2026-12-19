@@ -175,3 +175,34 @@ class MigrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_post_comments_support_threads_visibility_and_cascade_cleanup(self):
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+            ("comment-root", "post-1", "a" * 64, "根评论"),
+        )
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, parent_id, author_hash, content) VALUES (?, ?, ?, ?, ?)",
+            ("comment-reply", "post-1", "comment-root", "b" * 64, "回复"),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM post_comments WHERE post_id = ? AND status = 'visible'", ("post-1",)).fetchone(),
+            (2,),
+        )
+        self.db.execute("UPDATE post_comments SET status = 'hidden' WHERE id = ?", ("comment-root",))
+        self.assertEqual(self.db.execute("SELECT status FROM post_comments WHERE id = ?", ("comment-root",)).fetchone(), ("hidden",))
+        self.db.execute("DELETE FROM posts WHERE id = ?", ("post-1",))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_comments").fetchone(), (0,))
+
+    def test_post_comments_reject_empty_or_oversized_content(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+                ("comment-empty", "post-1", "a" * 64, ""),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+                ("comment-long", "post-1", "a" * 64, "x" * 501),
+            )

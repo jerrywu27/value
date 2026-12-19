@@ -717,6 +717,66 @@ export default {
       }
 
 
+      const commentsMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)\\/comments$/);
+      if (commentsMatch && method === "GET") {
+        const id = commentsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+        const { results = [] } = await env.DB.prepare(`
+          SELECT id, parent_id, author_hash, content, created_at
+          FROM post_comments WHERE post_id = ? AND status = 'visible'
+          ORDER BY created_at ASC, id ASC LIMIT 100
+        `).bind(id).all();
+        return json({
+          comments: results.map(comment => ({
+            id: comment.id, parentId: comment.parent_id || null,
+            author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
+            content: comment.content, createdAt: comment.created_at
+          })),
+          total: results.length, limit: 100
+        });
+      }
+
+      if (commentsMatch && method === "POST") {
+        const id = commentsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "post-comment", 10, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const postRate = await enforceRateLimit(env, request, `post-comment:${id}`, 5, 60 * 60);
+        if (!postRate.allowed) return rateLimited(postRate.retryAfter);
+        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+
+        const body = await readJson(request);
+        const content = typeof body?.content === "string" ? body.content.normalize("NFKC").trim() : "";
+        const parentId = body?.parentId == null || body.parentId === "" ? null : body.parentId;
+        if (!content || content.length > 500 || (parentId !== null && !validId(parentId))) {
+          return json({ error: "INVALID_COMMENT" }, 400);
+        }
+        if (parentId !== null) {
+          const parentComment = await env.DB.prepare(
+            "SELECT id, parent_id FROM post_comments WHERE id = ? AND post_id = ? AND status = 'visible'"
+          ).bind(parentId, id).first();
+          if (!parentComment) return json({ error: "INVALID_PARENT" }, 400);
+          if (parentComment.parent_id) return json({ error: "REPLY_DEPTH_EXCEEDED" }, 400);
+        }
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_comment");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+        const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
+        const authorHash = await sha256Hex(voterId);
+        const commentId = crypto.randomUUID();
+        await env.DB.prepare(`
+          INSERT INTO post_comments (id, post_id, parent_id, author_hash, content)
+          VALUES (?, ?, ?, ?, ?)
+        `).bind(commentId, id, parentId, authorHash, content).run();
+        return setVoterCookie(json({
+          ok: true,
+          comment: { id: commentId, parentId, author: `访客-${authorHash.slice(0, 6)}`,
+            content, createdAt: new Date().toISOString() }
+        }, 201), voterId);
+      }
+
       const reportMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/reports$/);
       if (reportMatch && method === "POST") {
         const rate = await enforceRateLimit(env, request, "post-report", 5, 60 * 60);

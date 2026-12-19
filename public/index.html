@@ -836,6 +836,18 @@ async function renderDetail(id) {
       <button type="submit">提交估价</button>
     </form>
     <div class="actions"><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
+      <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
+      <form class="form" id="commentForm">
+        <input type="hidden" id="commentParentId" value="">
+        <div id="replyingTo" class="muted" aria-live="polite"></div>
+        <textarea id="commentContent" maxlength="500" rows="3" placeholder="聊聊你的看法、使用体验或估价依据（最多 500 字）" aria-label="评论内容" required></textarea>
+        <div id="commentTurnstile"></div>
+        <div class="actions"><button type="submit">发布评论</button><button class="secondary" type="button" id="cancelReply" hidden>取消回复</button></div>
+        <p class="muted">请勿发布联系方式或个人隐私。访客标识仅用于显示匿名参与者，不代表实名身份。</p>
+      </form>
+      <div id="commentsList" aria-live="polite"><div class="empty">正在加载讨论…</div></div>
+    </section>
     <form class="form" id="reportForm" style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">
       <div class="section-title"><h2>举报不当内容</h2><span class="muted">帮助社区保持可信</span></div>
       <select id="reportReason" aria-label="举报原因" required>
@@ -852,8 +864,100 @@ async function renderDetail(id) {
 
   mountTurnstile("bidTurnstile", "create_bid");
   mountTurnstile("reportTurnstile", "report_post");
+  mountTurnstile("commentTurnstile", "create_comment");
+  renderComments(post.id);
+  document.querySelector("#commentForm").addEventListener("submit", event => submitComment(event, post.id));
+  document.querySelector("#commentsList").addEventListener("click", event => {
+    const button = event.target.closest("[data-reply-comment]");
+    if (!button) return;
+    document.querySelector("#commentParentId").value = button.dataset.replyComment;
+    document.querySelector("#replyingTo").textContent = `正在回复 ${button.dataset.replyAuthor || "访客"}`;
+    document.querySelector("#cancelReply").hidden = false;
+    document.querySelector("#commentContent").focus();
+  });
+  document.querySelector("#cancelReply").addEventListener("click", () => {
+    document.querySelector("#commentParentId").value = "";
+    document.querySelector("#replyingTo").textContent = "";
+    document.querySelector("#cancelReply").hidden = true;
+  });
   document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
   document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
+}
+
+async function renderComments(postId) {
+  const list = document.querySelector("#commentsList");
+  const count = document.querySelector("#commentCount");
+  if (!list || !count) return;
+  try {
+    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments`);
+    if (currentPage !== "detail" || !document.querySelector("#commentsList")) return;
+    const comments = Array.isArray(data.comments) ? data.comments : [];
+    count.textContent = `${comments.length} 条讨论`;
+    if (!comments.length) {
+      list.innerHTML = '<div class="empty">还没有讨论。分享你的使用体验或估价理由，开启第一条交流。</div>';
+      return;
+    }
+    const roots = comments.filter(item => !item.parentId);
+    const replies = new Map();
+    for (const item of comments) {
+      if (item.parentId) {
+        if (!replies.has(item.parentId)) replies.set(item.parentId, []);
+        replies.get(item.parentId).push(item);
+      }
+    }
+    const renderOne = (item, isReply = false) => `
+      <article class="comment" style="padding:14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;${isReply ? "margin-left:22px;background:var(--surface)" : ""}">
+        <div class="card-top"><strong>${esc(item.author || "访客")}</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
+        ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+      </article>`;
+    list.innerHTML = roots.map(item => renderOne(item) +
+      (replies.get(item.id) || []).map(reply => renderOne(reply, true)).join("")
+    ).join("") || '<div class="empty">暂时没有可显示的讨论。</div>';
+  } catch {
+    count.textContent = "加载失败";
+    list.innerHTML = '<div class="empty">讨论暂时无法加载。<button class="secondary" type="button" id="retryComments">重试</button></div>';
+    document.querySelector("#retryComments")?.addEventListener("click", () => renderComments(postId));
+  }
+}
+
+async function submitComment(event, postId) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  const contentInput = document.querySelector("#commentContent");
+  const content = contentInput.value.trim();
+  const parentId = document.querySelector("#commentParentId").value || null;
+  if (!content || content.length > 500) {
+    toast("评论请填写 1–500 个字");
+    return;
+  }
+  const turnstileToken = getTurnstileToken("commentTurnstile");
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
+    return;
+  }
+  form.dataset.submitting = "true";
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await api(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+      method: "POST", body: JSON.stringify({ content, parentId, turnstileToken })
+    });
+    contentInput.value = "";
+    document.querySelector("#commentParentId").value = "";
+    document.querySelector("#replyingTo").textContent = "";
+    document.querySelector("#cancelReply").hidden = true;
+    resetTurnstile("commentTurnstile");
+    toast("评论已发布");
+    await renderComments(postId);
+  } catch (error) {
+    toast(errorMessage(error, "评论发布失败，请稍后重试"));
+    resetTurnstile("commentTurnstile");
+  } finally {
+    form.dataset.submitting = "false";
+    button.disabled = false;
+  }
 }
 
 function renderRank(sorted) {

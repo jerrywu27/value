@@ -14,6 +14,7 @@ class FakeD1 {
     this.reports = new Set();
     this.reportRows = new Map();
     this.audit = [];
+    this.comments = new Map();
     this.failRateLimitCleanup = false;
     this.executedSql = [];
   }
@@ -68,6 +69,11 @@ class FakeD1 {
           db.limits.set(key, count);
           return { request_count: count };
         }
+        if (q.includes("SELECT id, parent_id FROM post_comments")) {
+          const comment = db.comments.get(args[0]);
+          return comment && comment.post_id === args[1] && comment.status === "visible"
+            ? { id:comment.id, parent_id:comment.parent_id } : null;
+        }
         if (q.includes("SELECT id, post_id, status FROM post_reports")) {
           const report = db.reportRows.get(args[0]);
           return report ? { ...report } : null;
@@ -96,6 +102,12 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM post_comments")) {
+          const rows = [...db.comments.values()]
+            .filter(row => row.post_id === args[0] && row.status === "visible")
+            .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id));
+          return { results: rows.slice(0, 100).map(row => ({...row})) };
+        }
         if (sql.includes("FROM admin_audit_log a")) {
           const action = args[0] || "all";
           const limit = Number(args[2] || 100);
@@ -179,6 +191,11 @@ class FakeD1 {
           const [id,title,category,ask,currency,ask_minor] = args;
           db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,views:0,status:"active"});
           return { meta:{changes:1} };
+        }
+        if (q.startsWith("INSERT INTO post_comments")) {
+          const [id,post_id,parent_id,author_hash,content] = args;
+          db.comments.set(id, {id,post_id,parent_id,author_hash,content,status:"visible",created_at:"2026-12-19 00:00:00"});
+          return {meta:{changes:1}};
         }
         if (q.startsWith("INSERT INTO post_reports")) {
           const [report_id,post_id,reporter_hash,reason,details] = args;
@@ -1572,4 +1589,53 @@ test("price statistics expose quartiles for a robust middle-half estimate range"
   assert.match(page, /Middle 50% of estimates/);
   assert.match(page, /Number\(post\.q1\) <= median/);
   assert.match(page, /Number\(post\.q3\) >= median/);
+});
+
+
+test("comments API supports public reads, pseudonymous authors, and one-level replies", async () => {
+  const e = env();
+  e.DB.posts.set("post-comments", {id:"post-comments",title:"评论测试",category:"闲置好物",ask:100,ask_minor:10000,currency:"CNY",views:0,status:"active"});
+  const first = await worker.fetch(request("/api/posts/post-comments/comments", {
+    method:"POST", body:{content:"  这件东西成色不错  "}, headers:{Cookie:"value_voter=stable-voter"}
+  }), e);
+  assert.equal(first.status, 201);
+  const created = (await first.json()).comment;
+  assert.equal(created.content, "这件东西成色不错");
+  assert.match(created.author, /^访客-[a-f0-9]{6}$/);
+  const reply = await worker.fetch(request("/api/posts/post-comments/comments", {
+    method:"POST", body:{content:"同意，价格还要看配件。",parentId:created.id}, headers:{Cookie:"value_voter=another-voter"}
+  }), e);
+  assert.equal(reply.status, 201);
+  const data = await (await worker.fetch(request("/api/posts/post-comments/comments"), e)).json();
+  assert.equal(data.total, 2);
+  assert.equal(data.comments[1].parentId, created.id);
+  assert.equal(data.comments[0].author, created.author);
+});
+
+test("comments reject invalid text, hidden posts, and replies to replies", async () => {
+  const e = env();
+  e.DB.posts.set("post-comments", {id:"post-comments",status:"active"});
+  const invalid = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"   "}}),e);
+  assert.equal(invalid.status,400);
+  const root = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"第一层"}}),e);
+  const rootId = (await root.json()).comment.id;
+  const reply = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"第二层",parentId:rootId}}),e);
+  const replyId = (await reply.json()).comment.id;
+  const nested = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"第三层",parentId:replyId}}),e);
+  assert.equal(nested.status,400);
+  e.DB.posts.get("post-comments").status="hidden";
+  const hidden = await worker.fetch(request("/api/posts/post-comments/comments"),e);
+  assert.equal(hidden.status,404);
+});
+
+test("comment writes enforce both global and per-post network limits", async () => {
+  const e = env();
+  e.DB.posts.set("post-comments", {id:"post-comments",status:"active"});
+  for(let i=0;i<5;i++) {
+    const response = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"评论 "+i}}),e);
+    assert.equal(response.status,201);
+  }
+  const blocked = await worker.fetch(request("/api/posts/post-comments/comments", {method:"POST",body:{content:"第六条"}}),e);
+  assert.equal(blocked.status,429);
+  assert.equal(e.DB.comments.size,5);
 });

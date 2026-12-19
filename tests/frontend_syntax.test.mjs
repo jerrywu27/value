@@ -86,3 +86,16 @@ test("admin moderation serializes all actions for the same report", async () => 
   assert.match(source, /adminModeratingReports\.delete\(reportId\)/);
   assert.match(source, /item\.isConnected/);
 });
+
+
+test("detail page includes a threaded discussion UI with guarded submission and retry", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="discussionTitle"/);
+  assert.match(html, /id="commentForm"/);
+  assert.match(html, /data-reply-comment/);
+  assert.match(html, /async function renderComments\(postId\)/);
+  assert.match(html, /async function submitComment\(event, postId\)/);
+  assert.match(html, /form\.dataset\.submitting === "true"/);
+  assert.match(html, /create_comment/);
+  assert.match(html, /讨论暂时无法加载/);
+});
