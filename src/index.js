@@ -610,7 +610,9 @@ export default {
           ? `See what “${post.title}” is worth on Value Check. Submit an independent estimate and reveal the crowd estimate when enough people participate.`
           : `来「值不值」看看“${post.title}”值多少。提交独立估价，达到人数门槛后揭晓群体价格。`;
         const description = escapeHtml(descriptionText);
-        const shareUrl = `${url.origin}/share/${encodeURIComponent(id)}${isEnglish ? "?lang=en" : ""}`;
+        const zhShareUrl = `${url.origin}/share/${encodeURIComponent(id)}`;
+        const enShareUrl = `${zhShareUrl}?lang=en`;
+        const shareUrl = isEnglish ? enShareUrl : zhShareUrl;
         const appUrl = `/?lang=${locale}#item=${encodeURIComponent(id)}`;
         const siteName = isEnglish ? "Value Check" : "值不值";
         const pageTitle = isEnglish ? `${title} | Value Check` : `${title}｜值不值`;
@@ -621,8 +623,12 @@ export default {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="index,follow">
 <meta name="description" content="${description}">
+<link rel="canonical" href="${escapeHtml(shareUrl)}">
+<link rel="alternate" hreflang="zh-CN" href="${escapeHtml(zhShareUrl)}">
+<link rel="alternate" hreflang="en" href="${escapeHtml(enShareUrl)}">
 <meta property="og:type" content="article">
 <meta property="og:locale" content="${isEnglish ? "en_US" : "zh_CN"}">
+<meta property="og:locale:alternate" content="${isEnglish ? "zh_CN" : "en_US"}">
 <meta property="og:site_name" content="${siteName}">
 <meta property="og:title" content="${pageTitle}">
 <meta property="og:description" content="${description}">

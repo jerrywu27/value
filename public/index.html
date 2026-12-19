@@ -989,10 +989,10 @@ async function copyDiscoverLink() {
       await navigator.clipboard.writeText(url.toString());
       toast("筛选链接已复制");
     } else {
-      window.prompt("复制当前筛选链接：", url.toString());
+      window.prompt(uiLocale === "en" ? "Copy this filtered link:" : "复制当前筛选链接：", url.toString());
     }
   } catch {
-    window.prompt("复制当前筛选链接：", url.toString());
+    window.prompt(uiLocale === "en" ? "Copy this filtered link:" : "复制当前筛选链接：", url.toString());
   }
 }
 
