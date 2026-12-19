@@ -484,6 +484,8 @@ test("static assets receive baseline browser security headers", async () => {
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
   assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
   assert.equal(response.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
+  assert.match(response.headers.get("Content-Security-Policy-Report-Only") || "", /default-src 'self'/);
+  assert.match(response.headers.get("Content-Security-Policy-Report-Only") || "", /frame-ancestors 'none'/);
 });
 
 test("API responses receive baseline browser security headers", async () => {
@@ -491,6 +493,7 @@ test("API responses receive baseline browser security headers", async () => {
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
   assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.match(response.headers.get("Content-Security-Policy-Report-Only") || "", /challenges\.cloudflare\.com/);
 });
 
 test("malformed and oversized JSON request bodies are rejected", async () => {
