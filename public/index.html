@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="真实的人，真实的东西，大家来估价。发现身边的闲置好物、技能服务和有趣需求。">
   <meta name="theme-color" content="#10110f">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="值不值">
+  <meta property="og:title" content="值不值｜给生活标个价">
+  <meta property="og:description" content="真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="值不值｜给生活标个价">
+  <meta name="twitter:description" content="真实的人，真实的东西，大家来估价。">
   <title>值不值｜给生活标个价</title>
   <style>
     :root {
@@ -13,11 +23,14 @@
     }
     * { box-sizing:border-box }
     body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif }
-    button,input,select { font:inherit }
+    button,input,select,textarea { font:inherit }
     button { border:0; border-radius:11px; cursor:pointer; padding:11px 15px; background:var(--lime); color:#15170f; font-weight:800 }
     button:hover { filter:brightness(1.08); transform:translateY(-1px) }
     button.secondary { background:#292c26; color:var(--text); border:1px solid var(--line) }
     button:disabled { opacity:.5; cursor:not-allowed; transform:none }
+    button { min-height:44px }
+    nav { min-width:0 }
+    .card h3,.detail-title,.leader { overflow-wrap:anywhere }
     a { color:inherit; text-decoration:none }
     .wrap { max-width:1080px; margin:auto; padding:22px }
     header { display:flex; justify-content:space-between; align-items:center; gap:18px; border-bottom:1px solid var(--line); padding-bottom:16px }
@@ -44,8 +57,9 @@
     .sub,.muted { color:var(--muted); font-size:13px }
     .actions { display:flex; gap:9px; margin-top:16px; flex-wrap:wrap }
     .form { display:grid; gap:11px }
-    input,select { width:100%; padding:12px 13px; border-radius:11px; color:var(--text); background:#10120f; border:1px solid var(--line); outline:none }
-    input:focus,select:focus { border-color:var(--lime) }
+    input,select,textarea { width:100%; padding:12px 13px; border-radius:11px; color:var(--text); background:#10120f; border:1px solid var(--line); outline:none }
+    input:focus,select:focus,textarea:focus { border-color:var(--lime) }
+    textarea { min-height:84px; resize:vertical; }
     .filters { display:grid; grid-template-columns:1fr 180px; gap:10px; margin-bottom:14px }
     .leader { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
     .leader:last-child { border:0 }
@@ -77,11 +91,54 @@
   color:var(--lime);
   font-size:18px;
 }
-    footer { color:var(--muted); font-size:12px; padding:20px 0 35px }
-    .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
+    .reveal-progress { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
+    .reveal-progress-head { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+    .reveal-progress-head strong { color:var(--lime); font-size:13px; }
+    .reveal-progress-track { height:7px; margin:9px 0 7px; overflow:hidden; border-radius:99px; background:#30332d; }
+    .reveal-progress-fill { height:100%; border-radius:inherit; background:var(--lime); transition:width .25s ease; }
+    .reveal-progress p { margin:0; color:var(--muted); font-size:12px; }
+    .price-insight { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
+    .price-insight-head,.price-legend { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .price-insight-head { font-size:13px; color:var(--muted); }
+    .price-insight-head strong { color:var(--text); font-size:15px; }
+    .price-track { position:relative; height:8px; margin:18px 8px 12px; border-radius:99px; background:linear-gradient(90deg,#353a2d,#657a36); }
+    .price-marker { position:absolute; top:50%; width:4px; height:18px; border-radius:4px; transform:translate(-50%,-50%); background:var(--lime); box-shadow:0 0 0 3px #ccff5d22; }
+    .price-marker.average { width:3px; height:14px; background:#fff; box-shadow:0 0 0 3px #ffffff22; }
+    .price-legend { color:var(--muted); font-size:12px; }
+    .price-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .price-legend i { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--lime); }
+    .price-legend .average-key { background:#fff; }
+    .skip-link { position:absolute; z-index:20; top:10px; left:10px; padding:10px 14px; border-radius:10px; background:var(--lime); color:#15170f; font-weight:800; transform:translateY(-160%); }
+    .skip-link:focus { transform:translateY(0); }
+    :focus-visible { outline:3px solid var(--lime); outline-offset:3px; }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    }
+    footer { color:var(--muted); font-size:12px; padding:20px 0 calc(35px + env(safe-area-inset-bottom)) }
+    .valuation-report { margin-top:22px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--panel2) }
+    .valuation-report h2 { margin:0 0 6px }
+    .valuation-report-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px }
+    .valuation-metric { padding:13px; border:1px solid var(--line); border-radius:12px; min-width:0 }
+    .valuation-metric strong { display:block; font-size:clamp(17px,3vw,24px); margin-top:5px; overflow-wrap:anywhere }
+    .valuation-report .report-note { color:var(--muted); font-size:13px; line-height:1.6; margin:14px 0 0 }
+    .peer-list { margin-top:10px; display:grid; gap:8px }
+    .peer-row { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding-top:7px; border-top:1px solid var(--line) }
+    .peer-row span { min-width:0; overflow-wrap:anywhere; color:var(--muted) }
+    .peer-row strong { white-space:nowrap; font-size:13px }
+    .valuation-report .report-pill { display:inline-flex; border:1px solid var(--line); padding:4px 8px; border-radius:999px; font-size:12px; color:var(--muted) }
+    .space-intro { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; margin-bottom:18px }
+    .space-stat { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:18px }
+    .space-stat strong { display:block; font-size:30px; letter-spacing:-1px; color:var(--lime) }
+    .space-section { margin-top:22px }
+    .save-button { min-width:44px; padding:9px 12px }
+    .space-empty { border:1px dashed var(--line); border-radius:14px; padding:24px; color:var(--muted); text-align:center }
+    @media(max-width:760px) { .space-intro { grid-template-columns:1fr 1fr } }
+    .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
       .wrap { padding:16px }
-      header { align-items:flex-start; flex-direction:column }
+      header { align-items:flex-start; flex-direction:column; gap:12px }
+      nav { width:100%; gap:6px }
+      .navbtn { flex:1 1 calc(50% - 6px); min-width:0; min-height:44px; padding:10px 8px }
       .grid { grid-template-columns:1fr }
       .hero { padding-top:42px }
       h1 { letter-spacing:-2px }
@@ -89,22 +146,61 @@
       .bidbox { flex-direction:column }
       .bidbox input { max-width:none }
     }
+  
+    /* Responsive interaction polish shared across discovery, market, and creator tools. */
+    .creator-bulk-toolbar {
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+      gap:10px; padding:12px; margin:0 0 12px; border:1px solid var(--line);
+      border-radius:14px; background:var(--panel2);
+    }
+    .creator-bulk-toolbar > label { display:inline-flex; align-items:center; gap:8px; }
+    .creator-bulk-toolbar input[type="checkbox"],
+    .card-top input[type="checkbox"] { width:18px; height:18px; accent-color:var(--lime); }
+    .creator-bulk-toolbar .actions { margin:0; }
+    .card-top { flex-wrap:wrap; align-items:center; }
+    .card-top > * { min-width:0; }
+    .filters > * { min-width:0; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline:3px solid var(--lime); outline-offset:3px;
+    }
+    @media(max-width:760px) {
+      .creator-bulk-toolbar { align-items:stretch; }
+      .creator-bulk-toolbar > label,
+      .creator-bulk-toolbar > [data-creator-selection-count] { flex:1 1 100%; }
+      .creator-bulk-toolbar .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+      .creator-bulk-toolbar .actions button { min-width:0; padding:10px 8px; }
+      .section-title { align-items:flex-start; flex-wrap:wrap; }
+      .section-title > .actions { width:100%; }
+      .section-title > .actions button { flex:1 1 auto; }
+      .card-top { align-items:flex-start; }
+    }
+    @media(max-width:380px) {
+      .wrap { padding:12px; }
+      .panel { padding:15px; border-radius:16px; }
+      .creator-bulk-toolbar .actions { grid-template-columns:1fr; }
+      h1 { font-size:clamp(38px,12vw,52px); }
+    }
+
   </style>
 </head>
 <body>
+<a class="skip-link" href="#app" id="skip-link">跳转到主要内容</a>
 <div class="wrap">
   <header>
     <div class="logo" data-go="home">值不值<span>®</span></div>
-    <nav>
+    <nav id="primary-navigation" aria-label="主导航">
+      <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
       <button class="navbtn" data-page="home" data-go="home">首页</button>
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
+      <button class="navbtn" data-page="market" data-go="market">市场行情</button>
       <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
+      <button class="navbtn" data-page="space" data-go="space">我的空间</button>
     </nav>
   </header>
 
   <main id="app"></main>
-  <footer>请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。</footer>
+  <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -115,11 +211,273 @@ const MIN_REVEAL_VOTES = 5;
 let posts = [];
 let currentPage = "home";
 let toastTimer;
+let adminToken = "";
+let turnstileConfig = { enabled: false, siteKey: "" };
+let turnstileScriptPromise = null;
+const turnstileWidgets = new Map();
+
+const SAVED_POSTS_KEY = "value_saved_posts_v1";
+const RECENT_POSTS_KEY = "value_recent_posts_v1";
+const MAX_LOCAL_POSTS = 30;
+
+function readLocalPostIds(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter(id => typeof id === "string" && id.length > 0 && id.length <= 100))].slice(0, MAX_LOCAL_POSTS);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalPostIds(key, ids) {
+  try {
+    localStorage.setItem(key, JSON.stringify([...new Set(ids)].slice(0, MAX_LOCAL_POSTS)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function savedPostIds() { return readLocalPostIds(SAVED_POSTS_KEY); }
+function recentPostIds() { return readLocalPostIds(RECENT_POSTS_KEY); }
+function isPostSaved(id) { return savedPostIds().includes(id); }
+
+function toggleSavedPost(id) {
+  const current = savedPostIds();
+  const exists = current.includes(id);
+  const next = exists ? current.filter(item => item !== id) : [id, ...current];
+  if (!writeLocalPostIds(SAVED_POSTS_KEY, next)) {
+    toast(uiLocale === "en" ? "Browser storage is unavailable." : "浏览器暂不允许保存，请检查存储权限");
+    return;
+  }
+  toast(exists
+    ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
+    : (uiLocale === "en" ? "Saved to My space" : "已收藏，可在我的空间查看"));
+  if (currentPage === "space") renderSpace();
+  else if (currentPage === "detail") render("detail", location.hash.startsWith("#item=") ? decodeURIComponent(location.hash.slice(6)) : id);
+  else render(currentPage);
+}
+
+function recordRecentPost(id) {
+  writeLocalPostIds(RECENT_POSTS_KEY, [id, ...recentPostIds().filter(item => item !== id)]);
+}
+
+async function resolveLocalPosts(ids) {
+  const known = new Map(posts.map(post => [post.id, post]));
+  const missing = ids.filter(id => !known.has(id));
+  const fetched = await Promise.allSettled(missing.map(id => api("/api/posts/" + encodeURIComponent(id))));
+  for (const result of fetched) {
+    if (result.status === "fulfilled" && result.value && result.value.id) {
+      known.set(result.value.id, result.value);
+      if (!posts.some(post => post.id === result.value.id)) posts.push(result.value);
+    }
+  }
+  return ids.map(id => known.get(id)).filter(Boolean);
+}
 
 const app = document.querySelector("#app");
+const UI_LOCALE_KEY = "value_ui_locale";
+const UI_COPY = {
+  "zh-CN": {
+    nav:["首页","逛逛","排行榜","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
+    footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
+    admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
+  },
+  "en": {
+    nav:["Home","Explore","Rankings","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
+    footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
+    admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit an independent valuation and see the results when enough people participate.", toggle:"中文"
+  }
+};
+const APP_EN = new Map(Object.entries({
+  "把它发出来，":"Post it and let","看看值多少。":"’s see what it’s worth.",
+  "发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。":"List a pre-owned item, a service, or a specific request. Community estimates become visible after 5 bids.",
+  "发布内容":"Create a post","免费发布":"Free to post","你的心理价（所选币种）":"Your expected price (selected currency)",
+  "价格币种":"Currency","闲置好物":"Pre-owned item","技能服务":"Service","奇怪需求":"Unusual request",
+  "发布，让大家来估价 ↗":"Publish for community estimates ↗","请勿填写手机号、住址等个人信息。":"Do not include phone numbers, addresses, or other personal information.",
+  "发现":"Explore","大家在估什么。":"What is everyone estimating?","搜索你关心的东西，筛选揭晓状态，比较群体估价。":"Search for what matters to you, filter by reveal status, and compare community estimates.",
+  "搜索标题、分类或币种…":"Search titles, categories, or currencies…","搜索标题、分类或币种":"Search titles, categories, or currencies","搜索标题…":"Search titles…","搜索标题":"Search titles","按分类筛选":"Filter by category","全部分类":"All categories",
+  "全部币种（价格排序按币种分组）":"All currencies (price sorting groups currencies)","按币种筛选":"Filter by currency",
+  "人民币 CNY":"Chinese yuan CNY","美元 USD":"US dollar USD","新加坡元 SGD":"Singapore dollar SGD","港币 HKD":"Hong Kong dollar HKD","欧元 EUR":"Euro EUR","英镑 GBP":"Pound sterling GBP","日元 JPY":"Japanese yen JPY",
+  "按估价揭晓状态筛选":"Filter by estimate status","全部揭晓状态":"All statuses","已达到揭晓门槛":"Revealed","等待更多报价":"Awaiting more bids",
+  "排序方式":"Sort by","最新发布":"Newest","搜索匹配度":"Search relevance","最多人围观":"Most viewed","最多人参与":"Most bids",
+  "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low","报价分歧最大":"Largest estimate disagreement",
+  "清除筛选":"Clear filters","清除筛选条件":"Clear filters","复制筛选链接":"Copy filtered link","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
+  "今日人气":"Popular today","看看大家正在围观什么。":"See what the community is viewing.",
+  "内容审核":"Moderation","管理入口。":"Admin access","管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。":"The admin token stays in this page's memory and must be entered again after refresh.",
+  "输入 ADMIN_TOKEN":"Enter ADMIN_TOKEN","验证并加载待审核举报":"Verify and load reports","正在加载待审核举报…":"Loading reports…",
+  "已删除的内容":"Deleted post","未填写补充说明":"No additional details","标记已审核":"Mark reviewed","驳回举报":"Dismiss report",
+  "判定违规并隐藏帖子":"Confirm violation and hide post","目前没有待审核举报。":"No reports awaiting review.",
+  "密钥不正确，请重新输入。":"Invalid token. Please try again.","服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。":"ADMIN_TOKEN is not configured. Admin access is disabled.",
+  "加载失败，请稍后重试。":"Loading failed. Please try again.","举报编号：":"Report ID: "," · 内容编号：":" · Post ID: ",
+  "群体估价区间":"Community estimate range","发布者心理价（已揭晓）":"Publisher's expected price (revealed)",
+  "发布者心理价将在群体估价揭晓后公开":"Publisher's expected price will be revealed with community estimates",
+  "进去估价 ↗":"Estimate ↗","分享":"Share","份报价":" bids","人已报价":" bids","次围观":" views",
+  "找不到这条内容。":"This post could not be found.","返回逛逛":"Back to explore",
+  "← 返回列表":"← Back to list","你觉得值多少？":"What do you think it’s worth?",
+  "输入你的估价（":"Enter your estimate (","提交估价":"Submit estimate","分享这条":"Share this post",
+  "举报不当内容":"Report inappropriate content","帮助社区保持可信":"Help keep the community trustworthy",
+  "举报原因":"Report reason","选择举报原因":"Select a reason","色情低俗":"Sexual or explicit content",
+  "欺诈诈骗":"Fraud or scam","违法违规":"Illegal content","骚扰辱骂":"Harassment or abuse","虚假信息":"False information","其他":"Other",
+  "补充说明（选填，最多 300 字）":"Additional details (optional, up to 300 characters)",
+  "提交举报":"Submit report","每条内容每个浏览器只能提交一次举报。举报会进入待审核队列，不会自动删除内容。":"Each browser can report a post once. Reports are reviewed and do not automatically remove content.",
+  "围观排行榜":"Most viewed","按浏览量排序":"Sorted by views","今日人气":"Popular today","榜单。":"Rankings.",
+  "返回列表":"Back to list","操作太频繁，请稍后再试":"Too many requests. Please try again later.",
+  "请输入有效估价":"Enter a valid estimate","标题、分类或价格不符合要求":"Title, category, or price is invalid",
+  "你已经给这条内容报过价了":"You have already estimated this post","你已经举报过这条内容":"You have already reported this post",
+  "这条内容不存在或已被删除":"This post does not exist or has been deleted","提交内容太大":"Submission is too large",
+  "隐藏后，用户将无法访问这条内容，且当前管理页没有恢复入口。确定继续吗？":"Once hidden, users cannot access this post and there is no restore option on this admin page. Continue?",
+  "管理员密钥已失效，请重新验证":"Admin token expired. Please verify again","该举报已被处理":"This report has already been processed",
+  "判定违规并隐藏帖子":"Confirm violation and hide post",
+  "榜单。":"Rankings.","围观排行榜":"Most viewed","按浏览量排序":"Sorted by views",
+  "还没有内容，来发布第一条吧。":"No posts yet. Publish the first one!",
+  "这东西，":"This thing,","你觉得值多少？":"what do you think it’s worth?",
+  "发布一件东西，看看大家会怎么估价。报价达到 5 人后，公开大家的平均判断。":"Post an item and see how the community values it. The community estimate is revealed after 5 bids.",
+  "开始逛逛 ↗":"Explore ↗","发布一件东西":"Publish an item","正在发生":"Happening now","看全部":"View all",
+  "怎么玩":"How it works","① 发布物品或服务":"1. Post an item or service","② 大家提交自己的估价":"2. People submit their estimates",
+  "③ 达到 5 人后查看平均估价，分享结果":"3. After 5 bids, view and share the community estimate",
+  "现在发布 ↗":"Post now ↗","人气榜":"Popular posts","完整榜单":"Full rankings",
+  "发布者心理价（已揭晓）":"Publisher's expected price (revealed)",
+  "发布者心理价将在群体估价揭晓后公开":"Publisher's expected price will be revealed with community estimates",
+  "群体估价区间":"Community estimate range","返回列表":"Back to list",
+  "我的空间":"My space","你的内容，":"Your posts,","随时找回来。":"always within reach.",
+  "收藏值得反复比较的内容，继续查看最近浏览过的估价。无需注册账号，数据保存在当前浏览器。":"Save posts worth comparing and revisit recent estimates. No account required; data stays in this browser.",
+  "已收藏":"Saved","条内容":" posts","最近浏览":"Recently viewed","我的收藏":"Saved posts",
+  "最多保存 30 条":"Up to 30 saved posts","最近看过":"Recently viewed","清空记录":"Clear history",
+  "还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。":"Nothing saved yet. Tap “☆ Save” while exploring to keep posts here.",
+  "去发现内容":"Explore posts","这里会自动整理你最近打开过的内容。":"Posts you open will appear here automatically.",
+  "隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。清除浏览器网站数据后，这些记录可能丢失。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
+  "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
+  "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
+  "初步样本":"Early sample","样本积累中":"Growing sample","样本较充足":"Larger sample",
+  "稳健估价中枢":"Robust estimate center","去除两端极端样本后的截尾均值":"Trimmed mean excluding the tails",
+  "群体中位数":"Community median","不容易被单个极端报价拉偏":"Less sensitive to a single extreme estimate",
+  "中间 50% 报价":"Middle 50% of estimates","四分位区间":"Interquartile range",
+  "极端报价提示":"Outlier signals","按 1.5 倍四分位距规则识别":"Identified with the 1.5× IQR rule",
+  "报价分歧明显，建议重点参考中位数和中间 50% 区间。":"Estimates vary widely. Focus on the median and middle 50% range.",
+  "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。":"Estimates are relatively concentrated, but condition, model, and transaction terms still matter.",
+  "统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。":"Methods: median, interquartile range, trimmed mean, and outlier signals. Individual bids are never exposed. This is a community summary, not a professional appraisal or guarantee of transaction prices.",
+  "同类样本中位数":"Comparable median","条已揭晓内容":" revealed posts"
+}));
+const APP_EN_ATTRIBUTES = new Map([
+  ["标题，例如：用了两年的机械键盘","Title, e.g. a two-year-old mechanical keyboard"],
+  ["你的心理价（所选币种）","Your expected price (selected currency)"],
+  ["搜索标题、分类或币种","Search titles, categories, or currencies"],["搜索标题","Search titles"],["按分类筛选","Filter by category"],["价格币种","Currency"]
+]);
+const localizedOriginalText = new WeakMap();
+const localizedOriginalAttributes = new WeakMap();
+function localizeAppContent() {
+  if (!app) return;
+  const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
+    const original = localizedOriginalText.get(node);
+    if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
+    if (uiLocale !== "en") {
+      if (node.nodeValue !== original) node.nodeValue = original;
+      continue;
+    }
+    const trimmed = original.trim();
+    if (!trimmed) continue;
+    let translated;
+    if (APP_EN.has(trimmed)) translated = original.replace(trimmed, APP_EN.get(trimmed));
+    else translated = original
+      .replace(/找到 (\d+) 条内容/g, "Found $1 posts")
+      .replace(/(\d+) 份报价/g, "$1 bids")
+      .replace(/(\d+) 人已报价/g, "$1 bids")
+      .replace(/(\d+) 次围观/g, "$1 views");
+    if (translated !== node.nodeValue) node.nodeValue = translated;
+  }
+  app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
+    let originals = localizedOriginalAttributes.get(element);
+    if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
+    for (const attr of ["placeholder","aria-label","title"]) {
+      if (!originals.has(attr)) originals.set(attr, element.getAttribute(attr));
+      const original = originals.get(attr);
+      const translated = uiLocale === "en" ? (APP_EN_ATTRIBUTES.get(original) || original) : original;
+      if (original !== null && element.getAttribute(attr) !== translated) element.setAttribute(attr, translated);
+    }
+  });
+}
+const appLocaleObserver = new MutationObserver(() => localizeAppContent());
+appLocaleObserver.observe(app, {childList:true,subtree:true,characterData:true});
+let uiLocale = (() => {
+  const requestedLocale = new URLSearchParams(location.search).get("lang");
+  if (requestedLocale === "en") return "en";
+  if (requestedLocale === "zh-CN") return "zh-CN";
+  try { return localStorage.getItem(UI_LOCALE_KEY) === "en" ? "en" : "zh-CN"; }
+  catch { return "zh-CN"; }
+})();
+function applyChromeLocale() {
+  const copy = UI_COPY[uiLocale];
+  document.documentElement.lang = uiLocale;
+  document.title = copy.title;
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.content = copy.description;
+  const socialMeta = [
+    ['meta[property="og:title"]', copy.title],
+    ['meta[property="og:description"]', copy.description],
+    ['meta[property="og:locale"]', uiLocale === "en" ? "en_US" : "zh_CN"],
+    ['meta[name="twitter:title"]', copy.title],
+    ['meta[name="twitter:description"]', copy.description]
+  ];
+  for (const [selector, value] of socialMeta) {
+    const element = document.querySelector(selector);
+    if (element) element.content = value;
+  }
+  const primaryNavigation = document.querySelector("#primary-navigation");
+  if (primaryNavigation) primaryNavigation.setAttribute("aria-label", copy.navLabel);
+  document.querySelectorAll('nav [data-page]').forEach((button, index) => {
+    if (copy.nav[index]) button.textContent = copy.nav[index];
+  });
+  const skip = document.querySelector("#skip-link");
+  if (skip) skip.textContent = copy.skip;
+  const footer = document.querySelector("#footer-copy");
+  if (footer) footer.textContent = copy.footer;
+  const admin = document.querySelector("#admin-footer-button");
+  if (admin) admin.textContent = copy.admin;
+  const toggle = document.querySelector("#language-toggle");
+  if (toggle) {
+    toggle.textContent = copy.toggle;
+    toggle.setAttribute("aria-label", copy.switchLabel);
+    toggle.setAttribute("aria-pressed", String(uiLocale === "en"));
+  }
+  localizeAppContent();
+}
+document.querySelector("#language-toggle").addEventListener("click", () => {
+  uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
+  try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
+  applyChromeLocale();
+});
+applyChromeLocale();
 
-function money(value) {
-  return Number(value || 0).toLocaleString("zh-CN");
+
+function money(value, currency = "CNY") {
+  const locale = uiLocale === "en" ? "en" : currency === "CNY" ? "zh-CN" : currency === "JPY" ? "ja-JP" : "en";
+  try {
+    return new Intl.NumberFormat(locale, {
+      style:"currency", currency, minimumFractionDigits:0, maximumFractionDigits:currency === "JPY" ? 0 : 2
+    }).format(Number(value || 0));
+  } catch {
+    return `${currency} ${Number(value || 0).toLocaleString(locale)}`;
+  }
+}
+
+function validMoneyInput(value, currency = "CNY") {
+  const text = String(value ?? "").trim();
+  const digits = currency === "JPY" ? 0 : 2;
+  const pattern = digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\.\d{1,2})?$/;
+  const amount = Number(text);
+  return pattern.test(text) && Number.isFinite(amount) && amount >= (digits === 0 ? 1 : 0.01) && amount <= 10000000;
+}
+
+function setMoneyInputCurrency(input, currency) {
+  const isYen = currency === "JPY";
+  input.step = isYen ? "1" : "0.01";
+  input.min = isYen ? "1" : "0.01";
 }
 
 function esc(value) {
@@ -130,6 +488,35 @@ function esc(value) {
 
 function toast(message) {
   const element = document.querySelector("#toast");
+  const toastEnglish = {
+    "请填写有效标题和价格":"Enter a valid title and price",
+    "请先完成人机验证":"Complete the human verification first",
+    "发布成功":"Post published",
+    "发布成功，但列表刷新失败，请稍后重试":"Post published, but the list could not refresh. Please try again.",
+    "请选择举报原因":"Select a report reason",
+    "举报已提交，平台会进行审核":"Report submitted for review",
+    "举报失败，请稍后重试":"Report failed. Please try again.",
+    "请输入有效价格；非日元支持最多两位小数":"Enter a valid price (up to 2 decimals except JPY)",
+    "提交失败，请稍后重试":"Submission failed. Please try again.",
+    "估价已提交":"Estimate submitted",
+    "分享文案和链接已复制":"Share text and link copied",
+    "筛选链接已复制":"Filtered link copied",
+    "分享失败，请稍后重试":"Sharing failed. Please try again.",
+    "这条内容不存在或已被删除":"This post does not exist or has been deleted",
+    "请先验证管理员密钥":"Verify the admin token first",
+    "审核操作已保存":"Moderation action saved",
+    "审核操作失败":"Moderation action failed",
+    "密钥不正确，请重新输入。":"Invalid token. Please try again.",
+    "请输入有效估价":"Enter a valid estimate",
+    "标题、分类或价格不符合要求":"Title, category, or price is invalid",
+    "你已经给这条内容报过价了":"You have already estimated this post",
+    "你已经举报过这条内容":"You have already reported this post",
+    "提交内容太大":"Submission is too large",
+    "操作太频繁，请稍后再试":"Too many requests. Please try again later.",
+    "管理员密钥已失效，请重新验证":"Admin token expired. Please verify again",
+    "该举报已被处理":"This report has already been processed"
+  };
+  if (uiLocale === "en") message = toastEnglish[message] || message;
   element.textContent = message;
   element.style.display = "block";
   clearTimeout(toastTimer);
@@ -155,6 +542,84 @@ async function api(path, options = {}) {
   return data;
 }
 
+async function loadTurnstileConfig() {
+  const data = await api("/api/config");
+  turnstileConfig = data.turnstile || { enabled: false, siteKey: "" };
+}
+
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      turnstileScriptPromise = null;
+      reject(new Error("验证码组件加载失败"));
+    };
+    document.head.appendChild(script);
+  });
+  return turnstileScriptPromise;
+}
+
+async function mountTurnstile(containerId, action) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  if (!turnstileConfig.enabled) {
+    container.innerHTML = '<p class="muted">人机验证未启用（开发模式）。</p>';
+    return;
+  }
+  if (!turnstileConfig.siteKey) {
+    container.innerHTML = '<p class="muted">服务器已要求人机验证，但尚未配置公开 Site Key。</p>';
+    return;
+  }
+  try {
+    await loadTurnstileScript();
+    // Navigation may happen while the Turnstile script is loading.
+    // Do not attach a stale widget to a newly rendered container with the same ID.
+    if (document.getElementById(containerId) !== container) return;
+    const previousWidgetId = turnstileWidgets.get(containerId);
+    if (previousWidgetId && window.turnstile) {
+      window.turnstile.remove(previousWidgetId);
+      turnstileWidgets.delete(containerId);
+    }
+    const widgetId = window.turnstile.render(container, {
+      sitekey: turnstileConfig.siteKey,
+      action,
+      callback: () => {},
+      "expired-callback": () => {},
+      "error-callback": () => {}
+    });
+    turnstileWidgets.set(containerId, widgetId);
+  } catch {
+    container.innerHTML = '<p class="muted">验证码加载失败，请刷新页面后重试。</p>';
+  }
+}
+
+function getTurnstileToken(containerId) {
+  if (!turnstileConfig.enabled) return "";
+  const widgetId = turnstileWidgets.get(containerId);
+  return widgetId && window.turnstile ? window.turnstile.getResponse(widgetId) : "";
+}
+
+function resetTurnstile(containerId) {
+  const widgetId = turnstileWidgets.get(containerId);
+  if (widgetId && window.turnstile) window.turnstile.reset(widgetId);
+}
+
+function cleanupTurnstileWidgets() {
+  if (window.turnstile) {
+    for (const widgetId of turnstileWidgets.values()) {
+      try { window.turnstile.remove(widgetId); } catch { /* widget may already be detached */ }
+    }
+  }
+  turnstileWidgets.clear();
+}
+
 function go(page, id) {
   currentPage = page;
   const hash = id
@@ -167,30 +632,253 @@ function go(page, id) {
 }
 
 function updateNavigation(page) {
-  document.querySelectorAll(".navbtn").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === page);
+  document.querySelectorAll("nav [data-page]").forEach(button => {
+    const isCurrentPage = button.dataset.page === page;
+    button.classList.toggle("active", isCurrentPage);
+    if (isCurrentPage) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
+}
+
+function revealProgress(post) {
+  const rawVotes = Number(post.votes || 0);
+  const votes = Number.isFinite(rawVotes) ? Math.max(0, Math.min(MIN_REVEAL_VOTES, Math.floor(rawVotes))) : 0;
+  const remaining = MIN_REVEAL_VOTES - votes;
+  const message = remaining > 0
+    ? `再有 ${remaining} 份报价，就能解锁群体估价。`
+    : "已达到揭晓人数，群体统计正在准备中。";
+  return `<div class="reveal-progress">
+    <div class="reveal-progress-head"><span>群体估价解锁进度</span><strong>${votes}/${MIN_REVEAL_VOTES} 人</strong></div>
+    <div class="reveal-progress-track" role="progressbar" aria-label="群体估价解锁进度" aria-valuemin="0" aria-valuemax="${MIN_REVEAL_VOTES}" aria-valuenow="${votes}">
+      <div class="reveal-progress-fill" style="width:${votes / MIN_REVEAL_VOTES * 100}%"></div>
+    </div>
+    <p>${message}</p>
+  </div>`;
+}
+
+function hasRevealedPrice(post) {
+  const votes = Number(post.votes);
+  return Number.isSafeInteger(votes) && votes >= MIN_REVEAL_VOTES;
+}
+
+function validPriceStats(post) {
+  if (!hasRevealedPrice(post)) return false;
+  const values = [post.minimum, post.maximum, post.median, post.average].map(Number);
+  if (!values.every(Number.isFinite)) return false;
+  const [minimum, maximum, median, average] = values;
+  const baseValid = minimum >= (post.currency === "JPY" ? 1 : 0.01) &&
+    maximum <= 10000000 &&
+    maximum >= minimum &&
+    median >= minimum && median <= maximum &&
+    average >= minimum && average <= maximum;
+  if (!baseValid) return false;
+  const hasQuartiles = Number.isFinite(Number(post.q1)) && Number.isFinite(Number(post.q3));
+  return !hasQuartiles || (Number(post.q1) >= minimum &&
+    Number(post.q1) <= median && Number(post.q3) >= median &&
+    Number(post.q3) <= maximum);
+}
+
+function priceInsight(post) {
+  if (!validPriceStats(post)) return "";
+
+  const votes = Number(post.votes);
+  const minimum = Number(post.minimum);
+  const maximum = Number(post.maximum);
+  const median = Number(post.median);
+  const average = Number(post.average);
+
+  const position = value => maximum === minimum
+    ? 50
+    : (value - minimum) / (maximum - minimum) * 100;
+  const medianPosition = position(median);
+  const averagePosition = position(average);
+  const wideSpread = median > 0 && (maximum - minimum) / median >= 2;
+  const spreadNote = wideSpread
+    ? `<p class="muted" role="note">${uiLocale === "en"
+      ? "Wide price disagreement: the range exceeds twice the median. Consider the sample size before drawing conclusions."
+      : "报价分歧较大：最高与最低报价跨度达到中位数的 2 倍，建议结合样本量判断。"}</p>`
+    : "";
+
+  const hasQuartiles = Number.isFinite(Number(post.q1)) && Number.isFinite(Number(post.q3)) &&
+    Number(post.q1) >= minimum && Number(post.q1) <= median &&
+    Number(post.q3) >= median && Number(post.q3) <= maximum;
+  const quartileNote = hasQuartiles
+    ? `<p class="muted" role="note">${uiLocale === "en"
+      ? `Middle 50% of estimates: ${money(Number(post.q1), post.currency)}–${money(Number(post.q3), post.currency)}. This interquartile range is less affected by extreme values than the full range.`
+      : `中间 50% 报价区间：${money(Number(post.q1), post.currency)}–${money(Number(post.q3), post.currency)}。四分位区间比最高最低价范围更不容易受极端报价影响。`}</p>`
+    : "";
+  const sampleBand = votes < 10 ? "early" : votes < 20 ? "growing" : "larger";
+  const labels = uiLocale === "en"
+    ? {
+        section: "Community estimate statistics",
+        range: "Community price range",
+        medianPosition: `Median at ${medianPosition.toFixed(1)}%, average at ${averagePosition.toFixed(1)}%`,
+        median: "Median",
+        average: "Average",
+        bids: "bids",
+        sample: sampleBand === "early" ? "Early sample" : sampleBand === "growing" ? "Growing sample" : "Larger sample",
+        caveat: "Repeat submissions are limited by a browser identifier. This is not identity verification or a professional appraisal."
+      }
+    : {
+        section: "群体估价统计",
+        range: "群体估价区间",
+        medianPosition: `中位数位置 ${medianPosition.toFixed(1)}%，平均数位置 ${averagePosition.toFixed(1)}%`,
+        median: "中位",
+        average: "均值",
+        bids: "份报价",
+        sample: sampleBand === "early" ? "初步样本" : sampleBand === "growing" ? "样本有所增加" : "较多样本",
+        caveat: "当前按浏览器标识限制重复报价，不等于实名或身份核验，也不构成专业鉴定。"
+      };
+
+  return `<section class="price-insight" aria-label="${labels.section}">
+    <div class="price-insight-head"><span>${labels.range}</span><strong>${money(minimum, post.currency)}–${money(maximum, post.currency)}</strong></div>
+    <div class="price-track" role="img" aria-label="${labels.medianPosition}">
+      <span class="price-marker median" style="left:${medianPosition.toFixed(2)}%"></span>
+      <span class="price-marker average" style="left:${averagePosition.toFixed(2)}%"></span>
+    </div>
+    <div class="price-legend">
+      <span><i></i>${labels.median} ${money(median, post.currency)}</span>
+      <span><i class="average-key"></i>${labels.average} ${money(average, post.currency)}</span>
+      <span>${votes} ${labels.bids}</span>
+      <span class="pill" aria-label="${labels.sample}">${labels.sample}</span>
+    </div>
+    <p class="muted" role="note">${labels.caveat}</p>
+    ${spreadNote}
+  </section>`;
+}
+
+function valuationHistoryMarkup(data, currency) {
+  const buckets = Array.isArray(data?.buckets) ? data.buckets.filter(item =>
+    typeof item.bucket === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
+  ).slice(-52) : [];
+  const title = uiLocale === "en" ? "Estimate trend" : "历史估价趋势";
+  const note = uiLocale === "en"
+    ? "Only time buckets with at least five estimates are shown. This is community estimate history, not transaction history."
+    : "仅展示单个时间段达到 5 份报价的聚合结果；这是社区估价历史，不代表真实成交记录。";
+  if (!buckets.length) return `<section class="valuation-report"><div class="section-title"><h2>${title}</h2></div><p class="muted">${uiLocale === "en" ? "No time bucket has enough estimates to publish a trend yet." : "目前还没有任何时间段达到公开门槛，继续参与估价后将逐步形成趋势。"}</p><p class="report-note">${note}</p></section>`;
+  const values = buckets.map(item => Number(item.median));
+  const min = Math.min(...values), max = Math.max(...values), range = Math.max(1, max - min);
+  const points = values.map((value,index) => {
+    const x = 24 + (buckets.length === 1 ? 0 : index * 592 / (buckets.length - 1));
+    const y = 132 - ((value - min) / range) * 104;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const first = values[0], latest = values[values.length - 1];
+  const delta = first > 0 ? (latest - first) / first * 100 : 0;
+  const deltaLabel = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`;
+  const period = data.granularity === "day" ? (uiLocale === "en" ? "daily" : "按日") : (uiLocale === "en" ? "weekly" : "按周");
+  return `<section class="valuation-report" aria-label="${title}">
+    <div class="section-title"><div><h2>${title}</h2><p class="muted">${data.days} ${uiLocale === "en" ? "days" : "天"} · ${period}</p></div><span class="report-pill">${uiLocale === "en" ? "Latest" : "最新"} ${money(latest,currency)}</span></div>
+    <svg viewBox="0 0 640 170" role="img" aria-label="${title}: ${buckets.length} ${uiLocale === "en" ? "published buckets" : "个公开时间段"}" style="width:100%;height:auto;overflow:visible">
+      <line x1="24" y1="132" x2="616" y2="132" stroke="currentColor" opacity=".16"/>
+      <polyline points="${points}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${points.split(" ").map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)"/>`; }).join("")}
+    </svg>
+    <div class="price-legend"><span>${uiLocale === "en" ? "First" : "起点"}: ${money(first,currency)}</span><span>${uiLocale === "en" ? "Latest change" : "区间变化"}: ${deltaLabel}</span><span>${uiLocale === "en" ? "Buckets" : "时间段"}: ${buckets.length}</span></div>
+    <p class="report-note">${note}</p>
+  </section>`;
+}
+
+function readComparePostIds() {
+  try {
+    const value = JSON.parse(localStorage.getItem("value_compare_posts_v1") || "[]");
+    return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === "string" && id.length > 0))].slice(0,4) : [];
+  } catch { return []; }
+}
+
+function addComparePost(id) {
+  const ids = readComparePostIds();
+  if (ids.includes(id)) { toast(uiLocale === "en" ? "Already in comparison list" : "这条内容已在对比清单中"); return; }
+  if (ids.length >= 4) { toast(uiLocale === "en" ? "Compare up to four posts" : "一次最多对比 4 条内容"); return; }
+  try {
+    localStorage.setItem("value_compare_posts_v1", JSON.stringify([...ids,id]));
+    toast(uiLocale === "en" ? "Added to this device comparison list" : "已加入本设备对比清单");
+  } catch { toast(uiLocale === "en" ? "Browser storage is unavailable" : "浏览器存储不可用，无法保存对比清单"); }
+}
+
+async function runCompareReport() {
+  const ids = readComparePostIds();
+  if (ids.length < 2) { toast(uiLocale === "en" ? "Add at least two posts first" : "至少先加入两条内容才能生成对比"); return; }
+  const panel = document.querySelector("#comparePanel");
+  if (!panel) return;
+  panel.innerHTML = `<p class="muted">${uiLocale === "en" ? "Building comparison…" : "正在生成对比报告…"}</p>`;
+  try {
+    const data = await api(`/api/compare?ids=${encodeURIComponent(ids.join(","))}`);
+    const rows = data.items.map(item => `<tr><th>${esc(item.title)}</th><td>${money(item.median,data.currency)}</td><td>${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}</td><td>${item.votes}</td></tr>`).join("");
+    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Only active posts in the same category and currency can be compared. Saved comparison IDs stay on this device." : "仅比较同分类、同币种且已达到揭晓门槛的公开内容；对比清单只保存在当前设备，不会跨设备同步。"}</p></section>`;
+  } catch (error) {
+    const message = error.code === "COMPARE_CURRENCY_MISMATCH" ? (uiLocale === "en" ? "Different currencies cannot be compared directly." : "币种不同，不能直接比较，请移除不同币种的内容。")
+      : error.code === "COMPARE_CATEGORY_MISMATCH" ? (uiLocale === "en" ? "Choose posts from the same category." : "分类不同，请选择相同分类的内容。")
+      : error.code === "COMPARE_SAMPLES_LOCKED" ? (uiLocale === "en" ? "Every post needs at least five estimates." : "每条内容都需要至少 5 份报价才能参与对比。")
+      : (uiLocale === "en" ? "Comparison could not be generated." : "对比报告生成失败，请稍后重试。");
+    panel.innerHTML = `<p class="muted">${message}</p>`;
+  }
+}
+
+function valuationReportMarkup(report) {
+  if (!report || report.revealed !== true) return "";
+  const values = [report.median, report.trimmedMean, report.q1, report.q3, report.minimum, report.maximum];
+  if (!values.every(value => Number.isFinite(Number(value)) && Number(value) > 0) ||
+      Number(report.votes) < MIN_REVEAL_VOTES ||
+      Number(report.q1) > Number(report.median) ||
+      Number(report.median) > Number(report.q3) ||
+      Number(report.minimum) > Number(report.q1) ||
+      Number(report.q3) > Number(report.maximum)) return "";
+  const votes = Number(report.votes);
+  const maturity = votes < 10 ? "初步样本" : votes < 30 ? "样本积累中" : "样本较充足";
+  const spread = Number.isFinite(Number(report.spreadRatio)) ? Number(report.spreadRatio) : null;
+  const disagreement = spread !== null && spread >= 0.5
+    ? "报价分歧明显，建议重点参考中位数和中间 50% 区间。"
+    : "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。";
+  const outliers = Math.max(0, Math.min(votes, Number(report.outlierCount) || 0));
+  const signal = report.signalQuality && typeof report.signalQuality === "object" ? report.signalQuality : null;
+  const signalLabel = signal?.level === "strong" ? "数据质量较强"
+    : signal?.level === "developing" ? "数据仍在积累" : "当前参考需谨慎";
+  const signalDetail = signal
+    ? `样本量 ${votes} 份 · 离散程度 ${signal.dispersion === "high" ? "较高" : signal.dispersion === "moderate" ? "中等" : signal.dispersion === "low" ? "较低" : "未知"} · 极端值占比 ${Math.round(Math.max(0, Math.min(1, Number(report.outlierRatio) || 0)) * 100)}%`
+    : "";
+  const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
+    item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
+  ) : [];
+  const peerMedian = Number(report.peerMedian);
+  const peerGap = Number.isFinite(peerMedian) && peerMedian > 0
+    ? (Number(report.median) - peerMedian) / peerMedian
+    : null;
+  const peerPosition = peerGap === null ? "" : Math.abs(peerGap) < 0.05
+    ? "与同类中位数接近"
+    : peerGap < 0 ? "低于同类中位数" : "高于同类中位数";
+  const peerInsightMarkup = peerGap === null ? "" : `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类价格位置</span><strong>${peerPosition} ${Math.abs(peerGap) < 0.05 ? "" : `${Math.abs(peerGap * 100).toFixed(1)}%`}</strong><span class="muted">当前内容中位数 ${money(Number(report.median), report.currency)} · 同类中位数 ${money(peerMedian, report.currency)}。仅作同类样本对照，不代表真实成交价。</span></div>`;
+  const peerMarkup = comparables.length
+    ? `<div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本中位数 · ${Number(report.peerCount) || comparables.length} 条已揭晓内容</span><strong>${Number.isFinite(peerMedian) && peerMedian > 0 ? money(peerMedian, report.currency) : "—"}</strong><div class="peer-list">${comparables.map(item => `<div class="peer-row"><span>${esc(item.title)}</span><strong>${money(Number(item.median), report.currency)}</strong></div>`).join("")}</div></div>`
+    : "";
+  return `<section class="valuation-report" aria-labelledby="valuationReportTitle">
+    <div class="section-title"><div><h2 id="valuationReportTitle">深度估价报告</h2><p class="muted">不只看平均数，进一步识别价格分布和极端报价</p></div><span class="report-pill">${maturity} · ${votes} 份样本</span></div>
+    <div class="valuation-report-grid">
+      <div class="valuation-metric"><span class="muted">稳健估价中枢</span><strong>${money(Number(report.trimmedMean), report.currency)}</strong><span class="muted">去除两端极端样本后的截尾均值</span></div>
+      <div class="valuation-metric"><span class="muted">群体中位数</span><strong>${money(Number(report.median), report.currency)}</strong><span class="muted">不容易被单个极端报价拉偏</span></div>
+      <div class="valuation-metric"><span class="muted">中间 50% 报价</span><strong>${money(Number(report.q1), report.currency)} – ${money(Number(report.q3), report.currency)}</strong><span class="muted">四分位区间</span></div>
+      <div class="valuation-metric"><span class="muted">极端报价提示</span><strong>${outliers} / ${votes}</strong><span class="muted">按 1.5 倍四分位距规则识别</span></div>
+    </div>
+    <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度和极端值占比综合提示")}</span></div>
+    <p class="report-note">${disagreement}</p>
+    <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
+    ${peerInsightMarkup}
+    ${peerMarkup}
+  </section>`;
 }
 
 function card(post) {
   const votes = Number(post.votes || 0);
-  const revealed = Boolean(post.revealed) || votes >= MIN_REVEAL_VOTES;
-  const hasAverage = revealed && post.average !== null && post.average !== undefined;
+  const revealed = hasRevealedPrice(post);
+  const hasAverage = revealed && validPriceStats(post);
 
   const averageHtml = hasAverage
-    ? `
-      <div class="notice">
-        当前平均估价
-        <b>¥${money(post.average)}</b>
-      </div>
-    `
-    : `
-      <div class="sub">
-        ${Math.max(0, MIN_REVEAL_VOTES - votes)
-          ? `还差 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人公开估价`
-          : "统计即将公开"}
-      </div>
-    `;
+    ? priceInsight(post)
+    : revealProgress(post);
+
+  const publisherPriceHtml = revealed && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
+    ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
+    : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`;
 
   return `<article class="card">
     <div class="card-top">
@@ -205,23 +893,55 @@ function card(post) {
       </a>
     </h3>
 
-    <div>
-      <span class="sub">发布者心理价</span>
-      <span class="price">¥${money(post.ask)}</span>
-    </div>
+    ${publisherPriceHtml}
 
     ${averageHtml}
 
     <div class="actions">
       <button data-open-post="${esc(post.id)}">进去估价 ↗</button>
+      <button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button>
       <button class="secondary" data-share-post="${esc(post.id)}">分享</button>
     </div>
   </article>`;
 }
-async function loadPosts() {
-  const data = await api("/api/posts");
-  posts = Array.isArray(data) ? data : data.posts;
-  if (!Array.isArray(posts)) throw new Error("服务器返回的数据格式不正确");
+let hasMorePosts = false;
+let loadingMorePosts = false;
+
+async function loadPosts({ append = false } = {}) {
+  const offset = append ? posts.length : 0;
+  const data = await api(`/api/posts?offset=${offset}`);
+  const batch = Array.isArray(data) ? data : data.posts;
+  if (!Array.isArray(batch)) throw new Error("服务器返回的数据格式不正确");
+  if (append) {
+    const known = new Set(posts.map(post => post.id));
+    posts = posts.concat(batch.filter(post => !known.has(post.id)));
+  } else {
+    posts = batch;
+  }
+  hasMorePosts = batch.length === 100;
+}
+
+async function loadMorePosts() {
+  if (loadingMorePosts || !hasMorePosts) return;
+  loadingMorePosts = true;
+  const button = document.querySelector("[data-load-more]");
+  if (button) {
+    button.disabled = true;
+    button.textContent = uiLocale === "en" ? "Loading…" : "正在加载…";
+  }
+  try {
+    await loadPosts({ append:true });
+    loadingMorePosts = false;
+    if (currentPage === "discover") render("discover");
+  } catch {
+    toast(uiLocale === "en" ? "Could not load more posts. Try again." : "加载更多失败，请重试");
+    if (button) {
+      button.disabled = false;
+      button.textContent = uiLocale === "en" ? "Load more" : "加载更多";
+    }
+  } finally {
+    loadingMorePosts = false;
+  }
 }
 
 async function openPost(id) {
@@ -231,12 +951,14 @@ async function openPost(id) {
     return;
   }
 
+  recordRecentPost(id);
   go("detail", id);
 
-  // 浏览量统计失败不应该影响用户打开内容。
+  // 浏览量统计失败不应该影响用户打开内容，也不能清空发现页已加载的远端结果。
   api(`/api/posts/${encodeURIComponent(id)}/view`, { method:"POST" })
-    .then(loadPosts)
-    .then(() => {
+    .then(result => {
+      const cached = posts.find(item => item.id === id);
+      if (result.counted && cached) cached.views = Number(cached.views || 0) + 1;
       if (currentPage === "detail") render("detail", id);
     })
     .catch(() => {});
@@ -250,27 +972,49 @@ function renderPublish() {
   <section class="panel" style="max-width:650px">
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
-      <input id="title" maxlength="60" placeholder="标题，例如：用了两年的机械键盘" required>
-      <input id="ask" type="number" min="1" max="10000000" step="1" placeholder="你的心理价（元）" required>
-      <select id="category">
+      <input id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题，最多 60 字" placeholder="标题，例如：用了两年的机械键盘" required>
+      <input id="ask" type="number" inputmode="decimal" min="0.01" max="10000000" step="0.01" autocomplete="off" aria-label="你的心理价，按所选币种填写" placeholder="你的心理价（所选币种）" required>
+      <select id="currency" aria-label="价格币种">
+        <option value="CNY">CNY · 人民币</option>
+        <option value="USD">USD · 美元</option>
+        <option value="SGD">SGD · 新加坡元</option>
+        <option value="HKD">HKD · 港币</option>
+        <option value="EUR">EUR · 欧元</option>
+        <option value="GBP">GBP · 英镑</option>
+        <option value="JPY">JPY · 日元</option>
+      </select>
+      <select id="category" aria-label="内容分类" required>
         <option>闲置好物</option>
         <option>技能服务</option>
         <option>奇怪需求</option>
       </select>
+      <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
     </form>
     <p class="muted">请勿填写手机号、住址等个人信息。</p>
   </section>`;
 
+  mountTurnstile("postTurnstile", "create_post");
+  const currencyInput = document.querySelector("#currency");
+  const askInput = document.querySelector("#ask");
+  setMoneyInputCurrency(askInput, currencyInput.value);
+  currencyInput.addEventListener("change", () => setMoneyInputCurrency(askInput, currencyInput.value));
   document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     const title = document.querySelector("#title").value.trim();
-    const ask = Number(document.querySelector("#ask").value);
+    const ask = document.querySelector("#ask").value;
+    const currency = document.querySelector("#currency").value;
     const category = document.querySelector("#category").value;
 
-    if (!title || !Number.isSafeInteger(ask) || ask < 1 || ask > 10000000) {
+    if (!title || !validMoneyInput(ask, currency)) {
       toast("请填写有效标题和价格");
+      return;
+    }
+
+    const turnstileToken = getTurnstileToken("postTurnstile");
+    if (turnstileConfig.enabled && !turnstileToken) {
+      toast("请先完成人机验证");
       return;
     }
 
@@ -280,35 +1024,64 @@ function renderPublish() {
     try {
       await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, category })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken })
       });
-      await loadPosts();
-      toast("发布成功");
-      go("discover");
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
+      resetTurnstile("postTurnstile");
       button.disabled = false;
+      return;
     }
+
+    resetTurnstile("postTurnstile");
+    let refreshed = true;
+    try {
+      await loadPosts();
+    } catch {
+      refreshed = false;
+    }
+    toast(refreshed ? "发布成功" : "发布成功，但列表刷新失败，请稍后重试");
+    go("discover");
   });
 }
 
-function renderDetail(id) {
-  const post = posts.find(item => item.id === id);
+async function renderDetail(id) {
+  let post = posts.find(item => item.id === id);
 
   if (!post) {
-    app.innerHTML = `<div class="empty">找不到这条内容。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
-    return;
+    app.innerHTML = `<div class="empty">正在加载这条内容…</div>`;
+    try {
+      post = await api(`/api/posts/${encodeURIComponent(id)}`);
+      posts.push(post);
+    } catch {
+      if (currentPage === "detail") {
+        app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
+      }
+      return;
+    }
   }
+  if (currentPage !== "detail") return;
+  recordRecentPost(id);
+  let valuationReport = null;
+  let valuationHistory = null;
+  if (Number(post.votes || 0) >= MIN_REVEAL_VOTES) {
+    const [reportResult, historyResult] = await Promise.allSettled([
+      api(`/api/posts/${encodeURIComponent(id)}/insights`),
+      api(`/api/posts/${encodeURIComponent(id)}/history?days=90&granularity=week`)
+    ]);
+    if (reportResult.status === "fulfilled") valuationReport = reportResult.value;
+    if (historyResult.status === "fulfilled") valuationHistory = historyResult.value;
+  }
+  if (currentPage !== "detail") return;
 
   const votes = Number(post.votes || 0);
-  const revealed = Boolean(post.revealed) || votes >= MIN_REVEAL_VOTES;
+  const revealed = hasRevealedPrice(post);
 
   let result;
-  if (revealed && post.average !== null && post.average !== undefined) {
-    result = `<div class="notice">大家的平均估价是 <b>¥${money(post.average)}</b>，共收到 ${votes} 个报价。</div>`;
+  if (revealed && validPriceStats(post)) {
+    result = priceInsight(post);
   } else {
-    const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
-    result = `<div class="notice">报价达到 ${MIN_REVEAL_VOTES} 人后公开统计。${remaining ? `还差 ${remaining} 人。` : ""}提交你的估价，一起参与判断。</div>`;
+    result = revealProgress(post);
   }
 
   app.innerHTML = `<section class="panel">
@@ -318,17 +1091,295 @@ function renderDetail(id) {
       <span>${votes} 人参与估价</span>
     </div>
     <h1 class="detail-title">${esc(post.title)}</h1>
-    <div><span class="sub">发布者心理价</span> <span class="price">¥${money(post.ask)}</span></div>
+    ${hasRevealedPrice(post) && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
+      ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
+      : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
+    ${valuationReportMarkup(valuationReport)}
+    ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY")}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
-      <input id="bidAmount" type="number" min="1" max="10000000" step="1" placeholder="输入你的估价（元）" required>
+      <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
+      <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
-    <div class="actions"><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <div id="comparePanel" aria-live="polite"></div>
+    <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
+      <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
+      <form class="form" id="commentForm">
+        <input type="hidden" id="commentParentId" value="">
+        <div id="replyingTo" class="muted" aria-live="polite"></div>
+        <textarea id="commentContent" maxlength="500" rows="3" placeholder="聊聊你的看法、使用体验或估价依据（最多 500 字）" aria-label="评论内容" required></textarea>
+        <div id="commentTurnstile"></div>
+        <div class="actions"><button type="submit">发布评论</button><button class="secondary" type="button" id="cancelReply" hidden>取消回复</button></div>
+        <p class="muted">请勿发布联系方式或个人隐私。访客标识仅用于显示匿名参与者，不代表实名身份。</p>
+      </form>
+      <div id="commentsList" data-post-id="${esc(post.id)}" aria-live="polite"><div class="empty">正在加载讨论…</div></div>
+    </section>
+    <form class="form" id="reportForm" style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">
+      <div class="section-title"><h2>举报不当内容</h2><span class="muted">帮助社区保持可信</span></div>
+      <select id="reportReason" aria-label="举报原因" required>
+        <option value="">选择举报原因</option>
+        <option>色情低俗</option><option>欺诈诈骗</option><option>违法违规</option>
+        <option>骚扰辱骂</option><option>虚假信息</option><option>其他</option>
+      </select>
+      <textarea id="reportDetails" maxlength="300" placeholder="补充说明（选填，最多 300 字）"></textarea>
+      <div id="reportTurnstile"></div>
+      <button class="secondary" type="submit">提交举报</button>
+      <p class="muted">每条内容每个浏览器只能提交一次举报。举报会进入待审核队列，不会自动删除内容。</p>
+    </form>
   </section>`;
 
+  mountTurnstile("bidTurnstile", "create_bid");
+  mountTurnstile("reportTurnstile", "report_post");
+  mountTurnstile("commentTurnstile", "create_comment");
+  renderComments(post.id);
+  document.querySelector("#commentForm").addEventListener("submit", event => submitComment(event, post.id));
+  document.querySelector("#commentsList").addEventListener("click", async event => {
+    const older = event.target.closest("[data-load-older-comments]");
+    if (older) {
+      renderComments(post.id, Number(older.dataset.loadOlderComments));
+      return;
+    }
+    const reactionButton = event.target.closest("[data-comment-reaction]");
+    if (reactionButton) {
+      if (reactionButton.disabled) return;
+      const commentId = reactionButton.dataset.commentReaction;
+      const wasReacted = reactionButton.dataset.reacted === "true";
+      reactionButton.disabled = true;
+      try {
+        const result = await api(`/api/comments/${encodeURIComponent(commentId)}/reaction`, {
+          method: wasReacted ? "DELETE" : "POST",
+          ...(!wasReacted ? {body:JSON.stringify({})} : {})
+        });
+        const reacted = Boolean(result.reacted);
+        const count = Number.isSafeInteger(Number(result.reactionCount)) ? Number(result.reactionCount) : 0;
+        const cached = commentPages.get(post.id) || [];
+        const item = cached.find(comment => comment.id === commentId);
+        if (item) { item.reactedByMe = reacted; item.reactionCount = count; }
+        document.querySelectorAll(`[data-comment-reaction="${CSS.escape(commentId)}"]`).forEach(button => {
+          button.dataset.reacted = String(reacted);
+          button.setAttribute("aria-pressed", String(reacted));
+          button.textContent = `${uiLocale === "en" ? "Helpful" : reacted ? "已觉得有帮助" : "有帮助"} · ${count}`;
+          button.disabled = false;
+        });
+      } catch (error) {
+        reactionButton.disabled = false;
+        toast(errorMessage(error, "操作失败，请稍后重试"));
+      }
+      return;
+    }
+    const reportButton = event.target.closest("[data-report-comment]");
+    if (reportButton) {
+      const comment = reportButton.closest(".comment");
+      if (!comment || comment.querySelector("[data-comment-report-form]")) return;
+      comment.insertAdjacentHTML("beforeend", `
+        <form class="form" data-comment-report-form data-comment-id="${esc(reportButton.dataset.reportComment)}" style="margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px">
+          <strong>举报这条评论</strong>
+          <select name="reason" aria-label="举报原因" required>
+            <option value="">选择举报原因</option>
+            <option>色情低俗</option><option>欺诈诈骗</option><option>违法违规</option>
+            <option>骚扰辱骂</option><option>虚假信息</option><option>其他</option>
+          </select>
+          <textarea name="details" maxlength="300" rows="2" placeholder="补充说明（选填，最多 300 字）"></textarea>
+          <div class="actions"><button type="submit">提交举报</button><button class="secondary" type="button" data-cancel-comment-report>取消</button></div>
+          <p class="muted">每个浏览器对同一条评论只能举报一次。举报不会自动删除内容。</p>
+        </form>`);
+      comment.querySelector('select[name="reason"]')?.focus();
+      return;
+    }
+    const cancelReport = event.target.closest("[data-cancel-comment-report]");
+    if (cancelReport) {
+      cancelReport.closest("[data-comment-report-form]")?.remove();
+      return;
+    }
+    const deleteButton = event.target.closest("[data-delete-comment]");
+    if (deleteButton) {
+      const commentId = deleteButton.dataset.deleteComment;
+      if (!confirm("删除这条评论？删除后将不再公开显示。")) return;
+      deleteButton.disabled = true;
+      try {
+        await api(`/api/comments/${encodeURIComponent(commentId)}`, {method:"DELETE"});
+        const cached = commentPages.get(post.id) || [];
+        const item = cached.find(comment => comment.id === commentId);
+        if (item) item.authoredByMe = false;
+        await renderComments(post.id, 0);
+        toast("评论已删除");
+      } catch (error) {
+        deleteButton.disabled = false;
+        toast(errorMessage(error, "删除失败，请稍后重试"));
+      }
+      return;
+    }
+    const button = event.target.closest("[data-reply-comment]");
+    if (!button) return;
+    document.querySelector("#commentParentId").value = button.dataset.replyComment;
+    document.querySelector("#replyingTo").textContent = `正在回复 ${button.dataset.replyAuthor || "访客"}`;
+    document.querySelector("#cancelReply").hidden = false;
+    document.querySelector("#commentContent").focus();
+  });
+  document.querySelector("#commentsList").addEventListener("submit", async event => {
+    const form = event.target.closest("[data-comment-report-form]");
+    if (!form) return;
+    event.preventDefault();
+    if (form.dataset.submitting === "true") return;
+    const reason = form.querySelector('[name="reason"]').value;
+    const details = form.querySelector('[name="details"]').value.trim();
+    if (!reason) { toast("请选择举报原因"); return; }
+    if (details.length > 300) { toast("补充说明不能超过 300 字"); return; }
+    const turnstileToken = getTurnstileToken("reportTurnstile");
+    if (turnstileConfig.enabled && !turnstileToken) { toast("请先完成人机验证"); return; }
+    form.dataset.submitting = "true";
+    form.querySelectorAll("button,select,textarea").forEach(control => { control.disabled = true; });
+    try {
+      await api(`/api/comments/${encodeURIComponent(form.dataset.commentId)}/reports`, {
+        method:"POST", body:JSON.stringify({reason,details,turnstileToken})
+      });
+      form.remove();
+      toast("评论举报已提交，平台会进行审核");
+      resetTurnstile("reportTurnstile");
+    } catch (error) {
+      form.dataset.submitting = "false";
+      form.querySelectorAll("button,select,textarea").forEach(control => { control.disabled = false; });
+      toast(errorMessage(error, "举报失败，请稍后重试"));
+      resetTurnstile("reportTurnstile");
+    }
+  });
+  document.querySelector("#cancelReply").addEventListener("click", () => {
+    document.querySelector("#commentParentId").value = "";
+    document.querySelector("#replyingTo").textContent = "";
+    document.querySelector("#cancelReply").hidden = true;
+  });
   document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
+  document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
+}
+
+const commentPages = new Map();
+const commentLoading = new Set();
+
+async function renderComments(postId, offset = 0) {
+  const list = document.querySelector("#commentsList");
+  const count = document.querySelector("#commentCount");
+  if (!list || !count || commentLoading.has(postId)) return;
+
+  const olderButton = offset > 0
+    ? list.querySelector("[data-load-older-comments]")
+    : null;
+  commentLoading.add(postId);
+  if (olderButton) {
+    olderButton.disabled = true;
+    olderButton.textContent = "正在加载…";
+  }
+
+  try {
+    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments?offset=${offset}`);
+    const currentList = document.querySelector("#commentsList");
+    if (currentPage !== "detail" || !currentList || currentList.dataset.postId !== postId) return;
+
+    const incoming = Array.isArray(data.comments) ? data.comments : [];
+    const previous = offset > 0 ? (commentPages.get(postId) || []) : [];
+    const known = new Set(previous.map(item => item.id));
+    const comments = [...previous, ...incoming.filter(item => !known.has(item.id))];
+    commentPages.set(postId, comments);
+
+    const total = Math.max(0, Number(data.total) || 0);
+    count.textContent = total > comments.length
+      ? `${comments.length} / ${total} 条讨论`
+      : `${total} 条讨论`;
+    if (!comments.length) {
+      list.innerHTML = '<div class="empty">还没有讨论。分享你的使用体验或估价理由，开启第一条交流。</div>';
+      return;
+    }
+
+    const roots = comments.filter(item => !item.parentId);
+    const rootIds = new Set(roots.map(item => item.id));
+    const replies = new Map();
+    for (const item of comments) {
+      if (item.parentId && rootIds.has(item.parentId)) {
+        if (!replies.has(item.parentId)) replies.set(item.parentId, []);
+        replies.get(item.parentId).push(item);
+      }
+    }
+    const orphanReplies = comments.filter(item => item.parentId && !rootIds.has(item.parentId));
+    const renderOne = (item, isReply = false) => `
+      <article class="comment" style="padding:14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;${isReply ? "margin-left:22px;background:var(--surface)" : ""}">
+        <div class="card-top"><strong>${esc(item.author || "访客")}</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
+        <div class="actions">
+          <button class="secondary" type="button" data-comment-reaction="${esc(item.id)}" data-reacted="${item.reactedByMe ? "true" : "false"}" aria-pressed="${item.reactedByMe ? "true" : "false"}">
+            ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
+          </button>
+          ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+          <button class="secondary" type="button" data-report-comment="${esc(item.id)}">举报</button>
+          ${item.authoredByMe ? `<button class="secondary" type="button" data-delete-comment="${esc(item.id)}">删除我的评论</button>` : ""}
+        </div>
+      </article>`;
+    const threadMarkup = roots.map(item => renderOne(item) +
+      (replies.get(item.id) || []).map(reply => renderOne(reply, true)).join("")
+    ).join("");
+    const orphanMarkup = orphanReplies.length
+      ? `<section aria-label="较早讨论的回复"><p class="muted" style="margin:16px 0 6px">以下回复的原讨论在更早的页面中</p>${orphanReplies.map(reply => renderOne(reply, true)).join("")}</section>`
+      : "";
+    list.innerHTML = (threadMarkup + orphanMarkup || '<div class="empty">暂时没有可显示的讨论。</div>') +
+      (data.hasMore ? `<button class="secondary" type="button" data-load-older-comments="${comments.length}" style="margin-top:14px">加载更早讨论</button>` : "");
+  } catch {
+    count.textContent = "加载失败";
+    if (offset > 0 && list.querySelector("[data-load-older-comments]")) {
+      const retry = list.querySelector("[data-load-older-comments]");
+      retry.disabled = false;
+      retry.textContent = "加载失败，点击重试";
+    } else {
+      list.innerHTML = '<div class="empty">讨论暂时无法加载。<button class="secondary" type="button" id="retryComments">重试</button></div>';
+      document.querySelector("#retryComments")?.addEventListener("click", () => renderComments(postId));
+    }
+  } finally {
+    commentLoading.delete(postId);
+    const currentButton = document.querySelector("#commentsList [data-load-older-comments]");
+    if (currentButton && currentButton.dataset.loadOlderComments === String(offset)) {
+      currentButton.disabled = false;
+      if (currentButton.textContent === "正在加载…") currentButton.textContent = "加载更早讨论";
+    }
+  }
+}
+
+async function submitComment(event, postId) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  const contentInput = document.querySelector("#commentContent");
+  const content = contentInput.value.trim();
+  const parentId = document.querySelector("#commentParentId").value || null;
+  if (!content || content.length > 500) {
+    toast("评论请填写 1–500 个字");
+    return;
+  }
+  const turnstileToken = getTurnstileToken("commentTurnstile");
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
+    return;
+  }
+  form.dataset.submitting = "true";
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await api(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+      method: "POST", body: JSON.stringify({ content, parentId, turnstileToken })
+    });
+    contentInput.value = "";
+    document.querySelector("#commentParentId").value = "";
+    document.querySelector("#replyingTo").textContent = "";
+    document.querySelector("#cancelReply").hidden = true;
+    resetTurnstile("commentTurnstile");
+    toast("评论已发布");
+    await renderComments(postId);
+  } catch (error) {
+    toast(errorMessage(error, "评论发布失败，请稍后重试"));
+    resetTurnstile("commentTurnstile");
+  } finally {
+    form.dataset.submitting = "false";
+    button.disabled = false;
+  }
 }
 
 function renderRank(sorted) {
@@ -377,44 +1428,744 @@ function renderHome(sorted) {
   </div>`;
 }
 
-function renderDiscover(sorted) {
-  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>选一条感兴趣的内容，留下你的判断。</p></section>
+function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
+  const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
+  return items.filter(post => {
+    const searchableText = [post.title, post.category, post.currency || "CNY"]
+      .map(value => String(value ?? "").normalize("NFKC").toLocaleLowerCase("zh-CN"))
+      .join(" ");
+    const matchesQuery = !normalized || searchableText.includes(normalized);
+    const matchesCategory = !category || post.category === category;
+    const matchesCurrency = !currency || (post.currency || "CNY") === currency;
+    const matchesReveal = reveal === "revealed"
+      ? hasRevealedPrice(post)
+      : reveal === "waiting"
+        ? !hasRevealedPrice(post)
+        : true;
+    return matchesQuery && matchesCategory && matchesCurrency && matchesReveal;
+  });
+}
+
+function sortDiscoverPosts(items, sort, newestOrder) {
+  const ordered = [...items];
+  const newestFirst = (a, b) =>
+    (newestOrder.get(a.id) ?? Infinity) - (newestOrder.get(b.id) ?? Infinity);
+
+  if (sort === "views") {
+    ordered.sort((a, b) => Number(b.views || 0) - Number(a.views || 0) || newestFirst(a, b));
+  } else if (sort === "votes") {
+    ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b));
+  } else if (sort === "disagreement") {
+    const spread = post => {
+      if (!validPriceStats(post)) return null;
+      const median = Number(post.median);
+      return median > 0 ? (Number(post.maximum) - Number(post.minimum)) / median : null;
+    };
+    ordered.sort((a, b) => {
+      const aCurrency = a.currency || "CNY";
+      const bCurrency = b.currency || "CNY";
+      if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency);
+      const aSpread = spread(a);
+      const bSpread = spread(b);
+      if (aSpread === null && bSpread !== null) return 1;
+      if (aSpread !== null && bSpread === null) return -1;
+      if (aSpread === null && bSpread === null) return newestFirst(a, b);
+      return (bSpread - aSpread) || Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b);
+    });
+  } else if (sort === "price-low" || sort === "price-high") {
+    ordered.sort((a, b) => {
+      const aCurrency = a.currency || "CNY";
+      const bCurrency = b.currency || "CNY";
+      if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency);
+      const aValid = validPriceStats(a);
+      const bValid = validPriceStats(b);
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      if (!aValid) return newestFirst(a, b);
+      const difference = Number(a.median) - Number(b.median);
+      return (sort === "price-low" ? difference : -difference) || newestFirst(a, b);
+    });
+  } else {
+    ordered.sort(newestFirst);
+  }
+  return ordered;
+}
+
+function renderDiscover() {
+  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
-      <input id="search" placeholder="搜索标题…" aria-label="搜索标题">
+      <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
       <select id="filter" aria-label="按分类筛选">
-        <option value="">全部分类</option>
-        <option>闲置好物</option>
-        <option>技能服务</option>
-        <option>奇怪需求</option>
+        <option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option>
       </select>
     </div>
-    <div id="results"></div>
+    <div class="filters">
+      <select id="currencyFilter" aria-label="按币种筛选">
+        <option value="">全部币种（价格排序按币种分组）</option>
+        <option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option>
+        <option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option>
+      </select>
+      <select id="revealFilter" aria-label="按估价揭晓状态筛选">
+        <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option>
+      </select>
+      <select id="sort" aria-label="排序方式">
+        <option value="newest">最新发布</option><option value="relevance">搜索匹配度</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
+        <option value="price-low">中位估价从低到高</option><option value="price-high">中位估价从高到低</option><option value="disagreement">报价分歧最大</option><option value="quality">综合质量推荐</option>
+      </select>
+    </div>
+    <p class="muted" id="qualitySortHint">综合质量推荐：优先展示已达到揭晓门槛的内容，并参考估价参与、讨论反馈与有帮助评价；浏览和讨论信号均设有上限。此排序不代表平台真实性认证。</p>
+    <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
+      <span class="muted" id="resultCount" aria-live="polite"></span>
+      <button class="secondary" id="copyDiscoverLink" data-copy-discover type="button">复制筛选链接</button>
+      <button class="secondary" id="resetDiscover" type="button">清除筛选</button>
+    </div>
+    <div id="results" aria-live="polite"></div>
   </section>`;
-
-  const update = () => {
-    const query = document.querySelector("#search").value.trim().toLowerCase();
-    const category = document.querySelector("#filter").value;
-    const filtered = sorted.filter(post =>
-      (!category || post.category === category) &&
-      (!query || post.title.toLowerCase().includes(query))
-    );
-
-    document.querySelector("#results").innerHTML = filtered.length
-      ? filtered.map(card).join("")
-      : `<div class="empty">没有找到相关内容。</div>`;
+  const search=document.querySelector("#search"), category=document.querySelector("#filter");
+  const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
+  const sort=document.querySelector("#sort"), resultCount=document.querySelector("#resultCount"), results=document.querySelector("#results");
+  const queryParams=new URLSearchParams(location.search);
+  const allowedSorts=new Set(["newest","views","votes","price-low","price-high","disagreement","quality","relevance"]);
+  const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
+  const allowedReveal=new Set(["all","revealed","waiting"]);
+  search.value=(queryParams.get("q")||"").slice(0,100);
+  if([...category.options].some(option=>option.value===queryParams.get("cat")))category.value=queryParams.get("cat");
+  if(allowedCurrencies.has(queryParams.get("currency")||""))currency.value=queryParams.get("currency")||"";
+  if(allowedReveal.has(queryParams.get("reveal")))reveal.value=queryParams.get("reveal");
+  if(allowedSorts.has(queryParams.get("sort")))sort.value=queryParams.get("sort");
+  let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle;
+  const syncUrl=()=>{
+    const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,sort:sort.value==="newest"?"":sort.value};
+    for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
+    history.replaceState(null,"",url.pathname+url.search+url.hash);
   };
-
-  document.querySelector("#search").addEventListener("input", update);
-  document.querySelector("#filter").addEventListener("change", update);
+  const params=()=>new URLSearchParams({q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,sort:sort.value,offset:String(offset)});
+  const draw=()=>{
+    resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
+    results.innerHTML=items.length?items.map(card).join(""):`<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。</div>`;
+    if(hasMore)results.insertAdjacentHTML("beforeend",`<div class="load-more"><button class="secondary" type="button" data-load-more${busy?" disabled":""}>${busy?(uiLocale==="en"?"Loading…":"正在加载…"):(uiLocale==="en"?"Load more":"加载更多")}</button></div>`);
+  };
+  const fetchPage=async append=>{
+    // A fresh filter/search request may supersede an in-flight request.
+    // Only block duplicate "load more" actions; sequence IDs discard stale responses.
+    if(append && busy)return;
+    busy=true;
+    if(!append){offset=0;items=[];}
+    const requestId=++sequence;
+    results.innerHTML='<p class="muted">正在加载…</p>';
+    try{
+      const data=await api(`/api/discover?${params().toString()}`);
+      if(requestId!==sequence)return;
+      const incoming=Array.isArray(data.posts)?data.posts:[];
+      if(append){const known=new Set(items.map(post=>post.id));items=items.concat(incoming.filter(post=>!known.has(post.id)));}
+      else items=incoming;
+      // Detail, share, and moderation helpers use the shared post cache.
+      // Keep every server-discovered result reachable there, not only the first 100 home posts.
+      const cachedPosts=new Map(posts.map(post=>[post.id,post]));
+      for(const post of incoming)cachedPosts.set(post.id,post);
+      posts=[...cachedPosts.values()];
+      offset+=incoming.length;total=Number(data.total||0);hasMore=Boolean(data.hasMore);
+      draw();
+    }catch{
+      if(requestId===sequence){results.innerHTML='<div class="notice">加载失败，请稍后重试。</div>';resultCount.textContent="";}
+    }finally{if(requestId===sequence){busy=false;if(items.length)draw();}}
+  };
+  const update=()=>{
+    syncUrl();
+    const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||sort.value!=="newest");
+    document.querySelector("#resetDiscover").disabled=!active;
+    clearTimeout(debounceHandle);
+    debounceHandle=setTimeout(()=>fetchPage(false),search===document.activeElement?250:0);
+  };
+  search.addEventListener("input",update);
+  category.addEventListener("change",update);reveal.addEventListener("change",update);
+  currency.addEventListener("change",update);sort.addEventListener("change",update);
+  document.querySelector("#resetDiscover").addEventListener("click",()=>{
+    search.value="";category.value="";reveal.value="all";currency.value="";sort.value="newest";update();search.focus();
+  });
+  results.addEventListener("click",event=>{
+    if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
+  });
   update();
 }
 
+async function copyDiscoverLink() {
+  const url = new URL(location.href);
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url.toString());
+      toast("筛选链接已复制");
+    } else {
+      window.prompt(uiLocale === "en" ? "Copy this filtered link:" : "复制当前筛选链接：", url.toString());
+    }
+  } catch {
+    window.prompt(uiLocale === "en" ? "Copy this filtered link:" : "复制当前筛选链接：", url.toString());
+  }
+}
+
+async function renderAdmin() {
+  adminCurrentView = "reports";
+  app.innerHTML = `<section class="hero"><h1>内容审核<br><em>管理入口。</em></h1><p>管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。</p></section>
+    <section class="panel" style="max-width:760px">
+      <form class="form" id="adminLogin">
+        <input id="adminSecret" type="password" minlength="32" autocomplete="off" placeholder="输入 ADMIN_TOKEN" required>
+        <button type="submit">验证并加载待审核举报</button>
+      </form>
+      <div class="actions">
+        <button type="button" class="secondary" id="showAdminReports">帖子举报</button>
+        <button type="button" class="secondary" id="showAdminCommentReports">评论举报</button>
+        <button type="button" class="secondary" id="showAdminAudit">审核记录</button>
+      </div>
+      <div id="adminQueue" aria-live="polite"></div>
+    </section>`;
+  document.querySelector("#adminLogin").addEventListener("submit", async event => {
+    event.preventDefault();
+    adminToken = document.querySelector("#adminSecret").value;
+    await loadAdminReports();
+  });
+  document.querySelector("#showAdminReports").addEventListener("click", () => loadAdminReports(0));
+  document.querySelector("#showAdminCommentReports").addEventListener("click", () => loadAdminCommentReports(0));
+  document.querySelector("#showAdminAudit").addEventListener("click", () => loadAdminAudit(0, "all"));
+  if (adminToken) await loadAdminReports();
+}
+
+let adminReportOffset = 0;
+const adminReportPageSize = 50;
+let adminCurrentView = "reports";
+let adminQueueRequestId = 0;
+
+async function loadAdminReports(offset = adminReportOffset) {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  adminCurrentView = "reports";
+  const requestId = ++adminQueueRequestId;
+  queue.innerHTML = '<p class="muted">正在加载待审核举报…</p>';
+  try {
+    const data = await api(`/api/admin/reports?limit=${adminReportPageSize}&offset=${offset}`, {
+      headers:{Authorization:`Bearer ${adminToken}`}
+    });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    if (!reports.length && offset > 0) return loadAdminReports(Math.max(0, offset - adminReportPageSize));
+    adminReportOffset = Number(data.offset || 0);
+    const cards = reports.map(report => `
+      <article class="card" style="margin-top:14px">
+        <div class="card-top"><span>${esc(report.reason)}</span><span>${esc(report.created_at)}</span></div>
+        <h3>${esc(report.title || "已删除的内容")}</h3>
+        <p class="muted">举报编号：${esc(report.id)} · 内容编号：${esc(report.post_id)}</p>
+        <p>${esc(report.details || "未填写补充说明")}</p>
+        <div class="actions">
+          <button data-admin-action="reviewed" data-report-id="${esc(report.id)}">标记已审核</button>
+          <button class="secondary" data-admin-action="dismissed" data-report-id="${esc(report.id)}">驳回举报</button>
+          <button class="secondary" data-admin-action="actioned" data-hide-post="true" data-report-id="${esc(report.id)}">判定违规并隐藏帖子</button>
+        </div>
+      </article>`).join("");
+    const pager = `
+      <div class="actions" style="justify-content:space-between;margin-top:18px">
+        <button class="secondary" data-admin-page="${Math.max(0, adminReportOffset - adminReportPageSize)}" ${adminReportOffset === 0 ? "disabled" : ""}>上一页</button>
+        <span class="muted">第 ${Math.floor(adminReportOffset / adminReportPageSize) + 1} 页 · 本页 ${reports.length} 条</span>
+        <button class="secondary" data-admin-page="${adminReportOffset + adminReportPageSize}" ${data.hasMore ? "" : "disabled"}>下一页</button>
+      </div>`;
+    queue.innerHTML = (cards || '<div class="empty">目前没有待审核举报。</div>') + pager;
+    queue.onclick = event => {
+      const pageButton = event.target.closest("[data-admin-page]");
+      if (pageButton && !pageButton.disabled) loadAdminReports(Number(pageButton.dataset.adminPage));
+    };
+  } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+let adminCommentReportOffset = 0;
+async function loadAdminCommentReports(offset = adminCommentReportOffset) {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  adminCurrentView = "comment-reports";
+  const requestId = ++adminQueueRequestId;
+  queue.innerHTML = '<p class="muted">正在加载评论举报…</p>';
+  try {
+    const data = await api(`/api/admin/comment-reports?limit=${adminReportPageSize}&offset=${offset}`, {
+      headers:{Authorization:`Bearer ${adminToken}`}
+    });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    if (!reports.length && offset > 0) return loadAdminCommentReports(Math.max(0, offset - adminReportPageSize));
+    adminCommentReportOffset = Number(data.offset || 0);
+    const cards = reports.map(report => `
+      <article class="card" style="margin-top:14px">
+        <div class="card-top"><span>${esc(report.reason)} · 评论举报</span><span>${esc(report.created_at || "")}</span></div>
+        <h3>${esc(report.title || "关联帖子已删除")}</h3>
+        <p>${esc(report.comment_content || "评论内容当前不可见")}</p>
+        <p class="muted">举报编号：${esc(report.id)} · 评论编号：${esc(report.comment_id)}</p>
+        <p>${esc(report.details || "未填写补充说明")}</p>
+        <div class="actions">
+          <button data-comment-admin-action="reviewed" data-comment-report-id="${esc(report.id)}">标记已审核</button>
+          <button class="secondary" data-comment-admin-action="dismissed" data-comment-report-id="${esc(report.id)}">驳回举报</button>
+          <button class="secondary" data-comment-admin-action="actioned" data-comment-report-id="${esc(report.id)}">判定违规并隐藏评论</button>
+        </div>
+      </article>`).join("");
+    const pager = `<div class="actions" style="justify-content:space-between;margin-top:18px">
+      <button class="secondary" data-comment-admin-page="${Math.max(0,adminCommentReportOffset-adminReportPageSize)}" ${adminCommentReportOffset===0?"disabled":""}>上一页</button>
+      <span class="muted">第 ${Math.floor(adminCommentReportOffset/adminReportPageSize)+1} 页 · 本页 ${reports.length} 条</span>
+      <button class="secondary" data-comment-admin-page="${adminCommentReportOffset+adminReportPageSize}" ${data.hasMore?"":"disabled"}>下一页</button>
+    </div>`;
+    queue.innerHTML = (cards || '<div class="empty">目前没有待审核评论举报。</div>') + pager;
+    queue.onclick = event => {
+      const action = event.target.closest("[data-comment-admin-action]");
+      if (action) return moderateCommentReport(action);
+      const page = event.target.closest("[data-comment-admin-page]");
+      if (page && !page.disabled) loadAdminCommentReports(Number(page.dataset.commentAdminPage));
+    };
+  } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = `<div class="notice">${error.status===401?"密钥不正确，请重新输入。":error.status===503?"服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。":"评论举报加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+const adminModeratingCommentReports = new Set();
+async function moderateCommentReport(button) {
+  if (!adminToken) { toast("请先验证管理员密钥"); return; }
+  const reportId = button.dataset.commentReportId;
+  if (!reportId || adminModeratingCommentReports.has(reportId)) return;
+  if (button.dataset.commentAdminAction === "actioned" &&
+      !window.confirm("此操作会隐藏这条评论，但不会隐藏整篇帖子。确定继续吗？")) return;
+  adminModeratingCommentReports.add(reportId);
+  const related = [...document.querySelectorAll("[data-comment-admin-action]")]
+    .filter(item => item.dataset.commentReportId === reportId);
+  related.forEach(item => { item.disabled = true; });
+  try {
+    await api(`/api/admin/comment-reports/${encodeURIComponent(reportId)}/action`, {
+      method:"POST",
+      headers:{Authorization:`Bearer ${adminToken}`},
+      body:JSON.stringify({action:button.dataset.commentAdminAction})
+    });
+    toast("评论审核操作已保存");
+    if (adminCurrentView === "comment-reports") await loadAdminCommentReports(adminCommentReportOffset);
+  } catch (error) {
+    toast(error.status===401?"管理员密钥已失效，请重新验证":error.code==="ALREADY_PROCESSED"?"该举报已被处理":"评论审核操作失败");
+    if (error.status===401) adminToken="";
+    if (adminCurrentView==="comment-reports") await loadAdminCommentReports(adminCommentReportOffset);
+  } finally {
+    adminModeratingCommentReports.delete(reportId);
+    related.forEach(item=>{if(item.isConnected)item.disabled=false;});
+  }
+}
+
+let adminAuditAction = "all";
+async function loadAdminAudit(offset = 0, action = adminAuditAction) {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  adminCurrentView = "audit";
+  const requestId = ++adminQueueRequestId;
+  adminAuditAction = action;
+  queue.innerHTML = '<p class="muted">正在加载审核记录…</p>';
+  try {
+    const data = await api("/api/admin/audit?limit=" + adminReportPageSize +
+      "&offset=" + offset + "&action=" + encodeURIComponent(action), {
+      headers:{Authorization:"Bearer " + adminToken}
+    });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    const names = {reviewed:"标记已审核",dismissed:"驳回举报",actioned:"判定违规"};
+    const filters = [
+      ["all","全部"],["reviewed","已审核"],["dismissed","已驳回"],["actioned","判定违规"]
+    ].map(([value,label]) =>
+      '<button type="button" class="' + (action === value ? "" : "secondary") +
+      '" data-audit-filter="' + value + '">' + label + '</button>'
+    ).join("");
+    const cards = entries.map(entry =>
+      '<article class="card" style="margin-top:14px">' +
+        '<div class="card-top"><span>' + esc(names[entry.action] || entry.action) +
+        '</span><span>' + esc(entry.created_at || "") + '</span></div>' +
+        '<p class="muted">审计编号：' + esc(entry.id) + ' · 举报编号：' +
+        esc(entry.report_id) + '</p><p class="muted">内容编号：' +
+        esc(entry.post_id) + '</p><p>' +
+        (entry.post_hidden ? "同时隐藏了对应内容" : "未隐藏对应内容") +
+        '</p></article>'
+    ).join("");
+    const page = Number(data.offset || 0);
+    const pager = '<div class="actions" style="justify-content:space-between;margin-top:18px">' +
+      '<button type="button" class="secondary" data-audit-page="' +
+      Math.max(0,page-adminReportPageSize) + '"' + (page === 0 ? " disabled" : "") +
+      '>上一页</button><span class="muted">第 ' +
+      (Math.floor(page/adminReportPageSize)+1) + ' 页 · 本页 ' +
+      entries.length + ' 条</span><button type="button" class="secondary" data-audit-page="' +
+      (page+adminReportPageSize) + '"' + (data.hasMore ? "" : " disabled") +
+      '>下一页</button></div>';
+    queue.innerHTML = '<div class="actions" aria-label="按审核操作筛选">' + filters +
+      '</div>' + (cards || '<div class="empty">暂无审核记录。</div>') + pager;
+    queue.onclick = event => {
+      const filter = event.target.closest("[data-audit-filter]");
+      if (filter) return loadAdminAudit(0, filter.dataset.auditFilter);
+      const pageButton = event.target.closest("[data-audit-page]");
+      if (pageButton && !pageButton.disabled) loadAdminAudit(Number(pageButton.dataset.auditPage));
+    };
+  } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = '<div class="notice">' +
+      (error.status === 401 ? "密钥不正确，请重新输入。" :
+       error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" :
+       "审核记录加载失败，请稍后重试。") + '</div>';
+  }
+}
+
+const adminModeratingReports = new Set();
+
+async function moderateReport(button) {
+  if (!adminToken) {
+    toast("请先验证管理员密钥");
+    return;
+  }
+  const reportId = button.dataset.reportId;
+  if (!reportId || adminModeratingReports.has(reportId)) return;
+  if (button.dataset.hidePost === "true" &&
+      !window.confirm("隐藏后，用户将无法访问这条内容，且当前管理页没有恢复入口。确定继续吗？")) {
+    return;
+  }
+  // Lock every action for this report, not just the clicked button. This
+  // prevents two different moderation decisions racing from the same card.
+  adminModeratingReports.add(reportId);
+  const relatedButtons = [...document.querySelectorAll("[data-admin-action]")]
+    .filter(item => item.dataset.reportId === reportId);
+  button.disabled = true;
+  for (const item of relatedButtons) item.disabled = true;
+  try {
+    await api(`/api/admin/reports/${encodeURIComponent(button.dataset.reportId)}/action`, {
+      method:"POST",
+      headers:{Authorization:`Bearer ${adminToken}`},
+      body:JSON.stringify({
+        action:button.dataset.adminAction,
+        hidePost:button.dataset.hidePost === "true"
+      })
+    });
+    toast("审核操作已保存");
+    if (adminCurrentView === "reports") await loadAdminReports();
+  } catch (error) {
+    toast(error.status === 401 ? "管理员密钥已失效，请重新验证" : error.code === "ALREADY_PROCESSED" ? "该举报已被处理" : "审核操作失败");
+    if (error.status === 401) adminToken = "";
+    if (adminCurrentView === "reports") await loadAdminReports();
+  } finally {
+    adminModeratingReports.delete(reportId);
+    for (const item of relatedButtons) {
+      if (item.isConnected) item.disabled = false;
+    }
+  }
+}
+
+
+async function exportCreatorData(format) {
+  const buttons = [...document.querySelectorAll("[data-creator-export]")];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const response = await fetch("/api/me/export?format=" + encodeURIComponent(format), {
+      method: "GET", credentials: "same-origin", headers: { "Accept": format === "csv" ? "text/csv" : "application/json" }
+    });
+    if (!response.ok) {
+      let detail = {};
+      try { detail = await response.json(); } catch {}
+      const error = new Error(detail.error || "EXPORT_FAILED");
+      error.status = response.status;
+      throw error;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = format === "csv" ? "value-creator-export.csv" : "value-creator-export.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast("创作者数据已导出");
+  } catch (error) {
+    toast(error.status === 401 ? "当前设备没有可用的创作者身份" :
+      error.status === 429 ? "导出次数过多，请稍后再试" : "导出失败，请稍后重试");
+  } finally {
+    buttons.forEach(button => { if (button.isConnected) button.disabled = false; });
+  }
+}
+
+function updateCreatorSelectionCount() {
+  const selected = [...document.querySelectorAll("[data-creator-select]:checked")].filter(input => !input.closest("[data-creator-card]")?.hidden).length;
+  const count = document.querySelector("[data-creator-selection-count]");
+  if (count) count.textContent = "已选 " + selected + " 条";
+}
+
+document.addEventListener("change", event => {
+  if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
+});
+
+async function loadCreatorAnalytics() {
+  try {
+    const analytics = await api("/api/me/analytics");
+    if (currentPage === "space" && document.querySelector("#creator-analytics")) {
+      const s = analytics.summary || {};
+      const daily = analytics.daily || [];
+      const maxViews = Math.max(1, ...daily.map(row => Number(row.views || 0)));
+      const maxBids = Math.max(1, ...daily.map(row => Number(row.estimates || 0)));
+      const metric = (label, value, note) => `<div class="space-stat"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${note}</span></div>`;
+      const bars = daily.map(row => `<div style="flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;height:112px" title="${esc(row.day)}：${row.views} 次浏览，${row.estimates} 份估价">
+        <div style="height:${Math.max(2, Number(row.estimates || 0) / maxBids * 54)}px;background:var(--lime);border-radius:3px 3px 0 0"></div>
+        <div style="height:${Math.max(2, Number(row.views || 0) / maxViews * 54)}px;background:#78b9ff;border-radius:3px 3px 0 0"></div>
+      </div>`).join("");
+      const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
+      const leaders = (analytics.leaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <span>${index+1}. ${postLink(item)}</span>
+        <span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span>
+      </div>`).join("");
+      const conversionLeaders = (analytics.conversionLeaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <span>${index+1}. ${postLink(item)}</span>
+        <span>${Number(item.estimatesPer100Views).toFixed(2)} 份 / 100 浏览</span>
+      </div>`).join("");
+      const opportunities = (analytics.opportunities || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div class="card-top"><strong>${postLink(item)}</strong><span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span></div>
+        <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
+      </article>`).join("");
+      document.querySelector("#creator-analytics").innerHTML = `
+        <div class="space-intro" style="margin:0 0 14px">
+          ${metric("内容总数",s.posts,"件")}
+          ${metric("公开中",s.active,"件")}
+          ${metric("已暂停",s.paused,"件")}
+          ${metric("估价揭晓",s.revealed,"件")}
+          ${metric("估价 / 100 次浏览",s.estimatesPer100Views == null ? "—" : s.estimatesPer100Views,"互动强度参考")}
+        </div>
+        <div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 浏览</span><span style="color:var(--lime)">■ 估价</span><span>近 14 天 · 每日</span></div>
+        <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近14天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
+        <h4 style="margin:16px 0 6px">估价数量领先</h4>
+        ${leaders || '<div class="muted">发布内容后，这里会显示表现靠前的主题。</div>'}
+        <h4 style="margin:16px 0 6px">互动效率领先</h4>
+        ${conversionLeaders || '<div class="muted">内容至少有 20 次浏览和 3 份估价后，才会进入效率榜，避免小样本误导。</div>'}
+        <h4 style="margin:16px 0 6px">值得优化的内容</h4>
+        ${opportunities || '<div class="muted">目前没有达到提示条件的内容。浏览达到 20 次但估价少于 3 份的公开内容会出现在这里。</div>'}
+        <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 浏览次数 × 100。效率榜要求至少 20 次浏览和 3 份估价；优化提示针对至少 20 次浏览、少于 3 份估价的公开内容。浏览与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
+    }
+  } catch (error) {
+    const panel = document.querySelector("#creator-analytics");
+    if (currentPage === "space" && panel) panel.innerHTML = '<div class="space-empty">经营分析暂时不可用，请稍后刷新。</div>';
+  }
+  }
+
+function creatorCardMarkup(item) {
+  return `<article class="card" data-creator-card data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
+    <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
+    <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
+    <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
+    <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
+    ${["active", "closed"].includes(item.status) ? `
+      <div class="actions">
+        <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
+        <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
+        <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
+      </div>
+      <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
+        <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
+        <div class="actions"><button type="submit">保存标题</button><button class="secondary" type="button" data-creator-edit-cancel>取消</button></div>
+        <p class="muted">修改标题不会更改报价记录。</p>
+      </form>` : `<p class="muted">${item.status === "hidden" ? "该内容已被平台审核隐藏，无法自行修改。" : "该内容已删除，不可恢复。"}</p>`}
+  </article>`;
+}
+
+async function renderSpace() {
+  app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容，继续查看最近浏览过的估价。无需注册账号，数据保存在当前浏览器。</p></section>
+    <div class="space-intro">
+      <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
+      <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
+    </div>
+    <section class="panel space-section">
+      <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
+      <div class="space-intro" style="margin:0 0 14px">
+        <div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-views">—</strong><span class="muted">次</span></div>
+        <div class="space-stat"><span class="muted">收到估价</span><strong id="creator-estimates">—</strong><span class="muted">份</span></div>
+        <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
+      </div>
+      <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
+        <div class="section-title"><h3>近 14 天经营表现</h3><span class="muted">仅统计本设备名下内容</span></div>
+        <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
+      </section>
+      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
+      <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名设备凭据识别本设备创建的内容，不收集实名信息。清除 Cookie、换浏览器或换设备后，当前版本无法恢复这份身份；请勿把它当作账号云同步。</p>
+    </section>
+    <section class="panel space-section">
+      <div class="section-title"><h2>我的收藏</h2><span class="muted">最多保存 30 条</span></div>
+      <div id="saved-posts"><div class="empty">正在整理收藏…</div></div>
+    </section>
+    <section class="panel space-section">
+      <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
+      <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
+    </section>
+    <p class="muted" style="margin-top:14px">隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。创作者中心只读取由本设备匿名凭据创建的公开内容统计；清除 Cookie 后无法恢复。</p>`;
+  const creatorContainer = document.querySelector("#creator-posts");
+  try {
+    const creator = await api("/api/me/posts");
+    if (currentPage === "space" && creatorContainer) {
+      document.querySelector("#creator-views").textContent = String(creator.totals?.views || 0);
+      document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
+      document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
+      creatorContainer.innerHTML = creator.items?.length
+        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 条</span><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button></div></div><div class="grid">${creator.items.map(creatorCardMarkup).join("")}</div>${creator.hasMore ? `<div class="actions"><button class="secondary" type="button" data-creator-load-more data-offset="${creator.nextOffset}">加载更多内容（已加载 ${creator.items.length} / ${creator.totalCount}）</button></div>` : ""}`
+        : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
+      const applyCreatorFilters = () => {
+        const query = document.querySelector("#creator-search")?.value.trim().toLocaleLowerCase() || "";
+        const status = document.querySelector("#creator-status-filter")?.value || "";
+        const sort = document.querySelector("#creator-sort")?.value || "newest";
+        const cards = [...creatorContainer.querySelectorAll("[data-creator-card]")];
+        let visible = 0;
+        cards.forEach(card => {
+          const matches = (!query || card.dataset.search.includes(query)) &&
+            (!status || card.dataset.status === status);
+          card.hidden = !matches;
+          if (!matches) { const checkbox = card.querySelector("[data-creator-select]"); if (checkbox) checkbox.checked = false; }
+          if (matches) visible++;
+        });
+        const grid = creatorContainer.querySelector(".grid");
+        if (grid) cards.sort((a, b) => {
+          if (sort === "views") return Number(b.dataset.views || 0) - Number(a.dataset.views || 0);
+          if (sort === "votes") return Number(b.dataset.votes || 0) - Number(a.dataset.votes || 0);
+          return (b.dataset.created || "").localeCompare(a.dataset.created || "");
+        }).forEach(card => grid.append(card));
+        let emptyState = creatorContainer.querySelector("[data-creator-no-results]");
+        if (!visible && cards.length) {
+          if (!emptyState) {
+            emptyState = document.createElement("p");
+            emptyState.className = "space-empty";
+            emptyState.dataset.creatorNoResults = "true";
+            emptyState.textContent = "没有符合条件的内容，试试更换关键词或状态。";
+            grid?.after(emptyState);
+          }
+        } else emptyState?.remove();
+        const count = document.querySelector("#creator-filter-count");
+        if (count) count.textContent = `当前已加载 ${cards.length} 条，筛选匹配 ${visible} 条`;
+        const selectAll = creatorContainer.querySelector("[data-creator-select-all]");
+        if (selectAll) {
+          selectAll.checked = false;
+          selectAll.indeterminate = false;
+        }
+        updateCreatorSelectionCount();
+      };
+      document.querySelector("#creator-search")?.addEventListener("input", applyCreatorFilters);
+      document.querySelector("#creator-status-filter")?.addEventListener("change", applyCreatorFilters);
+      document.querySelector("#creator-sort")?.addEventListener("change", applyCreatorFilters);
+      applyCreatorFilters();
+    }
+  } catch (error) {
+    if (currentPage === "space" && creatorContainer) {
+      creatorContainer.innerHTML = error.status === 401
+        ? '<div class="space-empty">本设备还没有创作者身份。发布第一条内容后，系统会建立匿名设备凭据。</div>'
+        : '<div class="space-empty">创作者数据暂时无法读取，请稍后重试。</div>';
+    }
+  }
+  loadCreatorAnalytics();
+  const savedIds = savedPostIds();
+  const recentIds = recentPostIds();
+  document.querySelector("#saved-count").textContent = String(savedIds.length);
+  document.querySelector("#recent-count").textContent = String(recentIds.length);
+  const [saved, recent] = await Promise.all([resolveLocalPosts(savedIds), resolveLocalPosts(recentIds)]);
+  if (currentPage !== "space") return;
+  const savedContainer = document.querySelector("#saved-posts");
+  const recentContainer = document.querySelector("#recent-posts");
+  if (savedContainer) savedContainer.innerHTML = saved.length
+    ? `<div class="grid">${saved.map(card).join("")}</div>`
+    : `<div class="space-empty">还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。<br><button type="button" data-go="discover" style="margin-top:12px">去发现内容</button></div>`;
+  if (recentContainer) recentContainer.innerHTML = recent.length
+    ? `<div class="grid">${recent.map(card).join("")}</div>`
+    : `<div class="space-empty">这里会自动整理你最近打开过的内容。</div>`;
+  document.querySelector("#clear-recent")?.addEventListener("click", () => {
+    if (!writeLocalPostIds(RECENT_POSTS_KEY, [])) {
+      toast("无法清除浏览记录，请检查浏览器存储权限");
+      return;
+    }
+    renderSpace();
+    toast("最近浏览记录已清空");
+  });
+}
+
+
+async function loadMarketData() {
+  const currency = document.querySelector("#marketCurrency")?.value || "CNY";
+  const category = document.querySelector("#marketCategory")?.value || "";
+  const days = document.querySelector("#marketDays")?.value || "90";
+  const content = document.querySelector("#marketContent");
+  if (!content) return;
+  content.innerHTML = '<div class="empty">正在汇总公开估价数据…</div>';
+  try {
+    const params = new URLSearchParams({ currency, days });
+    if (category) params.set("category", category);
+    const data = await api("/api/market/overview?" + params.toString());
+    if (currentPage !== "market" || !document.querySelector("#marketContent")) return;
+    const summary = data.summary || {};
+    const scale = value => value == null ? "—" : money(value, currency);
+    const metric = (label, value, hint) => `<div class="valuation-metric"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${hint}</span></div>`;
+    const categories = data.categories || [];
+    const trends = data.trends || [];
+    const categoryNames = [...new Set(trends.map(item => item.category))];
+    const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
+    const weeks = [...new Set(trends.map(item => item.week))].sort();
+    const allValues = trends.map(item => Number(item.median)).filter(Number.isFinite);
+    const min = allValues.length ? Math.min(...allValues) : 0;
+    const max = allValues.length ? Math.max(...allValues) : 1;
+    const range = Math.max(1, max - min);
+    const lines = categoryNames.map((name,index) => {
+      const rows = trends.filter(item => item.category === name).sort((a,b) => a.week.localeCompare(b.week));
+      const points = rows.map(item => {
+        const x = 38 + (weeks.length <= 1 ? 0 : weeks.indexOf(item.week) * 684 / (weeks.length - 1));
+        const y = 156 - ((Number(item.median) - min) / range) * 126;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      return `<polyline points="${points.join(" ")}" fill="none" stroke="${palette[index % palette.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+        points.map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"/>`; }).join("");
+    }).join("");
+    const legends = categoryNames.map((name,index) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${palette[index % palette.length]};margin-right:6px"></i>${esc(name)}</span>`).join("");
+    content.innerHTML = `
+      <div class="valuation-report-grid">
+        ${metric("成熟商品", summary.maturePosts ?? 0, "每件至少 5 份报价")}
+        ${metric("有效报价", summary.quotes ?? 0, "仅统计公开有效内容")}
+        ${metric("市场参考中位数", scale(summary.median), "先算单件中位数，再按商品统计")}
+        ${metric("商品中位数均值", scale(summary.average), "每件商品等权，避免热门商品垄断")}
+      </div>
+      <section class="valuation-report">
+        <div class="section-title"><div><h2>市场价格趋势</h2><p class="muted">按周汇总 · 每个商品周至少 5 份报价 · 每个公开时间段至少 3 件商品</p></div><span class="report-pill">近 ${data.days} 天</span></div>
+        ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
+      </section>
+      <section class="valuation-report">
+        <div class="section-title"><h2>分类市场概览</h2><span class="muted">${categories.length} 个可公开分类</span></div>
+        ${categories.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>成熟商品</th><th>报价数</th><th>商品中位数</th><th>中位数均值</th></tr></thead><tbody>${categories.map(row => `<tr><th>${esc(row.category)}</th><td>${row.posts}</td><td>${row.quotes}</td><td>${scale(row.median)}</td><td>${scale(row.average)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">至少需要 3 件成熟商品才公开分类统计。</div>`}
+      </section>
+      <p class="report-note">口径说明：先对每件商品计算群体中位数，再对商品中位数进行等权汇总。单件商品至少 5 份报价；分类和趋势时间段至少 3 件成熟商品。仅统计 active 内容及所选币种，不跨币种换算。数据代表社区估价，不代表真实成交、挂牌或专业鉴定。</p>`;
+  } catch (error) {
+    content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
+  }
+}
+
+function renderMarket() {
+  app.innerHTML = `<section class="hero"><h1>市场脉搏，<br><em>由真实判断组成。</em></h1><p>把分散的估价汇总成市场信号。观察不同分类的价格中枢、参与规模和历史变化。</p></section>
+    <section class="panel">
+      <div class="section-title"><h2>市场筛选</h2><span class="muted">不混合不同币种</span></div>
+      <div class="filters">
+        <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
+        <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
+      </div>
+      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span></div>
+    </section>
+    <div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+  for (const id of ["marketCurrency","marketDays","marketCategory"]) {
+    document.querySelector("#"+id)?.addEventListener("change", loadMarketData);
+  }
+  loadMarketData();
+}
+
 function render(page = currentPage, id) {
+  cleanupTurnstileWidgets();
   currentPage = page;
   updateNavigation(page);
 
   if (page === "publish") return renderPublish();
+  if (page === "admin") return renderAdmin();
+  if (page === "market") return renderMarket();
+  if (page === "space") return renderSpace();
   if (page === "detail") return renderDetail(id);
 
   const sorted = [...posts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
@@ -436,6 +2187,10 @@ function errorMessage(error, fallback) {
     return "你已经给这条内容报过价了";
   }
 
+  if (error.code === "ALREADY_REPORTED") {
+    return "你已经举报过这条内容";
+  }
+
   if (error.code === "NOT_FOUND") {
     return "这条内容不存在或已被删除";
   }
@@ -450,14 +2205,54 @@ function errorMessage(error, fallback) {
 
   return fallback;
 }
+async function submitReport(event, id) {
+  event.preventDefault();
+  const reason = document.querySelector("#reportReason").value;
+  const details = document.querySelector("#reportDetails").value.trim();
+  const turnstileToken = getTurnstileToken("reportTurnstile");
+  if (!reason) {
+    toast("请选择举报原因");
+    return;
+  }
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
+    form.dataset.submitting = "false";
+    return;
+  }
+  const button = event.currentTarget.querySelector("button[type='submit']");
+  button.disabled = true;
+  try {
+    await api(`/api/posts/${encodeURIComponent(id)}/reports`, {
+      method:"POST",
+      body:JSON.stringify({ reason, details, turnstileToken })
+    });
+    toast("举报已提交，平台会进行审核");
+    render("detail", id);
+  } catch (error) {
+    toast(errorMessage(error, "举报失败，请稍后重试"));
+    resetTurnstile("reportTurnstile");
+    button.disabled = false;
+  }
+}
+
 async function submitBid(event, id) {
   event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  form.dataset.submitting = "true";
 
   const input = document.querySelector("#bidAmount");
-  const amount = Number(input.value);
+  const amount = input.value;
 
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000000) {
-    toast("请输入 1 到 10000000 之间的整数");
+  if (!validMoneyInput(amount, posts.find(post => post.id === id)?.currency || "CNY")) {
+    toast("请输入有效价格；非日元支持最多两位小数");
+    form.dataset.submitting = "false";
+    return;
+  }
+
+  const turnstileToken = getTurnstileToken("bidTurnstile");
+  if (turnstileConfig.enabled && !turnstileToken) {
+    toast("请先完成人机验证");
     return;
   }
 
@@ -467,39 +2262,79 @@ async function submitBid(event, id) {
   try {
     await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
-      body:JSON.stringify({ amount })
+      body:JSON.stringify({ amount, turnstileToken })
     });
-    await loadPosts();
-    render("detail", id);
-    toast("估价已提交");
   } catch (error) {
     toast(errorMessage(error, "提交失败，请稍后重试"));
+    resetTurnstile("bidTurnstile");
     button.disabled = false;
+    form.dataset.submitting = "false";
+    return;
   }
+
+  resetTurnstile("bidTurnstile");
+  let refreshed = true;
+  try {
+    await loadPosts();
+  } catch {
+    refreshed = false;
+  }
+  render("detail", id);
+  toast(refreshed ? "估价已提交" : "估价已提交，但统计刷新失败，请稍后刷新页面");
+}
+
+function shareText(post, locale = "zh-CN") {
+  const rawVotes = Number(post.votes || 0);
+  const votes = Number.isSafeInteger(rawVotes) ? Math.max(0, rawVotes) : 0;
+  const values = [post.average, post.median, post.minimum, post.maximum].map(Number);
+  const revealed = validPriceStats(post);
+  if (locale === "en") {
+    const summary = revealed
+      ? `${votes} estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
+      : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
+    return `“${post.title}” — ${summary} What do you think it is worth? Share your estimate on Value Check.`;
+  }
+  const summary = revealed
+    ? `已有 ${votes} 份报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
+    : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
+  return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的估价。`;
 }
 
 async function sharePost(id) {
   const post = posts.find(item => item.id === id);
   if (!post) return;
 
-  const url = `${location.origin}${location.pathname}#item=${encodeURIComponent(id)}`;
+  const localeParam = uiLocale === "en" ? "?lang=en" : "";
+  const url = `${location.origin}/share/${encodeURIComponent(id)}${localeParam}`;
   const data = {
-    title:"值不值｜给生活标个价",
-    text:`「${post.title}」发布者心理价 ¥${money(post.ask)}，你觉得值多少？`,
+    title:uiLocale === "en" ? "Value Check | Crowd price discovery" : "值不值｜给生活标个价",
+    text:shareText(post, uiLocale),
     url
   };
+  const payload = `${data.text} ${url}`;
 
   try {
     if (navigator.share) {
-      await navigator.share(data);
-    } else if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(`${data.text} ${url}`);
+      try {
+        await navigator.share(data);
+        return;
+      } catch (error) {
+        // A user-cancelled native share is intentional; other failures may use copy fallback.
+        if (error.name === "AbortError") return;
+      }
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(payload);
       toast("分享文案和链接已复制");
     } else {
-      window.prompt("复制下面的分享内容：", `${data.text} ${url}`);
+      window.prompt(
+        uiLocale === "en" ? "Copy the share text and link below:" : "复制下面的分享内容：",
+        payload
+      );
     }
-  } catch (error) {
-    if (error.name !== "AbortError") toast("分享失败，请稍后重试");
+  } catch {
+    toast("分享失败，请稍后重试");
   }
 }
 
@@ -515,7 +2350,7 @@ function routeFromHash() {
     const id = hash.slice(5);
     currentPage = "detail";
     render("detail", id);
-  } else if (["home", "discover", "rank", "publish"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "publish", "admin", "space"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -524,10 +2359,156 @@ function routeFromHash() {
   }
 }
 
-document.addEventListener("click", event => {
+document.addEventListener("submit", async event => {
+  const form = event.target.closest("form[data-creator-edit]");
+  if (!form) return;
+  event.preventDefault();
+  const postId = form.dataset.creatorEdit;
+  const input = form.querySelector('input[name="title"]');
+  const title = input?.value.trim() || "";
+  const button = form.querySelector('button[type="submit"]');
+  if (!postId || !title || title.length > 60 || !button) return;
+  button.disabled = true;
+  try {
+    await api("/api/me/posts/" + encodeURIComponent(postId) + "/edit", {
+      method:"POST", body:{title}
+    });
+    toast("内容标题已更新");
+    await renderSpace();
+  } catch (error) {
+    toast(error.status === 401 ? "创作者身份不可用，无法编辑此内容" :
+      error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "保存失败，请稍后重试");
+    button.disabled = false;
+  }
+});
+
+document.addEventListener("click", async event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
+    return;
+  }
+
+  const compareAddButton = event.target.closest("[data-add-compare]");
+  if (compareAddButton) {
+    addComparePost(compareAddButton.dataset.addCompare);
+    return;
+  }
+
+  const compareRunButton = event.target.closest("[data-run-compare]");
+  if (compareRunButton) {
+    runCompareReport();
+    return;
+  }
+
+  const creatorLoadMore = event.target.closest("[data-creator-load-more]");
+  if (creatorLoadMore) {
+    if (creatorLoadMore.disabled) return;
+    creatorLoadMore.disabled = true;
+    creatorLoadMore.textContent = "正在加载…";
+    try {
+      const offset = Number(creatorLoadMore.dataset.offset || 0);
+      const page = await api("/api/me/posts?limit=100&offset=" + encodeURIComponent(offset));
+      const grid = creatorLoadMore.closest("#creator-posts")?.querySelector(".grid");
+      if (!grid) return;
+      grid.insertAdjacentHTML("beforeend", (page.items || []).map(creatorCardMarkup).join(""));
+      if (page.hasMore) {
+        creatorLoadMore.dataset.offset = String(page.nextOffset);
+        creatorLoadMore.textContent = `加载更多内容（已加载 ${offset + page.items.length} / ${page.totalCount}）`;
+        creatorLoadMore.disabled = false;
+      } else {
+        creatorLoadMore.remove();
+      }
+      document.querySelector("#creator-search")?.dispatchEvent(new Event("input", {bubbles:true}));
+    } catch (error) {
+      creatorLoadMore.disabled = false;
+      creatorLoadMore.textContent = "加载失败，点击重试";
+      toast(error.status === 429 ? "请求过于频繁，请稍后再试" : "更多内容暂时无法加载");
+    }
+    return;
+  }
+  const creatorExportButton = event.target.closest("[data-creator-export]");
+  if (creatorExportButton) {
+    await exportCreatorData(creatorExportButton.dataset.creatorExport);
+    return;
+  }
+  const creatorSelectAll = event.target.closest("[data-creator-select-all]");
+  if (creatorSelectAll) {
+    document.querySelectorAll("[data-creator-select]:not(:disabled)").forEach(input => { if (!input.closest("[data-creator-card]")?.hidden) input.checked = creatorSelectAll.checked; });
+    updateCreatorSelectionCount();
+    return;
+  }
+  const creatorBulkButton = event.target.closest("[data-creator-bulk]");
+  if (creatorBulkButton) {
+    const ids = [...document.querySelectorAll("[data-creator-select]:checked")].map(input => input.dataset.creatorSelect);
+    const action = creatorBulkButton.dataset.creatorBulk;
+    if (!ids.length) { toast("请先选择要管理的内容"); return; }
+    const labels = {pause:"暂停展示",reopen:"重新公开",delete:"删除"};
+    if (!window.confirm(`确定对选中的 ${ids.length} 条内容执行“${labels[action]}”吗？${action === "delete" ? "删除后无法自行恢复，历史报价保留。" : ""}`)) return;
+    creatorBulkButton.disabled = true;
+    try {
+      const result = await api("/api/me/posts/bulk", {method:"POST", body:{action, ids}});
+      toast(`批量操作完成：成功 ${result.changed} 条，跳过 ${result.skipped} 条`);
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法批量管理" :
+        error.status === 429 ? "操作过于频繁，请稍后再试" : "批量操作失败，请稍后重试");
+      creatorBulkButton.disabled = false;
+    }
+    return;
+  }
+  const creatorDeleteButton = event.target.closest("[data-creator-delete]");
+  if (creatorDeleteButton) {
+    const postId = creatorDeleteButton.dataset.creatorDelete;
+    if (!postId || !window.confirm("确定删除这条内容吗？删除后将从公开列表下架，已有报价保留用于平台统计，且无法自行恢复。")) return;
+    creatorDeleteButton.disabled = true;
+    try {
+      await api("/api/me/posts/" + encodeURIComponent(postId), {method:"DELETE"});
+      toast("内容已删除并下架");
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法删除此内容" :
+        error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "删除失败，请稍后重试");
+      creatorDeleteButton.disabled = false;
+    }
+    return;
+  }
+  const creatorEditToggle = event.target.closest("[data-creator-edit-toggle]");
+  if (creatorEditToggle) {
+    const form = document.querySelector('[data-creator-edit="' + CSS.escape(creatorEditToggle.dataset.creatorEditToggle) + '"]');
+    if (form) {
+      form.hidden = !form.hidden;
+      if (!form.hidden) form.querySelector('input[name="title"]')?.focus();
+    }
+    return;
+  }
+  const creatorEditCancel = event.target.closest("[data-creator-edit-cancel]");
+  if (creatorEditCancel) {
+    const form = creatorEditCancel.closest("form[data-creator-edit]");
+    if (form) form.hidden = true;
+    return;
+  }
+  const creatorStatusButton = event.target.closest("[data-creator-status]");
+  if (creatorStatusButton) {
+    const postId = creatorStatusButton.dataset.creatorStatus;
+    const nextStatus = creatorStatusButton.dataset.nextStatus;
+    creatorStatusButton.disabled = true;
+    try {
+      await api("/api/me/posts/" + encodeURIComponent(postId) + "/status", {
+        method:"POST", body:{status:nextStatus}
+      });
+      toast(nextStatus === "closed" ? "内容已暂停展示" : "内容已重新公开");
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法管理此内容" : "操作失败，请稍后重试");
+      creatorStatusButton.disabled = false;
+    }
+    return;
+  }
+  const saveButton = event.target.closest("[data-toggle-save]");
+  if (saveButton) {
+    event.preventDefault();
+    toggleSavedPost(saveButton.dataset.toggleSave);
     return;
   }
 
@@ -538,23 +2519,79 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const adminButton = event.target.closest("[data-admin-action]");
+  if (adminButton) {
+    moderateReport(adminButton);
+    return;
+  }
+
   const shareButton = event.target.closest("[data-share-post]");
-  if (shareButton) sharePost(shareButton.dataset.sharePost);
+  if (shareButton) {
+    sharePost(shareButton.dataset.sharePost);
+    return;
+  }
+
+  const copyDiscoverButton = event.target.closest("[data-copy-discover]");
+  if (copyDiscoverButton) {
+    copyDiscoverLink();
+    return;
+  }
+
+  const loadMoreButton = event.target.closest("[data-load-more]");
+  if (loadMoreButton) {
+    // The discover view owns its filtered server-side pagination handler.
+    // The legacy loader remains available only outside that view.
+    if (currentPage !== "discover") loadMorePosts();
+    return;
+  }
+
+  const retryButton = event.target.closest("[data-retry-load]");
+  if (retryButton) startApp();
+});
+
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  const isTyping = target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  if (event.key === "/" && !isTyping && currentPage === "discover") {
+    const search = document.querySelector("#search");
+    if (search) {
+      event.preventDefault();
+      search.focus();
+    }
+    return;
+  }
+  if (event.key === "Escape" && target?.id === "search") {
+    const search = target;
+    if (search.value) {
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles:true }));
+    } else {
+      search.blur();
+    }
+  }
 });
 
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromHash);
 
-(async function start() {
+async function startApp() {
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
+    await loadTurnstileConfig();
     await loadPosts();
     routeFromHash();
   } catch {
-    app.innerHTML = `<div class="empty">内容加载失败，请检查网络后刷新页面。</div>`;
+    app.innerHTML = `<div class="empty">
+      内容暂时加载失败，请检查网络后重试。
+      <div><button type="button" data-retry-load style="margin-top:14px">重新加载</button></div>
+    </div>`;
   }
-})();
+}
+
+startApp();
 </script>
 </body>
 </html>

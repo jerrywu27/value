@@ -3,22 +3,70 @@ function json(data, status = 200) {
     status,
     headers: {
       "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Content-Security-Policy-Report-Only": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
     }
   });
 }
 
-async function readJson(request) {
-  const contentLength = Number(
-    request.headers.get("Content-Length") || 0
-  );
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[char]));
+}
 
-  if (contentLength > 16 * 1024) {
+function escapeXml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&apos;"
+  }[char]));
+}
+
+async function readJson(request) {
+  // Only accept JSON bodies. Without this check, a hostile site can send a
+  // simple cross-origin text/plain POST that the browser does not preflight.
+  // The response may be unreadable to that site, but the write could still run.
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!/^application\/(?:[a-z0-9.+-]*\+)?json(?:\s*;|$)/i.test(contentType.trim())) {
     return null;
   }
 
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 16 * 1024)) {
+    return null;
+  }
+
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+
   try {
-    return await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 16 * 1024) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
     return null;
   }
@@ -35,7 +83,11 @@ function getCookie(request, name) {
     const [key, ...valueParts] = item.trim().split("=");
 
     if (key === name) {
-      return decodeURIComponent(valueParts.join("="));
+      try {
+        return decodeURIComponent(valueParts.join("="));
+      } catch {
+        return null;
+      }
     }
   }
 
@@ -51,6 +103,20 @@ function setVoterCookie(response, voterId) {
   return response;
 }
 
+
+function setReporterCookie(response, reporterId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_reporter=${encodeURIComponent(reporterId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+  return response;
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function setViewerCookie(response, viewerId) {
   response.headers.append(
     "Set-Cookie",
@@ -60,9 +126,136 @@ function setViewerCookie(response, viewerId) {
   return response;
 }
 
+function setOwnerCookie(response, ownerId) {
+  response.headers.append(
+    "Set-Cookie",
+    `value_owner=${encodeURIComponent(ownerId)}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`
+  );
+  return response;
+}
+
 const MIN_REVEAL_VOTES = 5;
 const MAX_AMOUNT = 10000000;
+const ALLOWED_CURRENCIES = ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"];
+function currencyScale(currency) { return currency === "JPY" ? 1 : 100; }
+function parseMinorAmount(value, currency) {
+  const text = typeof value === "number" && Number.isFinite(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+  const digits = currencyScale(currency) === 1 ? 0 : 2;
+  const match = text.match(digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/);
+  if (!match) return null;
+  const whole = Number(match[1]);
+  const fraction = digits === 0 ? 0 : Number(((match[2] || "") + "00").slice(0, 2));
+  const minor = whole * currencyScale(currency) + fraction;
+  return Number.isSafeInteger(minor) && minor >= 1 && minor <= MAX_AMOUNT * currencyScale(currency) ? minor : null;
+}
+function legacyMajorAmount(minor, currency) {
+  return Math.max(1, Math.min(MAX_AMOUNT, Math.round(minor / currencyScale(currency))));
+}
 const ALLOWED_CATEGORIES = ["闲置好物", "技能服务", "奇怪需求"];
+
+// Cloudflare overwrites CF-Connecting-IP at the edge. Hash it before storage so
+// the rate-limit table never contains raw IP addresses.
+async function enforceRateLimit(env, request, scope, limit, windowSeconds) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const input = new TextEncoder().encode(`${scope}: ${ip}`);
+  const digest = await crypto.subtle.digest("SHA-256", input);
+  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+
+  const result = await env.DB.prepare(`
+    INSERT INTO api_rate_limits (key_hash, window_start, request_count)
+    VALUES (?, ?, 1)
+    ON CONFLICT (key_hash, window_start)
+    DO UPDATE SET request_count = request_count + 1
+    RETURNING request_count
+  `).bind(key, windowStart).first();
+
+  // Opportunistic pruning keeps old counters from accumulating indefinitely.
+  if (Math.random() < 0.01) {
+    // Cleanup is best-effort: a pruning failure must not fail the user's request.
+    try {
+      await env.DB.prepare(
+        "DELETE FROM api_rate_limits WHERE window_start < ?"
+      ).bind(now - 48 * 60 * 60 * 1000).run();
+    } catch {
+      // A later request can retry pruning.
+    }
+  }
+
+  const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
+  return {
+    allowed: Number(result?.request_count || 0) <= limit,
+    retryAfter
+  };
+}
+
+
+async function isAdminRequest(request, env) {
+  const secret = env.ADMIN_TOKEN;
+  if (typeof secret !== "string" || secret.length < 32) {
+    return { configured: false, authorized: false };
+  }
+
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) return { configured: true, authorized: false };
+
+  const expected = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(secret)
+  ));
+  const supplied = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(match[1])
+  ));
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= expected[i] ^ supplied[i];
+  return { configured: true, authorized: difference === 0 };
+}
+
+async function verifyTurnstile(request, env, token, expectedAction) {
+  if (env.TURNSTILE_REQUIRED !== "true") return { ok: true, skipped: true };
+
+  if (typeof env.TURNSTILE_SECRET_KEY !== "string" || !env.TURNSTILE_SECRET_KEY) {
+    return { ok: false, status: 503, error: "TURNSTILE_NOT_CONFIGURED" };
+  }
+  if (typeof token !== "string" || !token || token.length > 2048) {
+    return { ok: false, status: 400, error: "TURNSTILE_REQUIRED" };
+  }
+
+  const form = new URLSearchParams({
+    secret: env.TURNSTILE_SECRET_KEY,
+    response: token
+  });
+  const remoteIp = request.headers.get("CF-Connecting-IP");
+  if (remoteIp) form.set("remoteip", remoteIp);
+
+  let result;
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form
+    });
+    if (!response.ok) return { ok: false, status: 502, error: "TURNSTILE_VERIFY_UNAVAILABLE" };
+    result = await response.json();
+  } catch {
+    return { ok: false, status: 502, error: "TURNSTILE_VERIFY_UNAVAILABLE" };
+  }
+
+  if (result?.success !== true ||
+      result.action !== expectedAction ||
+      (env.TURNSTILE_HOSTNAME && result.hostname !== env.TURNSTILE_HOSTNAME)) {
+    return { ok: false, status: 403, error: "TURNSTILE_INVALID" };
+  }
+  return { ok: true };
+}
+
+function rateLimited(retryAfter) {
+  const response = json({ error: "RATE_LIMITED", retryAfter }, 429);
+  response.headers.set("Retry-After", String(retryAfter));
+  return response;
+}
 
 export default {
   async fetch(request, env) {
@@ -70,27 +263,729 @@ export default {
     const method = request.method;
 
     try {
+      if (url.pathname === "/robots.txt" && method === "GET") {
+        const body = [
+          "User-agent: *",
+          "Allow: /",
+          "Disallow: /api/",
+          `Sitemap: ${url.origin}/sitemap.xml`
+        ].join("\n") + "\n";
+        return new Response(body, {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+
+      if (url.pathname === "/sitemap.xml" && method === "GET") {
+        const { results = [] } = await env.DB.prepare(`
+          SELECT id
+          FROM posts
+          WHERE status = 'active'
+          ORDER BY created_at DESC, id DESC
+          LIMIT 50000
+        `).all();
+        const locations = [
+          `<loc>${escapeXml(url.origin)}/</loc>`,
+          ...results.map(post =>
+            `<loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc>`
+          )
+        ];
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => `  <url>${location}</url>`).join("\n")}\n</urlset>`;
+        return new Response(body, {
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+
+      if (url.pathname === "/api/config" && method === "GET") {
+        const enabled = env.TURNSTILE_REQUIRED === "true";
+        return json({
+          turnstile: {
+            enabled,
+            siteKey: enabled && typeof env.TURNSTILE_SITE_KEY === "string"
+              ? env.TURNSTILE_SITE_KEY
+              : ""
+          }
+        });
+      }
+
+      if (url.pathname === "/api/me/export" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-export", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const format = url.searchParams.get("format") || "csv";
+        if (!["csv", "json"].includes(format)) return json({ error: "INVALID_EXPORT_FORMAT" }, 400);
+        const result = await env.DB.prepare(`
+          /* creator-export-v1 */
+          WITH ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN posts p ON p.id = b.post_id
+            WHERE p.owner_hash = ?
+          ), bid_stats AS (
+            SELECT post_id, COUNT(*) AS estimates,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+            COALESCE(s.estimates, 0) AS estimates,
+            CASE WHEN COALESCE(s.estimates, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
+          FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          WHERE p.owner_hash = ?
+          ORDER BY p.created_at DESC, p.id DESC LIMIT 5000
+        `).bind(ownerHash, ownerHash).all();
+        const items = (result.results || []).map(row => ({
+          id: row.id, title: row.title, category: row.category,
+          currency: row.currency || "CNY", status: row.status,
+          views: Number(row.views || 0), estimates: Number(row.estimates || 0),
+          revealedMedian: row.median_minor == null ? null :
+            Number(row.median_minor) / currencyScale(row.currency || "CNY"),
+          createdAt: row.created_at || null
+        }));
+        if (format === "json") {
+          return new Response(JSON.stringify({
+            exportedAt: new Date().toISOString(), count: items.length,
+            truncated: items.length === 5000, items
+          }, null, 2), {
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Content-Disposition": 'attachment; filename="value-creator-export.json"',
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff"
+            }
+          });
+        }
+        const columns = ["id", "title", "category", "currency", "status", "views", "estimates", "revealedMedian", "createdAt"];
+        const cell = value => {
+          let text = value == null ? "" : String(value);
+          if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text;
+          return '"' + text.replace(/"/g, '""') + '"';
+        };
+        const csv = [columns.join(","), ...items.map(item => columns.map(key => cell(item[key])).join(","))].join("\\r\\n");
+        return new Response("\\uFEFF" + csv, {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="value-creator-export.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+
+      if (url.pathname === "/api/me/posts" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const rawLimit = url.searchParams.get("limit") || "100";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const limit = Number(rawLimit);
+        const offset = Number(rawOffset);
+        if (!/^(?:[1-9]\d{0,2})$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
+            !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-posts", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rows = await env.DB.prepare(`
+          /* creator-workspace-posts-v1 */
+          WITH ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN posts p ON p.id = b.post_id
+            WHERE p.owner_hash = ?
+          ), bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+            COALESCE(s.votes, 0) AS votes,
+            CASE WHEN COALESCE(s.votes, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
+          FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          WHERE p.owner_hash = ?
+          ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
+        `).bind(ownerHash, ownerHash, limit, offset).all();
+        const [totalRow, aggregateRow] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first(),
+          env.DB.prepare(`
+            SELECT COUNT(*) AS posts, COALESCE(SUM(p.views), 0) AS views,
+              COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              COALESCE(SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END), 0) AS revealed
+            FROM posts p WHERE p.owner_hash = ?
+          `).bind(ownerHash).first()
+        ]);
+        const totalCount = Number(totalRow?.total || 0);
+        const items = (rows.results || []).map(row => ({
+          id: row.id, title: row.title, category: row.category,
+          currency: row.currency || "CNY", status: row.status,
+          views: Number(row.views || 0), votes: Number(row.votes || 0),
+          median: row.median_minor == null ? null :
+            Number(row.median_minor) / currencyScale(row.currency || "CNY"),
+          revealed: Number(row.votes || 0) >= MIN_REVEAL_VOTES,
+          createdAt: row.created_at || null
+        }));
+        return json({
+          count: items.length,
+          totalCount,
+          limit, offset, hasMore: offset + items.length < totalCount, nextOffset: offset + items.length,
+          totals: {
+            posts: Number(aggregateRow?.posts || 0),
+            views: Number(aggregateRow?.views || 0),
+            estimates: Number(aggregateRow?.estimates || 0),
+            revealed: Number(aggregateRow?.revealed || 0)
+          },
+          items,
+          identity: "anonymous_device_cookie",
+          recovery: "not_available"
+        });
+      }
+
+      if (url.pathname === "/api/me/analytics" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
+        const [summary, dailyViews, dailyBids, leaders, conversionLeaders, opportunities] = await Promise.all([
+          env.DB.prepare(`
+            /* creator-analytics-summary-v1 */
+            SELECT COUNT(*) AS posts,
+              COALESCE(SUM(views), 0) AS views,
+              COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
+              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+              SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused
+            FROM posts p WHERE owner_hash = ?
+          `).bind(ownerHash).first(),
+          env.DB.prepare(`
+            /* creator-analytics-daily-views-v1 */
+            WITH RECURSIVE days(day, n) AS (
+              SELECT date('now', '-13 days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+            )
+            SELECT days.day, COUNT(v.post_id) AS views
+            FROM days LEFT JOIN post_views v ON date(v.viewed_at / 1000, 'unixepoch') = days.day
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
+            GROUP BY days.day ORDER BY days.day
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-daily-bids-v1 */
+            WITH RECURSIVE days(day, n) AS (
+              SELECT date('now', '-13 days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+            )
+            SELECT days.day, COUNT(b.id) AS estimates
+            FROM days LEFT JOIN bids b ON date(b.created_at) = days.day
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
+            GROUP BY days.day ORDER BY days.day
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-leaders-v1 */
+            SELECT p.id, p.title, p.category, p.status, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p WHERE p.owner_hash = ?
+            ORDER BY estimates DESC, p.views DESC, p.created_at DESC LIMIT 5
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-conversion-v1 */
+            SELECT p.id, p.title, p.category, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p
+            WHERE p.owner_hash = ? AND p.status IN ('active', 'closed') AND p.views >= 20
+              AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 3
+            ORDER BY (1.0 * (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)) / MAX(p.views, 1) DESC,
+              estimates DESC, p.created_at DESC
+            LIMIT 5
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-opportunities-v1 */
+            SELECT p.id, p.title, p.category, p.views,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p
+            WHERE p.owner_hash = ? AND p.status = 'active' AND p.views >= 20
+              AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) < 3
+            ORDER BY p.views DESC, p.created_at DESC
+            LIMIT 3
+          `).bind(ownerHash).all()
+        ]);
+        const views = Number(summary?.views || 0);
+        const estimates = Number(summary?.estimates || 0);
+        return json({
+          windowDays: 14,
+          summary: {
+            posts: Number(summary?.posts || 0), views,
+            estimates, revealed: Number(summary?.revealed || 0),
+            active: Number(summary?.active || 0), paused: Number(summary?.paused || 0),
+            estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
+          },
+          daily: (dailyViews.results || []).map((row, index) => ({
+            day: row.day, views: Number(row.views || 0),
+            estimates: Number(dailyBids.results?.[index]?.estimates || 0)
+          })),
+          leaders: (leaders.results || []).map(row => ({
+            id: row.id, title: row.title, category: row.category, status: row.status,
+            views: Number(row.views || 0), estimates: Number(row.estimates || 0)
+          })),
+          conversionLeaders: (conversionLeaders.results || []).map(row => {
+            const views = Number(row.views || 0), estimates = Number(row.estimates || 0);
+            return {
+              id: row.id, title: row.title, category: row.category,
+              views, estimates,
+              estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
+            };
+          }),
+          opportunities: (opportunities.results || []).map(row => ({
+            id: row.id, title: row.title, category: row.category,
+            views: Number(row.views || 0), estimates: Number(row.estimates || 0),
+            suggestion: "内容已有一定浏览，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
+          }))
+        });
+      }
+
+      if (url.pathname === "/api/me/posts/bulk" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-bulk", 8, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const action = body?.action;
+        const rawIds = body?.ids;
+        if (!Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 50 ||
+            rawIds.some(id => typeof id !== "string" || !validId(id))) {
+          return json({ error: "INVALID_BULK_SELECTION", maximum: 50 }, 400);
+        }
+        const ids = [...new Set(rawIds)];
+        if (!["pause", "reopen", "delete"].includes(action)) {
+          return json({ error: "INVALID_BULK_ACTION" }, 400);
+        }
+        const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : "deleted";
+        const placeholders = ids.map(() => "?").join(", ");
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = ?
+          WHERE owner_hash = ? AND status IN ('active', 'closed')
+            AND id IN (${placeholders})
+        `).bind(nextStatus, ownerHash, ...ids).run();
+        const changed = Number(result.meta?.changes || 0);
+        return json({
+          ok: true, action, status: nextStatus,
+          requested: ids.length, changed, skipped: ids.length - changed
+        });
+      }
+
+      const creatorDeleteMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)$/);
+      if (creatorDeleteMatch && method === "DELETE") {
+        let postId;
+        try { postId = decodeURIComponent(creatorDeleteMatch[1]); }
+        catch { return json({ error: "INVALID_POST_ID" }, 400); }
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-delete", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = 'deleted'
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_DELETABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, status: "deleted" });
+      }
+
+      const creatorEditMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/edit$/);
+      if (creatorEditMatch && method === "POST") {
+        let postId;
+        try { postId = decodeURIComponent(creatorEditMatch[1]); }
+        catch { return json({ error: "INVALID_POST_ID" }, 400); }
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-edit", 15, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const title = typeof body?.title === "string" ? body.title.normalize("NFKC").trim() : "";
+        if (!title || title.length > 60) {
+          return json({ error: "INVALID_POST_TITLE", maximumLength: 60 }, 400);
+        }
+        const result = await env.DB.prepare(`
+          UPDATE posts SET title = ?
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(title, postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_EDITABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, title });
+      }
+
+      const creatorStatusMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/status$/);
+      if (creatorStatusMatch && method === "POST") {
+        const postId = decodeURIComponent(creatorStatusMatch[1]);
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-status", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        if (!body || !["active", "closed"].includes(body.status)) {
+          return json({ error: "INVALID_CREATOR_STATUS" }, 400);
+        }
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = ?
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(body.status, postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, status: body.status });
+      }
+
       if (url.pathname === "/api/health" && method === "GET") {
-        const result = await env.DB.prepare("SELECT 1 AS ok").first();
-        return json({ ok: result?.ok === 1 });
+        // Keep this endpoint safe for public regional probes: report dependency
+        // state, but never expose database errors, bindings, or configuration.
+        try {
+          const result = await env.DB.prepare("SELECT 1 AS ok").first();
+          const database = result?.ok === 1 ? "ok" : "unavailable";
+          const ok = database === "ok";
+          return json({
+            ok,
+            service: "ok",
+            database
+          }, ok ? 200 : 503);
+        } catch {
+          return json({
+            ok: false,
+            service: "ok",
+            database: "unavailable"
+          }, 503);
+        }
+      }
+
+
+      if (url.pathname === "/api/market/overview" && method === "GET") {
+        const currency = url.searchParams.get("currency") || "CNY";
+        const category = url.searchParams.get("category") || "";
+        const rawDays = url.searchParams.get("days") || "90";
+        const days = Number(rawDays);
+        if (!ALLOWED_CURRENCIES.includes(currency) || !["30","90","365"].includes(rawDays) ||
+            !["", ...ALLOWED_CATEGORIES].includes(category)) {
+          return json({ error: "INVALID_MARKET_FILTER" }, 400);
+        }
+        const limit = await enforceRateLimit(env, request, "market-overview", 60, 60);
+        if (!limit.allowed) return rateLimited(limit.retryAfter);
+        const modifier = `-${days} days`;
+        const categoryClause = category ? " AND p.category = ?" : "";
+        const args = category ? [currency, modifier, modifier, category] : [currency, modifier, modifier];
+        const eligibleCte = `
+          WITH ranked_bids AS (
+            SELECT p.id, p.category, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY p.id ORDER BY b.amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY p.id) AS total
+            FROM posts p INNER JOIN bids b ON b.post_id = p.id
+            WHERE p.status = 'active' AND p.currency = ?
+              AND p.created_at >= datetime('now', ?)
+              AND b.created_at >= datetime('now', ?)${categoryClause}
+          ), post_stats AS (
+            SELECT id, category, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY id, category HAVING COUNT(*) >= 5
+          )
+        `;
+        const [categoryRows, summaryRow, trendRows] = await Promise.all([
+          env.DB.prepare(`
+            /* market-category-v1 */
+            ${eligibleCte}, ranked AS (
+              SELECT category, votes, median_minor,
+                ROW_NUMBER() OVER (PARTITION BY category ORDER BY median_minor) AS position,
+                COUNT(*) OVER (PARTITION BY category) AS category_total
+              FROM post_stats
+            )
+            SELECT category, COUNT(*) AS post_count, SUM(votes) AS quote_count,
+              ROUND(AVG(median_minor)) AS average_post_median_minor,
+              ROUND(AVG(CASE WHEN position IN ((category_total + 1) / 2, (category_total + 2) / 2)
+                THEN median_minor END)) AS median_post_median_minor
+            FROM ranked GROUP BY category HAVING COUNT(*) >= 3 ORDER BY post_count DESC, category
+          `).bind(...args).all(),
+          env.DB.prepare(`
+            /* market-summary-v1 */
+            ${eligibleCte}, ranked AS (
+              SELECT votes, median_minor, ROW_NUMBER() OVER (ORDER BY median_minor) AS position,
+                COUNT(*) OVER () AS total FROM post_stats
+            )
+            SELECT COUNT(*) AS mature_posts, COALESCE(SUM(votes), 0) AS quote_count,
+              CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(median_minor)) ELSE NULL END AS average_post_median_minor,
+              CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN median_minor END)) ELSE NULL END AS market_median_minor
+            FROM ranked
+          `).bind(...args).first(),
+          env.DB.prepare(`
+            /* market-trends-v1 */
+            WITH weekly_bids AS (
+              SELECT p.id, p.category, strftime('%Y-%W', b.created_at) AS bucket, b.amount_minor,
+                ROW_NUMBER() OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at) ORDER BY b.amount_minor) AS position,
+                COUNT(*) OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at)) AS total
+              FROM posts p INNER JOIN bids b ON b.post_id = p.id
+              WHERE p.status = 'active' AND p.currency = ?
+                AND p.created_at >= datetime('now', ?)${categoryClause}
+                AND b.created_at >= datetime('now', ?)
+            ), post_weeks AS (
+              SELECT id, category, bucket, COUNT(*) AS votes,
+                ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                  THEN amount_minor END)) AS median_minor
+              FROM weekly_bids GROUP BY id, category, bucket HAVING COUNT(*) >= 5
+            ), ranked AS (
+              SELECT category, bucket, votes, median_minor,
+                ROW_NUMBER() OVER (PARTITION BY category, bucket ORDER BY median_minor) AS position,
+                COUNT(*) OVER (PARTITION BY category, bucket) AS bucket_total
+              FROM post_weeks
+            )
+            SELECT category, bucket, COUNT(*) AS post_count, SUM(votes) AS quote_count,
+              ROUND(AVG(median_minor)) AS average_post_median_minor,
+              ROUND(AVG(CASE WHEN position IN ((bucket_total + 1) / 2, (bucket_total + 2) / 2)
+                THEN median_minor END)) AS median_post_median_minor
+            FROM ranked GROUP BY category, bucket HAVING COUNT(*) >= 3 ORDER BY bucket, category
+          `).bind(...(category ? [currency, modifier, category, modifier] : [currency, modifier, modifier])).all()
+        ]);
+        const scale = currencyScale(currency);
+        const categories = (categoryRows.results || []).map(row => ({
+          category: row.category, posts: Number(row.post_count || 0), quotes: Number(row.quote_count || 0),
+          average: row.average_post_median_minor == null ? null : Number(row.average_post_median_minor) / scale,
+          median: row.median_post_median_minor == null ? null : Number(row.median_post_median_minor) / scale
+        }));
+        const trends = (trendRows.results || []).map(row => ({
+          category: row.category, week: row.bucket, posts: Number(row.post_count || 0), quotes: Number(row.quote_count || 0),
+          median: Number(row.median_post_median_minor) / scale
+        }));
+        return json({
+          currency, category: category || null, days, minimumPostVotes: 5, minimumBucketPosts: 3,
+          summary: { maturePosts: Number(summaryRow?.mature_posts || 0), quotes: Number(summaryRow?.quote_count || 0),
+            average: summaryRow?.average_post_median_minor == null ? null : Number(summaryRow.average_post_median_minor) / scale,
+            median: summaryRow?.market_median_minor == null ? null : Number(summaryRow.market_median_minor) / scale },
+          categories, trends
+        });
+      }
+
+            if (url.pathname === "/api/discover" && method === "GET") {
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
+
+        const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
+        const category = url.searchParams.get("category") || "";
+        const currency = url.searchParams.get("currency") || "";
+        const reveal = url.searchParams.get("reveal") || "all";
+        const sort = url.searchParams.get("sort") || "newest";
+        if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
+            !["", ...ALLOWED_CURRENCIES].includes(currency) ||
+            !["all", "revealed", "waiting"].includes(reveal) ||
+            !["newest", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
+          return json({ error: "INVALID_FILTER" }, 400);
+        }
+
+        const filterClauses = ["p.status = 'active'"];
+        const filterArgs = [];
+        if (query) {
+          filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
+            OR instr(lower(p.category), lower(?)) > 0
+            OR instr(lower(p.currency), lower(?)) > 0)`);
+          filterArgs.push(query, query, query);
+        }
+        if (category) {
+          filterClauses.push("p.category = ?");
+          filterArgs.push(category);
+        }
+        if (currency) {
+          filterClauses.push("p.currency = ?");
+          filterArgs.push(currency);
+        }
+        if (reveal === "revealed") {
+          filterClauses.push(`COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES}`);
+        } else if (reveal === "waiting") {
+          filterClauses.push(`COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}`);
+        }
+        const filterSql = filterClauses.join(" AND ");
+        const totalRow = await env.DB.prepare(`
+          SELECT COUNT(*) AS total
+          FROM posts p
+          LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
+            ON v.post_id = p.id
+          WHERE ${filterSql}
+        `).bind(...filterArgs).first();
+        const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
+        const orderBy = {
+          relevance: query
+            ? `CASE WHEN lower(p.title) = lower(?) THEN 0
+                WHEN instr(lower(p.title), lower(?)) > 0 THEN 1
+                WHEN instr(lower(p.category), lower(?)) > 0 THEN 2
+                WHEN instr(lower(p.currency), lower(?)) > 0 THEN 3 ELSE 4 END,
+                p.created_at DESC, p.id DESC`
+            : "p.created_at DESC, p.id DESC",
+          newest: "p.created_at DESC, p.id DESC",
+          views: "p.views DESC, p.created_at DESC, p.id DESC",
+          votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
+          "price-low": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC`,
+          "price-high": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC`,
+          disagreement: `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC`,
+          quality: `CASE WHEN COALESCE(b.votes, 0) >= ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
+            (COALESCE(b.votes, 0) * 3
+              + MIN(COALESCE(p.views, 0), 1000) / 100.0
+              + MIN(COALESCE(cs.helpful_reactions, 0), 50) * 0.5
+              + MIN(COALESCE(cs.visible_comments, 0), 20) * 0.1) DESC,
+            p.created_at DESC, p.id DESC`
+        }[sort];
+        const { results = [] } = await env.DB.prepare(`
+          WITH filtered_posts AS (
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.created_at,
+              COALESCE(v.votes, 0) AS votes
+            FROM posts p
+            LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
+              ON v.post_id = p.id
+            WHERE ${filterSql}
+          ),
+          comment_signals AS (
+            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
+              COUNT(cr.comment_id) AS helpful_reactions
+            FROM post_comments c
+            INNER JOIN filtered_posts fp ON fp.id = c.post_id
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
+            WHERE c.status = 'visible'
+            GROUP BY c.post_id
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b
+            INNER JOIN filtered_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+            p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
+          FROM filtered_posts p
+          LEFT JOIN bid_stats b ON b.post_id = p.id
+          LEFT JOIN comment_signals cs ON cs.post_id = p.id
+          ORDER BY ${orderBy}
+          LIMIT 100 OFFSET ?
+        `).bind(...filterArgs, ...orderByArgs, offset).all();
+
+        const posts = results.map(post => {
+          const votes = Number(post.votes || 0);
+          const revealed = votes >= MIN_REVEAL_VOTES;
+          const postCurrency = post.currency || "CNY";
+          return {
+            id: post.id, title: post.title, category: post.category,
+            currency: postCurrency,
+            ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
+            views: Number(post.views || 0), votes, revealed,
+            average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
+            median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+            q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(postCurrency) : null,
+            q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(postCurrency) : null,
+            minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
+            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
+          };
+        });
+        const total = Number(totalRow?.total || 0);
+        return json({ posts, total, offset, limit: 100, hasMore: offset + posts.length < total });
       }
 
       if (url.pathname === "/api/posts" && method === "GET") {
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
         const { results = [] } = await env.DB.prepare(`
+          WITH active_posts AS (
+            SELECT id, title, category, ask_minor, currency, views, created_at
+            FROM posts
+            WHERE status = 'active'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 100 OFFSET ?
+          ),
+          ranked_bids AS (
+            SELECT
+              b.post_id,
+              b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b
+            INNER JOIN active_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT
+              post_id,
+              COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor,
+              MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids
+            GROUP BY post_id
+          )
           SELECT
             p.id,
             p.title,
             p.category,
-            p.ask,
+            p.ask_minor,
+            p.currency,
             p.views,
-            COUNT(b.id) AS votes,
-            AVG(b.amount) AS average
-          FROM posts p
-          LEFT JOIN bids b ON b.post_id = p.id
-          GROUP BY p.id
-          ORDER BY p.rowid DESC
-          LIMIT 100
-        `).all();
+            COALESCE(b.votes, 0) AS votes,
+            b.average_minor,
+            b.median_minor,
+            b.q1_minor,
+            b.q3_minor,
+            b.minimum_minor,
+            b.maximum_minor
+          FROM active_posts p
+          LEFT JOIN bid_stats b ON b.post_id = p.id
+          ORDER BY p.created_at DESC, p.id DESC
+        `).bind(offset).all();
 
         return json(results.map(post => {
           const votes = Number(post.votes || 0);
@@ -100,56 +995,115 @@ export default {
             id: post.id,
             title: post.title,
             category: post.category,
-            ask: Number(post.ask),
+            currency: post.currency || "CNY",
+            ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(post.currency || "CNY") : null,
             views: Number(post.views || 0),
             votes,
             revealed,
-            average: revealed && post.average !== null
-              ? Math.round(Number(post.average))
-              : null
+            average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(post.currency || "CNY") : null,
+            median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(post.currency || "CNY") : null,
+            q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(post.currency || "CNY") : null,
+            q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(post.currency || "CNY") : null,
+            minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(post.currency || "CNY") : null,
+            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(post.currency || "CNY") : null
           };
         }));
       }
 
+      const postDetailMatch = url.pathname.match(/^\/api\/posts\/([^/]+)$/);
+      if (postDetailMatch && method === "GET") {
+        const id = postDetailMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const post = await env.DB.prepare(`
+          WITH ranked_bids AS (
+            SELECT post_id, amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY post_id) AS total
+            FROM bids WHERE post_id = ?
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+            COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
+            b.q1_minor, b.q3_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
+          FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
+          WHERE p.id = ? AND p.status = 'active'
+        `).bind(id, id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+        const votes = Number(post.votes || 0);
+        const revealed = votes >= MIN_REVEAL_VOTES;
+        const postCurrency = post.currency || "CNY";
+        return json({
+          id: post.id, title: post.title, category: post.category, currency: postCurrency,
+          ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
+          views: Number(post.views || 0), votes, revealed,
+          average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
+          median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+          q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(postCurrency) : null,
+          q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(postCurrency) : null,
+          minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
+          maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
+        });
+      }
+
       if (url.pathname === "/api/posts" && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "create-post", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+
         const title = typeof body?.title === "string" ? body.title.trim() : "";
         const category = body?.category;
-        const ask = Number(body?.ask);
+        const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
+        const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
 
         if (
           !title ||
           title.length > 60 ||
-          !Number.isSafeInteger(ask) ||
-          ask < 1 ||
-          ask > MAX_AMOUNT ||
+          askMinor === null ||
           !ALLOWED_CATEGORIES.includes(category)
         ) {
           return json({ error: "INVALID_POST" }, 400);
         }
 
         const id = crypto.randomUUID();
+        const ownerId = getCookie(request, "value_owner") || crypto.randomUUID();
+        const ownerHash = await sha256Hex(ownerId);
 
         await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, views)
-          VALUES (?, ?, ?, ?, 0)
-        `).bind(id, title, category, ask).run();
+          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash)
+          VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash).run();
 
-        return json({
+        return setOwnerCookie(json({
           id,
           title,
           category,
-          ask,
+          currency,
+          ask: askMinor / currencyScale(currency),
           views: 0,
           votes: 0,
           revealed: false,
           average: null
-        }, 201);
+        }, 201), ownerId);
       }
 
-            const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
+      const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
 
       if (viewMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "post-view", 120, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const id = viewMatch[1];
 
         if (!validId(id)) {
@@ -157,28 +1111,31 @@ export default {
         }
 
         const post = await env.DB.prepare(
-          "SELECT id FROM posts WHERE id = ?"
+          "SELECT id, status FROM posts WHERE id = ?"
         ).bind(id).first();
 
-        if (!post) {
+        if (!post || post.status !== "active") {
           return json({ error: "NOT_FOUND" }, 404);
         }
 
         const viewerId = getCookie(request, "value_viewer") || crypto.randomUUID();
 
-        const viewResult = await env.DB.prepare(`
-          INSERT OR IGNORE INTO post_views
-            (post_id, viewer_id, viewed_at)
-          VALUES (?, ?, ?)
-        `).bind(id, viewerId, Date.now()).run();
+        // D1 batch executes these statements transactionally. The second
+        // statement only increments the counter when the INSERT created a row.
+        // This prevents a stored deduplication key with a stale view counter
+        // if the counter update fails between two independent requests.
+        const viewResults = await env.DB.batch([
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO post_views
+              (post_id, viewer_id, viewed_at)
+            VALUES (?, ?, ?)
+          `).bind(id, viewerId, Date.now()),
+          env.DB.prepare(
+            "UPDATE posts SET views = views + 1 WHERE id = ? AND changes() = 1"
+          ).bind(id)
+        ]);
 
-        const isNewView = Number(viewResult.meta?.changes || 0) > 0;
-
-        if (isNewView) {
-          await env.DB.prepare(
-            "UPDATE posts SET views = views + 1 WHERE id = ?"
-          ).bind(id).run();
-        }
+        const isNewView = Number(viewResults?.[0]?.meta?.changes || 0) > 0;
 
         return setViewerCookie(
           json({
@@ -191,32 +1148,39 @@ export default {
 
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
       if (bidMatch && method === "POST") {
+        // A short burst ceiling complements the hourly network ceiling and
+        // per-post cap. It slows scripted cross-post flooding without treating
+        // an unusual estimate amount as proof of abuse.
+        const burstRate = await enforceRateLimit(env, request, "submit-bid-burst", 12, 10 * 60);
+        if (!burstRate.allowed) return rateLimited(burstRate.retryAfter);
+        const rate = await enforceRateLimit(env, request, "submit-bid", 30, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
         const id = bidMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
 
+        // A per-post ceiling complements the global endpoint limit: rotating
+        // browser cookies must not let one network flood a single estimate.
+        const postRate = await enforceRateLimit(env, request, `submit-bid:${id}`, 10, 60 * 60);
+        if (!postRate.allowed) return rateLimited(postRate.retryAfter);
+
         const body = await readJson(request);
-        const amount = Number(body?.amount);
-
-        if (
-          !Number.isSafeInteger(amount) ||
-          amount < 1 ||
-          amount > MAX_AMOUNT
-        ) {
-          return json({ error: "INVALID_AMOUNT" }, 400);
-        }
-
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
         const post = await env.DB.prepare(
-          "SELECT id FROM posts WHERE id = ?"
+          "SELECT id, status, currency, category FROM posts WHERE id = ?"
         ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const currency = post.currency || "CNY";
+        const amountMinor = parseMinorAmount(body?.amount, currency);
+        if (amountMinor === null) return json({ error: "INVALID_AMOUNT" }, 400);
 
-        if (!post) return json({ error: "NOT_FOUND" }, 404);
-
-                const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
+        const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
         try {
           await env.DB.prepare(
-            "INSERT INTO bids (post_id, amount, voter_id) VALUES (?, ?, ?)"
-          ).bind(id, amount, voterId).run();
+            "INSERT INTO bids (post_id, amount, voter_id, amount_minor) VALUES (?, ?, ?, ?)"
+          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor).run();
         } catch (error) {
           if (String(error?.message || "").toLowerCase().includes("unique")) {
             return setVoterCookie(
@@ -230,7 +1194,7 @@ export default {
 
         const result = await env.DB.prepare(`
 
-          SELECT COUNT(*) AS votes, AVG(amount) AS average
+          SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
           FROM bids
           WHERE post_id = ?
         `).bind(id).first();
@@ -238,24 +1202,748 @@ export default {
         const votes = Number(result?.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
 
-                return setVoterCookie(
+        return setVoterCookie(
           json({
             ok: true,
             votes,
             revealed,
-            average: revealed && result?.average !== null
-              ? Math.round(Number(result.average))
+            average: revealed && result?.average_minor !== null
+              ? Number(result.average_minor) / currencyScale(currency)
               : null
           }, 201),
           voterId
         );
       }
 
+
+      const insightsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/insights$/);
+      if (insightsMatch && method === "GET") {
+        const id = insightsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "valuation-insights", 60, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const post = await env.DB.prepare(
+          "SELECT id, status, currency FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const currency = post.currency || "CNY";
+        const stats = await env.DB.prepare(`
+          /* valuation-report-v1 */
+          WITH ranked_bids AS (
+            SELECT amount_minor,
+              ROW_NUMBER() OVER (ORDER BY amount_minor, id) AS position,
+              COUNT(*) OVER () AS total
+            FROM bids WHERE post_id = ?
+          ),
+          quartiles AS (
+            SELECT COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor,
+              MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids
+          )
+          SELECT q.*,
+            (SELECT ROUND(AVG(amount_minor)) FROM ranked_bids
+              WHERE position > total * 0.1 AND position <= total * 0.9) AS trimmed_mean_minor,
+            (SELECT COUNT(*) FROM ranked_bids
+              WHERE amount_minor < q.q1_minor - 1.5 * (q.q3_minor - q.q1_minor)
+                 OR amount_minor > q.q3_minor + 1.5 * (q.q3_minor - q.q1_minor)) AS outlier_count
+          FROM quartiles q
+        `).bind(id).first();
+        const votes = Number(stats?.votes || 0);
+        if (votes < MIN_REVEAL_VOTES) {
+          return json({ revealed: false, votes, minimumVotes: MIN_REVEAL_VOTES });
+        }
+        const scale = currencyScale(currency);
+        const amount = value => value === null || value === undefined ? null : Number(value) / scale;
+        const q1 = amount(stats.q1_minor), q3 = amount(stats.q3_minor);
+        const median = amount(stats.median_minor);
+        const spreadRatio = median > 0 && q1 !== null && q3 !== null
+          ? (q3 - q1) / median
+          : null;
+        const outlierCount = Math.max(0, Math.min(votes, Number(stats.outlier_count || 0)));
+        const outlierRatio = votes ? outlierCount / votes : 0;
+        // This is a descriptive data-quality signal, not a statistical confidence interval.
+        const dispersion = spreadRatio === null ? "unknown"
+          : spreadRatio >= 0.75 ? "high" : spreadRatio >= 0.35 ? "moderate" : "low";
+        const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2
+          ? "limited" : votes < 30 || dispersion === "moderate" || outlierRatio >= 0.1
+            ? "developing" : "strong";
+        const comparableRows = await env.DB.prepare(`
+          /* valuation-comparables-v1 */
+          WITH eligible_posts AS (
+            SELECT id, title, created_at
+            FROM posts
+            WHERE status = 'active' AND category = ? AND currency = ? AND id <> ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 50
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN eligible_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, s.votes, s.median_minor
+          FROM eligible_posts p INNER JOIN bid_stats s ON s.post_id = p.id
+          WHERE s.votes >= ?
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT 5
+        `).bind(post.category, currency, id, MIN_REVEAL_VOTES).all();
+        const comparables = (comparableRows.results || []).map(row => ({
+          id: row.id, title: row.title, votes: Number(row.votes || 0),
+          median: Number(row.median_minor) / scale
+        })).filter(row => Number.isFinite(row.median) && row.median > 0);
+        const peerValues = comparables.map(row => row.median).sort((a, b) => a - b);
+        const peerMedian = peerValues.length
+          ? peerValues.length % 2
+            ? peerValues[(peerValues.length - 1) / 2]
+            : (peerValues[peerValues.length / 2 - 1] + peerValues[peerValues.length / 2]) / 2
+          : null;
+        return json({
+          revealed: true, currency, votes,
+          average: amount(stats.average_minor),
+          median,
+          trimmedMean: amount(stats.trimmed_mean_minor),
+          q1, q3,
+          minimum: amount(stats.minimum_minor),
+          maximum: amount(stats.maximum_minor),
+          outlierCount,
+          outlierRatio,
+          spreadRatio,
+          signalQuality: { level: signalLevel, dispersion, sampleSize: votes },
+          methodology: "median_iqr_trimmed_mean_v1",
+          peerCount: comparables.length,
+          peerMedian,
+          comparables
+        });
+      }
+
+
+      const historyMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/history$/);
+      if (historyMatch && method === "GET") {
+        const id = historyMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "valuation-history", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const post = await env.DB.prepare(
+          "SELECT id, status, currency FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const rawDays = url.searchParams.get("days") || "90";
+        const days = Number(rawDays);
+        const granularity = url.searchParams.get("granularity") || "week";
+        if (!["30", "90", "365"].includes(rawDays) || !["day", "week"].includes(granularity)) {
+          return json({ error: "INVALID_HISTORY_RANGE" }, 400);
+        }
+        const format = granularity === "day" ? "%Y-%m-%d" : "%Y-W%W";
+        const rows = await env.DB.prepare(`
+          /* valuation-history-v1 */
+          WITH filtered_bids AS (
+            SELECT id, amount_minor, strftime(?, created_at) AS bucket
+            FROM bids
+            WHERE post_id = ? AND created_at >= datetime('now', ?)
+              AND created_at IS NOT NULL
+          ),
+          ranked_bids AS (
+            SELECT bucket, amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY bucket ORDER BY amount_minor, id) AS position,
+              COUNT(*) OVER (PARTITION BY bucket) AS total
+            FROM filtered_bids
+            WHERE bucket IS NOT NULL
+          )
+          SELECT bucket, COUNT(*) AS votes,
+            ROUND(AVG(amount_minor)) AS average_minor,
+            ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+              THEN amount_minor END)) AS median_minor
+          FROM ranked_bids
+          GROUP BY bucket, total
+          HAVING COUNT(*) >= ?
+          ORDER BY bucket ASC
+        `).bind(format, id, `-${days} days`, MIN_REVEAL_VOTES).all();
+        const scale = currencyScale(post.currency || "CNY");
+        const buckets = (rows.results || []).map(row => ({
+          bucket: row.bucket, votes: Number(row.votes || 0),
+          median: Number(row.median_minor) / scale,
+          average: Number(row.average_minor) / scale
+        })).filter(row => Number.isFinite(row.median) && row.median > 0 &&
+          Number.isFinite(row.average) && row.average > 0);
+        return json({
+          revealed: buckets.length > 0, currency: post.currency || "CNY",
+          days, granularity, minimumBucketVotes: MIN_REVEAL_VOTES, buckets
+        });
+      }
+
+      if (url.pathname === "/api/compare" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "valuation-compare", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rawIds = url.searchParams.get("ids") || "";
+        const ids = rawIds.split(",").map(value => value.trim());
+        if (ids.length < 2 || ids.length > 4 ||
+            ids.some(id => !validId(id)) || new Set(ids).size !== ids.length) {
+          return json({ error: "INVALID_COMPARE_IDS", minimum: 2, maximum: 4 }, 400);
+        }
+        const placeholders = ids.map(() => "?").join(", ");
+        const rows = await env.DB.prepare(`
+          /* valuation-compare-v1 */
+          WITH selected_posts AS (
+            SELECT id, title, category, currency, created_at
+            FROM posts WHERE status = 'active' AND id IN (${placeholders})
+          ),
+          ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN selected_posts p ON p.id = b.post_id
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(CASE WHEN position = (total + 3) / 4 THEN amount_minor END) AS q1_minor,
+              MIN(CASE WHEN position = (3 * total + 3) / 4 THEN amount_minor END) AS q3_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.created_at,
+            COALESCE(s.votes, 0) AS votes, s.average_minor, s.median_minor,
+            s.q1_minor, s.q3_minor, s.minimum_minor, s.maximum_minor
+          FROM selected_posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          ORDER BY p.created_at DESC, p.id DESC
+        `).bind(...ids).all();
+        const selectedById = new Map((rows.results || []).map(row => [row.id, row]));
+        if (ids.some(id => !selectedById.has(id))) return json({ error: "POST_NOT_FOUND" }, 404);
+        const selected = ids.map(id => selectedById.get(id));
+        const category = selected[0].category;
+        const currency = selected[0].currency || "CNY";
+        if (selected.some(row => row.category !== category)) {
+          return json({ error: "COMPARE_CATEGORY_MISMATCH" }, 422);
+        }
+        if (selected.some(row => (row.currency || "CNY") !== currency)) {
+          return json({ error: "COMPARE_CURRENCY_MISMATCH" }, 422);
+        }
+        const scale = currencyScale(currency);
+        const items = selected.map(row => ({
+          id: row.id, title: row.title, category: row.category, currency,
+          votes: Number(row.votes || 0),
+          median: row.median_minor == null ? null : Number(row.median_minor) / scale,
+          average: row.average_minor == null ? null : Number(row.average_minor) / scale,
+          q1: row.q1_minor == null ? null : Number(row.q1_minor) / scale,
+          q3: row.q3_minor == null ? null : Number(row.q3_minor) / scale,
+          minimum: row.minimum_minor == null ? null : Number(row.minimum_minor) / scale,
+          maximum: row.maximum_minor == null ? null : Number(row.maximum_minor) / scale,
+          createdAt: row.created_at || null
+        }));
+        if (items.some(item => item.votes < MIN_REVEAL_VOTES || !Number.isFinite(item.median))) {
+          return json({ error: "COMPARE_SAMPLES_LOCKED", minimumVotes: MIN_REVEAL_VOTES }, 409);
+        }
+        return json({ currency, category, count: items.length, items,
+          methodology: "same_category_currency_median_iqr_v1" });
+      }
+
+      const commentsMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/comments$/);
+      if (commentsMatch && method === "GET") {
+        const id = commentsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
+        const totalRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM post_comments WHERE post_id = ? AND status = 'visible'"
+        ).bind(id).first();
+        const viewerId = getCookie(request, "value_voter");
+        const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
+        const { results = [] } = await env.DB.prepare(`
+          SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
+            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
+            CASE WHEN ? IS NOT NULL AND EXISTS (
+              SELECT 1 FROM comment_reactions mine
+              WHERE mine.comment_id = c.id AND mine.voter_hash = ?
+            ) THEN 1 ELSE 0 END AS reacted_by_me,
+            CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
+          FROM post_comments c
+          WHERE c.post_id = ? AND c.status = 'visible'
+          ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
+        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
+        const total = Number(totalRow?.total || 0);
+        return json({
+          comments: results.reverse().map(comment => ({
+            id: comment.id, parentId: comment.parent_id || null,
+            author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
+            content: comment.content, createdAt: comment.created_at,
+            reactionCount: Number(comment.reaction_count || 0),
+            reactedByMe: Number(comment.reacted_by_me || 0) === 1,
+            authoredByMe: Number(comment.authored_by_me || 0) === 1
+          })),
+          total, offset, limit: 50, hasMore: offset + results.length < total
+        });
+      }
+
+      if (commentsMatch && method === "POST") {
+        const id = commentsMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "post-comment", 10, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const postRate = await enforceRateLimit(env, request, `post-comment:${id}`, 5, 60 * 60);
+        if (!postRate.allowed) return rateLimited(postRate.retryAfter);
+        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+
+        const body = await readJson(request);
+        const content = typeof body?.content === "string" ? body.content.normalize("NFKC").trim() : "";
+        const parentId = body?.parentId == null || body.parentId === "" ? null : body.parentId;
+        if (!content || content.length > 500 || (parentId !== null && !validId(parentId))) {
+          return json({ error: "INVALID_COMMENT" }, 400);
+        }
+        if (parentId !== null) {
+          const parentComment = await env.DB.prepare(
+            "SELECT id, parent_id FROM post_comments WHERE id = ? AND post_id = ? AND status = 'visible'"
+          ).bind(parentId, id).first();
+          if (!parentComment) return json({ error: "INVALID_PARENT" }, 400);
+          if (parentComment.parent_id) return json({ error: "REPLY_DEPTH_EXCEEDED" }, 400);
+        }
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_comment");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+        const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
+        const authorHash = await sha256Hex(voterId);
+        const commentId = crypto.randomUUID();
+        await env.DB.prepare(`
+          INSERT INTO post_comments (id, post_id, parent_id, author_hash, content)
+          VALUES (?, ?, ?, ?, ?)
+        `).bind(commentId, id, parentId, authorHash, content).run();
+        return setVoterCookie(json({
+          ok: true,
+          comment: { id: commentId, parentId, author: `访客-${authorHash.slice(0, 6)}`,
+            content, createdAt: new Date().toISOString() }
+        }, 201), voterId);
+      }
+
+      const commentReportMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/reports$/);
+      if (commentReportMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "comment-report", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const commentId = commentReportMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const comment = await env.DB.prepare(`
+          SELECT c.id, c.post_id FROM post_comments c
+          JOIN posts p ON p.id = c.post_id
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+        `).bind(commentId).first();
+        if (!comment) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "report_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+        const allowedReasons = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
+        const reason = body?.reason;
+        const details = typeof body?.details === "string" ? body.details.trim() : "";
+        if (!allowedReasons.includes(reason) || details.length > 300) {
+          return json({ error: "INVALID_REPORT" }, 400);
+        }
+        const reporterId = getCookie(request, "value_reporter") || crypto.randomUUID();
+        const reporterHash = await sha256Hex(reporterId);
+        try {
+          await env.DB.prepare(
+            "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason, details) VALUES (?, ?, ?, ?, ?, ?)"
+          ).bind(crypto.randomUUID(), commentId, comment.post_id, reporterHash, reason, details || null).run();
+        } catch (error) {
+          if (String(error?.message || "").toLowerCase().includes("unique")) {
+            return setReporterCookie(json({ error: "ALREADY_REPORTED" }, 409), reporterId);
+          }
+          throw error;
+        }
+        return setReporterCookie(json({ ok: true, status: "pending" }, 201), reporterId);
+      }
+
+      const commentDeleteMatch = url.pathname.match(/^\/api\/comments\/([^/]+)$/);
+      if (commentDeleteMatch && method === "DELETE") {
+        const commentId = commentDeleteMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const voterId = getCookie(request, "value_voter");
+        if (!voterId || voterId.length < 20 || voterId.length > 100) {
+          return json({ error: "COMMENT_AUTHOR_REQUIRED" }, 401);
+        }
+        const rate = await enforceRateLimit(env, request, "comment-delete", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const authorHash = await sha256Hex(voterId);
+        const result = await env.DB.prepare(`
+          UPDATE post_comments SET status = 'hidden'
+          WHERE id = ? AND author_hash = ? AND status = 'visible'
+            AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.status = 'active')
+        `).bind(commentId, authorHash).run();
+        if (Number(result?.meta?.changes || 0) !== 1) {
+          return json({ error: "COMMENT_NOT_FOUND_OR_NOT_OWNED" }, 404);
+        }
+        return json({ ok: true, deleted: true });
+      }
+
+      const commentReactionMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/reaction$/);
+      if (commentReactionMatch && (method === "POST" || method === "DELETE")) {
+        const commentId = commentReactionMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "comment-reaction", 30, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const commentRate = await enforceRateLimit(env, request, `comment-reaction:${commentId}`, 15, 60 * 60);
+        if (!commentRate.allowed) return rateLimited(commentRate.retryAfter);
+        const comment = await env.DB.prepare(`
+          SELECT c.id FROM post_comments c
+          JOIN posts p ON p.id = c.post_id
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+        `).bind(commentId).first();
+        if (!comment) return json({ error: "NOT_FOUND" }, 404);
+        const existingVoterId = getCookie(request, "value_voter");
+        if (method === "POST") {
+          const body = await readJson(request);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return json({ error: "INVALID_REACTION" }, 400);
+          }
+        }
+        if (method === "DELETE" && !existingVoterId) {
+          const countRow = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM comment_reactions WHERE comment_id = ?"
+          ).bind(commentId).first();
+          return json({ ok: true, reacted: false, reactionCount: Number(countRow?.total || 0), changed: false });
+        }
+        const voterId = existingVoterId || crypto.randomUUID();
+        const voterHash = await sha256Hex(voterId);
+        let changed = false;
+        if (method === "POST") {
+          const result = await env.DB.prepare(
+            "INSERT OR IGNORE INTO comment_reactions (comment_id, voter_hash) VALUES (?, ?)"
+          ).bind(commentId, voterHash).run();
+          changed = Number(result?.meta?.changes || 0) > 0;
+        } else {
+          const result = await env.DB.prepare(
+            "DELETE FROM comment_reactions WHERE comment_id = ? AND voter_hash = ?"
+          ).bind(commentId, voterHash).run();
+          changed = Number(result?.meta?.changes || 0) > 0;
+        }
+        const countRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM comment_reactions WHERE comment_id = ?"
+        ).bind(commentId).first();
+        const response = json({
+          ok: true, reacted: method === "POST" ? true : false,
+          reactionCount: Number(countRow?.total || 0), changed
+        });
+        return existingVoterId ? response : setVoterCookie(response, voterId);
+      }
+
+      const reportMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/reports$/);
+      if (reportMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "post-report", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+
+        const id = reportMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+
+        const post = await env.DB.prepare(
+          "SELECT id, status FROM posts WHERE id = ?"
+        ).bind(id).first();
+        if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+
+        const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "report_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+        const reason = body?.reason;
+        const allowedReasons = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
+        const details = typeof body?.details === "string" ? body.details.trim() : "";
+        if (!allowedReasons.includes(reason) || details.length > 300) {
+          return json({ error: "INVALID_REPORT" }, 400);
+        }
+
+        const reporterId = getCookie(request, "value_reporter") || crypto.randomUUID();
+        const reporterHash = await sha256Hex(reporterId);
+        try {
+          await env.DB.prepare(
+            "INSERT INTO post_reports (id, post_id, reporter_hash, reason, details) VALUES (?, ?, ?, ?, ?)"
+          ).bind(crypto.randomUUID(), id, reporterHash, reason, details || null).run();
+        } catch (error) {
+          if (String(error?.message || "").toLowerCase().includes("unique")) {
+            return setReporterCookie(json({ error: "ALREADY_REPORTED" }, 409), reporterId);
+          }
+          throw error;
+        }
+
+        return setReporterCookie(json({ ok: true, status: "pending" }, 201), reporterId);
+      }
+
+
+      if (url.pathname === "/api/admin/reports" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-report-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const status = url.searchParams.get("status") || "pending";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset);
+        const requestedLimit = Number(rawLimit);
+        if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
+          return json({ error: "INVALID_STATUS" }, 400);
+        }
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
+            requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+
+        // Fetch one extra row to determine whether another page exists without
+        // running a separate COUNT query on every admin navigation.
+        const { results = [] } = await env.DB.prepare(`
+          SELECT r.id, r.post_id, p.title, r.reason, r.details, r.status, r.created_at
+          FROM post_reports r
+          JOIN posts p ON p.id = r.post_id
+          WHERE r.status = ?
+          ORDER BY r.created_at ASC, r.id ASC
+          LIMIT ? OFFSET ?
+        `).bind(status, requestedLimit + 1, offset).all();
+        const hasMore = results.length > requestedLimit;
+        return json({
+          reports: results.slice(0, requestedLimit),
+          offset,
+          limit: requestedLimit,
+          hasMore
+        });
+      }
+
+      if (url.pathname === "/api/admin/comment-reports" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-comment-report-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+        const status = url.searchParams.get("status") || "pending";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset), requestedLimit = Number(rawLimit);
+        if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
+          return json({ error: "INVALID_STATUS" }, 400);
+        }
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) || requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+        const { results = [] } = await env.DB.prepare(`
+          SELECT r.id, r.comment_id, r.post_id, p.title, c.content AS comment_content,
+            r.reason, r.details, r.status, r.created_at
+          FROM comment_reports r
+          JOIN posts p ON p.id = r.post_id
+          JOIN post_comments c ON c.id = r.comment_id
+          WHERE r.status = ?
+          ORDER BY r.created_at ASC, r.id ASC
+          LIMIT ? OFFSET ?
+        `).bind(status, requestedLimit + 1, offset).all();
+        return json({ reports:results.slice(0, requestedLimit), offset, limit:requestedLimit, hasMore:results.length > requestedLimit });
+      }
+
+      const commentAdminActionMatch = url.pathname.match(/^\/api\/admin\/comment-reports\/([^/]+)\/action$/);
+      if (commentAdminActionMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+        const reportId = commentAdminActionMatch[1];
+        if (!validId(reportId)) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request), action = body?.action;
+        if (!["reviewed", "dismissed", "actioned"].includes(action)) return json({ error: "INVALID_ACTION" }, 400);
+        const report = await env.DB.prepare(
+          "SELECT id, comment_id, post_id, status FROM comment_reports WHERE id = ?"
+        ).bind(reportId).first();
+        if (!report) return json({ error: "NOT_FOUND" }, 404);
+        if (report.status !== "pending") return json({ error: "ALREADY_PROCESSED" }, 409);
+        const statements = [
+          env.DB.prepare("UPDATE comment_reports SET status = ? WHERE id = ? AND status = 'pending'").bind(action, reportId),
+          env.DB.prepare("INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden) SELECT ?, ?, ?, 0 WHERE changes() = 1").bind(reportId, report.post_id, action)
+        ];
+        if (action === "actioned") statements.push(env.DB.prepare(
+          "UPDATE post_comments SET status = 'hidden' WHERE id = ? AND status = 'visible' AND changes() = 1"
+        ).bind(report.comment_id));
+        const results = await env.DB.batch(statements);
+        if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "ALREADY_PROCESSED" }, 409);
+        return json({ ok:true, status:action, commentHidden:action === "actioned" });
+      }
+
+      if (url.pathname === "/api/admin/audit" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-audit-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const action = url.searchParams.get("action") || "all";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset);
+        const requestedLimit = Number(rawLimit);
+        if (!["all", "reviewed", "dismissed", "actioned"].includes(action)) {
+          return json({ error: "INVALID_ACTION_FILTER" }, 400);
+        }
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) ||
+            requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+
+        const { results = [] } = await env.DB.prepare(`
+          SELECT a.id, a.report_id, a.post_id, a.action, a.post_hidden, a.created_at
+          FROM admin_audit_log a
+          WHERE (? = 'all' OR a.action = ?)
+          ORDER BY a.created_at DESC, a.id DESC
+          LIMIT ? OFFSET ?
+        `).bind(action, action, requestedLimit + 1, offset).all();
+        const hasMore = results.length > requestedLimit;
+        return json({
+          entries: results.slice(0, requestedLimit),
+          action,
+          offset,
+          limit: requestedLimit,
+          hasMore
+        });
+      }
+
+      const adminActionMatch = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);
+      if (adminActionMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+
+        const reportId = adminActionMatch[1];
+        if (!validId(reportId)) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request);
+        const action = body?.action;
+        const hidePost = body?.hidePost === true;
+        if (!["reviewed", "dismissed", "actioned"].includes(action) ||
+            (body?.hidePost !== undefined && typeof body.hidePost !== "boolean") ||
+            (hidePost && action !== "actioned")) {
+          return json({ error: "INVALID_ACTION" }, 400);
+        }
+
+        const report = await env.DB.prepare(
+          "SELECT id, post_id, status FROM post_reports WHERE id = ?"
+        ).bind(reportId).first();
+        if (!report) return json({ error: "NOT_FOUND" }, 404);
+        if (report.status !== "pending") return json({ error: "ALREADY_PROCESSED" }, 409);
+
+        const statements = [
+          env.DB.prepare(
+            "UPDATE post_reports SET status = ? WHERE id = ? AND status = 'pending'"
+          ).bind(action, reportId),
+          env.DB.prepare(`
+            INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden)
+            SELECT ?, ?, ?, ?
+            WHERE changes() = 1
+          `).bind(reportId, report.post_id, action, hidePost ? 1 : 0)
+        ];
+        if (hidePost) {
+          statements.push(env.DB.prepare(
+            "UPDATE posts SET status = 'hidden' WHERE id = ? AND changes() = 1"
+          ).bind(report.post_id));
+        }
+
+        const results = await env.DB.batch(statements);
+        if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+          return json({ error: "ALREADY_PROCESSED" }, 409);
+        }
+        return json({ ok: true, status: action, postHidden: hidePost });
+      }
+
+      const shareMatch = url.pathname.match(/^\/share\/([^/]+)$/);
+      if (shareMatch && method === "GET") {
+        const id = shareMatch[1];
+        if (!validId(id)) return new Response("Not found", { status:404 });
+        const post = await env.DB.prepare(
+          "SELECT id, title, category FROM posts WHERE id = ? AND status = 'active'"
+        ).bind(id).first();
+        if (!post) return new Response("Not found", {
+          status:404,
+          headers:{"Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff"}
+        });
+
+        const locale = url.searchParams.get("lang") === "en" ? "en" : "zh-CN";
+        const isEnglish = locale === "en";
+        const title = escapeHtml(post.title);
+        const descriptionText = isEnglish
+          ? `See what “${post.title}” is worth on Value Check. Submit an estimate and reveal the crowd estimate when enough people participate.`
+          : `来「值不值」看看“${post.title}”值多少。提交估价，达到人数门槛后揭晓群体价格。`;
+        const description = escapeHtml(descriptionText);
+        const zhShareUrl = `${url.origin}/share/${encodeURIComponent(id)}`;
+        const enShareUrl = `${zhShareUrl}?lang=en`;
+        const shareUrl = isEnglish ? enShareUrl : zhShareUrl;
+        const appUrl = `/?lang=${locale}#item=${encodeURIComponent(id)}`;
+        const siteName = isEnglish ? "Value Check" : "值不值";
+        const pageTitle = isEnglish ? `${title} | Value Check` : `${title}｜值不值`;
+        const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="description" content="${description}">
+<link rel="canonical" href="${escapeHtml(shareUrl)}">
+<link rel="alternate" hreflang="zh-CN" href="${escapeHtml(zhShareUrl)}">
+<link rel="alternate" hreflang="en" href="${escapeHtml(enShareUrl)}">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="${isEnglish ? "en_US" : "zh_CN"}">
+<meta property="og:locale:alternate" content="${isEnglish ? "zh_CN" : "en_US"}">
+<meta property="og:site_name" content="${siteName}">
+<meta property="og:title" content="${pageTitle}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${escapeHtml(shareUrl)}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${pageTitle}">
+<meta name="twitter:description" content="${description}">
+<title>${pageTitle}</title>
+<script>location.replace("${appUrl}")<\\/script>
+</head>
+<body><p>${isEnglish ? "Opening Value Check…" : "正在打开「值不值」…"}</p><p><a href="${appUrl}">${isEnglish ? "If you are not redirected, continue here." : "如果没有自动跳转，请点击这里继续"}</a></p></body>
+</html>`;
+        return new Response(html, {
+          headers:{
+            "Content-Type":"text/html; charset=utf-8",
+            "Cache-Control":"public, max-age=60, s-maxage=300",
+            "X-Content-Type-Options":"nosniff",
+            "X-Frame-Options":"DENY",
+            "Referrer-Policy":"strict-origin-when-cross-origin",
+            "Content-Security-Policy-Report-Only":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+          }
+        });
+      }
+
       if (url.pathname.startsWith("/api/")) {
         return json({ error: "NOT_FOUND" }, 404);
       }
 
-      return env.ASSETS.fetch(request);
+      const assetResponse = await env.ASSETS.fetch(request);
+      const headers = new Headers(assetResponse.headers);
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("X-Frame-Options", "DENY");
+      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      headers.set("Content-Security-Policy-Report-Only", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
         } catch (error) {
       console.error("API error:", error);
       return json({

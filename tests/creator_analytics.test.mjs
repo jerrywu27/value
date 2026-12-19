@@ -1,0 +1,153 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const frontend = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+
+test("creator analytics is a protected owner-scoped endpoint", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  assert.ok(start >= 0 && end > start, "analytics route must exist before creator mutations");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /CREATOR_IDENTITY_REQUIRED/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-analytics/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /Promise\.all/);
+  assert.match(route, /creator-analytics-summary-v1/);
+  assert.match(route, /creator-analytics-daily-views-v1/);
+  assert.match(route, /creator-analytics-daily-bids-v1/);
+  assert.match(route, /creator-analytics-leaders-v1/);
+  assert.doesNotMatch(route, /request\.json\(\)/);
+});
+
+test("creator analytics only emits aggregated metrics and owner content summaries", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /estimatesPer100Views/);
+  assert.match(route, /windowDays: 14/);
+  assert.match(route, /LIMIT 5/);
+  assert.doesNotMatch(route, /voter_id|viewer_id|ownerId\s*:/);
+});
+
+test("creator workspace exposes 14-day trend and top-content analysis", () => {
+  assert.match(frontend, /api\("\/api\/me\/analytics"\)/);
+  assert.match(frontend, /近 14 天经营表现/);
+  assert.match(frontend, /估价数量领先/);
+  assert.match(frontend, /互动强度/);
+  assert.match(readme, /创作者经营分析工作台/);
+});
+
+test("creator title editing is owner-scoped, rate-limited, and excludes moderated content", () => {
+  const start = worker.indexOf("const creatorEditMatch");
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  assert.ok(start >= 0 && end > start, "creator edit route must exist before status route");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-edit/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /title\.normalize\("NFKC"\)/);
+  assert.match(route, /title\.length > 60/);
+  assert.match(frontend, /data-creator-edit-toggle/);
+  assert.match(frontend, /\/edit/);
+  assert.match(frontend, /内容标题已更新/);
+});
+
+test("creator deletion soft-deletes only owned active or paused content", () => {
+  const start = worker.indexOf("const creatorDeleteMatch");
+  const end = worker.indexOf("const creatorEditMatch", start);
+  assert.ok(start >= 0 && end > start, "creator delete route must precede edit route");
+  const route = worker.slice(start, end);
+  assert.match(route, /method === "DELETE"/);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-delete/);
+  assert.match(route, /SET status = 'deleted'/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(frontend, /data-creator-delete/);
+  assert.match(frontend, /已有报价保留用于平台统计/);
+});
+
+
+test("creator export is private, owner-scoped, rate-limited, and protects low-sample prices", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/export"');
+  const end = worker.indexOf('url.pathname === "/api/me/posts" && method === "GET"', start);
+  assert.ok(start >= 0 && end > start, "creator export route must exist before creator workspace route");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-export/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /LIMIT 5000/);
+  assert.match(route, /\["csv", "json"\]/);
+  assert.match(route, /revealedMedian/);
+  assert.match(route, /COALESCE\(s\.estimates, 0\) >= 5/);
+  assert.match(route, /Content-Disposition/);
+  assert.match(route, /text\/csv/);
+  assert.match(route, /application\/json/);
+  assert.match(route, /text\.replace\(\/"\/g, '""'\)/);
+  assert.match(route, /Cache-Control.*no-store/);
+});
+
+test("creator workspace offers CSV and JSON downloads", () => {
+  assert.match(frontend, /data-creator-export="csv"/);
+  assert.match(frontend, /data-creator-export="json"/);
+  assert.match(frontend, /async function exportCreatorData\(format\)/);
+  assert.match(frontend, /URL\.createObjectURL/);
+  assert.match(readme, /创作者数据导出/);
+});
+
+
+test("creator bulk management is owner-scoped, bounded, and only changes manageable posts", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/posts/bulk"');
+  const end = worker.indexOf("const creatorDeleteMatch", start);
+  assert.ok(start >= 0 && end > start, "bulk route must exist before single-post mutations");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-bulk/);
+  assert.match(route, /rawIds\.length > 50/);
+  assert.match(route, /\["pause", "reopen", "delete"\]/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /requested: ids\.length/);
+  assert.match(frontend, /data-creator-select-all/);
+  assert.match(frontend, /data-creator-select=/);
+  assert.match(frontend, /data-creator-bulk="pause"/);
+  assert.match(frontend, /data-creator-bulk="reopen"/);
+  assert.match(frontend, /data-creator-bulk="delete"/);
+});
+
+
+
+test("creator analytics ranks meaningful estimate efficiency and flags high-view low-participation opportunities", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /creator-analytics-conversion-v1/);
+  assert.match(route, /p\.views >= 20/);
+  assert.match(route, /COUNT\(\*\) FROM bids b WHERE b\.post_id = p\.id\) >= 3/);
+  assert.match(route, /creator-analytics-opportunities-v1/);
+  assert.match(route, /p\.status = 'active' AND p\.views >= 20/);
+  assert.match(route, /COUNT\(\*\) FROM bids b WHERE b\.post_id = p\.id\) < 3/);
+  assert.match(route, /conversionLeaders:/);
+  assert.match(route, /estimatesPer100Views:/);
+  assert.match(route, /opportunities:/);
+  assert.match(route, /补充成色、规格、使用时间/);
+  assert.match(route, /owner_hash = \?/);
+});
+
+test("creator workspace explains conversion leaderboard thresholds and actionable opportunities", () => {
+  assert.match(frontend, /互动效率领先/);
+  assert.match(frontend, /值得优化的内容/);
+  assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
+  assert.match(frontend, /少于 3 份估价/);
+  assert.match(readme, /创作者内容转化分析/);
+});

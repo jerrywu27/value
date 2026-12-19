@@ -1,0 +1,252 @@
+import pathlib
+import sqlite3
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / "migrations"
+
+
+class MigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys = ON")
+        for name in (
+            "0001_initial.sql",
+            "0002_prevent_duplicate_bids.sql",
+            "0003_unique_post_views.sql",
+        ):
+            self.db.executescript((MIGRATIONS / name).read_text())
+
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category) VALUES (?, ?, ?, ?)",
+            ("post-1", "Test item", 100, "闲置好物"),
+        )
+        self.db.execute(
+            "INSERT INTO bids (id, post_id, visitor_id, voter_id, amount) VALUES (?, ?, ?, ?, ?)",
+            ("bid-1", "post-1", "legacy-voter", "canonical-voter", 80),
+        )
+        self.db.execute(
+            "INSERT INTO bids (id, post_id, visitor_id, voter_id, amount) VALUES (?, ?, ?, ?, ?)",
+            ("bid-legacy", "post-1", "legacy-only-voter", None, 70),
+        )
+        self.db.execute(
+            "INSERT INTO post_views (post_id, visitor_id, created_at) VALUES (?, ?, ?)",
+            ("post-1", "legacy-viewer", "2026-01-02 03:04:05"),
+        )
+        self.db.commit()
+
+        self.db.executescript((MIGRATIONS / "0004_normalize_identity_columns.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0005_api_rate_limits.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0006_post_reports.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0007_admin_audit_log.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0008_bid_statistics_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0009_post_currency.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0010_exact_money_minor_units.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0011_stable_discovery_pagination.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0012_discovery_filter_indexes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0013_post_comments.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0014_valuation_history_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0015_market_intelligence_indexes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0016_creator_ownership.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0017_comment_reactions.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0018_comment_reports.sql").read_text())
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_existing_posts_default_to_cny_and_currency_is_validated(self):
+        row = self.db.execute("SELECT currency FROM posts WHERE id = 'post-1'").fetchone()
+        self.assertEqual(row, ("CNY",))
+        self.db.execute("UPDATE posts SET currency = 'SGD' WHERE id = 'post-1'")
+        self.assertEqual(self.db.execute("SELECT currency FROM posts WHERE id = 'post-1'").fetchone(), ("SGD",))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE posts SET currency = 'XYZ' WHERE id = 'post-1'")
+
+    def test_exact_minor_unit_migration_backfills_currency_aware_values(self):
+        self.assertEqual(self.db.execute("SELECT ask_minor FROM posts WHERE id = ?", ("post-1",)).fetchone(), (10000,))
+        self.assertEqual(self.db.execute("SELECT amount_minor FROM bids WHERE id = ?", ("bid-1",)).fetchone(), (8000,))
+        self.db.execute("UPDATE posts SET currency = 'JPY' WHERE id = ?", ("post-1",))
+        self.db.execute("UPDATE posts SET ask_minor = ask WHERE id = ?", ("post-1",))
+        self.assertEqual(self.db.execute("SELECT ask_minor FROM posts WHERE id = ?", ("post-1",)).fetchone(), (100,))
+
+    def test_minor_unit_index_exists(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('bids')")}
+        self.assertIn("idx_bids_post_amount_minor", indexes)
+
+    def test_legacy_bid_identity_and_amount_are_preserved(self):
+        row = self.db.execute(
+            "SELECT voter_id, amount FROM bids WHERE id = 'bid-1'"
+        ).fetchone()
+        self.assertEqual(row, ("canonical-voter", 80))
+
+    def test_legacy_bid_identity_is_used_when_canonical_identity_is_null(self):
+        row = self.db.execute(
+            "SELECT voter_id, amount FROM bids WHERE id = 'bid-legacy'"
+        ).fetchone()
+        self.assertEqual(row, ("legacy-only-voter", 70))
+
+    def test_legacy_view_is_preserved_and_converted_to_epoch_ms(self):
+        row = self.db.execute(
+            "SELECT viewer_id, viewed_at FROM post_views WHERE post_id = 'post-1'"
+        ).fetchone()
+        self.assertEqual(row[0], "legacy-viewer")
+        self.assertEqual(row[1], 1767323045000)
+
+    def test_duplicate_bid_is_rejected_after_migration(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO bids (id, post_id, voter_id, amount) VALUES (?, ?, ?, ?)",
+                ("bid-2", "post-1", "canonical-voter", 90),
+            )
+
+    def test_rate_limit_counter_increments_atomically(self):
+        sql = """
+          INSERT INTO api_rate_limits (key_hash, window_start, request_count)
+          VALUES (?, ?, 1)
+          ON CONFLICT (key_hash, window_start)
+          DO UPDATE SET request_count = request_count + 1
+          RETURNING request_count
+        """
+        first = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
+        second = self.db.execute(sql, ("hashed-key", 1000)).fetchone()[0]
+        self.assertEqual((first, second), (1, 2))
+
+
+    def test_admin_audit_log_records_valid_moderation_actions(self):
+        self.db.execute(
+            "INSERT INTO post_reports (id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?)",
+            ("report-1", "post-1", "hashed-reporter", "其他"),
+        )
+        self.db.execute(
+            "INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden) VALUES (?, ?, ?, ?)",
+            ("report-1", "post-1", "actioned", 1),
+        )
+        row = self.db.execute(
+            "SELECT action, post_hidden FROM admin_audit_log WHERE report_id = ?",
+            ("report-1",),
+        ).fetchone()
+        self.assertEqual(row, ("actioned", 1))
+
+    def test_admin_audit_log_rejects_unknown_actions(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO admin_audit_log (report_id, post_id, action) VALUES (?, ?, ?)",
+                ("report-x", "post-1", "delete-everything"),
+            )
+
+    def test_bid_statistics_index_covers_post_and_amount(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('bids')")
+        }
+        self.assertEqual(indexes.get("idx_bids_post_amount"), ["post_id", "amount"])
+
+    def test_stable_discovery_pagination_index_matches_ordering(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('posts')")
+        }
+        self.assertEqual(
+            indexes.get("idx_posts_status_created_id"),
+            ["status", "created_at", "id"],
+        )
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 100
+        """).fetchall()
+        self.assertTrue(any("idx_posts_status_created_id" in row[3] for row in plan), plan)
+
+    def test_discovery_filter_indexes_match_category_and_currency_queries(self):
+        category_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active' AND category = '闲置好物'
+            ORDER BY created_at DESC, id DESC LIMIT 100
+        """).fetchall()
+        currency_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active' AND currency = 'CNY'
+            ORDER BY created_at DESC, id DESC LIMIT 100
+        """).fetchall()
+        self.assertTrue(any("idx_posts_status_category_created_id" in row[3] for row in category_plan), category_plan)
+        self.assertTrue(any("idx_posts_status_currency_created_id" in row[3] for row in currency_plan), currency_plan)
+
+    def test_valuation_history_index_exists(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(bids)")}
+        self.assertIn("idx_bids_post_created_amount_minor", indexes)
+
+    def test_market_intelligence_indexes_exist(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(posts)")}
+        indexes.update(row[1] for row in self.db.execute("PRAGMA index_list(bids)"))
+        self.assertIn("idx_posts_market_scope", indexes)
+        self.assertIn("idx_bids_market_time_post_amount", indexes)
+
+    def test_foreign_keys_remain_valid(self):
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+
+    def test_comment_reports_are_unique_private_and_cascade(self):
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+            ("comment-1", "post-1", "author-hash", "A useful comment"),
+        )
+        self.db.execute(
+            "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?, ?)",
+            ("comment-report-1", "comment-1", "post-1", "reporter-hash", "骚扰辱骂"),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason) VALUES (?, ?, ?, ?, ?)",
+                ("comment-report-2", "comment-1", "post-1", "reporter-hash", "骚扰辱骂"),
+            )
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('comment_reports')")}
+        self.assertIn("idx_comment_reports_status_created", indexes)
+        self.db.execute("DELETE FROM post_comments WHERE id = 'comment-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM comment_reports").fetchone(), (0,))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+    def test_post_comments_support_threads_visibility_and_cascade_cleanup(self):
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+            ("comment-root", "post-1", "a" * 64, "根评论"),
+        )
+        self.db.execute(
+            "INSERT INTO post_comments (id, post_id, parent_id, author_hash, content) VALUES (?, ?, ?, ?, ?)",
+            ("comment-reply", "post-1", "comment-root", "b" * 64, "回复"),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM post_comments WHERE post_id = ? AND status = 'visible'", ("post-1",)).fetchone(),
+            (2,),
+        )
+        self.db.execute("UPDATE post_comments SET status = 'hidden' WHERE id = ?", ("comment-root",))
+        self.assertEqual(self.db.execute("SELECT status FROM post_comments WHERE id = ?", ("comment-root",)).fetchone(), ("hidden",))
+        self.db.execute("DELETE FROM posts WHERE id = ?", ("post-1",))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_comments").fetchone(), (0,))
+
+    def test_post_comments_reject_empty_or_oversized_content(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+                ("comment-empty", "post-1", "a" * 64, ""),
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)",
+                ("comment-long", "post-1", "a" * 64, "x" * 501),
+            )
+
+
+    def test_creator_ownership_is_nullable_for_legacy_posts_and_indexed(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(posts)")}
+        self.assertIn("owner_hash", columns)
+        self.assertIsNone(self.db.execute("SELECT owner_hash FROM posts WHERE id = 'post-1'").fetchone()[0])
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(posts)")}
+        self.assertIn("idx_posts_owner_created", indexes)
