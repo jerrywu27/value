@@ -1610,9 +1610,10 @@ test("comments API supports public reads, pseudonymous authors, and one-level re
     method:"POST", body:{content:"同意，价格还要看配件。",parentId:created.id}, headers:{Cookie:"value_voter=another-voter"}
   }), e);
   assert.equal(reply.status, 201);
+  const replyIdForTest = (await reply.clone().json()).comment.id;
   const data = await (await worker.fetch(request("/api/posts/post-comments/comments"), e)).json();
   assert.equal(data.total, 2);
-  assert.equal(data.comments[1].parentId, created.id);
+  assert.equal(data.comments.find(item => item.id === replyIdForTest)?.parentId, created.id);
   assert.equal(data.comments[0].author, created.author);
 });
 
