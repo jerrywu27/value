@@ -491,6 +491,17 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 });
 
 
+test("frontend offers per-post currencies and formats all prices by currency", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  for (const currency of ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]) {
+    assert.match(html, new RegExp(`<option value="${currency}">`));
+  }
+  assert.match(html, /new Intl\\.NumberFormat\\(locale, \\{[\\s\\S]*?style:"currency", currency/);
+  assert.doesNotMatch(html, /¥\\$\\{money\\(/);
+  assert.match(html, /money\\(values\\[1\\], post\\.currency\\)/);
+  assert.match(html, /money\\(post\\.ask, post\\.currency\\)/);
+});
+
 test("homepage exposes search and social preview metadata", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /<meta name="robots" content="index,follow,max-image-preview:large">/);
