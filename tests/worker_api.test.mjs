@@ -2012,4 +2012,16 @@ test("creator workspace lists only owned posts and withholds small-sample median
   assert.equal(body.items.find(item=>item.id==="owned-five").median,120);
   assert.equal(body.items.find(item=>item.id==="owned-four").median,null);
   assert.equal(body.items.some(item=>item.id==="not-owned"),false);
+  const firstPageResponse = await worker.fetch(request("/api/me/posts?limit=1&offset=0",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal(firstPageResponse.status,200);
+  const firstPage = await firstPageResponse.json();
+  assert.equal(firstPage.count,1);
+  assert.equal(firstPage.totalCount,2);
+  assert.equal(firstPage.hasMore,true);
+  assert.equal(firstPage.nextOffset,1);
+  const secondPageResponse = await worker.fetch(request("/api/me/posts?limit=1&offset=1",{headers:{Cookie:"value_owner="+owner}}),e);
+  const secondPage = await secondPageResponse.json();
+  assert.equal(secondPage.count,1);
+  assert.equal(secondPage.hasMore,false);
+  assert.notEqual(firstPage.items[0].id,secondPage.items[0].id);
 });
