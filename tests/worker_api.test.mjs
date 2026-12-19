@@ -226,6 +226,10 @@ test("inline browser JavaScript parses without syntax errors", async () => {
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
   assert.ok(scripts.length > 0, "expected at least one inline script");
   for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+  const script = scripts.join("\n");
+  assert.match(script, /function cleanupTurnstileWidgets\(/);
+  assert.match(script, /document\.getElementById\(containerId\) !== container/);
+  assert.match(script, /window\.turnstile\.remove\(widgetId\)/);
 });
 
 
