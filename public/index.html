@@ -193,7 +193,14 @@ async function mountTurnstile(containerId, action) {
   }
   try {
     await loadTurnstileScript();
-    if (!document.getElementById(containerId)) return;
+    // Navigation may happen while the Turnstile script is loading.
+    // Do not attach a stale widget to a newly rendered container with the same ID.
+    if (document.getElementById(containerId) !== container) return;
+    const previousWidgetId = turnstileWidgets.get(containerId);
+    if (previousWidgetId && window.turnstile) {
+      window.turnstile.remove(previousWidgetId);
+      turnstileWidgets.delete(containerId);
+    }
     const widgetId = window.turnstile.render(container, {
       sitekey: turnstileConfig.siteKey,
       action,
@@ -216,6 +223,15 @@ function getTurnstileToken(containerId) {
 function resetTurnstile(containerId) {
   const widgetId = turnstileWidgets.get(containerId);
   if (widgetId && window.turnstile) window.turnstile.reset(widgetId);
+}
+
+function cleanupTurnstileWidgets() {
+  if (window.turnstile) {
+    for (const widgetId of turnstileWidgets.values()) {
+      try { window.turnstile.remove(widgetId); } catch { /* widget may already be detached */ }
+    }
+  }
+  turnstileWidgets.clear();
 }
 
 function go(page, id) {
@@ -574,6 +590,7 @@ async function moderateReport(button) {
 }
 
 function render(page = currentPage, id) {
+  cleanupTurnstileWidgets();
   currentPage = page;
   updateNavigation(page);
 
