@@ -15,10 +15,12 @@ class FakeD1 {
     this.reportRows = new Map();
     this.audit = [];
     this.failRateLimitCleanup = false;
+    this.executedSql = [];
   }
 
   prepare(sql) {
     const db = this;
+    db.executedSql.push(sql);
     let args = [];
     const statement = {
       sql,
@@ -1324,6 +1326,18 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   assert.equal(ranked.posts[0].id,"lesson");
   assert.equal(ranked.total,2);
   assert.equal(ranked.hasMore,false);
+});
+
+test("discovery price sorts interpolate the reveal threshold into executable SQL", async () => {
+  for (const sort of ["price-low", "price-high", "disagreement"]) {
+    const e = env();
+    const response = await worker.fetch(request(`/api/discover?sort=${sort}`), e);
+    assert.equal(response.status, 200, sort);
+    const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+    assert.ok(query, `missing discovery query for ${sort}`);
+    assert.match(query, /b\\.votes >= 5/, sort);
+    assert.doesNotMatch(query, /\\$\\{MIN_REVEAL_VOTES\\}/, sort);
+  }
 });
 
 test("discover API validates filter values and pagination offsets", async () => {

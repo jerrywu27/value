@@ -364,9 +364,9 @@ export default {
           newest: "p.created_at DESC, p.id DESC",
           views: "p.views DESC, p.created_at DESC, p.id DESC",
           votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
-          "price-low": "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC",
-          "price-high": "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC",
-          disagreement: "CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC"
+          "price-low": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC`,
+          "price-high": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC`,
+          disagreement: `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC`
         }[sort];
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (

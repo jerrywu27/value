@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install pinned Wrangler
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Validate Worker bundle with Wrangler (dry run only)
+        run: npm exec -- wrangler deploy --dry-run
       - name: Check Worker syntax
         run: node --check src/index.js
       - name: Test Worker API behavior
