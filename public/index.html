@@ -884,6 +884,7 @@ async function renderDetail(id) {
     }
   }
   if (currentPage !== "detail") return;
+  recordRecentPost(id);
 
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
