@@ -162,7 +162,8 @@ function request(path, {method="GET",body,headers={}}={}) {
 test("post listing scopes bid statistics to the latest active posts and uses the covering index", async () => {
   assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
   assert.match(source, /INNER JOIN active_posts p ON p\.id = b\.post_id/);
-  assert.match(source, /CREATE INDEX idx_bids_post_amount/);
+  const migration = await readFile(new URL("../migrations/0008_bid_statistics_index.sql", import.meta.url), "utf8");
+  assert.match(migration, /ON bids\\(post_id, amount\\)/);
 });
 
 test("health endpoint confirms database connectivity", async () => {
