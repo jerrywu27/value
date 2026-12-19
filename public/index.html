@@ -1390,7 +1390,7 @@ function renderDiscover() {
       </select>
       <select id="sort" aria-label="排序方式">
         <option value="newest">最新发布</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
-        <option value="price-low">中位估价从低到高</option><option value="price-high">中位估价从高到低</option><option value="disagreement">报价分歧最大</option>
+        <option value="price-low">中位估价从低到高</option><option value="price-high">中位估价从高到低</option><option value="disagreement">报价分歧最大</option><option value="quality">综合质量推荐</option>
       </select>
     </div>
     <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
@@ -1404,7 +1404,7 @@ function renderDiscover() {
   const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
   const sort=document.querySelector("#sort"), resultCount=document.querySelector("#resultCount"), results=document.querySelector("#results");
   const queryParams=new URLSearchParams(location.search);
-  const allowedSorts=new Set(["newest","views","votes","price-low","price-high","disagreement"]);
+  const allowedSorts=new Set(["newest","views","votes","price-low","price-high","disagreement","quality"]);
   const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
   const allowedReveal=new Set(["all","revealed","waiting"]);
   search.value=(queryParams.get("q")||"").slice(0,100);
