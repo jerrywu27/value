@@ -1039,3 +1039,14 @@ test("primary navigation exposes a localized accessible landmark", async () => {
   assert.match(html, /navLabel:"Primary navigation"/);
   assert.match(html, /primaryNavigation\.setAttribute\("aria-label", copy\.navLabel\)/);
 });
+
+test("primary navigation announces the current page to assistive technology", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function updateNavigation(page)");
+  const end = html.indexOf("\nfunction revealProgress", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /nav \\[data-page\\]/);
+  assert.match(source, /button\.setAttribute\("aria-current", "page"\)/);
+  assert.match(source, /button\.removeAttribute\("aria-current"\)/);
+});
