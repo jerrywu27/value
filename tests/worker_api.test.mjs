@@ -28,7 +28,12 @@ class FakeD1 {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
-          const query = args[0] || "", category = args[4] || "", currency = args[6] || "", reveal = args[8] || "all";
+          let cursor = 0, query = "", category = "", currency = "";
+          if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
+          if (sql.includes("p.category = ?")) category = args[cursor++] || "";
+          if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
+          const reveal = sql.includes("COALESCE(v.votes, 0) >= 5") ? "revealed" :
+            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";
           const matches = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
@@ -88,7 +93,12 @@ class FakeD1 {
             .map(post => ({id:post.id})) };
         }
         if (sql.includes("WITH filtered_posts AS")) {
-          const query = args[0] || "", category = args[4] || "", currency = args[6] || "", reveal = args[8] || "all", offset = Number(args[11] || 0);
+          let cursor = 0, query = "", category = "", currency = "";
+          if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
+          if (sql.includes("p.category = ?")) category = args[cursor++] || "";
+          if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
+          const reveal = sql.includes("COALESCE(v.votes, 0) >= 5") ? "revealed" :
+            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";          const offset = Number(args[cursor] || 0);
           let rows = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();

@@ -331,18 +331,28 @@ export default {
           return json({ error: "INVALID_FILTER" }, 400);
         }
 
-        const filterSql = `
-          p.status = 'active'
-          AND (? = '' OR instr(lower(p.title), lower(?)) > 0
+        const filterClauses = ["p.status = 'active'"];
+        const filterArgs = [];
+        if (query) {
+          filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
             OR instr(lower(p.category), lower(?)) > 0
-            OR instr(lower(COALESCE(p.currency, 'CNY')), lower(?)) > 0)
-          AND (? = '' OR p.category = ?)
-          AND (? = '' OR COALESCE(p.currency, 'CNY') = ?)
-          AND (? = 'all'
-            OR (? = 'revealed' AND COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES})
-            OR (? = 'waiting' AND COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}))
-        `;
-        const filterArgs = [query, query, query, query, category, category, currency, currency, reveal, reveal, reveal];
+            OR instr(lower(p.currency), lower(?)) > 0)`);
+          filterArgs.push(query, query, query);
+        }
+        if (category) {
+          filterClauses.push("p.category = ?");
+          filterArgs.push(category);
+        }
+        if (currency) {
+          filterClauses.push("p.currency = ?");
+          filterArgs.push(currency);
+        }
+        if (reveal === "revealed") {
+          filterClauses.push(`COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES}`);
+        } else if (reveal === "waiting") {
+          filterClauses.push(`COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}`);
+        }
+        const filterSql = filterClauses.join(" AND ");
         const totalRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total
           FROM posts p

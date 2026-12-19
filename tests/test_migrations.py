@@ -43,6 +43,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0009_post_currency.sql").read_text())
         self.db.executescript((MIGRATIONS / "0010_exact_money_minor_units.sql").read_text())
         self.db.executescript((MIGRATIONS / "0011_stable_discovery_pagination.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0012_discovery_filter_indexes.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -151,6 +152,22 @@ class MigrationTests(unittest.TestCase):
             LIMIT 100
         """).fetchall()
         self.assertTrue(any("idx_posts_status_created_id" in row[3] for row in plan), plan)
+
+    def test_discovery_filter_indexes_match_category_and_currency_queries(self):
+        category_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active' AND category = '闲置好物'
+            ORDER BY created_at DESC, id DESC LIMIT 100
+        """).fetchall()
+        currency_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active' AND currency = 'CNY'
+            ORDER BY created_at DESC, id DESC LIMIT 100
+        """).fetchall()
+        self.assertTrue(any("idx_posts_status_category_created_id" in row[3] for row in category_plan), category_plan)
+        self.assertTrue(any("idx_posts_status_currency_created_id" in row[3] for row in currency_plan), currency_plan)
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
