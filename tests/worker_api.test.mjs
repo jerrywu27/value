@@ -624,4 +624,5 @@ test("publisher target price stays hidden in cards and details until five bids",
   const detailEnd = html.indexOf("\nfunction renderRank",detailStart);
   const detailSource = html.slice(detailStart,detailEnd);
   assert.match(detailSource, /hasRevealedPrice\(post\) && Number\.isSafeInteger\(Number\(post\.ask\)\)/);
+  assert.match(detailSource, /const revealed = hasRevealedPrice\(post\)/);
 });

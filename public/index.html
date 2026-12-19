@@ -477,7 +477,7 @@ function renderDetail(id) {
   }
 
   const votes = Number(post.votes || 0);
-  const revealed = Boolean(post.revealed) || votes >= MIN_REVEAL_VOTES;
+  const revealed = hasRevealedPrice(post);
 
   let result;
   if (revealed && validPriceStats(post)) {
