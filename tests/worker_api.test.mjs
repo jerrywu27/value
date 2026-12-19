@@ -49,13 +49,14 @@ class FakeD1 {
           };
         }
         if (q.includes("market-summary-v1")) {
-          const [currency,modifier,category]=args;
+          const currency=args[0], modifier=args[1], bidModifier=args[2], category=args[3] || "";
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
+          const bidCutoff=Date.now()-Math.abs(parseInt(bidModifier,10))*86400000;
           const posts=[...db.posts.values()].filter(p=>p.status==="active"&&(p.currency||"CNY")===currency&&Date.parse(p.created_at||"")>=cutoff&&(!category||p.category===category));
           const medians=[];
-          for(const post of posts){const values=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length<5)continue;const n=values.length;medians.push({votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}
+          for(const post of posts){const values=db.bids.filter(b=>b.post_id===post.id&&Date.parse(b.created_at||"")>=bidCutoff).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length<5)continue;const n=values.length;medians.push({votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}
           medians.sort((a,b)=>a.median-b.median);const n=medians.length;
-          return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
+          return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
         }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
@@ -144,12 +145,14 @@ class FakeD1 {
         if (sql.includes("market-category-v1") || sql.includes("market-trends-v1")) {
           const trend=sql.includes("market-trends-v1");
           const currency=args[0], modifier=args[1];
-          const category=trend ? (args.length===4 ? args[2] : "") : (args[2] || "");
+          const category=trend ? (args.length===4 ? args[2] : "") : (args[3] || "");
+          const bidModifier=trend ? (args.length===4 ? args[3] : args[2]) : args[2];
+          const bidCutoff=Date.now()-Math.abs(parseInt(bidModifier,10))*86400000;
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
           const eligible=[];
           for(const post of db.posts.values()){
             if(post.status!=="active"||(post.currency||"CNY")!==currency||Date.parse(post.created_at||"")<cutoff||(category&&post.category!==category))continue;
-            const bids=db.bids.filter(b=>b.post_id===post.id);
+            const bids=db.bids.filter(b=>b.post_id===post.id&&Date.parse(b.created_at||"")>=bidCutoff);
             if(!trend){const values=bids.map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length>=5){const n=values.length;eligible.push({category:post.category,votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}}
             else {const weeks=new Map();for(const bid of bids){if(!bid.created_at||Date.parse(bid.created_at)<cutoff)continue;const date=new Date(bid.created_at);const week=date.getUTCFullYear()+"-"+String(Math.floor((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/604800000)).padStart(2,"0");if(!weeks.has(week))weeks.set(week,[]);weeks.get(week).push(Number(bid.amount_minor));}for(const [week,values] of weeks){if(values.length<5)continue;values.sort((a,b)=>a-b);const n=values.length;eligible.push({category:post.category,week,votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}}
           }
