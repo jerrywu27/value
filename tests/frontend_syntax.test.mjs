@@ -93,7 +93,7 @@ test("detail page includes a threaded discussion UI with guarded submission and 
   assert.match(html, /id="discussionTitle"/);
   assert.match(html, /id="commentForm"/);
   assert.match(html, /data-reply-comment/);
-  assert.match(html, /async function renderComments\(postId\)/);
+  assert.match(html, /async function renderComments\(postId, offset = 0\)/);
   assert.match(html, /async function submitComment\(event, postId\)/);
   assert.match(html, /form\.dataset\.submitting === "true"/);
   assert.match(html, /create_comment/);
