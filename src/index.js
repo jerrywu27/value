@@ -530,6 +530,8 @@ export default {
 
 
       if (url.pathname === "/api/admin/reports" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-report-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
         const auth = await isAdminRequest(request, env);
         if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
         if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
@@ -552,6 +554,8 @@ export default {
 
       const adminActionMatch = url.pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);
       if (adminActionMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
         const auth = await isAdminRequest(request, env);
         if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
         if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);

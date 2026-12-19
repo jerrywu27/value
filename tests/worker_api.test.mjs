@@ -195,6 +195,17 @@ test("post listing paginates active posts and rejects invalid offsets", async ()
   assert.equal(invalid.status, 400);
 });
 
+test("admin report access is rate limited before credential checks", async () => {
+  const e = env();
+  let last;
+  for (let i = 0; i < 31; i++) {
+    last = await worker.fetch(request("/api/admin/reports"), e);
+  }
+  assert.equal(last.status, 429);
+  assert.equal((await last.json()).error, "RATE_LIMITED");
+  assert.ok(Number(last.headers.get("Retry-After")) > 0);
+});
+
 test("health endpoint confirms database connectivity", async () => {
   const response = await worker.fetch(request("/api/health"),env());
   assert.equal(response.status,200);
@@ -974,11 +985,42 @@ test("discover filters and sorts by reveal status and validated median price", a
   assert.deepEqual(helpers.sortDiscoverPosts(posts,"newest",newest).map(x=>x.id),["a","b","c","d"]);
 });
 
+test("discovery disagreement ranking uses normalized spread and keeps currencies grouped", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function filterDiscoverPosts");
+  const end = html.indexOf("\nfunction renderDiscover", start);
+  const validPriceStats = post => post.votes >= 5 &&
+    [post.minimum,post.maximum,post.median,post.average].every(Number.isFinite) &&
+    post.minimum > 0 && post.maximum >= post.minimum &&
+    post.median >= post.minimum && post.median <= post.maximum;
+  const hasRevealedPrice = post => Number.isSafeInteger(post.votes) && post.votes >= 5;
+  const helpers = new Function("validPriceStats","hasRevealedPrice",
+    html.slice(start,end) + "; return sortDiscoverPosts;"
+  )(validPriceStats,hasRevealedPrice);
+  const items = [
+    {id:"a",currency:"CNY",votes:8,minimum:100,maximum:500,median:250,average:275},
+    {id:"b",currency:"CNY",votes:2},
+    {id:"c",currency:"CNY",votes:9,minimum:50,maximum:300,median:120,average:150},
+    {id:"d",currency:"USD",votes:8,minimum:10,maximum:100,median:40,average:50}
+  ];
+  const newest = new Map([["a",0],["b",1],["c",2],["d",3]]);
+  assert.deepEqual(helpers(items,"disagreement",newest).map(item=>item.id),["c","a","b","d"]);
+});
+
+test("discovery offers a disagreement sort and slash/Escape search shortcuts", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /value="disagreement">报价分歧最大/);
+  assert.match(html, /event\.key === "\/"/);
+  assert.match(html, /event\.key === "Escape"/);
+  assert.match(html, /已加载 \$\{ordered\.length\} 条匹配内容/);
+});
+
 test("discover page exposes reveal filters, median sorting, and accessible reset feedback", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="revealFilter" aria-label="按估价揭晓状态筛选"/);
   assert.match(html, /value="price-low"/);
   assert.match(html, /value="price-high"/);
+  assert.match(html, /value="disagreement"/);
   assert.match(html, /id="resultCount" aria-live="polite"/);
   assert.match(html, /id="resetDiscover"/);
   assert.match(html, /data-reset-discover/);

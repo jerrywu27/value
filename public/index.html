@@ -188,7 +188,7 @@ const APP_EN = new Map(Object.entries({
   "人民币 CNY":"Chinese yuan CNY","美元 USD":"US dollar USD","新加坡元 SGD":"Singapore dollar SGD","港币 HKD":"Hong Kong dollar HKD","欧元 EUR":"Euro EUR","英镑 GBP":"Pound sterling GBP","日元 JPY":"Japanese yen JPY",
   "按估价揭晓状态筛选":"Filter by estimate status","全部揭晓状态":"All statuses","已达到揭晓门槛":"Revealed","等待更多报价":"Awaiting more bids",
   "排序方式":"Sort by","最新发布":"Newest","最多人围观":"Most viewed","最多人参与":"Most bids",
-  "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low",
+  "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low","报价分歧最大":"Largest estimate disagreement",
   "清除筛选":"Clear filters","清除筛选条件":"Clear filters","复制筛选链接":"Copy filtered link","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
   "今日人气":"Popular today","看看大家正在围观什么。":"See what the community is viewing.",
   "内容审核":"Moderation","管理入口。":"Admin access","管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。":"The admin token stays in this page's memory and must be entered again after refresh.",
@@ -899,6 +899,23 @@ function sortDiscoverPosts(items, sort, newestOrder) {
     ordered.sort((a, b) => Number(b.views || 0) - Number(a.views || 0) || newestFirst(a, b));
   } else if (sort === "votes") {
     ordered.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b));
+  } else if (sort === "disagreement") {
+    const spread = post => {
+      if (!validPriceStats(post)) return null;
+      const median = Number(post.median);
+      return median > 0 ? (Number(post.maximum) - Number(post.minimum)) / median : null;
+    };
+    ordered.sort((a, b) => {
+      const aCurrency = a.currency || "CNY";
+      const bCurrency = b.currency || "CNY";
+      if (aCurrency !== bCurrency) return aCurrency.localeCompare(bCurrency);
+      const aSpread = spread(a);
+      const bSpread = spread(b);
+      if (aSpread === null && bSpread !== null) return 1;
+      if (aSpread !== null && bSpread === null) return -1;
+      if (aSpread === null && bSpread === null) return newestFirst(a, b);
+      return (bSpread - aSpread) || Number(b.votes || 0) - Number(a.votes || 0) || newestFirst(a, b);
+    });
   } else if (sort === "price-low" || sort === "price-high") {
     ordered.sort((a, b) => {
       const aCurrency = a.currency || "CNY";
@@ -951,6 +968,7 @@ function renderDiscover(sorted) {
         <option value="votes">最多人参与</option>
         <option value="price-low">中位估价从低到高</option>
         <option value="price-high">中位估价从高到低</option>
+        <option value="disagreement">报价分歧最大</option>
       </select>
     </div>
     <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
@@ -970,7 +988,7 @@ function renderDiscover(sorted) {
   const results = document.querySelector("#results");
   const newestOrder = new Map(posts.map((post, index) => [post.id, index]));
   const queryParams = new URLSearchParams(location.search);
-  const allowedSorts = new Set(["newest", "views", "votes", "price-low", "price-high"]);
+  const allowedSorts = new Set(["newest", "views", "votes", "price-low", "price-high", "disagreement"]);
   const allowedCurrencies = new Set(["", "CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]);
   const allowedRevealStates = new Set(["all", "revealed", "waiting"]);
   search.value = (queryParams.get("q") || "").slice(0, 100);
@@ -1009,7 +1027,7 @@ function renderDiscover(sorted) {
     const ordered = sortDiscoverPosts(filtered, sort.value, newestOrder);
     const hasActiveFilters = Boolean(search.value.trim() || category.value || currency.value || reveal.value !== "all" || sort.value !== "newest");
     document.querySelector("#resetDiscover").disabled = !hasActiveFilters;
-    resultCount.textContent = uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`;
+    resultCount.textContent = uiLocale === "en" ? `${ordered.length} loaded matches${hasMorePosts ? " · more available" : ""}` : `已加载 ${ordered.length} 条匹配内容${hasMorePosts ? " · 可继续加载" : ""}`;
     results.innerHTML = ordered.length
       ? ordered.map(card).join("")
       : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}>清除筛选条件</button></div></div>`;
@@ -1366,6 +1384,30 @@ document.addEventListener("click", event => {
 
   const retryButton = event.target.closest("[data-retry-load]");
   if (retryButton) startApp();
+});
+
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  const isTyping = target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  if (event.key === "/" && !isTyping && currentPage === "discover") {
+    const search = document.querySelector("#search");
+    if (search) {
+      event.preventDefault();
+      search.focus();
+    }
+    return;
+  }
+  if (event.key === "Escape" && target?.id === "search") {
+    const search = target;
+    if (search.value) {
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles:true }));
+    } else {
+      search.blur();
+    }
+  }
 });
 
 window.addEventListener("hashchange", routeFromHash);
