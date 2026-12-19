@@ -171,7 +171,7 @@ function money(value, currency = "CNY") {
 function validMoneyInput(value, currency = "CNY") {
   const text = String(value ?? "").trim();
   const digits = currency === "JPY" ? 0 : 2;
-  const pattern = digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\\.\d{1,2})?$/;
+  const pattern = digits === 0 ? /^(0|[1-9]\d*)$/ : /^(0|[1-9]\d*)(?:\.\d{1,2})?$/;
   const amount = Number(text);
   return pattern.test(text) && Number.isFinite(amount) && amount >= (digits === 0 ? 1 : 0.01) && amount <= 10000000;
 }
