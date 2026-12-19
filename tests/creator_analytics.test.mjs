@@ -58,3 +58,19 @@ test("creator title editing is owner-scoped, rate-limited, and excludes moderate
   assert.match(frontend, /\/edit/);
   assert.match(frontend, /内容标题已更新/);
 });
+
+test("creator deletion soft-deletes only owned active or paused content", () => {
+  const start = worker.indexOf("const creatorDeleteMatch");
+  const end = worker.indexOf("const creatorEditMatch", start);
+  assert.ok(start >= 0 && end > start, "creator delete route must precede edit route");
+  const route = worker.slice(start, end);
+  assert.match(route, /method === "DELETE"/);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-delete/);
+  assert.match(route, /SET status = 'deleted'/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(frontend, /data-creator-delete/);
+  assert.match(frontend, /已有报价保留用于平台统计/);
+});
