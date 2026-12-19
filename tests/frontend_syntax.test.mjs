@@ -119,3 +119,16 @@ test("discussion pagination deduplicates pages, prevents concurrent loads, and p
   assert.match(source, /finally \{/);
   assert.match(source, /commentLoading\.delete\(postId\)/);
 });
+
+
+test("older parent threads do not cause paginated replies to disappear", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function renderComments(postId, offset = 0)");
+  const end = html.indexOf("\nasync function submitComment", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /const rootIds = new Set\(roots\.map\(item => item\.id\)\)/);
+  assert.match(source, /const orphanReplies = comments\.filter\(item => item\.parentId && !rootIds\.has\(item\.parentId\)\)/);
+  assert.match(source, /以下回复的原讨论在更早的页面中/);
+  assert.match(source, /threadMarkup \+ orphanMarkup/);
+});
