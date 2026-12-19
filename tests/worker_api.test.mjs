@@ -1021,4 +1021,13 @@ test("post share landing page returns 404 for hidden or missing posts", async ()
   assert.equal(hidden.status, 404);
   assert.equal(missing.status, 404);
 });
-\ntest("mobile navigation and controls meet touch-target and safe-area layout requirements", async () => {\n  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");\n  assert.match(html, /button \\{ min-height:44px \\}/);\n  assert.match(html, /nav \\{ width:100%; gap:6px \\}/);\n  assert.match(html, /\\.navbtn \\{ flex:1 1 calc\\(50% - 6px\\); min-width:0; min-height:44px/);\n  assert.match(html, /env\\(safe-area-inset-bottom\\)/);\n  assert.match(html, /overflow-wrap:anywhere/);\n});\n
+
+ 
+test("mobile navigation and controls meet touch-target and safe-area layout requirements", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /button \\{ min-height:44px \\}/);
+  assert.match(html, /nav \\{ width:100%; gap:6px \\}/);
+  assert.match(html, /\\.navbtn \\{ flex:1 1 calc\\(50% - 6px\\); min-width:0; min-height:44px/);
+  assert.match(html, /env\\(safe-area-inset-bottom\\)/);
+  assert.match(html, /overflow-wrap:anywhere/);
+});
