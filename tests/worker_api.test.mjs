@@ -141,7 +141,7 @@ class FakeD1 {
           rows.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id.localeCompare(a.id));
           return {results:rows.slice(0,5)};
         }
-
+        if (sql.includes("FROM post_comments")) {
           const rows = [...db.comments.values()]
             .filter(row => row.post_id === args[0] && row.status === "visible")
             .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
