@@ -35,7 +35,7 @@ class FakeD1 {
           const median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
           const q1=n?amounts[Math.floor((n+3)/4)-1]:null;
           const q3=n?amounts[Math.floor((3*n+3)/4)-1]:null;
-          const trimmed=n?amounts.filter((_,i)=>i>n*0.1 && i+1<=n*0.9):[];
+          const trimmed=n?amounts.filter((_,i)=>i+1>n*0.1 && i+1<=n*0.9):[];
           const low=q1!==null&&q3!==null?q1-1.5*(q3-q1):null;
           const high=q1!==null&&q3!==null?q3+1.5*(q3-q1):null;
           return {
@@ -1726,6 +1726,7 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.equal(report.median, 145);
   assert.equal(report.minimum, 100);
   assert.equal(report.maximum, 10000);
+  assert.equal(report.trimmedMean, 145);
   assert.ok(Number.isFinite(report.trimmedMean));
   assert.ok(report.outlierCount >= 1);
   assert.equal(report.methodology, "median_iqr_trimmed_mean_v1");
