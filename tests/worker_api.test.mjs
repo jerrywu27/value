@@ -516,6 +516,37 @@ test("publishing rejects unsupported currencies", async () => {
   assert.equal(e.DB.posts.size,0);
 });
 
+test("per-post bid limit resists cookie rotation from one network", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST", body:{title:"防刷报价测试",ask:500,category:"闲置好物"}
+  }), e);
+  const post = await created.json();
+  for (let i = 1; i <= 10; i++) {
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method:"POST",
+      body:{amount:400 + i},
+      headers:{
+        Cookie:`value_voter=rotating-browser-${i}`,
+        "CF-Connecting-IP":"198.51.100.77"
+      }
+    }), e);
+    assert.equal(response.status, 201, `bid ${i} should be accepted`);
+  }
+  const blocked = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST",
+    body:{amount:450},
+    headers:{
+      Cookie:"value_voter=rotating-browser-11",
+      "CF-Connecting-IP":"198.51.100.77"
+    }
+  }), e);
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).error, "RATE_LIMITED");
+  assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
+  assert.equal(e.DB.bids.filter(b => b.post_id === post.id).length, 10);
+});
+
 test("duplicate bids are rejected and group statistics reveal at five bids", async () => {
   const e = env();
   const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"显示器",ask:900,category:"闲置好物"}}),e);

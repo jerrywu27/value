@@ -646,6 +646,11 @@ export default {
         const id = bidMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
 
+        // A per-post ceiling complements the global endpoint limit: rotating
+        // browser cookies must not let one network flood a single estimate.
+        const postRate = await enforceRateLimit(env, request, `submit-bid:${id}`, 10, 60 * 60);
+        if (!postRate.allowed) return rateLimited(postRate.retryAfter);
+
         const body = await readJson(request);
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
