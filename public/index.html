@@ -1126,6 +1126,33 @@ async function renderDetail(id) {
       renderComments(post.id, Number(older.dataset.loadOlderComments));
       return;
     }
+    const reactionButton = event.target.closest("[data-comment-reaction]");
+    if (reactionButton) {
+      if (reactionButton.disabled) return;
+      const commentId = reactionButton.dataset.commentReaction;
+      const wasReacted = reactionButton.dataset.reacted === "true";
+      reactionButton.disabled = true;
+      try {
+        const result = await api(`/api/comments/${encodeURIComponent(commentId)}/reaction`, {
+          method: wasReacted ? "DELETE" : "POST"
+        });
+        const reacted = Boolean(result.reacted);
+        const count = Number.isSafeInteger(Number(result.reactionCount)) ? Number(result.reactionCount) : 0;
+        const cached = commentPages.get(post.id) || [];
+        const item = cached.find(comment => comment.id === commentId);
+        if (item) { item.reactedByMe = reacted; item.reactionCount = count; }
+        document.querySelectorAll(`[data-comment-reaction="${CSS.escape(commentId)}"]`).forEach(button => {
+          button.dataset.reacted = String(reacted);
+          button.setAttribute("aria-pressed", String(reacted));
+          button.textContent = `${reacted ? "已觉得有帮助" : "有帮助"} · ${count}`;
+          button.disabled = false;
+        });
+      } catch (error) {
+        reactionButton.disabled = false;
+        toast(errorMessage(error, "操作失败，请稍后重试"));
+      }
+      return;
+    }
     const button = event.target.closest("[data-reply-comment]");
     if (!button) return;
     document.querySelector("#commentParentId").value = button.dataset.replyComment;
@@ -1193,7 +1220,12 @@ async function renderComments(postId, offset = 0) {
       <article class="comment" style="padding:14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;${isReply ? "margin-left:22px;background:var(--surface)" : ""}">
         <div class="card-top"><strong>${esc(item.author || "访客")}</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
         <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
-        ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+        <div class="actions">
+          <button class="secondary" type="button" data-comment-reaction="${esc(item.id)}" data-reacted="${item.reactedByMe ? "true" : "false"}" aria-pressed="${item.reactedByMe ? "true" : "false"}">
+            ${item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
+          </button>
+          ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
+        </div>
       </article>`;
     const threadMarkup = roots.map(item => renderOne(item) +
       (replies.get(item.id) || []).map(reply => renderOne(reply, true)).join("")
