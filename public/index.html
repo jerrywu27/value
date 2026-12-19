@@ -45,7 +45,8 @@
     .actions { display:flex; gap:9px; margin-top:16px; flex-wrap:wrap }
     .form { display:grid; gap:11px }
     input,select,textarea { width:100%; padding:12px 13px; border-radius:11px; color:var(--text); background:#10120f; border:1px solid var(--line); outline:none }
-    input:focus,select:focus,textarea:focus { border-color:var(--lime) }\n    textarea { min-height:84px; resize:vertical; }
+    input:focus,select:focus,textarea:focus { border-color:var(--lime) }
+    textarea { min-height:84px; resize:vertical; }
     .filters { display:grid; grid-template-columns:1fr 180px; gap:10px; margin-bottom:14px }
     .leader { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
     .leader:last-child { border:0 }
@@ -344,7 +345,8 @@ function renderDetail(id) {
     </form>
   </section>`;
 
-  document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));\n  document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
+  document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
+  document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
 }
 
 function renderRank(sorted) {
@@ -450,6 +452,10 @@ function errorMessage(error, fallback) {
 
   if (error.code === "ALREADY_BID") {
     return "你已经给这条内容报过价了";
+  }
+
+  if (error.code === "ALREADY_REPORTED") {
+    return "你已经举报过这条内容";
   }
 
   if (error.code === "NOT_FOUND") {

@@ -182,3 +182,11 @@ test("reports are validated, rate limited, and deduplicated per reporter", async
   const duplicate = await worker.fetch(request(path,{method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-1"}}),e);
   assert.equal(duplicate.status,409);
 });
+
+
+test("inline browser JavaScript parses without syntax errors", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
+  assert.ok(scripts.length > 0, "expected at least one inline script");
+  for (const script of scripts) assert.doesNotThrow(() => new Function(script));
+});
