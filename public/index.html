@@ -1124,12 +1124,12 @@ async function submitBid(event, id) {
   toast(refreshed ? "估价已提交" : "估价已提交，但统计刷新失败，请稍后刷新页面");
 }
 
-function shareText(post) {
+function shareText(post, locale = "zh-CN") {
   const rawVotes = Number(post.votes || 0);
   const votes = Number.isSafeInteger(rawVotes) ? Math.max(0, rawVotes) : 0;
   const values = [post.average, post.median, post.minimum, post.maximum].map(Number);
   const revealed = validPriceStats(post);
-  if (uiLocale === "en") {
+  if (locale === "en") {
     const summary = revealed
       ? `${votes} independent estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
       : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
@@ -1149,7 +1149,7 @@ async function sharePost(id) {
   const url = `${location.origin}/share/${encodeURIComponent(id)}${localeParam}`;
   const data = {
     title:uiLocale === "en" ? "Value Check | Crowd price discovery" : "值不值｜给生活标个价",
-    text:shareText(post),
+    text:shareText(post, uiLocale),
     url
   };
 
