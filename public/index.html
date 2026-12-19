@@ -1661,6 +1661,7 @@ async function renderSpace() {
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
             <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
             <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
+            <div class="actions"><button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button></div>
           </article>`).join("")}</div>`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
     }
@@ -1990,6 +1991,23 @@ document.addEventListener("click", event => {
     return;
   }
 
+  const creatorStatusButton = event.target.closest("[data-creator-status]");
+  if (creatorStatusButton) {
+    const postId = creatorStatusButton.dataset.creatorStatus;
+    const nextStatus = creatorStatusButton.dataset.nextStatus;
+    creatorStatusButton.disabled = true;
+    try {
+      await api("/api/me/posts/" + encodeURIComponent(postId) + "/status", {
+        method:"POST", body:{status:nextStatus}
+      });
+      toast(nextStatus === "closed" ? "内容已暂停展示" : "内容已重新公开");
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法管理此内容" : "操作失败，请稍后重试");
+      creatorStatusButton.disabled = false;
+    }
+    return;
+  }
   const saveButton = event.target.closest("[data-toggle-save]");
   if (saveButton) {
     event.preventDefault();
