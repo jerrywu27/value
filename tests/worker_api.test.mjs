@@ -403,8 +403,9 @@ test("health endpoint reports a safe dependency failure when D1 is unavailable",
   e.DB.failHealthCheck=true;
   const response=await worker.fetch(request("/api/health"),e);
   assert.equal(response.status,503);
-  assert.deepEqual(await response.json(),{ok:false,service:"ok",database:"unavailable"});
-  assert.doesNotMatch(await response.clone().text(),/private database diagnostic|database_id|binding/i);
+  const payload=await response.json();
+  assert.deepEqual(payload,{ok:false,service:"ok",database:"unavailable"});
+  assert.doesNotMatch(JSON.stringify(payload),/private database diagnostic|database_id|binding/i);
 });
 
 test("write APIs reject simple text/plain JSON requests to prevent cross-site form-style writes", async () => {
