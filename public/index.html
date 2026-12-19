@@ -831,6 +831,12 @@ function valuationReportMarkup(report) {
     ? "报价分歧明显，建议重点参考中位数和中间 50% 区间。"
     : "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。";
   const outliers = Math.max(0, Math.min(votes, Number(report.outlierCount) || 0));
+  const signal = report.signalQuality && typeof report.signalQuality === "object" ? report.signalQuality : null;
+  const signalLabel = signal?.level === "strong" ? "数据质量较强"
+    : signal?.level === "developing" ? "数据仍在积累" : "当前参考需谨慎";
+  const signalDetail = signal
+    ? `样本量 ${votes} 份 · 离散程度 ${signal.dispersion === "high" ? "较高" : signal.dispersion === "moderate" ? "中等" : signal.dispersion === "low" ? "较低" : "未知"} · 极端值占比 ${Math.round(Math.max(0, Math.min(1, Number(report.outlierRatio) || 0)) * 100)}%`
+    : "";
   const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
     item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
   ) : [];
@@ -845,6 +851,7 @@ function valuationReportMarkup(report) {
       <div class="valuation-metric"><span class="muted">中间 50% 报价</span><strong>${money(Number(report.q1), report.currency)} – ${money(Number(report.q3), report.currency)}</strong><span class="muted">四分位区间</span></div>
       <div class="valuation-metric"><span class="muted">极端报价提示</span><strong>${outliers} / ${votes}</strong><span class="muted">按 1.5 倍四分位距规则识别</span></div>
     </div>
+    <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度和极端值占比综合提示")}</span></div>
     <p class="report-note">${disagreement}</p>
     <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
     ${peerMarkup}
