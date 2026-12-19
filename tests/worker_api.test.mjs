@@ -615,6 +615,8 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
   assert.match(html, /function applyChromeLocale\(\)/);
   assert.match(html, /document\.documentElement\.lang = uiLocale/);
   assert.match(html, /localStorage\.setItem\(UI_LOCALE_KEY, uiLocale\)/);
+  assert.match(html, /new URLSearchParams\(location\.search\)\.get\("lang"\)/);
+  assert.match(html, /if \(requestedLocale === "en"\) return "en"/);
   assert.match(html, /Skip to main content/);
   assert.match(html, /Verify transaction details independently/);
   assert.match(html, /"Home","Explore","Rankings","\+ Publish"/);
