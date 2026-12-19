@@ -315,6 +315,75 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/export" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-export", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const format = url.searchParams.get("format") || "csv";
+        if (!["csv", "json"].includes(format)) return json({ error: "INVALID_EXPORT_FORMAT" }, 400);
+        const result = await env.DB.prepare(`
+          /* creator-export-v1 */
+          WITH ranked_bids AS (
+            SELECT b.post_id, b.amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b INNER JOIN posts p ON p.id = b.post_id
+            WHERE p.owner_hash = ?
+          ), bid_stats AS (
+            SELECT post_id, COUNT(*) AS estimates,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+            COALESCE(s.estimates, 0) AS estimates,
+            CASE WHEN COALESCE(s.estimates, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
+          FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
+          WHERE p.owner_hash = ?
+          ORDER BY p.created_at DESC, p.id DESC LIMIT 5000
+        `).bind(ownerHash, ownerHash).all();
+        const items = (result.results || []).map(row => ({
+          id: row.id, title: row.title, category: row.category,
+          currency: row.currency || "CNY", status: row.status,
+          views: Number(row.views || 0), estimates: Number(row.estimates || 0),
+          revealedMedian: row.median_minor == null ? null :
+            Number(row.median_minor) / currencyScale(row.currency || "CNY"),
+          createdAt: row.created_at || null
+        }));
+        if (format === "json") {
+          return new Response(JSON.stringify({
+            exportedAt: new Date().toISOString(), count: items.length,
+            truncated: items.length === 5000, items
+          }, null, 2), {
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Content-Disposition": 'attachment; filename="value-creator-export.json"',
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff"
+            }
+          });
+        }
+        const columns = ["id", "title", "category", "currency", "status", "views", "estimates", "revealedMedian", "createdAt"];
+        const cell = value => {
+          let text = value == null ? "" : String(value);
+          if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text;
+          return '"' + text.replace(/"/g, '""') + '"';
+        };
+        const csv = [columns.join(","), ...items.map(item => columns.map(key => cell(item[key])).join(","))].join("\\r\\n");
+        return new Response("\\uFEFF" + csv, {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="value-creator-export.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+          }
+        });
+      }
+
       if (url.pathname === "/api/me/posts" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
