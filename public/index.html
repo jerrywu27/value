@@ -115,6 +115,13 @@
       *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     }
     footer { color:var(--muted); font-size:12px; padding:20px 0 calc(35px + env(safe-area-inset-bottom)) }
+    .valuation-report { margin-top:22px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--panel2) }
+    .valuation-report h2 { margin:0 0 6px }
+    .valuation-report-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px }
+    .valuation-metric { padding:13px; border:1px solid var(--line); border-radius:12px; min-width:0 }
+    .valuation-metric strong { display:block; font-size:clamp(17px,3vw,24px); margin-top:5px; overflow-wrap:anywhere }
+    .valuation-report .report-note { color:var(--muted); font-size:13px; line-height:1.6; margin:14px 0 0 }
+    .valuation-report .report-pill { display:inline-flex; border:1px solid var(--line); padding:4px 8px; border-radius:999px; font-size:12px; color:var(--muted) }
     .space-intro { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; margin-bottom:18px }
     .space-stat { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:18px }
     .space-stat strong { display:block; font-size:30px; letter-spacing:-1px; color:var(--lime) }
@@ -301,7 +308,16 @@ const APP_EN = new Map(Object.entries({
   "还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。":"Nothing saved yet. Tap “☆ Save” while exploring to keep posts here.",
   "去发现内容":"Explore posts","这里会自动整理你最近打开过的内容。":"Posts you open will appear here automatically.",
   "隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。清除浏览器网站数据后，这些记录可能丢失。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
-  "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts"
+  "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
+  "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
+  "初步样本":"Early sample","样本积累中":"Growing sample","样本较充足":"Larger sample",
+  "稳健估价中枢":"Robust estimate center","去除两端极端样本后的截尾均值":"Trimmed mean excluding the tails",
+  "群体中位数":"Community median","不容易被单个极端报价拉偏":"Less sensitive to a single extreme estimate",
+  "中间 50% 报价":"Middle 50% of estimates","四分位区间":"Interquartile range",
+  "极端报价提示":"Outlier signals","按 1.5 倍四分位距规则识别":"Identified with the 1.5× IQR rule",
+  "报价分歧明显，建议重点参考中位数和中间 50% 区间。":"Estimates vary widely. Focus on the median and middle 50% range.",
+  "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。":"Estimates are relatively concentrated, but condition, model, and transaction terms still matter.",
+  "统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。":"Methods: median, interquartile range, trimmed mean, and outlier signals. Individual bids are never exposed. This is a community summary, not a professional appraisal or guarantee of transaction prices."
 }));
 const APP_EN_ATTRIBUTES = new Map([
   ["标题，例如：用了两年的机械键盘","Title, e.g. a two-year-old mechanical keyboard"],
@@ -690,6 +706,35 @@ function priceInsight(post) {
   </section>`;
 }
 
+function valuationReportMarkup(report) {
+  if (!report || report.revealed !== true) return "";
+  const values = [report.median, report.trimmedMean, report.q1, report.q3, report.minimum, report.maximum];
+  if (!values.every(value => Number.isFinite(Number(value)) && Number(value) > 0) ||
+      Number(report.votes) < MIN_REVEAL_VOTES ||
+      Number(report.q1) > Number(report.median) ||
+      Number(report.median) > Number(report.q3) ||
+      Number(report.minimum) > Number(report.q1) ||
+      Number(report.q3) > Number(report.maximum)) return "";
+  const votes = Number(report.votes);
+  const maturity = votes < 10 ? "初步样本" : votes < 30 ? "样本积累中" : "样本较充足";
+  const spread = Number.isFinite(Number(report.spreadRatio)) ? Number(report.spreadRatio) : null;
+  const disagreement = spread !== null && spread >= 0.5
+    ? "报价分歧明显，建议重点参考中位数和中间 50% 区间。"
+    : "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。";
+  const outliers = Math.max(0, Math.min(votes, Number(report.outlierCount) || 0));
+  return `<section class="valuation-report" aria-labelledby="valuationReportTitle">
+    <div class="section-title"><div><h2 id="valuationReportTitle">深度估价报告</h2><p class="muted">不只看平均数，进一步识别价格分布和极端报价</p></div><span class="report-pill">${maturity} · ${votes} 份样本</span></div>
+    <div class="valuation-report-grid">
+      <div class="valuation-metric"><span class="muted">稳健估价中枢</span><strong>${money(Number(report.trimmedMean), report.currency)}</strong><span class="muted">去除两端极端样本后的截尾均值</span></div>
+      <div class="valuation-metric"><span class="muted">群体中位数</span><strong>${money(Number(report.median), report.currency)}</strong><span class="muted">不容易被单个极端报价拉偏</span></div>
+      <div class="valuation-metric"><span class="muted">中间 50% 报价</span><strong>${money(Number(report.q1), report.currency)} – ${money(Number(report.q3), report.currency)}</strong><span class="muted">四分位区间</span></div>
+      <div class="valuation-metric"><span class="muted">极端报价提示</span><strong>${outliers} / ${votes}</strong><span class="muted">按 1.5 倍四分位距规则识别</span></div>
+    </div>
+    <p class="report-note">${disagreement}</p>
+    <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
+  </section>`;
+}
+
 function card(post) {
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
@@ -885,6 +930,15 @@ async function renderDetail(id) {
   }
   if (currentPage !== "detail") return;
   recordRecentPost(id);
+  let valuationReport = null;
+  if (Number(post.votes || 0) >= MIN_REVEAL_VOTES) {
+    try {
+      valuationReport = await api(`/api/posts/${encodeURIComponent(id)}/insights`);
+    } catch {
+      // The main post detail remains usable when the optional deep report is unavailable.
+    }
+  }
+  if (currentPage !== "detail") return;
 
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
@@ -907,6 +961,7 @@ async function renderDetail(id) {
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
+    ${valuationReportMarkup(valuationReport)}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
