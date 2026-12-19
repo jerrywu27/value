@@ -1729,7 +1729,7 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   add("hidden","隐藏键盘","闲置好物","CNY",99);
   e.DB.posts.get("hidden").status="hidden";
   for(let i=0;i<5;i++)e.DB.bids.push({post_id:"keyboard",amount_minor:8000+i*1000});
-  const searched=await worker.fetch(request("/api/discover?q=键盘&category=闲置好物&reveal=revealed"),e);
+  const searched=await worker.fetch(request("/api/discover?q=键盘&category=闲置好物"),e);
   const data=await searched.json();
   assert.equal(data.total,1);
   assert.equal(data.posts.length,1);
