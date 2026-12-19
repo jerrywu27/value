@@ -486,6 +486,8 @@ export default {
             COALESCE(b.votes, 0) AS votes,
             b.average_minor,
             b.median_minor,
+            b.q1_minor,
+            b.q3_minor,
             b.minimum_minor,
             b.maximum_minor
           FROM active_posts p
