@@ -631,10 +631,43 @@ function card(post) {
     </div>
   </article>`;
 }
-async function loadPosts() {
-  const data = await api("/api/posts");
-  posts = Array.isArray(data) ? data : data.posts;
-  if (!Array.isArray(posts)) throw new Error("服务器返回的数据格式不正确");
+let hasMorePosts = false;
+let loadingMorePosts = false;
+
+async function loadPosts({ append = false } = {}) {
+  const offset = append ? posts.length : 0;
+  const data = await api(`/api/posts?offset=${offset}`);
+  const batch = Array.isArray(data) ? data : data.posts;
+  if (!Array.isArray(batch)) throw new Error("服务器返回的数据格式不正确");
+  if (append) {
+    const known = new Set(posts.map(post => post.id));
+    posts = posts.concat(batch.filter(post => !known.has(post.id)));
+  } else {
+    posts = batch;
+  }
+  hasMorePosts = batch.length === 100;
+}
+
+async function loadMorePosts() {
+  if (loadingMorePosts || !hasMorePosts) return;
+  loadingMorePosts = true;
+  const button = document.querySelector("[data-load-more]");
+  if (button) {
+    button.disabled = true;
+    button.textContent = uiLocale === "en" ? "Loading…" : "正在加载…";
+  }
+  try {
+    await loadPosts({ append:true });
+    if (currentPage === "discover") render("discover");
+  } catch {
+    toast(uiLocale === "en" ? "Could not load more posts. Try again." : "加载更多失败，请重试");
+    if (button) {
+      button.disabled = false;
+      button.textContent = uiLocale === "en" ? "Load more" : "加载更多";
+    }
+  } finally {
+    loadingMorePosts = false;
+  }
 }
 
 async function openPost(id) {
@@ -979,6 +1012,9 @@ function renderDiscover(sorted) {
     results.innerHTML = ordered.length
       ? ordered.map(card).join("")
       : `<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。<div><button class="secondary" data-reset-discover type="button" style="margin-top:12px"${hasActiveFilters ? "" : " disabled"}>清除筛选条件</button></div></div>`;
+    if (hasMorePosts) {
+      results.insertAdjacentHTML("beforeend", `<div class="load-more"><button class="secondary" type="button" data-load-more${loadingMorePosts ? " disabled" : ""}>${loadingMorePosts ? (uiLocale === "en" ? "Loading…" : "正在加载…") : (uiLocale === "en" ? "Load more" : "加载更多")}</button></div>`);
+    }
   };
 
   search.addEventListener("input", update);
@@ -1318,6 +1354,12 @@ document.addEventListener("click", event => {
   const copyDiscoverButton = event.target.closest("[data-copy-discover]");
   if (copyDiscoverButton) {
     copyDiscoverLink();
+    return;
+  }
+
+  const loadMoreButton = event.target.closest("[data-load-more]");
+  if (loadMoreButton) {
+    loadMorePosts();
     return;
   }
 

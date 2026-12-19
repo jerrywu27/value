@@ -267,13 +267,18 @@ export default {
       }
 
       if (url.pathname === "/api/posts" && method === "GET") {
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
         const { results = [] } = await env.DB.prepare(`
           WITH active_posts AS (
             SELECT id, title, category, ask_minor, currency, views, created_at
             FROM posts
             WHERE status = 'active'
             ORDER BY created_at DESC
-            LIMIT 100
+            LIMIT 100 OFFSET ?
           ),
           ranked_bids AS (
             SELECT
@@ -311,7 +316,7 @@ export default {
           FROM active_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           ORDER BY p.created_at DESC
-        `).all();
+        `).bind(offset).all();
 
         return json(results.map(post => {
           const votes = Number(post.votes || 0);

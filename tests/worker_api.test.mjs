@@ -67,6 +67,7 @@ class FakeD1 {
         if (sql.includes("WITH active_posts")) {
           return { results: [...db.posts.values()]
             .filter(p => p.status === "active")
+            .slice(Number(args[0] || 0), Number(args[0] || 0) + 100)
             .map(p => {
               const amounts = db.bids.filter(b => b.post_id === p.id).map(b => b.amount_minor).sort((a,b) => a-b);
               const n = amounts.length;
@@ -174,6 +175,24 @@ test("post listing scopes bid statistics to the latest active posts and uses the
   assert.match(source, /INNER JOIN active_posts p ON p\.id = b\.post_id/);
   const migration = await readFile(new URL("../migrations/0008_bid_statistics_index.sql", import.meta.url), "utf8");
   assert.match(migration, /ON bids\(post_id, amount\)/);
+});
+
+test("post listing paginates active posts and rejects invalid offsets", async () => {
+  const e = env();
+  for (let i = 0; i < 105; i++) {
+    e.DB.posts.set("post-" + i, {
+      id:"post-" + i,title:"帖子 " + i,category:"闲置好物",ask:100,ask_minor:10000,
+      currency:"CNY",views:0,status:"active"
+    });
+  }
+  const first = await worker.fetch(request("/api/posts"), e);
+  assert.equal((await first.json()).length, 100);
+  const second = await worker.fetch(request("/api/posts?offset=100"), e);
+  const remaining = await second.json();
+  assert.equal(remaining.length, 5);
+  assert.equal(remaining[0].id, "post-100");
+  const invalid = await worker.fetch(request("/api/posts?offset=-1"), e);
+  assert.equal(invalid.status, 400);
 });
 
 test("health endpoint confirms database connectivity", async () => {
