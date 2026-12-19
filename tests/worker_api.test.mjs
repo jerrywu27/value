@@ -101,7 +101,10 @@ class FakeD1 {
             revealed: owned.filter(post => db.bids.filter(bid => bid.post_id === post.id).length >= 5).length
           };
         }
-        if (q.includes("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?")) {\n          return {total:[...db.posts.values()].filter(post => post.owner_hash === args[0]).length};\n        }\n        if (q.includes("INSERT INTO api_rate_limits")) {
+        if (q.includes("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?")) {
+          return {total:[...db.posts.values()].filter(post => post.owner_hash === args[0]).length};
+        }
+        if (q.includes("INSERT INTO api_rate_limits")) {
           const key = `${args[0]}:${args[1]}`;
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
