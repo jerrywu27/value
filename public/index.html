@@ -2014,7 +2014,7 @@ function routeFromHash() {
   }
 }
 
-document.addEventListener("click", event => {
+document.addEventListener("click", async event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
