@@ -88,7 +88,7 @@ test("creator export is private, owner-scoped, rate-limited, and protects low-sa
   assert.match(route, /LIMIT 5000/);
   assert.match(route, /\["csv", "json"\]/);
   assert.match(route, /revealedMedian/);
-  assert.match(route, /estimates\) >= 5/);
+  assert.match(route, /COALESCE\(s\.estimates, 0\) >= 5/);
   assert.match(route, /Content-Disposition/);
   assert.match(route, /text\/csv/);
   assert.match(route, /application\/json/);
