@@ -755,12 +755,12 @@ test("publisher target price stays hidden in cards and details until five bids",
   const cardStart = html.indexOf("function card(post)");
   const cardEnd = html.indexOf("\nasync function loadPosts()",cardStart);
   const cardSource = html.slice(cardStart,cardEnd);
-  assert.match(cardSource, /revealed && Number\\.isFinite\\(Number\\(post\\.ask\\)\\)/);
+  assert.match(cardSource, /revealed && Number\.isFinite\(Number\(post\.ask\)\)/);
   const detailStart = html.indexOf("function renderDetail(id)");
   const detailEnd = html.indexOf("\nfunction renderRank",detailStart);
   const detailSource = html.slice(detailStart,detailEnd);
-  assert.match(detailSource, /hasRevealedPrice\\(post\\) && Number\\.isFinite\\(Number\\(post\\.ask\\)\\)/);
-  assert.match(detailSource, /hasRevealedPrice\\(post\\) && Number\\.isFinite\\(Number\\(post\\.ask\\)\\)/);
+  assert.match(detailSource, /hasRevealedPrice\(post\) && Number\.isFinite\(Number\(post\.ask\)\)/);
+  assert.match(detailSource, /hasRevealedPrice\(post\) && Number\.isFinite\(Number\(post\.ask\)\)/);
 });
 
 
