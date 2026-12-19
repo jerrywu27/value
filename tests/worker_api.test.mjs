@@ -749,6 +749,34 @@ test("publishing rejects unsupported currencies", async () => {
   assert.equal(e.DB.posts.size,0);
 });
 
+test("cross-post bid bursts are rate limited before the hourly ceiling", async () => {
+  const e = env();
+  const posts = [];
+  for (let i = 0; i < 3; i++) {
+    const created = await worker.fetch(request("/api/posts", {
+      method:"POST", body:{title:`跨帖子节流测试 ${i}`,ask:500,category:"闲置好物"}
+    }), e);
+    assert.equal(created.status, 201);
+    posts.push(await created.json());
+  }
+  const ip = "192.0.2.88";
+  for (let i = 0; i < 12; i++) {
+    const post = posts[i % posts.length];
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method:"POST", body:{amount:400 + i},
+      headers:{Cookie:`value_voter=burst-voter-${i}`,"CF-Connecting-IP":ip}
+    }), e);
+    assert.equal(response.status, 201, `bid ${i + 1} should be accepted`);
+  }
+  const blocked = await worker.fetch(request(`/api/posts/${posts[0].id}/bids`, {
+    method:"POST", body:{amount:450},
+    headers:{Cookie:"value_voter=burst-voter-13","CF-Connecting-IP":ip}
+  }), e);
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).error, "RATE_LIMITED");
+  assert.equal(e.DB.bids.length, 12);
+});
+
 test("per-post bid limit resists cookie rotation from one network", async () => {
   const e = env();
   const created = await worker.fetch(request("/api/posts", {
