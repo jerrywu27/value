@@ -2087,6 +2087,10 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.equal(report.trimmedMean, 145);
   assert.ok(Number.isFinite(report.trimmedMean));
   assert.ok(report.outlierCount >= 1);
+  assert.ok(report.outlierRatio > 0);
+  assert.equal(report.signalQuality.sampleSize, 10);
+  assert.equal(report.signalQuality.dispersion, "high");
+  assert.equal(report.signalQuality.level, "limited");
   assert.equal(report.methodology, "median_iqr_trimmed_mean_v1");
   assert.equal("amounts" in report, false);
   assert.equal("visitorIds" in report, false);
