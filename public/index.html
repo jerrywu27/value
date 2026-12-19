@@ -1568,7 +1568,8 @@ async function renderAdmin() {
         <button type="submit">验证并加载待审核举报</button>
       </form>
       <div class="actions">
-        <button type="button" class="secondary" id="showAdminReports">举报队列</button>
+        <button type="button" class="secondary" id="showAdminReports">帖子举报</button>
+        <button type="button" class="secondary" id="showAdminCommentReports">评论举报</button>
         <button type="button" class="secondary" id="showAdminAudit">审核记录</button>
       </div>
       <div id="adminQueue" aria-live="polite"></div>
@@ -1579,6 +1580,7 @@ async function renderAdmin() {
     await loadAdminReports();
   });
   document.querySelector("#showAdminReports").addEventListener("click", () => loadAdminReports(0));
+  document.querySelector("#showAdminCommentReports").addEventListener("click", () => loadAdminCommentReports(0));
   document.querySelector("#showAdminAudit").addEventListener("click", () => loadAdminAudit(0, "all"));
   if (adminToken) await loadAdminReports();
 }
@@ -1629,6 +1631,82 @@ async function loadAdminReports(offset = adminReportOffset) {
     if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
     if (error.status === 401 || error.status === 503) adminToken = "";
     queue.innerHTML = `<div class="notice">${error.status === 401 ? "密钥不正确，请重新输入。" : error.status === 503 ? "服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。" : "加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+let adminCommentReportOffset = 0;
+async function loadAdminCommentReports(offset = adminCommentReportOffset) {
+  const queue = document.querySelector("#adminQueue");
+  if (!queue) return;
+  adminCurrentView = "comment-reports";
+  const requestId = ++adminQueueRequestId;
+  queue.innerHTML = '<p class="muted">正在加载评论举报…</p>';
+  try {
+    const data = await api(`/api/admin/comment-reports?limit=${adminReportPageSize}&offset=${offset}`, {
+      headers:{Authorization:`Bearer ${adminToken}`}
+    });
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    if (!reports.length && offset > 0) return loadAdminCommentReports(Math.max(0, offset - adminReportPageSize));
+    adminCommentReportOffset = Number(data.offset || 0);
+    const cards = reports.map(report => `
+      <article class="card" style="margin-top:14px">
+        <div class="card-top"><span>${esc(report.reason)} · 评论举报</span><span>${esc(report.created_at || "")}</span></div>
+        <h3>${esc(report.title || "关联帖子已删除")}</h3>
+        <p>${esc(report.comment_content || "评论内容当前不可见")}</p>
+        <p class="muted">举报编号：${esc(report.id)} · 评论编号：${esc(report.comment_id)}</p>
+        <p>${esc(report.details || "未填写补充说明")}</p>
+        <div class="actions">
+          <button data-comment-admin-action="reviewed" data-comment-report-id="${esc(report.id)}">标记已审核</button>
+          <button class="secondary" data-comment-admin-action="dismissed" data-comment-report-id="${esc(report.id)}">驳回举报</button>
+          <button class="secondary" data-comment-admin-action="actioned" data-comment-report-id="${esc(report.id)}">判定违规并隐藏评论</button>
+        </div>
+      </article>`).join("");
+    const pager = `<div class="actions" style="justify-content:space-between;margin-top:18px">
+      <button class="secondary" data-comment-admin-page="${Math.max(0,adminCommentReportOffset-adminReportPageSize)}" ${adminCommentReportOffset===0?"disabled":""}>上一页</button>
+      <span class="muted">第 ${Math.floor(adminCommentReportOffset/adminReportPageSize)+1} 页 · 本页 ${reports.length} 条</span>
+      <button class="secondary" data-comment-admin-page="${adminCommentReportOffset+adminReportPageSize}" ${data.hasMore?"":"disabled"}>下一页</button>
+    </div>`;
+    queue.innerHTML = (cards || '<div class="empty">目前没有待审核评论举报。</div>') + pager;
+    queue.onclick = event => {
+      const action = event.target.closest("[data-comment-admin-action]");
+      if (action) return moderateCommentReport(action);
+      const page = event.target.closest("[data-comment-admin-page]");
+      if (page && !page.disabled) loadAdminCommentReports(Number(page.dataset.commentAdminPage));
+    };
+  } catch (error) {
+    if (requestId !== adminQueueRequestId || document.querySelector("#adminQueue") !== queue) return;
+    if (error.status === 401 || error.status === 503) adminToken = "";
+    queue.innerHTML = `<div class="notice">${error.status===401?"密钥不正确，请重新输入。":error.status===503?"服务器尚未配置 ADMIN_TOKEN，管理接口保持关闭。":"评论举报加载失败，请稍后重试。"}</div>`;
+  }
+}
+
+const adminModeratingCommentReports = new Set();
+async function moderateCommentReport(button) {
+  if (!adminToken) { toast("请先验证管理员密钥"); return; }
+  const reportId = button.dataset.commentReportId;
+  if (!reportId || adminModeratingCommentReports.has(reportId)) return;
+  if (button.dataset.commentAdminAction === "actioned" &&
+      !window.confirm("此操作会隐藏这条评论，但不会隐藏整篇帖子。确定继续吗？")) return;
+  adminModeratingCommentReports.add(reportId);
+  const related = [...document.querySelectorAll("[data-comment-admin-action]")]
+    .filter(item => item.dataset.commentReportId === reportId);
+  related.forEach(item => { item.disabled = true; });
+  try {
+    await api(`/api/admin/comment-reports/${encodeURIComponent(reportId)}/action`, {
+      method:"POST",
+      headers:{Authorization:`Bearer ${adminToken}`},
+      body:JSON.stringify({action:button.dataset.commentAdminAction})
+    });
+    toast("评论审核操作已保存");
+    if (adminCurrentView === "comment-reports") await loadAdminCommentReports(adminCommentReportOffset);
+  } catch (error) {
+    toast(error.status===401?"管理员密钥已失效，请重新验证":error.code==="ALREADY_PROCESSED"?"该举报已被处理":"评论审核操作失败");
+    if (error.status===401) adminToken="";
+    if (adminCurrentView==="comment-reports") await loadAdminCommentReports(adminCommentReportOffset);
+  } finally {
+    adminModeratingCommentReports.delete(reportId);
+    related.forEach(item=>{if(item.isConnected)item.disabled=false;});
   }
 }
 
