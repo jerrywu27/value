@@ -27,6 +27,15 @@ class FakeD1 {
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.includes("SELECT 1 AS ok")) return { ok: 1 };
+        if (q.includes("FROM posts p LEFT JOIN bid_stats") && q.includes("WHERE p.id = ? AND p.status = 'active'")) {
+          const post=db.posts.get(args[0]);
+          if(!post || post.status!=="active")return null;
+          const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>b.amount_minor).sort((a,b)=>a-b);
+          const n=amounts.length, median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
+          return {id:post.id,title:post.title,category:post.category,ask_minor:post.ask_minor??null,currency:post.currency||"CNY",views:post.views||0,votes:n,
+            average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null};
+        }
+
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
           let cursor = 0, query = "", category = "", currency = "";
           if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
@@ -1348,4 +1357,31 @@ test("server-discovered cards stay in the shared cache and use the discover pagi
   assert.match(page, /if \(currentPage !== "discover"\) loadMorePosts\(\)/);
   assert.match(page, /if \(result\.counted && cached\) cached\.views = Number\(cached\.views \|\| 0\) \+ 1/);
   assert.doesNotMatch(page.slice(page.indexOf("async function openPost"), page.indexOf("function renderPublish")), /\.then\(loadPosts\)/);
+});
+
+test("single-post API supports direct links beyond the first page and hides unrevealed prices", async () => {
+  const e=env();
+  e.DB.posts.set("older-post",{id:"older-post",title:"旧内容",category:"闲置好物",currency:"CNY",ask_minor:12345,views:8,status:"active"});
+  e.DB.posts.set("hidden-post",{id:"hidden-post",title:"隐藏内容",category:"闲置好物",currency:"CNY",ask_minor:10000,views:0,status:"hidden"});
+  for(let i=0;i<5;i++)e.DB.bids.push({post_id:"older-post",amount_minor:10000+i*1000});
+  const response=await worker.fetch(request("/api/posts/older-post"),e);
+  assert.equal(response.status,200);
+  const post=await response.json();
+  assert.equal(post.id,"older-post");
+  assert.equal(post.revealed,true);
+  assert.equal(post.ask,123.45);
+  assert.equal(post.median,120);
+  assert.equal((await worker.fetch(request("/api/posts/hidden-post"),e)).status,404);
+  assert.equal((await worker.fetch(request("/api/posts/missing"),e)).status,404);
+});
+
+test("detail rendering fetches uncached posts so deep share links work past the first page", async () => {
+  const page=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+  const start=page.indexOf("async function renderDetail(id)");
+  const end=page.indexOf("function renderPublish()",start);
+  assert.ok(start>=0&&end>start);
+  const detail=page.slice(start,end);
+  assert.match(detail,/api\(\`\/api\/posts\/\${encodeURIComponent\(id\)}\`\)/);
+  assert.match(detail,/posts\.push\(post\)/);
+  assert.match(detail,/currentPage !== "detail"/);
 });

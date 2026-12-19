@@ -492,6 +492,46 @@ export default {
         }));
       }
 
+      const postDetailMatch = url.pathname.match(/^\\/api\\/posts\\/([^/]+)$/);
+      if (postDetailMatch && method === "GET") {
+        const id = postDetailMatch[1];
+        if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
+        const post = await env.DB.prepare(`
+          WITH ranked_bids AS (
+            SELECT post_id, amount_minor,
+              ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY amount_minor) AS position,
+              COUNT(*) OVER (PARTITION BY post_id) AS total
+            FROM bids WHERE post_id = ?
+          ),
+          bid_stats AS (
+            SELECT post_id, COUNT(*) AS votes,
+              ROUND(AVG(amount_minor)) AS average_minor,
+              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                THEN amount_minor END)) AS median_minor,
+              MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
+            FROM ranked_bids GROUP BY post_id
+          )
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+            COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
+            b.minimum_minor, b.maximum_minor
+          FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
+          WHERE p.id = ? AND p.status = 'active'
+        `).bind(id, id).first();
+        if (!post) return json({ error: "NOT_FOUND" }, 404);
+        const votes = Number(post.votes || 0);
+        const revealed = votes >= MIN_REVEAL_VOTES;
+        const postCurrency = post.currency || "CNY";
+        return json({
+          id: post.id, title: post.title, category: post.category, currency: postCurrency,
+          ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
+          views: Number(post.views || 0), votes, revealed,
+          average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
+          median: revealed && post.median_minor !== null ? Number(post.median_minor) / currencyScale(postCurrency) : null,
+          minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
+          maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
+        });
+      }
+
       if (url.pathname === "/api/posts" && method === "POST") {
         const rate = await enforceRateLimit(env, request, "create-post", 5, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);

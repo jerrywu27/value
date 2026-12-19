@@ -771,13 +771,22 @@ function renderPublish() {
   });
 }
 
-function renderDetail(id) {
-  const post = posts.find(item => item.id === id);
+async function renderDetail(id) {
+  let post = posts.find(item => item.id === id);
 
   if (!post) {
-    app.innerHTML = `<div class="empty">找不到这条内容。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
-    return;
+    app.innerHTML = `<div class="empty">正在加载这条内容…</div>`;
+    try {
+      post = await api(`/api/posts/${encodeURIComponent(id)}`);
+      posts.push(post);
+    } catch {
+      if (currentPage === "detail") {
+        app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
+      }
+      return;
+    }
   }
+  if (currentPage !== "detail") return;
 
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
