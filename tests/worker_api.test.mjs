@@ -1075,7 +1075,7 @@ test("share copy promotes participation with aggregate results but never leaks p
   const revealed = makeShareText({
     title:"二手相机",votes:8,revealed:true,average:275,median:250,minimum:100,maximum:500,ask:9999
   });
-  assert.match(revealed, /8 份独立报价/);
+  assert.match(revealed, /8 份报价/);
   assert.match(revealed, /中位数 ¥250/);
   assert.match(revealed, /均值 ¥275/);
   assert.match(revealed, /区间 ¥100–¥500/);
