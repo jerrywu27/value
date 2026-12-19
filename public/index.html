@@ -1011,12 +1011,14 @@ async function renderDetail(id) {
   if (currentPage !== "detail") return;
   recordRecentPost(id);
   let valuationReport = null;
+  let valuationHistory = null;
   if (Number(post.votes || 0) >= MIN_REVEAL_VOTES) {
-    try {
-      valuationReport = await api(`/api/posts/${encodeURIComponent(id)}/insights`);
-    } catch {
-      // The main post detail remains usable when the optional deep report is unavailable.
-    }
+    const [reportResult, historyResult] = await Promise.allSettled([
+      api(`/api/posts/${encodeURIComponent(id)}/insights`),
+      api(`/api/posts/${encodeURIComponent(id)}/history?days=90&granularity=week`)
+    ]);
+    if (reportResult.status === "fulfilled") valuationReport = reportResult.value;
+    if (historyResult.status === "fulfilled") valuationHistory = historyResult.value;
   }
   if (currentPage !== "detail") return;
 
@@ -1042,13 +1044,15 @@ async function renderDetail(id) {
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
     ${valuationReportMarkup(valuationReport)}
+    ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY")}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
-    <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <div id="comparePanel" aria-live="polite"></div>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
       <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
       <form class="form" id="commentForm">
@@ -1862,6 +1866,18 @@ document.addEventListener("click", event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
+    return;
+  }
+
+  const compareAddButton = event.target.closest("[data-add-compare]");
+  if (compareAddButton) {
+    addComparePost(compareAddButton.dataset.addCompare);
+    return;
+  }
+
+  const compareRunButton = event.target.closest("[data-run-compare]");
+  if (compareRunButton) {
+    runCompareReport();
     return;
   }
 
