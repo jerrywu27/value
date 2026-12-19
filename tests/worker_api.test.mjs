@@ -511,3 +511,26 @@ test("price insight visualizes aggregate estimates without exposing individual b
   assert.equal(insight({votes:4,minimum:100,maximum:500,median:250,average:275}), "");
   assert.equal(insight({votes:5,minimum:500,maximum:100,median:250,average:275}), "");
 });
+
+
+test("share copy promotes participation with aggregate results but never leaks publisher price", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const match = html.match(/function shareText\(post\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "expected share text helper");
+  const makeShareText = new Function("money", "MIN_REVEAL_VOTES", `${match[0]}; return shareText;`)(value => String(value), 5);
+
+  const revealed = makeShareText({
+    title:"二手相机",votes:8,revealed:true,average:275,median:250,minimum:100,maximum:500,ask:9999
+  });
+  assert.match(revealed, /8 份独立报价/);
+  assert.match(revealed, /中位数 ¥250/);
+  assert.match(revealed, /均值 ¥275/);
+  assert.match(revealed, /区间 ¥100–¥500/);
+  assert.doesNotMatch(revealed, /9999/);
+
+  const hidden = makeShareText({
+    title:"二手相机",votes:2,revealed:false,average:null,median:null,minimum:null,maximum:null,ask:9999
+  });
+  assert.match(hidden, /再有 3 人即可揭晓/);
+  assert.doesNotMatch(hidden, /9999|中位数|均值/);
+});

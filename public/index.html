@@ -757,6 +757,17 @@ async function submitBid(event, id) {
   }
 }
 
+function shareText(post) {
+  const votes = Number(post.votes || 0);
+  const values = [post.average, post.median, post.minimum, post.maximum].map(Number);
+  const revealed = Boolean(post.revealed) && votes >= MIN_REVEAL_VOTES &&
+    values.every(Number.isFinite);
+  const summary = revealed
+    ? `已有 ${votes} 份独立报价：中位数 ¥${money(values[1])}，均值 ¥${money(values[0])}，区间 ¥${money(values[2])}–¥${money(values[3])}。`
+    : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
+  return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的独立估价。`;
+}
+
 async function sharePost(id) {
   const post = posts.find(item => item.id === id);
   if (!post) return;
@@ -764,7 +775,7 @@ async function sharePost(id) {
   const url = `${location.origin}${location.pathname}#item=${encodeURIComponent(id)}`;
   const data = {
     title:"值不值｜给生活标个价",
-    text:`「${post.title}」你觉得值多少？来「值不值」提交你的独立估价。`,
+    text:shareText(post),
     url
   };
 
