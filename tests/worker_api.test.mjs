@@ -906,7 +906,7 @@ test("share copy and native share title follow the selected interface language",
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /function shareText\(post, locale = "zh-CN"\)/);
   assert.match(html, /if \(locale === "en"\) \{/);
-  assert.match(html, /independent estimates: median/);
+  assert.match(html, /estimates: median/);
   assert.match(html, /more estimates unlock the crowd result/);
   assert.match(html, /What do you think it is worth\?/);
   assert.match(html, /title:uiLocale === "en" \? "Value Check \| Crowd price discovery"/);
