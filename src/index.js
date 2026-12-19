@@ -723,18 +723,27 @@ export default {
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
         const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
         if (!post) return json({ error: "NOT_FOUND" }, 404);
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
+          return json({ error: "INVALID_OFFSET" }, 400);
+        }
+        const totalRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM post_comments WHERE post_id = ? AND status = 'visible'"
+        ).bind(id).first();
         const { results = [] } = await env.DB.prepare(`
           SELECT id, parent_id, author_hash, content, created_at
           FROM post_comments WHERE post_id = ? AND status = 'visible'
-          ORDER BY created_at ASC, id ASC LIMIT 100
-        `).bind(id).all();
+          ORDER BY created_at DESC, id DESC LIMIT 50 OFFSET ?
+        `).bind(id, offset).all();
+        const total = Number(totalRow?.total || 0);
         return json({
-          comments: results.map(comment => ({
+          comments: results.reverse().map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
             content: comment.content, createdAt: comment.created_at
           })),
-          total: results.length, limit: 100
+          total, offset, limit: 50, hasMore: offset + results.length < total
         });
       }
 
