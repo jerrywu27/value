@@ -499,8 +499,11 @@ function go(page, id) {
 }
 
 function updateNavigation(page) {
-  document.querySelectorAll(".navbtn").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === page);
+  document.querySelectorAll("nav [data-page]").forEach(button => {
+    const isCurrentPage = button.dataset.page === page;
+    button.classList.toggle("active", isCurrentPage);
+    if (isCurrentPage) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
 }
 
