@@ -942,6 +942,21 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.doesNotMatch(html, /<script>alert\("x"\)<\/script>/);
   assert.doesNotMatch(html, /99999/);
   assert.match(html, /#item=share-post-1/);
+
+  const englishResponse = await worker.fetch(request("/share/share-post-1?lang=en"), e);
+  assert.equal(englishResponse.status,200);
+  const englishHtml = await englishResponse.text();
+  assert.match(englishHtml, /<html lang="en">/);
+  assert.match(englishHtml, /property="og:locale" content="en_US"/);
+  assert.match(englishHtml, /See what “相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;” is worth on Value Check/);
+  assert.match(englishHtml, /Value Check/);
+  assert.match(englishHtml, /\/share\/share-post-1\?lang=en/);
+  assert.doesNotMatch(englishHtml, /99999/);
+
+  const unsupportedLocale = await worker.fetch(request("/share/share-post-1?lang=fr"), e);
+  const unsupportedHtml = await unsupportedLocale.text();
+  assert.match(unsupportedHtml, /<html lang="zh-CN">/);
+  assert.match(unsupportedHtml, /og:locale" content="zh_CN"/);
 });
 
 test("post share landing page returns 404 for hidden or missing posts", async () => {
