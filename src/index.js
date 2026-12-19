@@ -389,6 +389,14 @@ export default {
         if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
+        const rawLimit = url.searchParams.get("limit") || "100";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const limit = Number(rawLimit);
+        const offset = Number(rawOffset);
+        if (!/^(?:[1-9]\\d{0,2})$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
+            !/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-posts", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -411,8 +419,8 @@ export default {
             CASE WHEN COALESCE(s.votes, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
           FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
           WHERE p.owner_hash = ?
-          ORDER BY p.created_at DESC, p.id DESC LIMIT 100
-        `).bind(ownerHash, ownerHash).all();
+          ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
+        `).bind(ownerHash, ownerHash, limit, offset).all();
         const items = (rows.results || []).map(row => ({
           id: row.id, title: row.title, category: row.category,
           currency: row.currency || "CNY", status: row.status,
@@ -423,7 +431,7 @@ export default {
           createdAt: row.created_at || null
         }));
         return json({
-          count: items.length,
+          count: items.length,\n          totalCount: Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0),\n          limit, offset, hasMore: offset + items.length < Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0), nextOffset: offset + items.length,
           totals: {
             views: items.reduce((sum, item) => sum + item.views, 0),
             estimates: items.reduce((sum, item) => sum + item.votes, 0),
