@@ -162,6 +162,22 @@ test("personal space keeps saved posts and recent history local, bounded, and na
 });
 
 
+test("market intelligence dashboard is wired to a public privacy-filtered API", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(html, /data-page="market" data-go="market"/);
+  assert.match(html, /function renderMarket\(\)/);
+  assert.match(html, /function loadMarketData\(\)/);
+  assert.match(html, /市场价格趋势/);
+  assert.match(html, /分类市场概览/);
+  assert.match(html, /商品等权计算/);
+  assert.match(worker, /\/api\/market\/overview/);
+  assert.match(worker, /market-category-v1/);
+  assert.match(worker, /market-summary-v1/);
+  assert.match(worker, /market-trends-v1/);
+  assert.match(worker, /HAVING COUNT\(\*\) >= 5/);
+  assert.match(worker, /HAVING COUNT\(\*\) >= 3/);
+});
 test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
