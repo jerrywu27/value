@@ -437,6 +437,34 @@ export default {
         });
       }
 
+      const creatorEditMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/edit$/);
+      if (creatorEditMatch && method === "POST") {
+        let postId;
+        try { postId = decodeURIComponent(creatorEditMatch[1]); }
+        catch { return json({ error: "INVALID_POST_ID" }, 400); }
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-edit", 15, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const title = typeof body?.title === "string" ? body.title.normalize("NFKC").trim() : "";
+        if (!title || title.length > 60) {
+          return json({ error: "INVALID_POST_TITLE", maximumLength: 60 }, 400);
+        }
+        const result = await env.DB.prepare(`
+          UPDATE posts SET title = ?
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(title, postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_EDITABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, title });
+      }
+
       const creatorStatusMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/status$/);
       if (creatorStatusMatch && method === "POST") {
         const postId = decodeURIComponent(creatorStatusMatch[1]);
