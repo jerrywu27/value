@@ -93,6 +93,15 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM admin_audit_log a")) {
+          const action = args[0] || "all";
+          const limit = Number(args[2] || 100);
+          const offset = Number(args[3] || 0);
+          const rows = [...db.audit]
+            .filter(row => action === "all" || row.action === action)
+            .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || Number(b.id || 0) - Number(a.id || 0));
+          return { results: rows.slice(offset, offset + limit).map(row => ({...row})) };
+        }
         if (sql.includes("FROM post_reports r")) {
           const offset = Number(args[2] || 0);
           const limit = Number(args[1] || 100);
@@ -321,6 +330,51 @@ test("admin reports support bounded stable pagination and reject invalid paramet
     assert.equal(invalid.status, 400, query);
     assert.equal((await invalid.json()).error, "INVALID_PAGINATION");
   }
+});
+
+test("admin audit log is read-only, filtered, paginated, and validates parameters", async () => {
+  const e = env({ ADMIN_TOKEN:"d".repeat(48) });
+  e.DB.audit.push(
+    {id:1,report_id:"r1",post_id:"p1",action:"reviewed",post_hidden:0,created_at:"2026-12-19 10:00:00"},
+    {id:2,report_id:"r2",post_id:"p2",action:"actioned",post_hidden:1,created_at:"2026-12-19 10:01:00"},
+    {id:3,report_id:"r3",post_id:"p3",action:"dismissed",post_hidden:0,created_at:"2026-12-19 10:02:00"},
+    {id:4,report_id:"r4",post_id:"p4",action:"actioned",post_hidden:0,created_at:"2026-12-19 10:03:00"}
+  );
+  const auth = {headers:{Authorization:"Bearer "+"d".repeat(48)}};
+  const first = await worker.fetch(request("/api/admin/audit?limit=2", auth), e);
+  assert.equal(first.status, 200);
+  const firstBody = await first.json();
+  assert.equal(firstBody.entries.length, 2);
+  assert.equal(firstBody.entries[0].id, 4);
+  assert.equal(firstBody.hasMore, true);
+  assert.equal(firstBody.offset, 0);
+
+  const second = await worker.fetch(request("/api/admin/audit?limit=2&offset=2", auth), e);
+  const secondBody = await second.json();
+  assert.equal(secondBody.entries.length, 2);
+  assert.equal(secondBody.entries[0].id, 2);
+  assert.equal(secondBody.hasMore, false);
+
+  const filtered = await worker.fetch(request("/api/admin/audit?action=actioned", auth), e);
+  const filteredBody = await filtered.json();
+  assert.equal(filteredBody.entries.length, 2);
+  assert.ok(filteredBody.entries.every(entry => entry.action === "actioned"));
+
+  for (const query of ["action=unknown", "offset=-1", "offset=10001", "limit=0", "limit=101"]) {
+    const invalid = await worker.fetch(request("/api/admin/audit?" + query, auth), e);
+    assert.equal(invalid.status, 400, query);
+  }
+  assert.equal(e.DB.audit.length, 4, "GET audit must not mutate records");
+});
+
+test("admin audit access is rate limited before credential checks", async () => {
+  const e = env();
+  let last;
+  for (let i = 0; i < 31; i++) {
+    last = await worker.fetch(request("/api/admin/audit"), e);
+  }
+  assert.equal(last.status, 429);
+  assert.equal((await last.json()).error, "RATE_LIMITED");
 });
 
 test("admin report access is rate limited before credential checks", async () => {
