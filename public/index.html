@@ -680,10 +680,11 @@ async function openPost(id) {
 
   go("detail", id);
 
-  // 浏览量统计失败不应该影响用户打开内容。
+  // 浏览量统计失败不应该影响用户打开内容，也不能清空发现页已加载的远端结果。
   api(`/api/posts/${encodeURIComponent(id)}/view`, { method:"POST" })
-    .then(loadPosts)
-    .then(() => {
+    .then(result => {
+      const cached = posts.find(item => item.id === id);
+      if (result.counted && cached) cached.views = Number(cached.views || 0) + 1;
       if (currentPage === "detail") render("detail", id);
     })
     .catch(() => {});
@@ -1002,6 +1003,11 @@ function renderDiscover() {
       const incoming=Array.isArray(data.posts)?data.posts:[];
       if(append){const known=new Set(items.map(post=>post.id));items=items.concat(incoming.filter(post=>!known.has(post.id)));}
       else items=incoming;
+      // Detail, share, and moderation helpers use the shared post cache.
+      // Keep every server-discovered result reachable there, not only the first 100 home posts.
+      const cachedPosts=new Map(posts.map(post=>[post.id,post]));
+      for(const post of incoming)cachedPosts.set(post.id,post);
+      posts=[...cachedPosts.values()];
       offset+=incoming.length;total=Number(data.total||0);hasMore=Boolean(data.hasMore);
       draw();
     }catch{
@@ -1341,7 +1347,9 @@ document.addEventListener("click", event => {
 
   const loadMoreButton = event.target.closest("[data-load-more]");
   if (loadMoreButton) {
-    loadMorePosts();
+    // The discover view owns its filtered server-side pagination handler.
+    // The legacy loader remains available only outside that view.
+    if (currentPage !== "discover") loadMorePosts();
     return;
   }
 

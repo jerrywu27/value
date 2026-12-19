@@ -1337,3 +1337,15 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
   assert.match(discover, /requestId!==sequence/);
   assert.doesNotMatch(discover, /filterDiscoverPosts\(sorted/);
 });
+
+test("server-discovered cards stay in the shared cache and use the discover pagination handler", async () => {
+  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const discoverStart = page.indexOf("function renderDiscover()");
+  const discoverEnd = page.indexOf("async function copyDiscoverLink", discoverStart);
+  const discover = page.slice(discoverStart, discoverEnd);
+  assert.match(discover, /cachedPosts=new Map\(posts\.map/);
+  assert.match(discover, /for\(const post of incoming\)cachedPosts\.set/);
+  assert.match(page, /if \(currentPage !== "discover"\) loadMorePosts\(\)/);
+  assert.match(page, /if \(result\.counted && cached\) cached\.views = Number\(cached\.views \|\| 0\) \+ 1/);
+  assert.doesNotMatch(page.slice(page.indexOf("async function openPost"), page.indexOf("function renderPublish")), /\.then\(loadPosts\)/);
+});
