@@ -78,6 +78,12 @@
   color:var(--lime);
   font-size:18px;
 }
+    .reveal-progress { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
+    .reveal-progress-head { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+    .reveal-progress-head strong { color:var(--lime); font-size:13px; }
+    .reveal-progress-track { height:7px; margin:9px 0 7px; overflow:hidden; border-radius:99px; background:#30332d; }
+    .reveal-progress-fill { height:100%; border-radius:inherit; background:var(--lime); transition:width .25s ease; }
+    .reveal-progress p { margin:0; color:var(--muted); font-size:12px; }
     .price-insight { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
     .price-insight-head,.price-legend { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
     .price-insight-head { font-size:13px; color:var(--muted); }
@@ -266,6 +272,22 @@ function updateNavigation(page) {
   });
 }
 
+function revealProgress(post) {
+  const rawVotes = Number(post.votes || 0);
+  const votes = Number.isFinite(rawVotes) ? Math.max(0, Math.min(MIN_REVEAL_VOTES, Math.floor(rawVotes))) : 0;
+  const remaining = MIN_REVEAL_VOTES - votes;
+  const message = remaining > 0
+    ? `再有 ${remaining} 份独立报价，就能解锁群体估价。`
+    : "已达到揭晓人数，群体统计正在准备中。";
+  return `<div class="reveal-progress">
+    <div class="reveal-progress-head"><span>群体估价解锁进度</span><strong>${votes}/${MIN_REVEAL_VOTES} 人</strong></div>
+    <div class="reveal-progress-track" role="progressbar" aria-label="群体估价解锁进度" aria-valuemin="0" aria-valuemax="${MIN_REVEAL_VOTES}" aria-valuenow="${votes}">
+      <div class="reveal-progress-fill" style="width:${votes / MIN_REVEAL_VOTES * 100}%"></div>
+    </div>
+    <p>${message}</p>
+  </div>`;
+}
+
 function priceInsight(post) {
   const votes = Number(post.votes || 0);
   const minimum = Number(post.minimum);
@@ -303,11 +325,7 @@ function card(post) {
 
   const averageHtml = hasAverage
     ? priceInsight(post)
-    : `
-      <div class="sub">
-        ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人后揭晓群体估价
-      </div>
-    `;
+    : revealProgress(post);
 
   const publisherPriceHtml = post.ask !== null && post.ask !== undefined
     ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">¥${money(post.ask)}</span></div>`
@@ -435,8 +453,7 @@ function renderDetail(id) {
   if (revealed && post.average !== null && post.average !== undefined) {
     result = priceInsight(post);
   } else {
-    const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
-    result = `<div class="notice">报价达到 ${MIN_REVEAL_VOTES} 人后公开统计。${remaining ? `还差 ${remaining} 人。` : ""}提交你的估价，一起参与判断。</div>`;
+    result = revealProgress(post);
   }
 
   app.innerHTML = `<section class="panel">

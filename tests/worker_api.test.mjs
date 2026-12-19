@@ -534,3 +534,29 @@ test("share copy promotes participation with aggregate results but never leaks p
   assert.match(hidden, /再有 3 人即可揭晓/);
   assert.doesNotMatch(hidden, /9999|中位数|均值/);
 });
+
+
+test("reveal progress clearly communicates the five-person unlock threshold", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const match = html.match(/function revealProgress\(post\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "expected reveal progress helper");
+  const renderProgress = new Function("MIN_REVEAL_VOTES", `${match[0]}; return revealProgress;`)(5);
+
+  const empty = renderProgress({votes:0});
+  assert.match(empty, /0\/5 人/);
+  assert.match(empty, /width:0%/);
+  assert.match(empty, /再有 5 份独立报价/);
+
+  const almost = renderProgress({votes:4});
+  assert.match(almost, /4\/5 人/);
+  assert.match(almost, /width:80%/);
+  assert.match(almost, /再有 1 份独立报价/);
+
+  const unlocked = renderProgress({votes:9});
+  assert.match(unlocked, /5\/5 人/);
+  assert.match(unlocked, /width:100%/);
+  assert.match(unlocked, /已达到揭晓人数/);
+
+  const invalid = renderProgress({votes:-10});
+  assert.match(invalid, /0\/5 人/);
+});
