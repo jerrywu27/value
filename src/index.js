@@ -366,6 +366,31 @@ export default {
         });
       }
 
+      const creatorStatusMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/status$/);
+      if (creatorStatusMatch && method === "POST") {
+        const postId = decodeURIComponent(creatorStatusMatch[1]);
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-status", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        if (!body || !["active", "closed"].includes(body.status)) {
+          return json({ error: "INVALID_CREATOR_STATUS" }, 400);
+        }
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = ?
+          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+        `).bind(body.status, postId, ownerHash).run();
+        if (!result.meta?.changes) {
+          return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
+        }
+        return json({ ok: true, id: postId, status: body.status });
+      }
+
       if (url.pathname === "/api/health" && method === "GET") {
         // Keep this endpoint safe for public regional probes: report dependency
         // state, but never expose database errors, bindings, or configuration.
