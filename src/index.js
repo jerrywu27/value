@@ -10,7 +10,7 @@ function json(data, status = 200) {
 
 async function readJson(request) {
   const declaredLength = request.headers.get("Content-Length");
-  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 16 * 1024)) {
+  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 16 * 1024)) {
     return null;
   }
 
