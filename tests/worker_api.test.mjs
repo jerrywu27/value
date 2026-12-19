@@ -295,6 +295,15 @@ class FakeD1 {
           db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,views:0,status:"active"});
           return { meta:{changes:1} };
         }
+        if (q.startsWith("UPDATE posts SET status = ?")) {
+          const [status, postId, ownerHash] = args;
+          const post = db.posts.get(postId);
+          if (!post || post.owner_hash !== ownerHash || !["active","closed"].includes(post.status)) {
+            return {meta:{changes:0}};
+          }
+          post.status = status;
+          return {meta:{changes:1}};
+        }
         if (q.startsWith("INSERT INTO post_comments")) {
           const [id,post_id,parent_id,author_hash,content] = args;
           db.comments.set(id, {id,post_id,parent_id,author_hash,content,status:"visible",created_at:"2026-12-19 00:00:00"});
@@ -1916,4 +1925,32 @@ test("creator workspace refuses requests without the anonymous device credential
   const response = await worker.fetch(request("/api/me/posts"), e);
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, "CREATOR_IDENTITY_REQUIRED");
+});
+
+
+test("creator can pause and reopen only their own active or closed posts", async () => {
+  const e = env();
+  const owner = "creator-device-token-1234567890";
+  const ownerHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner));
+  const hash = [...new Uint8Array(ownerHash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  e.DB.posts.set("owned-post", {id:"owned-post",owner_hash:hash,status:"active",title:"我的内容",views:0});
+  e.DB.posts.set("other-post", {id:"other-post",owner_hash:"f".repeat(64),status:"active"});
+  const headers = {Cookie:"value_owner="+owner};
+  const pause = await worker.fetch(request("/api/me/posts/owned-post/status",{method:"POST",body:{status:"closed"},headers}),e);
+  assert.equal(pause.status,200);
+  assert.equal(e.DB.posts.get("owned-post").status,"closed");
+  const reopen = await worker.fetch(request("/api/me/posts/owned-post/status",{method:"POST",body:{status:"active"},headers}),e);
+  assert.equal(reopen.status,200);
+  assert.equal(e.DB.posts.get("owned-post").status,"active");
+  const forbidden = await worker.fetch(request("/api/me/posts/other-post/status",{method:"POST",body:{status:"closed"},headers}),e);
+  assert.equal(forbidden.status,404);
+  assert.equal(e.DB.posts.get("other-post").status,"active");
+  const invalid = await worker.fetch(request("/api/me/posts/owned-post/status",{method:"POST",body:{status:"hidden"},headers}),e);
+  assert.equal(invalid.status,400);
+});
+
+test("creator status changes require a valid anonymous owner credential", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/me/posts/owned-post/status",{method:"POST",body:{status:"closed"}}),e);
+  assert.equal(response.status,401);
 });
