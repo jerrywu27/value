@@ -1614,7 +1614,7 @@ test("comments API supports public reads, pseudonymous authors, and one-level re
   const data = await (await worker.fetch(request("/api/posts/post-comments/comments"), e)).json();
   assert.equal(data.total, 2);
   assert.equal(data.comments.find(item => item.id === replyIdForTest)?.parentId, created.id);
-  assert.equal(data.comments[0].author, created.author);
+  assert.equal(data.comments.find(item => item.id === created.id)?.author, created.author);
 });
 
 test("comments reject invalid text, hidden posts, and replies to replies", async () => {
