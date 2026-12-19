@@ -622,6 +622,16 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
   assert.match(html, /"Home","Explore","Rankings","\+ Publish"/);
 });
 
+test("share copy and native share title follow the selected interface language", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /if \(uiLocale === "en"\) \{/);
+  assert.match(html, /independent estimates: median/);
+  assert.match(html, /more estimates unlock the crowd result/);
+  assert.match(html, /What do you think it is worth\?/);
+  assert.match(html, /title:uiLocale === "en" \? "Value Check \| Crowd price discovery"/);
+  assert.match(html, /Number\.isSafeInteger\(rawVotes\) \? Math\.max\(0, rawVotes\) : 0/);
+});
+
 test("publish and bid forms expose mobile decimal input and accessible labels", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题/);
