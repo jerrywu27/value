@@ -5,7 +5,11 @@ on:
   push:
     branches:
       - main
-      - "dev/**"
+
+# PR commits are checked once. Cancel obsolete runs when a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
