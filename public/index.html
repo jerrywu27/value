@@ -115,6 +115,13 @@
       *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     }
     footer { color:var(--muted); font-size:12px; padding:20px 0 calc(35px + env(safe-area-inset-bottom)) }
+    .space-intro { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; margin-bottom:18px }
+    .space-stat { background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:18px }
+    .space-stat strong { display:block; font-size:30px; letter-spacing:-1px; color:var(--lime) }
+    .space-section { margin-top:22px }
+    .save-button { min-width:44px; padding:9px 12px }
+    .space-empty { border:1px dashed var(--line); border-radius:14px; padding:24px; color:var(--muted); text-align:center }
+    @media(max-width:760px) { .space-intro { grid-template-columns:1fr 1fr } }
     .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
       .wrap { padding:16px }
@@ -141,6 +148,7 @@
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
       <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
+      <button class="navbtn" data-page="space" data-go="space">我的空间</button>
     </nav>
   </header>
 
@@ -161,17 +169,76 @@ let turnstileConfig = { enabled: false, siteKey: "" };
 let turnstileScriptPromise = null;
 const turnstileWidgets = new Map();
 
+const SAVED_POSTS_KEY = "value_saved_posts_v1";
+const RECENT_POSTS_KEY = "value_recent_posts_v1";
+const MAX_LOCAL_POSTS = 30;
+
+function readLocalPostIds(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter(id => typeof id === "string" && id.length > 0 && id.length <= 100))].slice(0, MAX_LOCAL_POSTS);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalPostIds(key, ids) {
+  try {
+    localStorage.setItem(key, JSON.stringify([...new Set(ids)].slice(0, MAX_LOCAL_POSTS)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function savedPostIds() { return readLocalPostIds(SAVED_POSTS_KEY); }
+function recentPostIds() { return readLocalPostIds(RECENT_POSTS_KEY); }
+function isPostSaved(id) { return savedPostIds().includes(id); }
+
+function toggleSavedPost(id) {
+  const current = savedPostIds();
+  const exists = current.includes(id);
+  const next = exists ? current.filter(item => item !== id) : [id, ...current];
+  if (!writeLocalPostIds(SAVED_POSTS_KEY, next)) {
+    toast(uiLocale === "en" ? "Browser storage is unavailable." : "浏览器暂不允许保存，请检查存储权限");
+    return;
+  }
+  toast(exists
+    ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
+    : (uiLocale === "en" ? "Saved to My space" : "已收藏，可在我的空间查看"));
+  if (currentPage === "space") renderSpace();
+  else if (currentPage === "detail") render("detail", location.hash.startsWith("#item=") ? decodeURIComponent(location.hash.slice(6)) : id);
+  else render(currentPage);
+}
+
+function recordRecentPost(id) {
+  writeLocalPostIds(RECENT_POSTS_KEY, [id, ...recentPostIds().filter(item => item !== id)]);
+}
+
+async function resolveLocalPosts(ids) {
+  const known = new Map(posts.map(post => [post.id, post]));
+  const missing = ids.filter(id => !known.has(id));
+  const fetched = await Promise.allSettled(missing.map(id => api("/api/posts/" + encodeURIComponent(id))));
+  for (const result of fetched) {
+    if (result.status === "fulfilled" && result.value && result.value.id) {
+      known.set(result.value.id, result.value);
+      if (!posts.some(post => post.id === result.value.id)) posts.push(result.value);
+    }
+  }
+  return ids.map(id => known.get(id)).filter(Boolean);
+}
 
 const app = document.querySelector("#app");
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","＋ 发布"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","排行榜","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Rankings","+ Publish"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Rankings","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit an independent valuation and see the results when enough people participate.", toggle:"中文"
   }
@@ -647,6 +714,7 @@ function card(post) {
 
     <div class="actions">
       <button data-open-post="${esc(post.id)}">进去估价 ↗</button>
+      <button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button>
       <button class="secondary" data-share-post="${esc(post.id)}">分享</button>
     </div>
   </article>`;
@@ -698,6 +766,7 @@ async function openPost(id) {
     return;
   }
 
+  recordRecentPost(id);
   go("detail", id);
 
   // 浏览量统计失败不应该影响用户打开内容，也不能清空发现页已加载的远端结果。
@@ -835,7 +904,7 @@ async function renderDetail(id) {
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
     </form>
-    <div class="actions"><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
       <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
       <form class="form" id="commentForm">
@@ -1404,6 +1473,46 @@ async function moderateReport(button) {
   }
 }
 
+
+async function renderSpace() {
+  app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容，继续查看最近浏览过的估价。无需注册账号，数据保存在当前浏览器。</p></section>
+    <div class="space-intro">
+      <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
+      <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
+    </div>
+    <section class="panel space-section">
+      <div class="section-title"><h2>我的收藏</h2><span class="muted">最多保存 30 条</span></div>
+      <div id="saved-posts"><div class="empty">正在整理收藏…</div></div>
+    </section>
+    <section class="panel space-section">
+      <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
+      <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
+    </section>
+    <p class="muted" style="margin-top:14px">隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。清除浏览器网站数据后，这些记录可能丢失。</p>`;
+  const savedIds = savedPostIds();
+  const recentIds = recentPostIds();
+  document.querySelector("#saved-count").textContent = String(savedIds.length);
+  document.querySelector("#recent-count").textContent = String(recentIds.length);
+  const [saved, recent] = await Promise.all([resolveLocalPosts(savedIds), resolveLocalPosts(recentIds)]);
+  if (currentPage !== "space") return;
+  const savedContainer = document.querySelector("#saved-posts");
+  const recentContainer = document.querySelector("#recent-posts");
+  if (savedContainer) savedContainer.innerHTML = saved.length
+    ? `<div class="grid">${saved.map(card).join("")}</div>`
+    : `<div class="space-empty">还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。<br><button type="button" data-go="discover" style="margin-top:12px">去发现内容</button></div>`;
+  if (recentContainer) recentContainer.innerHTML = recent.length
+    ? `<div class="grid">${recent.map(card).join("")}</div>`
+    : `<div class="space-empty">这里会自动整理你最近打开过的内容。</div>`;
+  document.querySelector("#clear-recent")?.addEventListener("click", () => {
+    if (!writeLocalPostIds(RECENT_POSTS_KEY, [])) {
+      toast("无法清除浏览记录，请检查浏览器存储权限");
+      return;
+    }
+    renderSpace();
+    toast("最近浏览记录已清空");
+  });
+}
+
 function render(page = currentPage, id) {
   cleanupTurnstileWidgets();
   currentPage = page;
@@ -1411,6 +1520,7 @@ function render(page = currentPage, id) {
 
   if (page === "publish") return renderPublish();
   if (page === "admin") return renderAdmin();
+  if (page === "space") return renderSpace();
   if (page === "detail") return renderDetail(id);
 
   const sorted = [...posts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
@@ -1595,7 +1705,7 @@ function routeFromHash() {
     const id = hash.slice(5);
     currentPage = "detail";
     render("detail", id);
-  } else if (["home", "discover", "rank", "publish", "admin"].includes(hash)) {
+  } else if (["home", "discover", "rank", "publish", "admin", "space"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -1608,6 +1718,13 @@ document.addEventListener("click", event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
+    return;
+  }
+
+  const saveButton = event.target.closest("[data-toggle-save]");
+  if (saveButton) {
+    event.preventDefault();
+    toggleSavedPost(saveButton.dataset.toggleSave);
     return;
   }
 
