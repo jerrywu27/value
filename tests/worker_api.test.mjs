@@ -560,6 +560,17 @@ test("discovery filters currencies and never compares medians across currencies"
   assert.match(html, /全部币种（价格排序按币种分组）/);
 });
 
+test("English localization covers post details and can restore Chinese after switching back", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /localizedOriginalText = new WeakMap\(\)/);
+  assert.match(html, /if \(uiLocale !== "en"\)[\s\S]*node\.nodeValue = original/);
+  assert.match(html, /"你觉得值多少？":"What do you think it’s worth\?"/);
+  assert.match(html, /"举报不当内容":"Report inappropriate content"/);
+  assert.match(html, /"提交举报":"Submit report"/);
+  assert.match(html, /"你已经给这条内容报过价了":"You have already estimated this post"/);
+  assert.match(html, /"管理员密钥已失效，请重新验证":"Admin token expired\. Please verify again"/);
+});
+
 test("English locale translates core publish, discovery, moderation, and live feedback", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /const APP_EN = new Map/);
