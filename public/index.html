@@ -1655,6 +1655,16 @@ async function exportCreatorData(format) {
   }
 }
 
+function updateCreatorSelectionCount() {
+  const selected = document.querySelectorAll("[data-creator-select]:checked").length;
+  const count = document.querySelector("[data-creator-selection-count]");
+  if (count) count.textContent = "已选 " + selected + " 条";
+}
+
+document.addEventListener("change", event => {
+  if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
+});
+
 async function loadCreatorAnalytics() {
   try {
     const analytics = await api("/api/me/analytics");
@@ -1729,8 +1739,8 @@ async function renderSpace() {
       document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
       document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
       creatorContainer.innerHTML = creator.items?.length
-        ? `<div class="grid">${creator.items.map(item => `<article class="card">
-            <div class="card-top"><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
+        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选本页</label><span class="muted" data-creator-selection-count>已选 0 条</span><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button></div></div><div class="grid">${creator.items.map(item => `<article class="card">
+            <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
             <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
             <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
@@ -2101,6 +2111,31 @@ document.addEventListener("click", async event => {
   const creatorExportButton = event.target.closest("[data-creator-export]");
   if (creatorExportButton) {
     await exportCreatorData(creatorExportButton.dataset.creatorExport);
+    return;
+  }
+  const creatorSelectAll = event.target.closest("[data-creator-select-all]");
+  if (creatorSelectAll) {
+    document.querySelectorAll("[data-creator-select]:not(:disabled)").forEach(input => { input.checked = creatorSelectAll.checked; });
+    updateCreatorSelectionCount();
+    return;
+  }
+  const creatorBulkButton = event.target.closest("[data-creator-bulk]");
+  if (creatorBulkButton) {
+    const ids = [...document.querySelectorAll("[data-creator-select]:checked")].map(input => input.dataset.creatorSelect);
+    const action = creatorBulkButton.dataset.creatorBulk;
+    if (!ids.length) { toast("请先选择要管理的内容"); return; }
+    const labels = {pause:"暂停展示",reopen:"重新公开",delete:"删除"};
+    if (!window.confirm(`确定对选中的 ${ids.length} 条内容执行“${labels[action]}”吗？${action === "delete" ? "删除后无法自行恢复，历史报价保留。" : ""}`)) return;
+    creatorBulkButton.disabled = true;
+    try {
+      const result = await api("/api/me/posts/bulk", {method:"POST", body:{action, ids}});
+      toast(`批量操作完成：成功 ${result.changed} 条，跳过 ${result.skipped} 条`);
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 401 ? "创作者身份不可用，无法批量管理" :
+        error.status === 429 ? "操作过于频繁，请稍后再试" : "批量操作失败，请稍后重试");
+      creatorBulkButton.disabled = false;
+    }
     return;
   }
   const creatorDeleteButton = event.target.closest("[data-creator-delete]");
