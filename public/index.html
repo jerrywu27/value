@@ -158,6 +158,7 @@
       <button class="navbtn" data-page="home" data-go="home">首页</button>
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
+      <button class="navbtn" data-page="market" data-go="market">市场行情</button>
       <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
       <button class="navbtn" data-page="space" data-go="space">我的空间</button>
     </nav>
@@ -1661,6 +1662,80 @@ async function renderSpace() {
   });
 }
 
+
+async function loadMarketData() {
+  const currency = document.querySelector("#marketCurrency")?.value || "CNY";
+  const category = document.querySelector("#marketCategory")?.value || "";
+  const days = document.querySelector("#marketDays")?.value || "90";
+  const content = document.querySelector("#marketContent");
+  if (!content) return;
+  content.innerHTML = '<div class="empty">正在汇总公开估价数据…</div>';
+  try {
+    const params = new URLSearchParams({ currency, days });
+    if (category) params.set("category", category);
+    const data = await api("/api/market/overview?" + params.toString());
+    if (currentPage !== "market" || !document.querySelector("#marketContent")) return;
+    const summary = data.summary || {};
+    const scale = value => value == null ? "—" : money(value, currency);
+    const metric = (label, value, hint) => `<div class="valuation-metric"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${hint}</span></div>`;
+    const categories = data.categories || [];
+    const trends = data.trends || [];
+    const categoryNames = [...new Set(trends.map(item => item.category))];
+    const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
+    const weeks = [...new Set(trends.map(item => item.week))].sort();
+    const allValues = trends.map(item => Number(item.median)).filter(Number.isFinite);
+    const min = allValues.length ? Math.min(...allValues) : 0;
+    const max = allValues.length ? Math.max(...allValues) : 1;
+    const range = Math.max(1, max - min);
+    const lines = categoryNames.map((name,index) => {
+      const rows = trends.filter(item => item.category === name).sort((a,b) => a.week.localeCompare(b.week));
+      const points = rows.map(item => {
+        const x = 38 + (weeks.length <= 1 ? 0 : weeks.indexOf(item.week) * 684 / (weeks.length - 1));
+        const y = 156 - ((Number(item.median) - min) / range) * 126;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      return `<polyline points="${points.join(" ")}" fill="none" stroke="${palette[index % palette.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+        points.map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"/>`; }).join("");
+    }).join("");
+    const legends = categoryNames.map((name,index) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${palette[index % palette.length]};margin-right:6px"></i>${esc(name)}</span>`).join("");
+    content.innerHTML = `
+      <div class="valuation-report-grid">
+        ${metric("成熟商品", summary.maturePosts ?? 0, "每件至少 5 份报价")}
+        ${metric("有效报价", summary.quotes ?? 0, "仅统计公开有效内容")}
+        ${metric("市场参考中位数", scale(summary.median), "先算单件中位数，再按商品统计")}
+        ${metric("商品中位数均值", scale(summary.average), "每件商品等权，避免热门商品垄断")}
+      </div>
+      <section class="valuation-report">
+        <div class="section-title"><div><h2>市场价格趋势</h2><p class="muted">按周汇总 · 每个商品周至少 5 份报价 · 每个公开时间段至少 3 件商品</p></div><span class="report-pill">近 ${data.days} 天</span></div>
+        ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
+      </section>
+      <section class="valuation-report">
+        <div class="section-title"><h2>分类市场概览</h2><span class="muted">${categories.length} 个可公开分类</span></div>
+        ${categories.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>成熟商品</th><th>报价数</th><th>商品中位数</th><th>中位数均值</th></tr></thead><tbody>${categories.map(row => `<tr><th>${esc(row.category)}</th><td>${row.posts}</td><td>${row.quotes}</td><td>${scale(row.median)}</td><td>${scale(row.average)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">至少需要 3 件成熟商品才公开分类统计。</div>`}
+      </section>
+      <p class="report-note">口径说明：先对每件商品计算群体中位数，再对商品中位数进行等权汇总。单件商品至少 5 份报价；分类和趋势时间段至少 3 件成熟商品。仅统计 active 内容及所选币种，不跨币种换算。数据代表社区估价，不代表真实成交、挂牌或专业鉴定。</p>`;
+  } catch (error) {
+    content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
+  }
+}
+
+function renderMarket() {
+  app.innerHTML = `<section class="hero"><h1>市场脉搏，<br><em>由真实判断组成。</em></h1><p>把分散的估价汇总成市场信号。观察不同分类的价格中枢、参与规模和历史变化。</p></section>
+    <section class="panel">
+      <div class="section-title"><h2>市场筛选</h2><span class="muted">不混合不同币种</span></div>
+      <div class="filters">
+        <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
+        <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
+      </div>
+      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span></div>
+    </section>
+    <div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+  for (const id of ["marketCurrency","marketDays","marketCategory"]) {
+    document.querySelector("#"+id)?.addEventListener("change", loadMarketData);
+  }
+  loadMarketData();
+}
+
 function render(page = currentPage, id) {
   cleanupTurnstileWidgets();
   currentPage = page;
@@ -1668,6 +1743,7 @@ function render(page = currentPage, id) {
 
   if (page === "publish") return renderPublish();
   if (page === "admin") return renderAdmin();
+  if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
   if (page === "detail") return renderDetail(id);
 
