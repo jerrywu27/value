@@ -334,9 +334,9 @@ function hasRevealedPrice(post) {
 function validPriceStats(post) {
   if (!hasRevealedPrice(post)) return false;
   const values = [post.minimum, post.maximum, post.median, post.average].map(Number);
-  if (!values.every(Number.isSafeInteger)) return false;
+  if (!values.every(Number.isFinite)) return false;
   const [minimum, maximum, median, average] = values;
-  return minimum >= 1 &&
+  return minimum >= (post.currency === "JPY" ? 1 : 0.01) &&
     maximum <= 10000000 &&
     maximum >= minimum &&
     median >= minimum && median <= maximum &&
