@@ -1140,7 +1140,7 @@ test("primary navigation announces the current page to assistive technology", as
 
 test("discovery live result count follows the selected interface language", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.ok(html.includes('uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`'));
+  assert.ok(html.includes('uiLocale === "en" ? `${ordered.length} loaded matches${hasMorePosts ? " · more available" : ""}` : `已加载 ${ordered.length} 条匹配内容${hasMorePosts ? " · 可继续加载" : ""}`'));
 });
 
 test("discovery filters restore from and synchronize to shareable URL parameters", async () => {
