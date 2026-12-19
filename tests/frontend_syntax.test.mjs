@@ -162,6 +162,20 @@ test("personal space keeps saved posts and recent history local, bounded, and na
 });
 
 
+test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /valuation-history-v1/);
+  assert.match(worker, /HAVING COUNT\(\*\) >= \?/);
+  assert.match(worker, /valuation-compare-v1/);
+  assert.match(worker, /COMPARE_CURRENCY_MISMATCH/);
+  assert.match(html, /function valuationHistoryMarkup\(data, currency\)/);
+  assert.match(html, /value_compare_posts_v1/);
+  assert.match(html, /data-add-compare/);
+  assert.match(html, /data-run-compare/);
+  assert.match(html, /商品横向对比|Side-by-side comparison/);
+  assert.match(html, /对比清单只保存在当前设备/);
+});
 test("deep valuation report communicates robust statistics without claiming verified appraisal", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function valuationReportMarkup(report)");
