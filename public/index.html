@@ -538,7 +538,7 @@ function renderDetail(id) {
       <span>${votes} 人参与估价</span>
     </div>
     <h1 class="detail-title">${esc(post.title)}</h1>
-    ${hasRevealedPrice(post) && Number.isSafeInteger(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
+    ${hasRevealedPrice(post) && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
