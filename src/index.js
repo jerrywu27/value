@@ -506,6 +506,39 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/posts/bulk" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-post-bulk", 8, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const action = body?.action;
+        const rawIds = body?.ids;
+        if (!Array.isArray(rawIds) || rawIds.length < 1 || rawIds.length > 50 ||
+            rawIds.some(id => typeof id !== "string" || !validId(id))) {
+          return json({ error: "INVALID_BULK_SELECTION", maximum: 50 }, 400);
+        }
+        const ids = [...new Set(rawIds)];
+        if (!["pause", "reopen", "delete"].includes(action)) {
+          return json({ error: "INVALID_BULK_ACTION" }, 400);
+        }
+        const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : "deleted";
+        const placeholders = ids.map(() => "?").join(", ");
+        const result = await env.DB.prepare(`
+          UPDATE posts SET status = ?
+          WHERE owner_hash = ? AND status IN ('active', 'closed')
+            AND id IN (${placeholders})
+        `).bind(nextStatus, ownerHash, ...ids).run();
+        const changed = Number(result.meta?.changes || 0);
+        return json({
+          ok: true, action, status: nextStatus,
+          requested: ids.length, changed, skipped: ids.length - changed
+        });
+      }
+
       const creatorDeleteMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)$/);
       if (creatorDeleteMatch && method === "DELETE") {
         let postId;
