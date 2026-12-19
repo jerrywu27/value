@@ -600,7 +600,7 @@ test("price insight visualizes aggregate estimates without exposing individual b
   const start = html.indexOf("function hasRevealedPrice");
   const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start, "expected price validation helpers");
-  const helpers = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return {priceInsight};")(value => String(value), 5);
+  const helpers = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + "; return {priceInsight};")(value => `¥${value}`, 5);
   const insight = helpers.priceInsight;
   const markup = insight({votes:8,minimum:100,maximum:500,median:250,average:275});
   assert.match(markup, /left:37\.50%/);
