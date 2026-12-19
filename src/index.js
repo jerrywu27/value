@@ -777,7 +777,7 @@ export default {
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
             !["all", "revealed", "waiting"].includes(reveal) ||
-            !["newest", "views", "votes", "price-low", "price-high", "disagreement", "quality"].includes(sort)) {
+            !["newest", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
 
@@ -810,7 +810,15 @@ export default {
             ON v.post_id = p.id
           WHERE ${filterSql}
         `).bind(...filterArgs).first();
+        const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
         const orderBy = {
+          relevance: query
+            ? `CASE WHEN lower(p.title) = lower(?) THEN 0
+                WHEN instr(lower(p.title), lower(?)) > 0 THEN 1
+                WHEN instr(lower(p.category), lower(?)) > 0 THEN 2
+                WHEN instr(lower(p.currency), lower(?)) > 0 THEN 3 ELSE 4 END,
+                p.created_at DESC, p.id DESC`
+            : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
           views: "p.views DESC, p.created_at DESC, p.id DESC",
           votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
@@ -853,7 +861,7 @@ export default {
           LEFT JOIN bid_stats b ON b.post_id = p.id
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
-        `).bind(...filterArgs, offset).all();
+        `).bind(...filterArgs, ...orderByArgs, offset).all();
 
         const posts = results.map(post => {
           const votes = Number(post.votes || 0);
