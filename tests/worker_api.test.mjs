@@ -1055,3 +1055,21 @@ test("discovery live result count follows the selected interface language", asyn
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.ok(html.includes('uiLocale === "en" ? `${ordered.length} results` : `找到 ${ordered.length} 条内容`'));
 });
+
+test("discovery filters restore from and synchronize to shareable URL parameters", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function renderDiscover(sorted)");
+  const end = html.indexOf("async function renderAdmin", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  for (const key of ['"q"', '"cat"', '"currency"', '"reveal"', '"sort"']) {
+    assert.ok(source.includes(key));
+  }
+  assert.ok(source.includes("new URLSearchParams(location.search)"));
+  assert.ok(source.includes("new URL(location.href)"));
+  assert.ok(source.includes("url.searchParams.set(key, value)"));
+  assert.ok(source.includes("url.searchParams.delete(key)"));
+  assert.ok(source.includes("history.replaceState(null, \"\", url.pathname + url.search + url.hash)"));
+  assert.ok(source.includes('allowedSorts.has(queryParams.get("sort"))'));
+  assert.ok(source.includes("allowedCurrencies.has(queryParams.get(\"currency\") || \"\")"));
+});
