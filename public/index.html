@@ -658,6 +658,7 @@ async function loadMorePosts() {
   }
   try {
     await loadPosts({ append:true });
+    loadingMorePosts = false;
     if (currentPage === "discover") render("discover");
   } catch {
     toast(uiLocale === "en" ? "Could not load more posts. Try again." : "加载更多失败，请重试");
