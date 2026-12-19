@@ -762,7 +762,7 @@ test("share copy promotes participation with aggregate results but never leaks p
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function hasRevealedPrice");
   const end = html.indexOf("\nfunction card(post)", start);
-  const shareStart = html.indexOf("function shareText(post)");
+  const shareStart = html.indexOf("function shareText(post,");
   const shareEnd = html.indexOf("\nasync function sharePost", shareStart);
   assert.ok(start >= 0 && end > start && shareStart > end && shareEnd > shareStart, "expected price and share helpers");
   const makeShareText = new Function("money", "MIN_REVEAL_VOTES", html.slice(start, end) + ";" + html.slice(shareStart, shareEnd) + "; return shareText;")(value => `¥${value}`, 5);
