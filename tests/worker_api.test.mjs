@@ -246,6 +246,37 @@ test("fractional prices are stored and aggregated as exact minor units", async (
   assert.equal(listed.maximum, 5.45);
 });
 
+test("minor-unit amount boundaries reject precision and range overflow", async () => {
+  const e = env();
+  const publish = async (ask, suffix) => worker.fetch(request("/api/posts", {
+    method:"POST",
+    body:{title:"金额边界测试",ask,currency:"USD",category:"闲置好物"},
+    headers:{"CF-Connecting-IP":`198.51.100.${suffix}`}
+  }), e);
+
+  const minimum = await publish(0.01, 21);
+  assert.equal(minimum.status, 201, "one cent is the minimum valid non-JPY amount");
+  const post = await minimum.json();
+
+  assert.equal((await publish(0.001, 22)).status, 400, "more than two fractional digits must be rejected");
+  assert.equal((await publish(10000000, 23)).status, 201, "the documented maximum must be accepted");
+  assert.equal((await publish(10000000.01, 24)).status, 400, "amounts above the maximum must be rejected");
+  assert.equal((await publish("1e2", 25)).status, 400, "exponent notation must not bypass decimal validation");
+
+  const bid = async (amount, suffix) => worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST",
+    body:{amount},
+    headers:{
+      Cookie:`value_voter=boundary-${suffix}`,
+      "CF-Connecting-IP":`203.0.113.${suffix}`
+    }
+  }), e);
+  assert.equal((await bid(0.01, 31)).status, 201);
+  assert.equal((await bid(0.001, 32)).status, 400);
+  assert.equal((await bid(10000000, 33)).status, 201);
+  assert.equal((await bid(10000000.01, 34)).status, 400);
+});
+
 test("JPY prices reject fractional digits", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"日元整数价格",ask:10.5,currency:"JPY",category:"闲置好物"}}), e);
