@@ -885,8 +885,8 @@ export default {
         const isEnglish = locale === "en";
         const title = escapeHtml(post.title);
         const descriptionText = isEnglish
-          ? `See what “${post.title}” is worth on Value Check. Submit an independent estimate and reveal the crowd estimate when enough people participate.`
-          : `来「值不值」看看“${post.title}”值多少。提交独立估价，达到人数门槛后揭晓群体价格。`;
+          ? `See what “${post.title}” is worth on Value Check. Submit an estimate and reveal the crowd estimate when enough people participate.`
+          : `来「值不值」看看“${post.title}”值多少。提交估价，达到人数门槛后揭晓群体价格。`;
         const description = escapeHtml(descriptionText);
         const zhShareUrl = `${url.origin}/share/${encodeURIComponent(id)}`;
         const enShareUrl = `${zhShareUrl}?lang=en`;

@@ -178,7 +178,7 @@ const UI_COPY = {
 };
 const APP_EN = new Map(Object.entries({
   "把它发出来，":"Post it and let","看看值多少。":"’s see what it’s worth.",
-  "发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。":"List a pre-owned item, a service, or a specific request. Community estimates become visible after 5 independent bids.",
+  "发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。":"List a pre-owned item, a service, or a specific request. Community estimates become visible after 5 bids.",
   "发布内容":"Create a post","免费发布":"Free to post","你的心理价（所选币种）":"Your expected price (selected currency)",
   "价格币种":"Currency","闲置好物":"Pre-owned item","技能服务":"Service","奇怪需求":"Unusual request",
   "发布，让大家来估价 ↗":"Publish for community estimates ↗","请勿填写手机号、住址等个人信息。":"Do not include phone numbers, addresses, or other personal information.",
@@ -199,7 +199,7 @@ const APP_EN = new Map(Object.entries({
   "加载失败，请稍后重试。":"Loading failed. Please try again.","举报编号：":"Report ID: "," · 内容编号：":" · Post ID: ",
   "群体估价区间":"Community estimate range","发布者心理价（已揭晓）":"Publisher's expected price (revealed)",
   "发布者心理价将在群体估价揭晓后公开":"Publisher's expected price will be revealed with community estimates",
-  "进去估价 ↗":"Estimate ↗","分享":"Share","份独立报价":" independent bids","人已报价":" bids","次围观":" views",
+  "进去估价 ↗":"Estimate ↗","分享":"Share","份报价":" bids","人已报价":" bids","次围观":" views",
   "找不到这条内容。":"This post could not be found.","返回逛逛":"Back to explore",
   "← 返回列表":"← Back to list","你觉得值多少？":"What do you think it’s worth?",
   "输入你的估价（":"Enter your estimate (","提交估价":"Submit estimate","分享这条":"Share this post",
@@ -254,7 +254,7 @@ function localizeAppContent() {
     if (APP_EN.has(trimmed)) translated = original.replace(trimmed, APP_EN.get(trimmed));
     else translated = original
       .replace(/找到 (\d+) 条内容/g, "Found $1 posts")
-      .replace(/(\d+) 份独立报价/g, "$1 independent bids")
+      .replace(/(\d+) 份报价/g, "$1 bids")
       .replace(/(\d+) 人已报价/g, "$1 bids")
       .replace(/(\d+) 次围观/g, "$1 views");
     if (translated !== node.nodeValue) node.nodeValue = translated;
@@ -513,7 +513,7 @@ function revealProgress(post) {
   const votes = Number.isFinite(rawVotes) ? Math.max(0, Math.min(MIN_REVEAL_VOTES, Math.floor(rawVotes))) : 0;
   const remaining = MIN_REVEAL_VOTES - votes;
   const message = remaining > 0
-    ? `再有 ${remaining} 份独立报价，就能解锁群体估价。`
+    ? `再有 ${remaining} 份报价，就能解锁群体估价。`
     : "已达到揭晓人数，群体统计正在准备中。";
   return `<div class="reveal-progress">
     <div class="reveal-progress-head"><span>群体估价解锁进度</span><strong>${votes}/${MIN_REVEAL_VOTES} 人</strong></div>
@@ -1356,7 +1356,7 @@ function shareText(post, locale = "zh-CN") {
     const summary = revealed
       ? `${votes} estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
       : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
-    return `“${post.title}” — ${summary} What do you think it is worth? Share your independent estimate on Value Check.`;
+    return `“${post.title}” — ${summary} What do you think it is worth? Share your estimate on Value Check.`;
   }
   const summary = revealed
     ? `已有 ${votes} 份报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`

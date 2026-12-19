@@ -60,3 +60,13 @@ test("bid submission prevents concurrent duplicate form submissions and uses acc
   assert.match(share, /已有 \$\{votes\} 份报价/);
   assert.doesNotMatch(share, /独立报价|independent estimates/);
 });
+
+
+test("all user-facing participation and share language avoids implying identity verification", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /份独立报价|independent bids|independent estimate/i);
+  assert.doesNotMatch(worker, /提交独立估价|Submit an independent estimate/i);
+  assert.match(html, /再有 \$\{remaining\} 份报价/);
+  assert.match(worker, /提交估价/);
+});
