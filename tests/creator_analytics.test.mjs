@@ -103,3 +103,25 @@ test("creator workspace offers CSV and JSON downloads", () => {
   assert.match(frontend, /URL\.createObjectURL/);
   assert.match(readme, /创作者数据导出/);
 });
+
+
+test("creator bulk management is owner-scoped, bounded, and only changes manageable posts", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/posts/bulk"');
+  const end = worker.indexOf("const creatorDeleteMatch", start);
+  assert.ok(start >= 0 && end > start, "bulk route must exist before single-post mutations");
+  const route = worker.slice(start, end);
+  assert.match(route, /value_owner/);
+  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /creator-post-bulk/);
+  assert.match(route, /rawIds\.length > 50/);
+  assert.match(route, /\["pause", "reopen", "delete"\]/);
+  assert.match(route, /owner_hash = \?/);
+  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /requested: ids\.length/);
+  assert.match(frontend, /data-creator-select-all/);
+  assert.match(frontend, /data-creator-select=/);
+  assert.match(frontend, /data-creator-bulk="pause"/);
+  assert.match(frontend, /data-creator-bulk="reopen"/);
+  assert.match(frontend, /data-creator-bulk="delete"/);
+});
+
