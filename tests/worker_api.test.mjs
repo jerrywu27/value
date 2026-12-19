@@ -1986,7 +1986,12 @@ test("creator workspace lists only owned posts and withholds small-sample median
   assert.equal(response.status,200);
   const body = await response.json();
   assert.equal(body.count,2);
+  assert.equal(body.totalCount,2);
+  assert.equal(body.hasMore,false);
+  assert.equal(body.nextOffset,2);
   assert.equal(body.totals.views,15);
+  const invalidPage = await worker.fetch(request("/api/me/posts?limit=101",{headers}),e);
+  assert.equal(invalidPage.status,400);
   assert.equal(body.totals.estimates,9);
   assert.equal(body.items.find(item=>item.id==="owned-five").median,120);
   assert.equal(body.items.find(item=>item.id==="owned-four").median,null);
