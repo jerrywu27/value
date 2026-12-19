@@ -1073,3 +1073,21 @@ test("discovery filters restore from and synchronize to shareable URL parameters
   assert.ok(source.includes('allowedSorts.has(queryParams.get("sort"))'));
   assert.ok(source.includes("allowedCurrencies.has(queryParams.get(\"currency\") || \"\")"));
 });
+
+test("discovery provides an accessible share-link action and bounds restored search input", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("function renderDiscover(sorted)");
+  const end = html.indexOf("async function copyDiscoverLink", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /id="search" type="search" maxlength="100"/);
+  assert.match(source, /search\.value = \(queryParams\.get\("q"\) \|\| ""\)\.slice\(0, 100\)/);
+  assert.match(source, /id="copyDiscoverLink" data-copy-discover/);
+  assert.match(source, /复制筛选链接/);
+  const actionStart = html.indexOf("async function copyDiscoverLink");
+  const actionEnd = html.indexOf("async function renderAdmin", actionStart);
+  const action = html.slice(actionStart, actionEnd);
+  assert.match(action, /navigator\.clipboard\.writeText\(url\.toString\(\)\)/);
+  assert.match(action, /window\.prompt\(/);
+  assert.match(html, /data-copy-discover/);
+});

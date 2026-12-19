@@ -189,7 +189,7 @@ const APP_EN = new Map(Object.entries({
   "按估价揭晓状态筛选":"Filter by estimate status","全部揭晓状态":"All statuses","已达到揭晓门槛":"Revealed","等待更多报价":"Awaiting more bids",
   "排序方式":"Sort by","最新发布":"Newest","最多人围观":"Most viewed","最多人参与":"Most bids",
   "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low",
-  "清除筛选":"Clear filters","清除筛选条件":"Clear filters","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
+  "清除筛选":"Clear filters","清除筛选条件":"Clear filters","复制筛选链接":"Copy filtered link","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
   "今日人气":"Popular today","看看大家正在围观什么。":"See what the community is viewing.",
   "内容审核":"Moderation","管理入口。":"Admin access","管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。":"The admin token stays in this page's memory and must be entered again after refresh.",
   "输入 ADMIN_TOKEN":"Enter ADMIN_TOKEN","验证并加载待审核举报":"Verify and load reports","正在加载待审核举报…":"Loading reports…",
@@ -368,6 +368,7 @@ function toast(message) {
     "提交失败，请稍后重试":"Submission failed. Please try again.",
     "估价已提交":"Estimate submitted",
     "分享文案和链接已复制":"Share text and link copied",
+    "筛选链接已复制":"Filtered link copied",
     "分享失败，请稍后重试":"Sharing failed. Please try again.",
     "这条内容不存在或已被删除":"This post does not exist or has been deleted",
     "请先验证管理员密钥":"Verify the admin token first",
@@ -861,7 +862,7 @@ function renderDiscover(sorted) {
   app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
-      <input id="search" type="search" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
+      <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
       <select id="filter" aria-label="按分类筛选">
         <option value="">全部分类</option>
         <option>闲置好物</option>
@@ -893,8 +894,9 @@ function renderDiscover(sorted) {
         <option value="price-high">中位估价从高到低</option>
       </select>
     </div>
-    <div class="filters" style="grid-template-columns:1fr auto;align-items:center">
+    <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
       <span class="muted" id="resultCount" aria-live="polite"></span>
+      <button class="secondary" id="copyDiscoverLink" data-copy-discover type="button">复制筛选链接</button>
       <button class="secondary" id="resetDiscover" type="button">清除筛选</button>
     </div>
     <div id="results" aria-live="polite"></div>
@@ -912,7 +914,7 @@ function renderDiscover(sorted) {
   const allowedSorts = new Set(["newest", "views", "votes", "price-low", "price-high"]);
   const allowedCurrencies = new Set(["", "CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]);
   const allowedRevealStates = new Set(["all", "revealed", "waiting"]);
-  search.value = queryParams.get("q") || "";
+  search.value = (queryParams.get("q") || "").slice(0, 100);
   if ([...category.options].some(option => option.value === queryParams.get("cat"))) {
     category.value = queryParams.get("cat");
   }
@@ -980,7 +982,21 @@ function renderDiscover(sorted) {
 }
 
 
-async function renderAdmin() {
+async async function copyDiscoverLink() {
+  const url = new URL(location.href);
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url.toString());
+      toast("筛选链接已复制");
+    } else {
+      window.prompt("复制当前筛选链接：", url.toString());
+    }
+  } catch {
+    window.prompt("复制当前筛选链接：", url.toString());
+  }
+}
+
+function renderAdmin() {
   app.innerHTML = `<section class="hero"><h1>内容审核<br><em>管理入口。</em></h1><p>管理员密钥只保存在当前页面内存中，刷新页面后需要重新输入。</p></section>
     <section class="panel" style="max-width:760px">
       <form class="form" id="adminLogin">
@@ -1257,6 +1273,12 @@ document.addEventListener("click", event => {
   const shareButton = event.target.closest("[data-share-post]");
   if (shareButton) {
     sharePost(shareButton.dataset.sharePost);
+    return;
+  }
+
+  const copyDiscoverButton = event.target.closest("[data-copy-discover]");
+  if (copyDiscoverButton) {
+    copyDiscoverLink();
     return;
   }
 
