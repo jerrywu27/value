@@ -46,6 +46,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0012_discovery_filter_indexes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0013_post_comments.sql").read_text())
         self.db.executescript((MIGRATIONS / "0014_valuation_history_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0015_market_intelligence_indexes.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -174,6 +175,12 @@ class MigrationTests(unittest.TestCase):
     def test_valuation_history_index_exists(self):
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list(bids)")}
         self.assertIn("idx_bids_post_created_amount_minor", indexes)
+
+    def test_market_intelligence_indexes_exist(self):
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list(posts)")}
+        indexes.update(row[1] for row in self.db.execute("PRAGMA index_list(bids)"))
+        self.assertIn("idx_posts_market_scope", indexes)
+        self.assertIn("idx_bids_market_time_post_amount", indexes)
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
