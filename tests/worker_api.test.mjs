@@ -64,7 +64,7 @@ class FakeD1 {
         if (sql.includes("FROM post_reports r")) {
           return { results: [...db.reportRows.values()].filter(r => r.status === args[0]).map(r => ({...r})) };
         }
-        if (sql.includes("SELECT id") && sql.includes("FROM posts") && sql.includes("WHERE status = 'active'")) {
+        if (/^\s*SELECT id\s+FROM posts\s+WHERE status = 'active'/.test(sql)) {
           return { results: [...db.posts.values()]
             .filter(post => post.status === "active")
             .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
