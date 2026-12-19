@@ -1329,7 +1329,7 @@ test("discover API filters across the full dataset, sorts on the server, and rep
 });
 
 test("Wrangler config declares Worker Previews without sharing the production D1 database", async () => {
-  const config = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  const config = JSON.parse(await readFile(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
   assert.deepEqual(config.previews, {});
   assert.equal(config.d1_databases[0].database_id, "3b4f3f69-92e9-4176-976c-bcfe4c59b92f");
   assert.equal(config.previews.d1_databases, undefined);
