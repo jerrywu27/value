@@ -235,7 +235,7 @@ export default {
         }
 
         const post = await env.DB.prepare(
-          "SELECT id FROM posts WHERE id = ?"
+          "SELECT id, status FROM posts WHERE id = ?"
         ).bind(id).first();
 
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
