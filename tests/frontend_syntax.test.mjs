@@ -264,3 +264,16 @@ test("creator workspace uses anonymous device ownership and privacy-gated aggreg
   assert.match(migration, /owner_hash TEXT/);
   assert.match(migration, /idx_posts_owner_created/);
 });
+
+
+test("creator workspace exposes pause and reopen management actions", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(html, /data-creator-status/);
+  assert.match(html, /暂停展示/);
+  assert.match(html, /重新公开/);
+  assert.match(html, /\/api\/me\/posts\//);
+  assert.match(worker, /creator-post-status/);
+  assert.match(worker, /POST_NOT_FOUND_OR_NOT_MANAGEABLE/);
+  assert.match(worker, /owner_hash = \?/);
+});
