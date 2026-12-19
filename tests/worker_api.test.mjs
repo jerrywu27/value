@@ -1791,6 +1791,22 @@ test("market overview aggregates only mature active same-currency posts and prot
   assert.equal((await worker.fetch(request("/api/market/overview?currency=BAD"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/market/overview?currency=CNY&category=invalid"),e)).status,400);
 });
+test("market price metrics stay hidden until three mature products exist", async () => {
+  const e=env();
+  for(let p=0;p<2;p++){
+    const id="market-small-"+p;
+    e.DB.posts.set(id,{id,category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-19 10:00:00"});
+    for(let i=0;i<5;i++)e.DB.bids.push({id:id+"-"+i,post_id:id,amount_minor:10000+i*100,created_at:"2026-12-19 11:00:00"});
+  }
+  const response=await worker.fetch(request("/api/market/overview?currency=CNY&days=90"),e);
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.summary.maturePosts,2);
+  assert.equal(data.summary.median,null);
+  assert.equal(data.summary.average,null);
+  assert.equal(data.categories.length,0);
+  assert.equal(data.trends.length,0);
+});
 test("valuation history exposes only time buckets with at least five estimates", async () => {
   const e=env();
   e.DB.posts.set("history-post",{id:"history-post",status:"active",currency:"CNY"});
