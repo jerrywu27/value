@@ -1702,16 +1702,17 @@ async function renderSpace() {
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
             <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
             <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
-            <div class="actions">
-              <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
-              <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
-              <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
-            </div>
-            <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
-              <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
-              <div class="actions"><button type="submit">保存标题</button><button class="secondary" type="button" data-creator-edit-cancel>取消</button></div>
-              <p class="muted">修改标题不会更改报价记录；已隐藏或删除的内容不可编辑。</p>
-            </form>
+            ${["active", "closed"].includes(item.status) ? `
+              <div class="actions">
+                <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
+                <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
+                <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
+              </div>
+              <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
+                <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
+                <div class="actions"><button type="submit">保存标题</button><button class="secondary" type="button" data-creator-edit-cancel>取消</button></div>
+                <p class="muted">修改标题不会更改报价记录。</p>
+              </form>` : `<p class="muted">${item.status === "hidden" ? "该内容已被平台审核隐藏，无法自行修改。" : "该内容已删除，不可恢复。"}</p>`}
           </article>`).join("")}</div>`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
     }
