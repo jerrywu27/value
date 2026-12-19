@@ -1749,6 +1749,20 @@ test("discovery price sorts interpolate the reveal threshold into executable SQL
   }
 });
 
+test("community quality ranking incorporates helpful feedback and visible discussion signals", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/discover?sort=quality"), e);
+  assert.equal(response.status, 200);
+  const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(query, "missing discovery query");
+  assert.match(query, /comment_reactions cr/);
+  assert.match(query, /qc\.status = 'visible'/);
+  assert.match(query, /MIN\(\(SELECT COUNT\(\*\) FROM post_comments qc/);
+  assert.match(query, /COALESCE\(b\.votes, 0\) \* 3/);
+  assert.match(query, /MIN\(COALESCE\(p\.views, 0\), 1000\)/);
+  assert.match(query, /b\.votes >= 5/);
+});
+
 test("discover API validates filter values and pagination offsets", async () => {
   const e=env();
   assert.equal((await worker.fetch(request("/api/discover?sort=DROP%20TABLE"),e)).status,400);
