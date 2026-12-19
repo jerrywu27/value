@@ -571,6 +571,11 @@ test("English localization covers post details and can restore Chinese after swi
   assert.match(html, /"管理员密钥已失效，请重新验证":"Admin token expired\. Please verify again"/);
 });
 
+test("English locale leaves user-generated post titles unchanged", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /closest\("\.detail-title, article\.card h3, \.leader a\[data-open-post\]"\)/);
+});
+
 test("English locale covers homepage and rankings copy", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /"怎么玩":"How it works"/);
