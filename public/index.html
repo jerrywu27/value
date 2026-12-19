@@ -521,7 +521,7 @@ function renderDetail(id) {
     </div>
     <h1 class="detail-title">${esc(post.title)}</h1>
     ${hasRevealedPrice(post) && Number.isSafeInteger(Number(post.ask)) && Number(post.ask) >= 1 && Number(post.ask) <= 10000000
-      ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">¥${money(post.ask)}</span></div>`
+      ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
