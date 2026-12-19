@@ -301,7 +301,7 @@ const APP_EN = new Map(Object.entries({
   "全部币种（价格排序按币种分组）":"All currencies (price sorting groups currencies)","按币种筛选":"Filter by currency",
   "人民币 CNY":"Chinese yuan CNY","美元 USD":"US dollar USD","新加坡元 SGD":"Singapore dollar SGD","港币 HKD":"Hong Kong dollar HKD","欧元 EUR":"Euro EUR","英镑 GBP":"Pound sterling GBP","日元 JPY":"Japanese yen JPY",
   "按估价揭晓状态筛选":"Filter by estimate status","全部揭晓状态":"All statuses","已达到揭晓门槛":"Revealed","等待更多报价":"Awaiting more bids",
-  "排序方式":"Sort by","最新发布":"Newest","最多人围观":"Most viewed","最多人参与":"Most bids",
+  "排序方式":"Sort by","最新发布":"Newest","搜索匹配度":"Search relevance","最多人围观":"Most viewed","最多人参与":"Most bids",
   "中位估价从低到高":"Median price: low to high","中位估价从高到低":"Median price: high to low","报价分歧最大":"Largest estimate disagreement",
   "清除筛选":"Clear filters","清除筛选条件":"Clear filters","复制筛选链接":"Copy filtered link","没有找到符合条件的内容。试试调整关键词或筛选条件。":"No matching posts. Try changing your search or filters.",
   "今日人气":"Popular today","看看大家正在围观什么。":"See what the community is viewing.",
@@ -1134,7 +1134,8 @@ async function renderDetail(id) {
       reactionButton.disabled = true;
       try {
         const result = await api(`/api/comments/${encodeURIComponent(commentId)}/reaction`, {
-          method: wasReacted ? "DELETE" : "POST"
+          method: wasReacted ? "DELETE" : "POST",
+          ...(!wasReacted ? {body:JSON.stringify({})} : {})
         });
         const reacted = Boolean(result.reacted);
         const count = Number.isSafeInteger(Number(result.reactionCount)) ? Number(result.reactionCount) : 0;
@@ -1144,7 +1145,7 @@ async function renderDetail(id) {
         document.querySelectorAll(`[data-comment-reaction="${CSS.escape(commentId)}"]`).forEach(button => {
           button.dataset.reacted = String(reacted);
           button.setAttribute("aria-pressed", String(reacted));
-          button.textContent = `${reacted ? "已觉得有帮助" : "有帮助"} · ${count}`;
+          button.textContent = `${uiLocale === "en" ? "Helpful" : reacted ? "已觉得有帮助" : "有帮助"} · ${count}`;
           button.disabled = false;
         });
       } catch (error) {
@@ -1222,7 +1223,7 @@ async function renderComments(postId, offset = 0) {
         <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
         <div class="actions">
           <button class="secondary" type="button" data-comment-reaction="${esc(item.id)}" data-reacted="${item.reactedByMe ? "true" : "false"}" aria-pressed="${item.reactedByMe ? "true" : "false"}">
-            ${item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
+            ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
           </button>
           ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
         </div>
