@@ -170,11 +170,14 @@ function request(path, {method="GET",body,headers={}}={}) {
 }
 
 
-test("post listing scopes bid statistics to the latest active posts and uses the covering index", async () => {
-  assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
+test("post listing scopes bid statistics to the latest active posts and uses stable indexed ordering", async () => {
+  assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC, id DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
+  assert.match(source, /LEFT JOIN bid_stats b ON b\.post_id = p\.id[\s\S]*?ORDER BY p\.created_at DESC, p\.id DESC/);
   assert.match(source, /INNER JOIN active_posts p ON p\.id = b\.post_id/);
   const migration = await readFile(new URL("../migrations/0008_bid_statistics_index.sql", import.meta.url), "utf8");
   assert.match(migration, /ON bids\(post_id, amount\)/);
+  const paginationMigration = await readFile(new URL("../migrations/0011_stable_discovery_pagination.sql", import.meta.url), "utf8");
+  assert.match(paginationMigration, /ON posts\(status, created_at DESC, id DESC\)/);
 });
 
 test("post listing paginates active posts and rejects invalid offsets", async () => {

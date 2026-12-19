@@ -277,7 +277,7 @@ export default {
             SELECT id, title, category, ask_minor, currency, views, created_at
             FROM posts
             WHERE status = 'active'
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT 100 OFFSET ?
           ),
           ranked_bids AS (
@@ -315,7 +315,7 @@ export default {
             b.maximum_minor
           FROM active_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
-          ORDER BY p.created_at DESC
+          ORDER BY p.created_at DESC, p.id DESC
         `).bind(offset).all();
 
         return json(results.map(post => {

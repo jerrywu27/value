@@ -42,3 +42,10 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - `posts.ask` 和 `bids.amount` 是为旧版读取逻辑保留的兼容字段，只保存近似的主币整数；它们不能用于精确金额展示、排序或统计。新增代码必须读取和写入 `*_minor` 字段。
 - 迁移 `0010_exact_money_minor_units.sql` 会按帖子币种回填历史金额。执行迁移前应先在 D1 Preview 验证迁移结果，再安排生产迁移；当前开发分支的迁移尚未在 Cloudflare D1 执行。
 - 当前金额能力用于价格信息与群体估价，不是支付、结算或汇兑系统；不同币种不会直接合并统计，也不会自动换汇。
+
+
+## 发现页分页性能
+
+- 迁移 `0011_stable_discovery_pagination.sql` 为公开内容列表建立 `(status, created_at DESC, id DESC)` 复合索引。
+- 发现页分页使用发布时间与帖子 ID 的双字段稳定排序；同一秒创建的多条内容也有确定顺序，避免数据库在相同时间戳下任意重排造成分页重复或遗漏。
+- 迁移需按编号顺序先在 D1 Preview 验证，再安排生产执行；本提交不执行任何 Cloudflare D1 迁移。

@@ -42,6 +42,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0008_bid_statistics_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0009_post_currency.sql").read_text())
         self.db.executescript((MIGRATIONS / "0010_exact_money_minor_units.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0011_stable_discovery_pagination.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -132,6 +133,24 @@ class MigrationTests(unittest.TestCase):
             for row in self.db.execute("PRAGMA index_list('bids')")
         }
         self.assertEqual(indexes.get("idx_bids_post_amount"), ["post_id", "amount"])
+
+    def test_stable_discovery_pagination_index_matches_ordering(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('posts')")
+        }
+        self.assertEqual(
+            indexes.get("idx_posts_status_created_id"),
+            ["status", "created_at", "id"],
+        )
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM posts
+            WHERE status = 'active'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 100
+        """).fetchall()
+        self.assertTrue(any("idx_posts_status_created_id" in row[3] for row in plan), plan)
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
