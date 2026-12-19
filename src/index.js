@@ -1471,6 +1471,42 @@ export default {
         }, 201), voterId);
       }
 
+      const commentReportMatch = url.pathname.match(/^\/api\/comments\/([^/]+)\/reports$/);
+      if (commentReportMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "comment-report", 5, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const commentId = commentReportMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const comment = await env.DB.prepare(`
+          SELECT c.id, c.post_id FROM post_comments c
+          JOIN posts p ON p.id = c.post_id
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+        `).bind(commentId).first();
+        if (!comment) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request);
+        const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "report_post");
+        if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
+        const allowedReasons = ["色情低俗", "欺诈诈骗", "违法违规", "骚扰辱骂", "虚假信息", "其他"];
+        const reason = body?.reason;
+        const details = typeof body?.details === "string" ? body.details.trim() : "";
+        if (!allowedReasons.includes(reason) || details.length > 300) {
+          return json({ error: "INVALID_REPORT" }, 400);
+        }
+        const reporterId = getCookie(request, "value_reporter") || crypto.randomUUID();
+        const reporterHash = await sha256Hex(reporterId);
+        try {
+          await env.DB.prepare(
+            "INSERT INTO comment_reports (id, comment_id, post_id, reporter_hash, reason, details) VALUES (?, ?, ?, ?, ?, ?)"
+          ).bind(crypto.randomUUID(), commentId, comment.post_id, reporterHash, reason, details || null).run();
+        } catch (error) {
+          if (String(error?.message || "").toLowerCase().includes("unique")) {
+            return setReporterCookie(json({ error: "ALREADY_REPORTED" }, 409), reporterId);
+          }
+          throw error;
+        }
+        return setReporterCookie(json({ ok: true, status: "pending" }, 201), reporterId);
+      }
+
       const commentDeleteMatch = url.pathname.match(/^\/api\/comments\/([^/]+)$/);
       if (commentDeleteMatch && method === "DELETE") {
         const commentId = commentDeleteMatch[1];
@@ -1622,6 +1658,64 @@ export default {
           limit: requestedLimit,
           hasMore
         });
+      }
+
+      if (url.pathname === "/api/admin/comment-reports" && method === "GET") {
+        const rate = await enforceRateLimit(env, request, "admin-comment-report-access", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+        const status = url.searchParams.get("status") || "pending";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const offset = Number(rawOffset), requestedLimit = Number(rawLimit);
+        if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
+          return json({ error: "INVALID_STATUS" }, 400);
+        }
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) || requestedLimit > 100) {
+          return json({ error: "INVALID_PAGINATION" }, 400);
+        }
+        const { results = [] } = await env.DB.prepare(`
+          SELECT r.id, r.comment_id, r.post_id, p.title, c.content AS comment_content,
+            r.reason, r.details, r.status, r.created_at
+          FROM comment_reports r
+          JOIN posts p ON p.id = r.post_id
+          JOIN post_comments c ON c.id = r.comment_id
+          WHERE r.status = ?
+          ORDER BY r.created_at ASC, r.id ASC
+          LIMIT ? OFFSET ?
+        `).bind(status, requestedLimit + 1, offset).all();
+        return json({ reports:results.slice(0, requestedLimit), offset, limit:requestedLimit, hasMore:results.length > requestedLimit });
+      }
+
+      const commentAdminActionMatch = url.pathname.match(/^\\/api\\/admin\\/comment-reports\\/([^/]+)\\/action$/);
+      if (commentAdminActionMatch && method === "POST") {
+        const rate = await enforceRateLimit(env, request, "admin-moderation", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const auth = await isAdminRequest(request, env);
+        if (!auth.configured) return json({ error: "ADMIN_NOT_CONFIGURED" }, 503);
+        if (!auth.authorized) return json({ error: "UNAUTHORIZED" }, 401);
+        const reportId = commentAdminActionMatch[1];
+        if (!validId(reportId)) return json({ error: "NOT_FOUND" }, 404);
+        const body = await readJson(request), action = body?.action;
+        if (!["reviewed", "dismissed", "actioned"].includes(action)) return json({ error: "INVALID_ACTION" }, 400);
+        const report = await env.DB.prepare(
+          "SELECT id, comment_id, post_id, status FROM comment_reports WHERE id = ?"
+        ).bind(reportId).first();
+        if (!report) return json({ error: "NOT_FOUND" }, 404);
+        if (report.status !== "pending") return json({ error: "ALREADY_PROCESSED" }, 409);
+        const statements = [
+          env.DB.prepare("UPDATE comment_reports SET status = ? WHERE id = ? AND status = 'pending'").bind(action, reportId),
+          env.DB.prepare("INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden) SELECT ?, ?, ?, 0 WHERE changes() = 1").bind(reportId, report.post_id, action)
+        ];
+        if (action === "actioned") statements.push(env.DB.prepare(
+          "UPDATE post_comments SET status = 'hidden' WHERE id = ? AND status = 'visible' AND changes() = 1"
+        ).bind(report.comment_id));
+        const results = await env.DB.batch(statements);
+        if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "ALREADY_PROCESSED" }, 409);
+        return json({ ok:true, status:action, commentHidden:action === "actioned" });
       }
 
       if (url.pathname === "/api/admin/audit" && method === "GET") {
