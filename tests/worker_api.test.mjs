@@ -64,6 +64,13 @@ class FakeD1 {
         if (sql.includes("FROM post_reports r")) {
           return { results: [...db.reportRows.values()].filter(r => r.status === args[0]).map(r => ({...r})) };
         }
+        if (sql.includes("SELECT id") && sql.includes("FROM posts") && sql.includes("WHERE status = 'active'")) {
+          return { results: [...db.posts.values()]
+            .filter(post => post.status === "active")
+            .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
+            .slice(0,50000)
+            .map(post => ({id:post.id})) };
+        }
         if (sql.includes("WITH active_posts")) {
           return { results: [...db.posts.values()]
             .filter(p => p.status === "active")
@@ -1205,4 +1212,29 @@ test("discovery provides an accessible share-link action and bounds restored sea
   assert.match(action, /navigator\.clipboard\.writeText\(url\.toString\(\)\)/);
   assert.match(action, /window\.prompt\(/);
   assert.match(html, /data-copy-discover/);
+});
+
+test("robots.txt advertises the canonical sitemap and keeps API routes out of crawler indexing", async () => {
+  const response = await worker.fetch(request("/robots.txt"), env());
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type"), /text\/plain/);
+  const body = await response.text();
+  assert.match(body, /User-agent: \*/);
+  assert.match(body, /Disallow: \/api\//);
+  assert.match(body, /Sitemap: https:\/\/value\.test\/sitemap\.xml/);
+});
+
+test("sitemap lists the homepage and active share pages but excludes hidden posts", async () => {
+  const e = env();
+  e.DB.posts.set("active-1", {id:"active-1",status:"active",created_at:"2026-12-19 10:00:00"});
+  e.DB.posts.set("hidden-1", {id:"hidden-1",status:"hidden",created_at:"2026-12-19 11:00:00"});
+  e.DB.posts.set("active&2", {id:"active&2",status:"active",created_at:"2026-12-19 09:00:00"});
+  const response = await worker.fetch(request("/sitemap.xml"), e);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type"), /application\/xml/);
+  const body = await response.text();
+  assert.match(body, /<loc>https:\/\/value\.test\/\<\/loc>/);
+  assert.match(body, /https:\/\/value\.test\/share\/active-1/);
+  assert.match(body, /https:\/\/value\.test\/share\/active%262/);
+  assert.doesNotMatch(body, /hidden-1/);
 });

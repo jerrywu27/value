@@ -49,3 +49,10 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - 迁移 `0011_stable_discovery_pagination.sql` 为公开内容列表建立 `(status, created_at DESC, id DESC)` 复合索引。
 - 发现页分页使用发布时间与帖子 ID 的双字段稳定排序；同一秒创建的多条内容也有确定顺序，避免数据库在相同时间戳下任意重排造成分页重复或遗漏。
 - 迁移需按编号顺序先在 D1 Preview 验证，再安排生产执行；本提交不执行任何 Cloudflare D1 迁移。
+
+
+## 搜索引擎抓取入口
+
+- Worker 动态提供 `/robots.txt` 与 `/sitemap.xml`；站点地图包含首页和最多 50,000 条公开 active 帖子的分享落地页。
+- 隐藏/删除内容不会进入站点地图，API 路径通过 robots 规则排除抓取；站点地图以当前请求域名生成，适配正式域名和预览域名。
+- 站点地图缓存 5 分钟，避免每次爬虫请求都重复查询 D1。
