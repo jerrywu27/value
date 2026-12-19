@@ -26,6 +26,10 @@ class MigrationTests(unittest.TestCase):
             ("bid-1", "post-1", "legacy-voter", "canonical-voter", 80),
         )
         self.db.execute(
+            "INSERT INTO bids (id, post_id, visitor_id, voter_id, amount) VALUES (?, ?, ?, ?, ?)",
+            ("bid-legacy", "post-1", "legacy-only-voter", None, 70),
+        )
+        self.db.execute(
             "INSERT INTO post_views (post_id, visitor_id, created_at) VALUES (?, ?, ?)",
             ("post-1", "legacy-viewer", "2026-01-02 03:04:05"),
         )
@@ -44,6 +48,12 @@ class MigrationTests(unittest.TestCase):
             "SELECT voter_id, amount FROM bids WHERE id = 'bid-1'"
         ).fetchone()
         self.assertEqual(row, ("canonical-voter", 80))
+
+    def test_legacy_bid_identity_is_used_when_canonical_identity_is_null(self):
+        row = self.db.execute(
+            "SELECT voter_id, amount FROM bids WHERE id = 'bid-legacy'"
+        ).fetchone()
+        self.assertEqual(row, ("legacy-only-voter", 70))
 
     def test_legacy_view_is_preserved_and_converted_to_epoch_ms(self):
         row = self.db.execute(
