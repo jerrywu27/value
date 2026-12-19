@@ -564,8 +564,8 @@ test("discovery filters currencies and never compares medians across currencies"
 
 test("discovery search matches title, category, currency, and normalized full-width text", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const start = html.indexOf("function hasRevealedPrice");
-  const end = html.indexOf("\\nfunction card(post)", start);
+  const start = html.indexOf("function filterDiscoverPosts");
+  const end = html.indexOf("\\nfunction renderDiscover", start);
   assert.ok(start >= 0 && end > start, "expected discovery helpers");
   const hasRevealedPrice = post => Number.isSafeInteger(post.votes) && post.votes >= 5;
   const validPriceStats = () => false;
