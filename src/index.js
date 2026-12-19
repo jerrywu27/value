@@ -12,6 +12,12 @@ function json(data, status = 200) {
   });
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[char]));
+}
+
 async function readJson(request) {
   // Only accept JSON bodies. Without this check, a hostile site can send a
   // simple cross-origin text/plain POST that the browser does not preflight.
@@ -574,6 +580,55 @@ export default {
           return json({ error: "ALREADY_PROCESSED" }, 409);
         }
         return json({ ok: true, status: action, postHidden: hidePost });
+      }
+
+      const shareMatch = url.pathname.match(/^\/share\/([^/]+)$/);
+      if (shareMatch && method === "GET") {
+        const id = shareMatch[1];
+        if (!validId(id)) return new Response("Not found", { status:404 });
+        const post = await env.DB.prepare(
+          "SELECT id, title, category FROM posts WHERE id = ? AND status = 'active'"
+        ).bind(id).first();
+        if (!post) return new Response("Not found", {
+          status:404,
+          headers:{"Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff"}
+        });
+
+        const title = escapeHtml(post.title);
+        const description = escapeHtml(`来「值不值」看看“${post.title}”值多少。提交独立估价，达到人数门槛后揭晓群体价格。`);
+        const shareUrl = `${url.origin}/share/${encodeURIComponent(id)}`;
+        const appUrl = `/#item=${encodeURIComponent(id)}`;
+        const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<meta name="description" content="${description}">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="值不值">
+<meta property="og:title" content="${title}｜值不值">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${escapeHtml(shareUrl)}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${title}｜值不值">
+<meta name="twitter:description" content="${description}">
+<title>${title}｜值不值</title>
+<script>location.replace("${appUrl}")<\/script>
+</head>
+<body><p>正在打开「值不值」…</p><p><a href="${appUrl}">如果没有自动跳转，请点击这里继续</a></p></body>
+</html>`;
+        return new Response(html, {
+          headers:{
+            "Content-Type":"text/html; charset=utf-8",
+            "Cache-Control":"public, max-age=60, s-maxage=300",
+            "X-Content-Type-Options":"nosniff",
+            "X-Frame-Options":"DENY",
+            "Referrer-Policy":"strict-origin-when-cross-origin",
+            "Content-Security-Policy-Report-Only":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+          }
+        });
       }
 
       if (url.pathname.startsWith("/api/")) {
