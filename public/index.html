@@ -711,6 +711,74 @@ function priceInsight(post) {
   </section>`;
 }
 
+function valuationHistoryMarkup(data, currency) {
+  const buckets = Array.isArray(data?.buckets) ? data.buckets.filter(item =>
+    typeof item.bucket === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
+  ).slice(-52) : [];
+  const title = uiLocale === "en" ? "Estimate trend" : "历史估价趋势";
+  const note = uiLocale === "en"
+    ? "Only time buckets with at least five estimates are shown. This is community estimate history, not transaction history."
+    : "仅展示单个时间段达到 5 份报价的聚合结果；这是社区估价历史，不代表真实成交记录。";
+  if (!buckets.length) return `<section class="valuation-report"><div class="section-title"><h2>${title}</h2></div><p class="muted">${uiLocale === "en" ? "No time bucket has enough estimates to publish a trend yet." : "目前还没有任何时间段达到公开门槛，继续参与估价后将逐步形成趋势。"}</p><p class="report-note">${note}</p></section>`;
+  const values = buckets.map(item => Number(item.median));
+  const min = Math.min(...values), max = Math.max(...values), range = Math.max(1, max - min);
+  const points = values.map((value,index) => {
+    const x = 24 + (buckets.length === 1 ? 0 : index * 592 / (buckets.length - 1));
+    const y = 132 - ((value - min) / range) * 104;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const first = values[0], latest = values[values.length - 1];
+  const delta = first > 0 ? (latest - first) / first * 100 : 0;
+  const deltaLabel = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`;
+  const period = data.granularity === "day" ? (uiLocale === "en" ? "daily" : "按日") : (uiLocale === "en" ? "weekly" : "按周");
+  return `<section class="valuation-report" aria-label="${title}">
+    <div class="section-title"><div><h2>${title}</h2><p class="muted">${data.days} ${uiLocale === "en" ? "days" : "天"} · ${period}</p></div><span class="report-pill">${uiLocale === "en" ? "Latest" : "最新"} ${money(latest,currency)}</span></div>
+    <svg viewBox="0 0 640 170" role="img" aria-label="${title}: ${buckets.length} ${uiLocale === "en" ? "published buckets" : "个公开时间段"}" style="width:100%;height:auto;overflow:visible">
+      <line x1="24" y1="132" x2="616" y2="132" stroke="currentColor" opacity=".16"/>
+      <polyline points="${points}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${points.split(" ").map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)"/>`; }).join("")}
+    </svg>
+    <div class="price-legend"><span>${uiLocale === "en" ? "First" : "起点"}: ${money(first,currency)}</span><span>${uiLocale === "en" ? "Latest change" : "区间变化"}: ${deltaLabel}</span><span>${uiLocale === "en" ? "Buckets" : "时间段"}: ${buckets.length}</span></div>
+    <p class="report-note">${note}</p>
+  </section>`;
+}
+
+function readComparePostIds() {
+  try {
+    const value = JSON.parse(localStorage.getItem("value_compare_posts_v1") || "[]");
+    return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === "string" && id.length > 0))].slice(0,4) : [];
+  } catch { return []; }
+}
+
+function addComparePost(id) {
+  const ids = readComparePostIds();
+  if (ids.includes(id)) { toast(uiLocale === "en" ? "Already in comparison list" : "这条内容已在对比清单中"); return; }
+  if (ids.length >= 4) { toast(uiLocale === "en" ? "Compare up to four posts" : "一次最多对比 4 条内容"); return; }
+  try {
+    localStorage.setItem("value_compare_posts_v1", JSON.stringify([...ids,id]));
+    toast(uiLocale === "en" ? "Added to this device comparison list" : "已加入本设备对比清单");
+  } catch { toast(uiLocale === "en" ? "Browser storage is unavailable" : "浏览器存储不可用，无法保存对比清单"); }
+}
+
+async function runCompareReport() {
+  const ids = readComparePostIds();
+  if (ids.length < 2) { toast(uiLocale === "en" ? "Add at least two posts first" : "至少先加入两条内容才能生成对比"); return; }
+  const panel = document.querySelector("#comparePanel");
+  if (!panel) return;
+  panel.innerHTML = `<p class="muted">${uiLocale === "en" ? "Building comparison…" : "正在生成对比报告…"}</p>`;
+  try {
+    const data = await api(`/api/compare?ids=${encodeURIComponent(ids.join(","))}`);
+    const rows = data.items.map(item => `<tr><th>${esc(item.title)}</th><td>${money(item.median,data.currency)}</td><td>${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}</td><td>${item.votes}</td></tr>`).join("");
+    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Only active posts in the same category and currency can be compared. Saved comparison IDs stay on this device." : "仅比较同分类、同币种且已达到揭晓门槛的公开内容；对比清单只保存在当前设备，不会跨设备同步。"}</p></section>`;
+  } catch (error) {
+    const message = error.code === "COMPARE_CURRENCY_MISMATCH" ? (uiLocale === "en" ? "Different currencies cannot be compared directly." : "币种不同，不能直接比较，请移除不同币种的内容。")
+      : error.code === "COMPARE_CATEGORY_MISMATCH" ? (uiLocale === "en" ? "Choose posts from the same category." : "分类不同，请选择相同分类的内容。")
+      : error.code === "COMPARE_SAMPLES_LOCKED" ? (uiLocale === "en" ? "Every post needs at least five estimates." : "每条内容都需要至少 5 份报价才能参与对比。")
+      : (uiLocale === "en" ? "Comparison could not be generated." : "对比报告生成失败，请稍后重试。");
+    panel.innerHTML = `<p class="muted">${message}</p>`;
+  }
+}
+
 function valuationReportMarkup(report) {
   if (!report || report.revealed !== true) return "";
   const values = [report.median, report.trimmedMean, report.q1, report.q3, report.minimum, report.maximum];
