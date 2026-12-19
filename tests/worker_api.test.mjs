@@ -1335,8 +1335,8 @@ test("discovery price sorts interpolate the reveal threshold into executable SQL
     assert.equal(response.status, 200, sort);
     const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
     assert.ok(query, `missing discovery query for ${sort}`);
-    assert.match(query, /b\\.votes >= 5/, sort);
-    assert.doesNotMatch(query, /\\$\\{MIN_REVEAL_VOTES\\}/, sort);
+    assert.ok(query.includes("b.votes >= 5"), sort);
+    assert.ok(!query.includes("${MIN_REVEAL_VOTES}"), sort);
   }
 });
 
