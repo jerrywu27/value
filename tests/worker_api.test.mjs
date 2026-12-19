@@ -1007,7 +1007,9 @@ test("price insight visualizes aggregate estimates without exposing individual b
   const markup = insight({votes:8,minimum:100,maximum:500,median:250,average:275});
   assert.match(markup, /left:37\.50%/);
   assert.match(markup, /left:43\.75%/);
-  assert.match(markup, /8 份独立报价/);
+  assert.match(markup, /8 份报价/);
+  assert.match(markup, /初步样本/);
+  assert.match(markup, /不等于实名或身份核验/);
   assert.match(markup, /中位 ¥250/);
   assert.match(markup, /均值 ¥275/);
   assert.doesNotMatch(markup, /value_voter|reporter_hash|bidAmounts/);
@@ -1018,7 +1020,9 @@ test("price insight visualizes aggregate estimates without exposing individual b
   assert.match(englishMarkup, /Community price range/);
   assert.match(englishMarkup, /Median 250/);
   assert.match(englishMarkup, /Average 275/);
-  assert.match(englishMarkup, /8 independent bids/);
+  assert.match(englishMarkup, /8 bids/);
+  assert.match(englishMarkup, /Early sample/);
+  assert.match(englishMarkup, /not identity verification/);
   assert.match(englishMarkup, /Median at 37\.5%, average at 43\.8%/);
 
   const equalRange = insight({votes:5,minimum:300,maximum:300,median:300,average:300});
