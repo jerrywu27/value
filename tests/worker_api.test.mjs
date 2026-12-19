@@ -13,6 +13,8 @@ class FakeD1 {
     this.limits = new Map();
     this.reports = new Set();
     this.reportRows = new Map();
+    this.commentReportRows = new Map();
+    this.commentReports = new Set();
     this.audit = [];
     this.comments = new Map();
     this.commentReactions = new Set();
@@ -110,6 +112,15 @@ class FakeD1 {
           const count = (db.limits.get(key) || 0) + 1;
           db.limits.set(key, count);
           return { request_count: count };
+        }
+        if (q.includes("SELECT c.id, c.post_id FROM post_comments c")) {
+          const comment = db.comments.get(args[0]);
+          const post = comment && db.posts.get(comment.post_id);
+          return comment?.status === "visible" && post?.status === "active"
+            ? {id:comment.id, post_id:comment.post_id} : null;
+        }
+        if (q.includes("SELECT id, comment_id, post_id, status FROM comment_reports")) {
+          return db.commentReportRows.get(args[0]) || null;
         }
         if (q.includes("SELECT c.id FROM post_comments c")) {
           const comment = db.comments.get(args[0]);
@@ -254,6 +265,13 @@ class FakeD1 {
             authored_by_me:authorHash && row.author_hash === authorHash ? 1 : 0
           })) };
         }
+        if (sql.includes("FROM comment_reports r")) {
+          const status = args[0], limit = Number(args[1]), offset = Number(args[2]);
+          const rows = [...db.commentReportRows.values()].filter(row => row.status === status)
+            .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||a.id.localeCompare(b.id))
+            .slice(offset,offset+limit).map(row=>({...row,title:db.posts.get(row.post_id)?.title,comment_content:db.comments.get(row.comment_id)?.content}));
+          return {results:rows};
+        }
         if (sql.includes("FROM admin_audit_log a")) {
           const action = args[0] || "all";
           const limit = Number(args[2] || 100);
@@ -373,6 +391,14 @@ class FakeD1 {
           db.comments.set(id, {id,post_id,parent_id,author_hash,content,status:"visible",created_at:"2026-12-19 00:00:00"});
           return {meta:{changes:1}};
         }
+        if (q.startsWith("INSERT INTO comment_reports")) {
+          const [id,comment_id,post_id,reporter_hash,reason,details] = args;
+          const key = comment_id + ":" + reporter_hash;
+          if (db.commentReports.has(key)) throw new Error("UNIQUE constraint failed: comment_reports.comment_id, comment_reports.reporter_hash");
+          db.commentReports.add(key);
+          db.commentReportRows.set(id,{id,comment_id,post_id,reporter_hash,reason,details,status:"pending",created_at:"2026-12-19 00:00:00"});
+          return {meta:{changes:1}};
+        }
         if (q.startsWith("INSERT INTO post_reports")) {
           const [report_id,post_id,reporter_hash,reason,details] = args;
           const key = post_id + ":" + reporter_hash;
@@ -417,7 +443,16 @@ class FakeD1 {
     for (const statement of statements) {
       const q = statement.sql.replace(/\s+/g, " ").trim();
       const a = statement.boundArgs;
-      if (q.startsWith("UPDATE post_reports SET status")) {
+      if (q.startsWith("UPDATE comment_reports SET status")) {
+        const report = this.commentReportRows.get(a[1]);
+        changes = report && report.status === "pending" ? 1 : 0;
+        if (changes) report.status = a[0];
+      } else if (q.startsWith("UPDATE post_comments SET status = 'hidden' WHERE id = ? AND status = 'visible' AND changes() = 1")) {
+        const comment = this.comments.get(a[0]);
+        const applied = changes === 1 && comment?.status === "visible" ? 1 : 0;
+        if (applied) comment.status = "hidden";
+        changes = applied;
+      } else if (q.startsWith("UPDATE post_reports SET status")) {
         const report = this.reportRows.get(a[1]);
         changes = report && report.status === "pending" ? 1 : 0;
         if (changes) report.status = a[0];
@@ -2140,4 +2175,43 @@ test("comment authors can soft-delete only their own visible comments on active 
   assert.equal(e.DB.comments.get("mine").status,"hidden");
   const repeated = await worker.fetch(request("/api/comments/mine",{method:"DELETE",headers:{Cookie:"value_voter="+owner}}),e);
   assert.equal(repeated.status,404);
+});
+
+
+test("comment reports are private, deduplicated, reviewable and can hide only the reported comment", async () => {
+  const admin = "a".repeat(40);
+  const e = env({ADMIN_TOKEN:admin});
+  e.DB.posts.set("post-comment-report",{id:"post-comment-report",title:"测试帖子",status:"active"});
+  e.DB.comments.set("reported-comment",{id:"reported-comment",post_id:"post-comment-report",author_hash:"author",content:"违规评论",status:"visible"});
+  const report = await worker.fetch(request("/api/comments/reported-comment/reports",{
+    method:"POST",body:{reason:"骚扰辱骂",details:"请审核"}
+  }),e);
+  assert.equal(report.status,201);
+  const cookie = report.headers.get("Set-Cookie");
+  assert.match(cookie,/value_reporter=/);
+  const duplicate = await worker.fetch(request("/api/comments/reported-comment/reports",{
+    method:"POST",body:{reason:"骚扰辱骂"},headers:{Cookie:cookie.split(";")[0]}
+  }),e);
+  assert.equal(duplicate.status,409);
+  const unauthorized = await worker.fetch(request("/api/admin/comment-reports"),e);
+  assert.equal(unauthorized.status,401);
+  const queue = await worker.fetch(request("/api/admin/comment-reports?limit=10",{
+    headers:{Authorization:"Bearer "+admin}
+  }),e);
+  assert.equal(queue.status,200);
+  const rows = await queue.json();
+  assert.equal(rows.reports.length,1);
+  assert.equal(rows.reports[0].comment_id,"reported-comment");
+  const reportId = rows.reports[0].id;
+  const action = await worker.fetch(request("/api/admin/comment-reports/"+reportId+"/action",{
+    method:"POST",body:{action:"actioned"},headers:{Authorization:"Bearer "+admin}
+  }),e);
+  assert.equal(action.status,200);
+  assert.equal((await action.json()).commentHidden,true);
+  assert.equal(e.DB.comments.get("reported-comment").status,"hidden");
+  assert.equal(e.DB.posts.get("post-comment-report").status,"active");
+  const repeated = await worker.fetch(request("/api/admin/comment-reports/"+reportId+"/action",{
+    method:"POST",body:{action:"dismissed"},headers:{Authorization:"Bearer "+admin}
+  }),e);
+  assert.equal(repeated.status,409);
 });
