@@ -1215,7 +1215,7 @@ test("discovery filters restore from and synchronize to shareable URL parameters
   assert.ok(source.includes("url.searchParams.delete(key)"));
   assert.ok(source.includes("history.replaceState(null,\"\",url.pathname+url.search+url.hash)"));
   assert.ok(source.includes('allowedSorts.has(queryParams.get("sort"))'));
-  assert.ok(source.includes("allowedCurrencies.has(queryParams.get(\"currency\") || \"\")"));
+  assert.ok(source.includes('allowedCurrencies.has(queryParams.get("currency")||"")'));
 });
 
 test("price insight labels unusually wide quote ranges without accusing users of fraud", async () => {
