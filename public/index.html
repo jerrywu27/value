@@ -1912,10 +1912,19 @@ async function loadCreatorAnalytics() {
         <div style="height:${Math.max(2, Number(row.estimates || 0) / maxBids * 54)}px;background:var(--lime);border-radius:3px 3px 0 0"></div>
         <div style="height:${Math.max(2, Number(row.views || 0) / maxViews * 54)}px;background:#78b9ff;border-radius:3px 3px 0 0"></div>
       </div>`).join("");
+      const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
       const leaders = (analytics.leaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
-        <span>${index+1}. <a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></span>
+        <span>${index+1}. ${postLink(item)}</span>
         <span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span>
       </div>`).join("");
+      const conversionLeaders = (analytics.conversionLeaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <span>${index+1}. ${postLink(item)}</span>
+        <span>${Number(item.estimatesPer100Views).toFixed(2)} 份 / 100 浏览</span>
+      </div>`).join("");
+      const opportunities = (analytics.opportunities || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div class="card-top"><strong>${postLink(item)}</strong><span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span></div>
+        <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
+      </article>`).join("");
       document.querySelector("#creator-analytics").innerHTML = `
         <div class="space-intro" style="margin:0 0 14px">
           ${metric("内容总数",s.posts,"件")}
@@ -1926,9 +1935,13 @@ async function loadCreatorAnalytics() {
         </div>
         <div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 浏览</span><span style="color:var(--lime)">■ 估价</span><span>近 14 天 · 每日</span></div>
         <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近14天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
-        <h4 style="margin:16px 0 6px">表现靠前的内容</h4>
+        <h4 style="margin:16px 0 6px">估价数量领先</h4>
         ${leaders || '<div class="muted">发布内容后，这里会显示表现靠前的主题。</div>'}
-        <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 浏览次数 × 100。浏览与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
+        <h4 style="margin:16px 0 6px">互动效率领先</h4>
+        ${conversionLeaders || '<div class="muted">内容至少有 20 次浏览和 3 份估价后，才会进入效率榜，避免小样本误导。</div>'}
+        <h4 style="margin:16px 0 6px">值得优化的内容</h4>
+        ${opportunities || '<div class="muted">目前没有达到提示条件的内容。浏览达到 20 次但估价少于 3 份的公开内容会出现在这里。</div>'}
+        <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 浏览次数 × 100。效率榜要求至少 20 次浏览和 3 份估价；优化提示针对至少 20 次浏览、少于 3 份估价的公开内容。浏览与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
     }
   } catch (error) {
     const panel = document.querySelector("#creator-analytics");
