@@ -287,7 +287,8 @@ test("creator workspace supports searchable status filters and visible-only bulk
   assert.match(html, /data-search=/);
   assert.match(html, /applyCreatorFilters/);
   assert.match(html, /全选筛选结果/);
-  assert.ok(html.includes("显示 ${visible} / ${cards.length} 条"));
+  assert.match(html, /creator-filter-count/);
+  assert.match(html, /creator\.items\.length \/ \$\{creator\.totalCount\}/);
   assert.match(html, /!input.closest\("\[data-creator-card\]"\)\?\.hidden/);
 });
 
@@ -309,7 +310,9 @@ test("creator workspace labels paused posts correctly and explains empty filter 
   assert.match(html, /item\.status === "closed" \? "已暂停"/);
   assert.match(html, /item\.status === "hidden" \? "平台隐藏"/);
   assert.match(html, /data-creator-no-results/);
-  assert.match(html, /本设备最近 100 条/);
+  assert.match(html, /本设备发布记录/);
+  assert.match(html, /creator\.hasMore/);
+  assert.match(html, /data-creator-load-more/);
 });
 
 
