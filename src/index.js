@@ -1673,8 +1673,8 @@ export default {
         if (!["pending", "reviewed", "dismissed", "actioned"].includes(status)) {
           return json({ error: "INVALID_STATUS" }, 400);
         }
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
-            !/^[1-9]\\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) || requestedLimit > 100) {
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(requestedLimit) || requestedLimit > 100) {
           return json({ error: "INVALID_PAGINATION" }, 400);
         }
         const { results = [] } = await env.DB.prepare(`
