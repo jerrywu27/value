@@ -128,6 +128,37 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("valuation-history-v1")) {
+          const [format,postId,modifier,minVotes]=args;
+          const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
+          const grouped=new Map();
+          for (const bid of db.bids.filter(item=>item.post_id===postId && item.created_at && Date.parse(item.created_at)>=cutoff)) {
+            const date=new Date(bid.created_at);
+            const bucket=format==="%Y-%m-%d" ? date.toISOString().slice(0,10) : date.getUTCFullYear()+"-W"+String(Math.floor((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/604800000)).padStart(2,"0");
+            if(!grouped.has(bucket))grouped.set(bucket,[]);
+            grouped.get(bucket).push(Number(bid.amount_minor));
+          }
+          const results=[];
+          for(const [bucket,values] of grouped){
+            if(values.length<Number(minVotes))continue;
+            values.sort((a,b)=>a-b);
+            const n=values.length;
+            results.push({bucket,votes:n,average_minor:Math.round(values.reduce((a,b)=>a+b,0)/n),median_minor:Math.round((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2)});
+          }
+          results.sort((a,b)=>a.bucket.localeCompare(b.bucket));
+          return {results};
+        }
+        if (sql.includes("valuation-compare-v1")) {
+          const results=[];
+          for(const id of args){
+            const post=db.posts.get(id);
+            if(!post || post.status!=="active")continue;
+            const values=db.bids.filter(b=>b.post_id===id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
+            const n=values.length;
+            results.push({id,title:post.title,category:post.category,currency:post.currency||"CNY",created_at:post.created_at||"",votes:n,average_minor:n?Math.round(values.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2):null,q1_minor:n?values[Math.floor((n+3)/4)-1]:null,q3_minor:n?values[Math.floor((3*n+3)/4)-1]:null,minimum_minor:n?values[0]:null,maximum_minor:n?values[n-1]:null});
+          }
+          return {results};
+        }
         if (sql.includes("valuation-comparables-v1")) {
           const [category,currency,excludeId,minVotes]=args;
           const rows=[];
