@@ -37,6 +37,12 @@ class FakeD1 {
           const report = db.reportRows.get(args[0]);
           return report ? { ...report } : null;
         }
+        if (q.includes("SELECT id, title, category FROM posts")) {
+          const post = db.posts.get(args[0]);
+          return post?.status === "active"
+            ? { id:post.id, title:post.title, category:post.category }
+            : null;
+        }
         if (q.includes("SELECT id, status FROM posts")) {
           const post = db.posts.get(args[0]);
           return post ? { id: post.id, status: post.status } : null;
@@ -767,4 +773,37 @@ test("rate-limit cleanup failure does not fail the user's write request", async 
   } finally {
     Math.random = originalRandom;
   }
+});
+
+
+test("post share landing page provides escaped crawler metadata without exposing the target price", async () => {
+  const e = env();
+  e.DB.posts.set("share-post-1", {
+    id:"share-post-1", title:'相机 <script>alert("x")</script>', category:"闲置好物",
+    ask:99999, views:0, status:"active"
+  });
+  const response = await worker.fetch(request("/share/share-post-1"), e);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type"), /text\/html; charset=utf-8/);
+  assert.match(response.headers.get("Cache-Control"), /s-maxage=300/);
+  const html = await response.text();
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /name="twitter:card" content="summary"/);
+  assert.match(html, /\/share\/share-post-1/);
+  assert.match(html, /相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>alert\("x"\)<\/script>/);
+  assert.doesNotMatch(html, /99999/);
+  assert.match(html, /#item=share-post-1/);
+});
+
+test("post share landing page returns 404 for hidden or missing posts", async () => {
+  const e = env();
+  e.DB.posts.set("hidden-post", {
+    id:"hidden-post", title:"不可见内容", category:"闲置好物", ask:100,
+    views:0, status:"hidden"
+  });
+  const hidden = await worker.fetch(request("/share/hidden-post"), e);
+  const missing = await worker.fetch(request("/share/not-found"), e);
+  assert.equal(hidden.status, 404);
+  assert.equal(missing.status, 404);
 });
