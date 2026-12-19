@@ -13,7 +13,7 @@
     }
     * { box-sizing:border-box }
     body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif }
-    button,input,select { font:inherit }
+    button,input,select,textarea { font:inherit }
     button { border:0; border-radius:11px; cursor:pointer; padding:11px 15px; background:var(--lime); color:#15170f; font-weight:800 }
     button:hover { filter:brightness(1.08); transform:translateY(-1px) }
     button.secondary { background:#292c26; color:var(--text); border:1px solid var(--line) }
@@ -44,8 +44,8 @@
     .sub,.muted { color:var(--muted); font-size:13px }
     .actions { display:flex; gap:9px; margin-top:16px; flex-wrap:wrap }
     .form { display:grid; gap:11px }
-    input,select { width:100%; padding:12px 13px; border-radius:11px; color:var(--text); background:#10120f; border:1px solid var(--line); outline:none }
-    input:focus,select:focus { border-color:var(--lime) }
+    input,select,textarea { width:100%; padding:12px 13px; border-radius:11px; color:var(--text); background:#10120f; border:1px solid var(--line); outline:none }
+    input:focus,select:focus,textarea:focus { border-color:var(--lime) }\n    textarea { min-height:84px; resize:vertical; }
     .filters { display:grid; grid-template-columns:1fr 180px; gap:10px; margin-bottom:14px }
     .leader { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
     .leader:last-child { border:0 }
@@ -331,9 +331,20 @@ function renderDetail(id) {
       <button type="submit">提交估价</button>
     </form>
     <div class="actions"><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
+    <form class="form" id="reportForm" style="margin-top:24px;border-top:1px solid var(--line);padding-top:18px">
+      <div class="section-title"><h2>举报不当内容</h2><span class="muted">帮助社区保持可信</span></div>
+      <select id="reportReason" aria-label="举报原因" required>
+        <option value="">选择举报原因</option>
+        <option>色情低俗</option><option>欺诈诈骗</option><option>违法违规</option>
+        <option>骚扰辱骂</option><option>虚假信息</option><option>其他</option>
+      </select>
+      <textarea id="reportDetails" maxlength="300" placeholder="补充说明（选填，最多 300 字）"></textarea>
+      <button class="secondary" type="submit">提交举报</button>
+      <p class="muted">每条内容每个浏览器只能提交一次举报。举报会进入待审核队列，不会自动删除内容。</p>
+    </form>
   </section>`;
 
-  document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
+  document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));\n  document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
 }
 
 function renderRank(sorted) {
