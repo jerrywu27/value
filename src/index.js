@@ -393,8 +393,8 @@ export default {
         const rawOffset = url.searchParams.get("offset") || "0";
         const limit = Number(rawLimit);
         const offset = Number(rawOffset);
-        if (!/^(?:[1-9]\\d{0,2})$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
-            !/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
+        if (!/^(?:[1-9]\d{0,2})$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
+            !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
           return json({ error: "INVALID_PAGINATION" }, 400);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -432,7 +432,9 @@ export default {
           createdAt: row.created_at || null
         }));
         return json({
-          count: items.length,\n          totalCount: Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0),\n          limit, offset, hasMore: offset + items.length < Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ?").bind(ownerHash).first())?.total || 0), nextOffset: offset + items.length,
+          count: items.length,
+          totalCount,
+          limit, offset, hasMore: offset + items.length < totalCount, nextOffset: offset + items.length,
           totals: {
             views: items.reduce((sum, item) => sum + item.views, 0),
             estimates: items.reduce((sum, item) => sum + item.votes, 0),
