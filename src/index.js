@@ -246,13 +246,21 @@ export default {
 
       if (url.pathname === "/api/posts" && method === "GET") {
         const { results = [] } = await env.DB.prepare(`
-          WITH ranked_bids AS (
+          WITH active_posts AS (
+            SELECT id, title, category, ask, views, created_at
+            FROM posts
+            WHERE status = 'active'
+            ORDER BY created_at DESC
+            LIMIT 100
+          ),
+          ranked_bids AS (
             SELECT
-              post_id,
-              amount,
-              ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY amount) AS position,
-              COUNT(*) OVER (PARTITION BY post_id) AS total
-            FROM bids
+              b.post_id,
+              b.amount,
+              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount) AS position,
+              COUNT(*) OVER (PARTITION BY b.post_id) AS total
+            FROM bids b
+            INNER JOIN active_posts p ON p.id = b.post_id
           ),
           bid_stats AS (
             SELECT
@@ -277,11 +285,9 @@ export default {
             b.median,
             b.minimum,
             b.maximum
-          FROM posts p
+          FROM active_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
-          WHERE p.status = 'active'
-          ORDER BY p.rowid DESC
-          LIMIT 100
+          ORDER BY p.created_at DESC
         `).all();
 
         return json(results.map(post => {
