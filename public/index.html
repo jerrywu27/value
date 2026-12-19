@@ -1742,7 +1742,7 @@ async function renderSpace() {
         ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 条</span><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button></div></div><div class="grid">${creator.items.map(item => `<article class="card" data-creator-card data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
             <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
             <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
-            <div class="sub">${item.status === "active" ? "公开中" : item.status === "hidden" ? "已隐藏" : "已删除"}</div>
+            <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
             <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
             ${["active", "closed"].includes(item.status) ? `
               <div class="actions">
@@ -1776,8 +1776,18 @@ async function renderSpace() {
           if (sort === "votes") return Number(b.dataset.votes || 0) - Number(a.dataset.votes || 0);
           return (b.dataset.created || "").localeCompare(a.dataset.created || "");
         }).forEach(card => grid.append(card));
+        let emptyState = creatorContainer.querySelector("[data-creator-no-results]");
+        if (!visible && cards.length) {
+          if (!emptyState) {
+            emptyState = document.createElement("p");
+            emptyState.className = "space-empty";
+            emptyState.dataset.creatorNoResults = "true";
+            emptyState.textContent = "没有符合条件的内容，试试更换关键词或状态。";
+            grid?.after(emptyState);
+          }
+        } else emptyState?.remove();
         const count = document.querySelector("#creator-filter-count");
-        if (count) count.textContent = `显示 ${visible} / ${cards.length} 条`;
+        if (count) count.textContent = `显示 ${visible} / ${cards.length} 条（本设备最近 100 条）`;
         const selectAll = creatorContainer.querySelector("[data-creator-select-all]");
         if (selectAll) {
           selectAll.checked = false;
