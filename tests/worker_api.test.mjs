@@ -1806,6 +1806,13 @@ test("comment reactions are anonymous, idempotent, reversible, and limited to vi
     method:"POST", body:{content:"值得参考的评论"}, headers:{Cookie:"value_voter=reaction-author"}
   }), e);
   const commentId = (await created.json()).comment.id;
+  const crossSiteStyle = await worker.fetch(new Request(`https://value.test/api/comments/${commentId}/reaction`, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain","CF-Connecting-IP":"203.0.113.88","Cookie":"value_voter=cross-site-attempt"},
+    body:"{}"
+  }), e);
+  assert.equal(crossSiteStyle.status, 400);
+  assert.equal((await crossSiteStyle.json()).error, "INVALID_REACTION");
   const first = await worker.fetch(request(`/api/comments/${commentId}/reaction`, {
     method:"POST", body:{}, headers:{Cookie:"value_voter=reaction-user"}
   }), e);
