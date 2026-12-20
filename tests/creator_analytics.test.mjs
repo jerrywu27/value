@@ -32,8 +32,8 @@ test("creator analytics only emits aggregated metrics and owner content summarie
   const end = worker.indexOf("const creatorStatusMatch", start);
   const route = worker.slice(start, end);
   assert.match(route, /estimatesPer100Views/);
-  assert.match(route, /followers: Number\\(summary\\?\\.followers/);
-  assert.match(route, /newFollowers: Number\\(dailyFollowers/);
+  assert.match(route, /followers: Number\(summary\?\.followers/);
+  assert.match(route, /newFollowers: Number\(dailyFollowers/);
   assert.match(route, /windowDays,/);
   assert.match(route, /\["7", "14", "30", "90"\]/);
   assert.match(route, /LIMIT 5/);
