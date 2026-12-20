@@ -2228,9 +2228,13 @@ async function loadCreatorMediaLibrary(reset = false) {
     const count = document.querySelector("#creator-media-count");
     if (count) count.textContent = (reset ? items.length : panel.querySelectorAll("[data-media-key]").length) + " 张图片";
   } catch (error) {
-    if (panel.isConnected) panel.innerHTML = error.status === 401
-      ? '<div class="space-empty">建立创作者身份后即可管理图片资产。</div>'
-      : '<div class="space-empty">图片库暂时无法读取，请稍后重试。</div>';
+    if (panel.isConnected) {
+      const message = error.status === 401
+        ? '<div class="space-empty">建立创作者身份后即可管理图片资产。</div>'
+        : '<div class="space-empty">图片库暂时无法读取，请稍后重试。</div>';
+      if (reset) panel.innerHTML = message;
+      else panel.insertAdjacentHTML("beforeend", message);
+    }
     if (more) more.disabled = false;
   } finally {
     creatorMediaLoading = false;
@@ -2238,6 +2242,8 @@ async function loadCreatorMediaLibrary(reset = false) {
 }
 
 document.addEventListener("click", async event => {
+  const refresh = event.target.closest("#creator-media-refresh");
+  if (refresh) { await loadCreatorMediaLibrary(true); return; }
   const more = event.target.closest("#creator-media-more");
   if (more) { await loadCreatorMediaLibrary(false); return; }
   const remove = event.target.closest("[data-media-delete]");
