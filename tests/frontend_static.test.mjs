@@ -364,6 +364,12 @@ test("detail rendering ignores stale responses after navigation to another item"
   assert.match(html, /if \(!isCurrentDetail\(id\)\) return;/);
 });
 
+test("stale comment requests cannot overwrite a newly opened discussion", () => {
+  assert.match(html, /currentList !== list \|\| currentList\.dataset\.postId !== postId/);
+  assert.match(html, /activeList !== list \|\| activeList\?\.dataset\.postId !== postId/);
+  assert.match(html, /activeList === list \? list\.querySelector\("\[data-load-older-comments\]"\) : null/);
+});
+
 test("loading older public comments prepends them before newer discussion", () => {
   assert.match(html, /const comments = \[\.\.\.incoming\.filter\(item => !known\.has\(item\.id\)\), \.\.\.previous\];/);
 });
