@@ -198,3 +198,11 @@ test("creator inbox lets users mark one notification read without exposing other
   assert.match(html, /\/api\/me\/notifications\/.*\/read/);
   assert.match(html, /这条通知已标为已读/);
 });
+
+
+test("creator notification inbox offers server-side all, unread, and read filters", () => {
+  assert.match(html, /id="creator-notifications-status"/);
+  assert.match(html, /value="unread">仅未读/);
+  assert.match(html, /value="read">仅已读/);
+  assert.match(html, /notificationStatus/);
+});

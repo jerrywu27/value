@@ -793,12 +793,14 @@ export default {
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
+        const status = url.searchParams.get("status") || "all";
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 || !["all", "unread", "read"].includes(status)) return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
         const rate = await enforceRateLimit(env, request, "creator-notifications-read", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
+        const readFilter = status === "unread" ? " AND n.read_at IS NULL" : status === "read" ? " AND n.read_at IS NOT NULL" : "";
         const [page, unread] = await Promise.all([
-          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ? ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(ownerHash, offset).all(),
+          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ?" + readFilter + " ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(ownerHash, offset).all(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first()
         ]);
         const rows = page.results || [];

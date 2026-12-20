@@ -2944,3 +2944,11 @@ test("creator notifications support owner-scoped single-item read updates", () =
   assert.match(source, /NOTIFICATION_NOT_FOUND/);
   assert.match(source, /unreadCount: Number\(unread\?\.total \|\| 0\)/);
 });
+
+
+test("creator notification list validates status filters and scopes read state", () => {
+  assert.match(source, /const status = url\.searchParams\.get\("status"\) \|\| "all"/);
+  assert.match(source, /\["all", "unread", "read"\]\.includes\(status\)/);
+  assert.match(source, /n\.read_at IS NULL/);
+  assert.match(source, /n\.read_at IS NOT NULL/);
+});
