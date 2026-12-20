@@ -1157,8 +1157,7 @@ export default {
           requested: ids.length, changed, skipped: ids.length - changed
         });
       }
-
-      const creatorRestoreMatch = url.pathname.match(/^\\/api\\/me\\/posts\\/([^/]+)\\/restore$/);
+      const creatorRestoreMatch = url.pathname.match(new RegExp("^/api/me/posts/([^/]+)/restore$"));
       if (creatorRestoreMatch && method === "POST") {
         let postId;
         try { postId = decodeURIComponent(creatorRestoreMatch[1]); }
