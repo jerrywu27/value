@@ -507,18 +507,35 @@ export default {
       const creatorPublicMatch = url.pathname.match(/^\/api\/creators\/([0-9a-f-]{36})$/i);
       if (creatorPublicMatch && method === "GET") {
         const publicId = creatorPublicMatch[1].toLowerCase();
+        const rawCursor = url.searchParams.get("cursor");
+        let cursorParts = null;
+        if (rawCursor !== null) {
+          const separator = rawCursor.indexOf("|");
+          const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
+          const postId = separator > 0 ? rawCursor.slice(separator + 1) : "";
+          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId)) return json({ error: "INVALID_CREATOR_CURSOR" }, 400);
+          cursorParts = { createdAt, postId };
+        }
         const profile = await env.DB.prepare("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1").bind(publicId).first();
         if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
         const rate = await enforceRateLimit(env, request, "creator-public-profile", 60, 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT 30`).bind(profile.owner_hash).all();
-        const items = (rows.results || []).map(row => ({ id: row.id, title: row.title, category: row.category, imageUrl: row.image_key ? "/media/" + row.image_key : null, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
-        const followerCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first();
+        const cursorClause = cursorParts ? " AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))" : "";
+        const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ${cursorClause} ORDER BY p.created_at DESC, p.id DESC LIMIT 31`).bind(...(cursorParts ? [profile.owner_hash, cursorParts.createdAt, cursorParts.createdAt, cursorParts.postId] : [profile.owner_hash])).all();
+        const pageRows = (rows.results || []).slice(0, 30);
+        const items = pageRows.map(row => ({ id: row.id, title: row.title, category: row.category, imageUrl: row.image_key ? "/media/" + row.image_key : null, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
+        const hasMore = (rows.results || []).length > 30;
+        const lastPost = items[items.length - 1];
+        const nextCursor = hasMore && lastPost?.createdAt ? lastPost.createdAt + "|" + lastPost.id : null;
+        const [followerCount, totals] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first(),
+          env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(views), 0) AS views FROM posts WHERE owner_hash = ? AND status = 'active'").bind(profile.owner_hash).first()
+        ]);
         const ownerId = getCookie(request, "value_owner");
         const viewerHash = ownerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId) ? await sha256Hex(ownerId) : "";
         const isOwn = Boolean(viewerHash && viewerHash === profile.owner_hash);
         const followed = viewerHash && !isOwn ? await env.DB.prepare("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(viewerHash, publicId).first() : null;
-        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items });
+        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: Number(totals?.total ?? items.length), views: Number(totals?.views ?? items.reduce((sum, item) => sum + item.views, 0)), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items, hasMore, nextCursor });
       }
 
       if (url.pathname === "/api/me/media" && method === "GET") {

@@ -206,3 +206,10 @@ test("creator notification inbox offers server-side all, unread, and read filter
   assert.match(html, /value="read">仅已读/);
   assert.match(html, /notificationStatus/);
 });
+
+
+test("public creator pages provide progressive loading for large portfolios", () => {
+ assert.match(html, /public-creator-more/);
+ assert.match(html, /cursor=/);
+ assert.match(html, /已加载 /);
+});

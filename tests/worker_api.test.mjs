@@ -2952,3 +2952,11 @@ test("creator notification list validates status filters and scopes read state",
   assert.match(source, /n\.read_at IS NULL/);
   assert.match(source, /n\.read_at IS NOT NULL/);
 });
+
+
+test("public creator profile supports validated keyset pagination and aggregate totals", () => {
+ assert.match(source, /INVALID_CREATOR_CURSOR/);
+ assert.match(source, /p\.created_at < \?/);
+ assert.match(source, /LIMIT 31/);
+ assert.match(source, /nextCursor/);
+});
