@@ -802,8 +802,8 @@ export default {
           env.DB.prepare(`
             /* creator-analytics-daily-bids-v1 */
             WITH RECURSIVE days(day, n) AS (
-              SELECT date('now', '-13 days'), 0
-              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+              SELECT date('now', '-' || (? - 1) || ' days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < ? - 1
             )
             SELECT days.day, COUNT(b.id) AS estimates
             FROM days LEFT JOIN bids b ON b.created_at >= days.day || ' 00:00:00'
