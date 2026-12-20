@@ -1352,24 +1352,7 @@ export default {
                 ELSE 0 END) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
-        const { results = [] } = await env.DB.prepare(`
-          WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at,
-              COALESCE(v.votes, 0) AS votes
-            FROM posts p
-            LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
-              ON v.post_id = p.id
-            WHERE ${filterSql}
-          ),
-          comment_signals AS (
-            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
-              COUNT(cr.comment_id) AS helpful_reactions
-            FROM post_comments c
-            INNER JOIN filtered_posts fp ON fp.id = c.post_id
-            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
-            WHERE c.status = 'visible'
-            GROUP BY c.post_id
-          ),
+        const trendingCtes = sort === "trending" ? `
           recent_views AS (
             SELECT pv.post_id, COUNT(*) AS recent_views FROM post_views pv
             INNER JOIN filtered_posts fp ON fp.id = pv.post_id
@@ -1400,7 +1383,27 @@ export default {
             LEFT JOIN recent_views rv ON rv.post_id = fp.id
             LEFT JOIN recent_bids rb ON rb.post_id = fp.id
             LEFT JOIN recent_discussion rd ON rd.post_id = fp.id
+          )` : "";
+        const trendingJoin = sort === "trending" ? "LEFT JOIN trend_signals ts ON ts.post_id = p.id" : "";
+        const { results = [] } = await env.DB.prepare(`
+          WITH filtered_posts AS (
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at,
+              COALESCE(v.votes, 0) AS votes
+            FROM posts p
+            LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
+              ON v.post_id = p.id
+            WHERE ${filterSql}
           ),
+          comment_signals AS (
+            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
+              COUNT(cr.comment_id) AS helpful_reactions
+            FROM post_comments c
+            INNER JOIN filtered_posts fp ON fp.id = c.post_id
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
+            WHERE c.status = 'visible'
+            GROUP BY c.post_id
+          ),
+          ${trendingCtes}${trendingCtes ? "," : ""}
           ranked_bids AS (
             SELECT b.post_id, b.amount_minor,
               ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
@@ -1423,7 +1426,7 @@ export default {
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN comment_signals cs ON cs.post_id = p.id
-          LEFT JOIN trend_signals ts ON ts.post_id = p.id
+          ${trendingJoin}
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
         `).bind(...filterArgs, ...orderByArgs, offset).all();
