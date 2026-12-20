@@ -123,7 +123,22 @@
       *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
     }
     footer { color:var(--muted); font-size:12px; padding:20px 0 calc(35px + env(safe-area-inset-bottom)) }
-    .valuation-report { margin-top:22px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--panel2) }
+    .compare-visual-list { list-style:none; margin:18px 0 8px; padding:0; display:grid; gap:18px; }
+  .compare-visual-item { min-width:0; }
+  .compare-visual-heading,.compare-visual-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .compare-visual-heading strong { overflow-wrap:anywhere; }
+  .compare-visual-heading span { color:var(--lime); font-weight:800; white-space:nowrap; }
+  .compare-scale { position:relative; height:22px; margin:9px 0 5px; border-radius:999px; background:#242720; overflow:hidden; }
+  .compare-full-range { position:absolute; top:9px; height:4px; border-radius:999px; background:#747b69; }
+  .compare-middle-range { position:absolute; top:5px; height:12px; border-radius:999px; background:#9bbd54; }
+  .compare-median-marker { position:absolute; top:1px; width:3px; height:20px; border-radius:3px; background:var(--lime); transform:translateX(-50%); box-shadow:0 0 0 2px #171a13; }
+  .compare-visual-foot { color:var(--muted); font-size:12px; flex-wrap:wrap; }
+  .compare-legend { display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:12px; margin:12px 0 18px; }
+  .compare-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .compare-legend i { display:inline-block; width:16px; height:7px; border-radius:5px; background:#747b69; }
+  .compare-legend .compare-legend-middle { background:#9bbd54; }
+  .compare-legend .compare-legend-median { width:3px; height:13px; border-radius:2px; background:var(--lime); }
+  .valuation-report { margin-top:22px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--panel2) }
     .valuation-report h2 { margin:0 0 6px }
     .valuation-report-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px }
     .valuation-metric { padding:13px; border:1px solid var(--line); border-radius:12px; min-width:0 }
@@ -876,8 +891,38 @@ async function runCompareReport() {
   panel.innerHTML = `<p class="muted">${uiLocale === "en" ? "Building comparison…" : "正在生成对比报告…"}</p>`;
   try {
     const data = await api(`/api/compare?ids=${encodeURIComponent(ids.join(","))}`);
-    const rows = data.items.map(item => `<tr><th>${esc(item.title)}</th><td>${money(item.median,data.currency)}</td><td>${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}</td><td>${item.votes}</td></tr>`).join("");
-    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Only active posts in the same category and currency can be compared. Saved comparison IDs stay on this device." : "仅比较同分类、同币种且已达到揭晓门槛的公开内容；对比清单只保存在当前设备，不会跨设备同步。"}</p></section>`;
+    const numericItems = data.items.map(item => ({
+      ...item,
+      minimum: Number(item.minimum), q1: Number(item.q1), median: Number(item.median),
+      q3: Number(item.q3), maximum: Number(item.maximum), average: Number(item.average),
+      votes: Number(item.votes)
+    }));
+    if (numericItems.some(item => ![item.minimum,item.q1,item.median,item.q3,item.maximum,item.average,item.votes].every(Number.isFinite) ||
+        item.minimum <= 0 || item.minimum > item.q1 || item.q1 > item.median ||
+        item.median > item.q3 || item.q3 > item.maximum || item.average < item.minimum ||
+        item.average > item.maximum || item.votes < MIN_REVEAL_VOTES)) {
+      throw new Error("INVALID_COMPARE_STATISTICS");
+    }
+    const domainMin = Math.min(...numericItems.map(item => item.minimum));
+    const domainMax = Math.max(...numericItems.map(item => item.maximum));
+    const padding = Math.max((domainMax - domainMin) * 0.08, Math.abs(domainMax) * 0.02, 0.01);
+    const scaleMin = Math.max(0, domainMin - padding);
+    const scaleMax = domainMax + padding;
+    const position = value => Math.max(0, Math.min(100, (value - scaleMin) / (scaleMax - scaleMin) * 100));
+    const visualRows = numericItems.map(item => {
+      const rangeLeft = position(item.minimum);
+      const rangeWidth = Math.max(0.8, position(item.maximum) - rangeLeft);
+      const middleLeft = position(item.q1);
+      const middleWidth = Math.max(0.8, position(item.q3) - middleLeft);
+      const medianLeft = position(item.median);
+      const title = esc(item.title);
+      const label = uiLocale === "en"
+        ? `Range ${money(item.minimum,data.currency)} to ${money(item.maximum,data.currency)}; median ${money(item.median,data.currency)}`
+        : `整体区间 ${money(item.minimum,data.currency)} 至 ${money(item.maximum,data.currency)}，中位数 ${money(item.median,data.currency)}`;
+      return `<li class="compare-visual-item"><div class="compare-visual-heading"><strong>${title}</strong><span>${money(item.median,data.currency)}</span></div><div class="compare-scale" role="img" aria-label="${esc(label)}"><span class="compare-full-range" style="left:${rangeLeft.toFixed(2)}%;width:${rangeWidth.toFixed(2)}%"></span><span class="compare-middle-range" style="left:${middleLeft.toFixed(2)}%;width:${middleWidth.toFixed(2)}%"></span><span class="compare-median-marker" style="left:${medianLeft.toFixed(2)}%"></span></div><div class="compare-visual-foot"><span>${money(item.minimum,data.currency)} – ${money(item.maximum,data.currency)}</span><span>${uiLocale === "en" ? `Middle 50%: ${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}` : `中间 50%：${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}`}</span></div></li>`;
+    }).join("");
+    const rows = numericItems.map(item => `<tr><th>${esc(item.title)}</th><td>${money(item.median,data.currency)}</td><td>${money(item.average,data.currency)}</td><td>${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}</td><td>${item.votes}</td></tr>`).join("");
+    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><ol class="compare-visual-list" aria-label="${uiLocale === "en" ? "Comparable valuation ranges" : "可比估价区间"}">${visualRows}</ol><div class="compare-legend"><span><i class="compare-legend-range"></i>${uiLocale === "en" ? "Full range" : "全部报价区间"}</span><span><i class="compare-legend-middle"></i>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</span><span><i class="compare-legend-median"></i>${uiLocale === "en" ? "Median" : "中位数"}</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Mean" : "均值"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Ranges share one scale and are comparable only within the same category and currency. Median is more resistant to extreme estimates than the mean. Saved comparison IDs stay on this device." : "所有区间使用同一刻度，仅比较同分类、同币种且已达到揭晓门槛的公开内容。中位数较均值更不容易受极端报价影响；对比清单只保存在当前设备，不会跨设备同步。"}</p></section>`;
   } catch (error) {
     const message = error.code === "COMPARE_CURRENCY_MISMATCH" ? (uiLocale === "en" ? "Different currencies cannot be compared directly." : "币种不同，不能直接比较，请移除不同币种的内容。")
       : error.code === "COMPARE_CATEGORY_MISMATCH" ? (uiLocale === "en" ? "Choose posts from the same category." : "分类不同，请选择相同分类的内容。")

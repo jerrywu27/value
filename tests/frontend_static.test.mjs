@@ -230,3 +230,13 @@ test("creator workspace supports bulk restore of deleted content without auto-pu
   assert.match(html, /restore:"恢复到暂停状态"/);
   assert.match(html, /恢复后统一进入暂停状态，不会自动公开/);
 });
+
+test("comparison report visualizes comparable price ranges on one validated scale", () => {
+  assert.match(html, /compare-visual-list/);
+  assert.match(html, /compare-full-range/);
+  assert.match(html, /compare-middle-range/);
+  assert.match(html, /compare-median-marker/);
+  assert.match(html, /INVALID_COMPARE_STATISTICS/);
+  assert.match(html, /同一刻度/);
+  assert.match(html, /<th>.*Mean|均值/);
+});
