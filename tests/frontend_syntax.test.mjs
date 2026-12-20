@@ -190,7 +190,7 @@ test("detail page exposes a privacy-thresholded historical trend and local compa
   assert.match(worker, /HAVING COUNT\(\*\) >= \?/);
   assert.match(worker, /valuation-compare-v1/);
   assert.match(worker, /COMPARE_CURRENCY_MISMATCH/);
-  assert.match(html, /function valuationHistoryMarkup\(data, currency\)/);
+  assert.match(html, /function valuationHistoryMarkup\(data, currency, postId\)/);
   assert.match(html, /value_compare_posts_v1/);
   assert.match(html, /data-add-compare/);
   assert.match(html, /data-run-compare/);
@@ -204,7 +204,7 @@ test("detail page exposes a privacy-thresholded historical trend and local compa
   assert.match(worker, /HAVING COUNT\(\*\) >= \?/);
   assert.match(worker, /valuation-compare-v1/);
   assert.match(worker, /COMPARE_CURRENCY_MISMATCH/);
-  assert.match(html, /function valuationHistoryMarkup\(data, currency\)/);
+  assert.match(html, /function valuationHistoryMarkup\(data, currency, postId\)/);
   assert.match(html, /value_compare_posts_v1/);
   assert.match(html, /data-add-compare/);
   assert.match(html, /data-run-compare/);
