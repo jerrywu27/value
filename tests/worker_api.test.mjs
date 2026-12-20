@@ -193,6 +193,26 @@ class FakeD1 {
           const post = db.posts.get(args[0]);
           return post ? { id: post.id, status: post.status } : null;
         }
+        if (q.includes("valuation-market-snapshot-v1")) {
+          const [category,currency,excludeId,excludeOwnerHash,minVotes]=args;
+          const cutoff=Date.now()-90*86400000;
+          const eligible=[];
+          for(const post of db.posts.values()){
+            if(post.id===excludeId||(post.owner_hash||"")===excludeOwnerHash||post.status!=="active"||post.category!==category||(post.currency||"CNY")!==currency)continue;
+            const created=Date.parse(post.created_at||"");
+            if(Number.isFinite(created)&&created<cutoff)continue;
+            const values=db.bids.filter(b=>{
+              if(b.post_id!==post.id)return false;
+              const createdAt=Date.parse(b.created_at||"");
+              return !Number.isFinite(createdAt)||createdAt>=cutoff;
+            }).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
+            if(values.length<Number(minVotes))continue;
+            const n=values.length;
+            eligible.push({votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});
+          }
+          const medians=eligible.map(row=>row.median).sort((a,b)=>a-b),n=medians.length;
+          return {mature_posts:n,quote_count:eligible.reduce((sum,row)=>sum+row.votes,0),market_median_minor:n>=3?(medians[Math.floor((n-1)/2)]+medians[Math.floor(n/2)])/2:null};
+        }
         if (q.includes("SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor")) {
           const bids = db.bids.filter(b => b.post_id === args[0]);
           return {
