@@ -309,3 +309,9 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - 迁移 0023_post_media_gallery.sql 会把旧 posts.image_key 自动回填为图库第一张，旧客户端继续通过 image_key 读取封面。
 - 创作者可通过 GET/PUT /api/me/posts/:id/media 读取或更新自己内容的图片顺序；更新时提交完整图片 key 列表，最多 6 张，且每张都必须属于当前匿名创作者。
 - 本阶段只提交开发分支；D1 Preview/生产迁移与 R2 生产配置均未执行。
+
+## R2 媒体删除与引用保护
+- 新增 `DELETE /api/media/:key`：仅允许上传者的匿名设备凭据删除自己的图片；使用 R2 自定义元数据中的完整 owner hash 校验所有权，并对不属于当前用户的 key 统一返回 404。
+- 删除前检查帖子封面与多图图库引用；仍被帖子使用的图片返回 409 `MEDIA_IN_USE`，避免用户删除后留下损坏的公开内容。
+- 删除接口单独限流（每个网络来源每小时最多 20 次）；仅删除未被引用的媒体对象。
+- 该接口依赖 `MEDIA` R2 Binding 和已应用 `0023_post_media_gallery.sql` 的 D1 数据库；当前只提交代码与测试，不执行任何 Cloudflare 资源变更。
