@@ -340,7 +340,9 @@ export default {
           if (!rate.allowed) return rateLimited(rate.retryAfter);
           const body = await readJson(request);
           if (!Array.isArray(body?.postIds) || body.postIds.length > 30 || body.postIds.some(id => !validId(id))) return json({ error: "INVALID_SAVED_POSTS" }, 400);
-          for (const postId of [...new Set(body.postIds)]) {
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?").bind(ownerHash).first();
+          const slots = Math.max(0, 30 - Number(count?.total || 0));
+          for (const postId of [...new Set(body.postIds)].slice(0, slots)) {
             await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) SELECT ?, id FROM posts WHERE id = ? AND status = 'active'").bind(ownerHash, postId).run();
           }
         } else {
@@ -351,6 +353,8 @@ export default {
           if (body.saved) {
             const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(body.postId).first();
             if (!post) return json({ error: "POST_NOT_FOUND" }, 404);
+            const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?").bind(ownerHash).first();
+            if (Number(count?.total || 0) >= 30) return json({ error: "SAVED_POST_LIMIT", limit: 30 }, 409);
             await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) VALUES (?, ?)").bind(ownerHash, body.postId).run();
           } else {
             await env.DB.prepare("DELETE FROM saved_posts WHERE owner_hash = ? AND post_id = ?").bind(ownerHash, body.postId).run();
