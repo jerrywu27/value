@@ -149,6 +149,9 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /Promise\.allSettled\(missing\.map/);
   assert.match(html, /async function renderSpace\(\)/);
   assert.match(html, /id="saved-posts"/);
+  assert.match(html, /id="creator-feed-list"/);
+  assert.match(html, /api\("\/api\/me\/feed\?offset=/);
+  assert.match(html, /关注动态/);
   assert.match(html, /id="recent-posts"/);
   assert.match(html, /id="clear-recent"/);
   assert.match(html, /data-toggle-save=/);
@@ -158,7 +161,8 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /data-page="space" data-go="space"/);
   assert.match(html, /nav:\["首页","逛逛","排行榜","＋ 发布","我的空间"\]/);
   assert.match(html, /nav:\["Home","Explore","Rankings","\+ Publish","My space"\]/);
-  assert.match(html, /不会上传服务器，也不会跨设备同步/);
+  assert.match(html, /收藏与关注保存在云端/);
+  assert.match(html, /最近浏览记录仅存于当前浏览器/);
 });
 
 

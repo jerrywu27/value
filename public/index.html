@@ -1943,6 +1943,24 @@ document.addEventListener("change", event => {
   if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
 });
 
+let creatorFeedOffset=0;
+let creatorFeedLoading=false;
+async function loadCreatorFeed(reset=false) {
+  const panel=document.querySelector("#creator-feed-list");if(!panel||creatorFeedLoading)return;
+  if(reset){creatorFeedOffset=0;panel.innerHTML='<div class="empty">正在整理关注动态…</div>';}
+  const button=document.querySelector("#load-more-feed");creatorFeedLoading=true;if(button)button.disabled=true;
+  try{
+    const result=await api("/api/me/feed?offset="+creatorFeedOffset);
+    if(currentPage!=="space"||!panel.isConnected)return;
+    const posts=result.posts||[];
+    const markup=posts.map(post=>card(post).replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(post.creatorName||"创作者")+"</p><h3>")).join("");
+    panel.innerHTML=(reset?"":panel.innerHTML)+(markup||(!creatorFeedOffset?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':""));
+    creatorFeedOffset=Number(result.nextOffset||creatorFeedOffset+posts.length);
+    if(button){button.hidden=!result.hasMore;button.disabled=false;}
+  }catch(error){if(panel.isConnected)panel.innerHTML='<div class="space-empty">关注动态暂时不可用，请稍后重试。</div>';if(button)button.disabled=false;}
+  finally{creatorFeedLoading=false;}
+}
+
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
   try{
@@ -2076,6 +2094,11 @@ async function renderSpace() {
       <div id="creator-profile-editor"><div class="empty">正在读取主页设置…</div></div>
     </section>
     <section class="panel space-section">
+      <div class="section-title"><h2>关注动态</h2><span class="muted">关注的创作者最新公开内容</span></div>
+      <div id="creator-feed-list"><div class="empty">正在整理关注动态…</div></div>
+      <div class="actions"><button class="secondary" type="button" id="load-more-feed" hidden>加载更多动态</button></div>
+    </section>
+    <section class="panel space-section">
       <div class="section-title"><h2>我关注的创作者</h2><span class="muted">最多展示 100 位公开创作者</span></div>
       <div id="creator-following-list"><div class="empty">正在读取关注列表…</div></div>
     </section>
@@ -2090,6 +2113,7 @@ async function renderSpace() {
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
   loadCreatorProfile();
   loadCreatorFollowing();
+  loadCreatorFeed(true);
   const creatorContainer = document.querySelector("#creator-posts");
   try {
     const creator = await api("/api/me/posts");
@@ -2478,6 +2502,7 @@ document.addEventListener("submit",async event=>{
   finally{if(button?.isConnected)button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
+  if(event.target.closest("#load-more-feed")){loadCreatorFeed(false);return;}
   const followButton=event.target.closest("[data-follow-creator]");
   if(followButton){
     followButton.disabled=true;

@@ -191,6 +191,11 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM creator_follows f") && sql.includes("INNER JOIN posts p")) {
+          const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
+          const rows=[];for(const profile of profiles)for(const post of db.posts.values()){if(post.owner_hash!==profile.owner_hash||post.status!=="active")continue;const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);rows.push({id:post.id,title:post.title,category:post.category,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,created_at:post.created_at||null,creator_public_id:profile.public_id,creator_name:profile.display_name,votes:amounts.length,average_minor:amounts.length?Math.round(amounts.reduce((a,b)=>a+b,0)/amounts.length):null,minimum_minor:amounts.length?amounts[0]:null,maximum_minor:amounts.length?amounts[amounts.length-1]:null,ask_minor:post.ask_minor??null});}
+          rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)));return {results:rows.slice(Number(args[1]||0),Number(args[1]||0)+30)};
+        }
         if (sql.includes("FROM creator_follows f INNER JOIN creator_profiles p")) {
           return {results:[...db.creatorFollows.values()].filter(row=>row.follower_hash===args[0]).map(row=>[...db.creatorProfiles.values()].find(p=>p.public_id===row.creator_public_id&&p.is_public===1)).filter(Boolean).map(p=>({public_id:p.public_id,display_name:p.display_name,bio:p.bio||""}))};
         }
@@ -2320,6 +2325,26 @@ test("creator follows are private per anonymous owner, idempotent, and only targ
  const hidden=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
  assert.equal(hidden.status,404);
 });
+test("creator feed contains only followed public creators active posts and withholds small samples",async()=>{
+ const e=env(),owner="123e4567-e89b-42d3-a456-426614174000",followerHash=await sha256ForTest(owner);
+ const targetHash=await sha256ForTest("323e4567-e89b-42d3-a456-426614174000"),hiddenHash=await sha256ForTest("523e4567-e89b-42d3-a456-426614174000");
+ const targetId="423e4567-e89b-42d3-a456-426614174000";
+ e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:targetId,display_name:"关注对象",bio:"",is_public:1});
+ e.DB.creatorProfiles.set(hiddenHash,{owner_hash:hiddenHash,public_id:"623e4567-e89b-42d3-a456-426614174000",display_name:"私密对象",bio:"",is_public:0});
+ e.DB.creatorFollows.set(followerHash+":"+targetId,{follower_hash:followerHash,creator_public_id:targetId});
+ e.DB.posts.set("feed-active",{id:"feed-active",owner_hash:targetHash,title:"公开新内容",category:"闲置好物",status:"active",created_at:"2026-12-20 10:00:00",currency:"CNY",views:4,ask_minor:90000});
+ e.DB.posts.set("feed-hidden",{id:"feed-hidden",owner_hash:targetHash,title:"暂停内容",category:"闲置好物",status:"closed",created_at:"2026-12-20 11:00:00"});
+ e.DB.posts.set("not-followed",{id:"not-followed",owner_hash:hiddenHash,title:"未关注内容",category:"闲置好物",status:"active",created_at:"2026-12-20 12:00:00"});
+ const response=await worker.fetch(request("/api/me/feed",{headers:{Cookie:"value_owner="+owner}}),e);assert.equal(response.status,200);
+ const body=await response.json();assert.equal(body.posts.length,1);assert.equal(body.posts[0].id,"feed-active");
+ assert.equal(body.posts[0].creatorName,"关注对象");assert.equal(body.posts[0].revealed,false);assert.equal(body.posts[0].ask,null);assert.equal(body.posts[0].average,null);
+});
+test("creator feed requires identity and validates pagination",async()=>{
+ const e=env();assert.equal((await worker.fetch(request("/api/me/feed"),e)).status,401);
+ const owner="123e4567-e89b-42d3-a456-426614174000";
+ assert.equal((await worker.fetch(request("/api/me/feed?offset=-1",{headers:{Cookie:"value_owner="+owner}}),e)).status,400);
+});
+
 test("creator following requires a valid anonymous owner and validates payload",async()=>{
  const e=env();
  assert.equal((await worker.fetch(request("/api/me/following"),e)).status,401);

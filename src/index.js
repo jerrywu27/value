@@ -381,6 +381,44 @@ export default {
         const profile = await env.DB.prepare(`INSERT INTO creator_profiles (owner_hash, public_id, display_name, bio, is_public) VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET display_name = excluded.display_name, bio = excluded.bio, is_public = excluded.is_public, updated_at = CURRENT_TIMESTAMP RETURNING public_id, display_name, bio, is_public, created_at, updated_at`).bind(ownerHash, crypto.randomUUID(), displayName, bio, body.isPublic ? 1 : 0).first();
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } });
       }
+      if (url.pathname === "/api/me/feed" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
+        const rate = await enforceRateLimit(env, request, "creator-feed-read", 60, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rows = await env.DB.prepare(`
+          SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at,
+            cp.public_id AS creator_public_id, cp.display_name AS creator_name,
+            (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes,
+            (SELECT ROUND(AVG(b.amount_minor)) FROM bids b WHERE b.post_id = p.id) AS average_minor,
+            (SELECT MIN(b.amount_minor) FROM bids b WHERE b.post_id = p.id) AS minimum_minor,
+            (SELECT MAX(b.amount_minor) FROM bids b WHERE b.post_id = p.id) AS maximum_minor,
+            p.ask_minor
+          FROM creator_follows f
+          INNER JOIN creator_profiles cp ON cp.public_id = f.creator_public_id AND cp.is_public = 1
+          INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+          WHERE f.follower_hash = ?
+          ORDER BY p.created_at DESC, p.id DESC
+          LIMIT 30 OFFSET ?
+        `).bind(ownerHash, offset).all();
+        const posts = (rows.results || []).map(row => {
+          const votes = Number(row.votes || 0);
+          const revealed = votes >= 5;
+          const scale = currencyScale(row.currency || "CNY");
+          return { id: row.id, title: row.title, category: row.category, currency: row.currency || "CNY",
+            views: Number(row.views || 0), votes, imageUrl: row.image_key ? "/media/" + row.image_key : null,
+            createdAt: row.created_at || null, creatorPublicId: row.creator_public_id, creatorName: row.creator_name,
+            revealed, average: revealed && row.average_minor !== null ? Number(row.average_minor) / scale : null,
+            minimum: revealed && row.minimum_minor !== null ? Number(row.minimum_minor) / scale : null,
+            maximum: revealed && row.maximum_minor !== null ? Number(row.maximum_minor) / scale : null,
+            ask: revealed && row.ask_minor !== null ? Number(row.ask_minor) / scale : null };
+        });
+        return json({ posts, offset, limit: 30, hasMore: posts.length === 30, nextOffset: offset + posts.length });
+      }
+
       if (url.pathname === "/api/me/following" && (method === "GET" || method === "PUT")) {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
