@@ -2294,9 +2294,11 @@ async function openGalleryEditor(postId) {
 
 let creatorCommentsOffset = 0;
 let creatorCommentsLoading = false;
+let creatorCommentsRequest = 0;
 async function loadCreatorComments(reset = false) {
   const panel = document.querySelector("#creator-comments-list");
-  if (!panel || creatorCommentsLoading) return;
+  if (!panel || (!reset && creatorCommentsLoading)) return;
+  const requestId = reset ? ++creatorCommentsRequest : creatorCommentsRequest;
   const status = document.querySelector("#creator-comments-status")?.value || "visible";
   if (reset) { creatorCommentsOffset = 0; panel.innerHTML = '<div class="empty">正在读取评论…</div>'; }
   creatorCommentsLoading = true;
@@ -2305,7 +2307,7 @@ async function loadCreatorComments(reset = false) {
   try {
     const query = new URLSearchParams({status, offset:String(creatorCommentsOffset)});
     const result = await api("/api/me/comments?" + query.toString());
-    if (currentPage !== "space" || !panel.isConnected) return;
+    if (requestId !== creatorCommentsRequest || currentPage !== "space" || !panel.isConnected) return;
     const items = result.items || [];
     const markup = items.map(item =>
       '<article class="card" style="padding:12px;margin:8px 0" data-creator-comment="' + esc(item.id) + '">' +
@@ -2321,11 +2323,12 @@ async function loadCreatorComments(reset = false) {
     if (count) count.textContent = "共 " + Number(result.total || 0) + " 条";
     if (more) { more.hidden = !result.hasMore; more.disabled = false; }
   } catch (error) {
+    if (requestId !== creatorCommentsRequest) return;
     if (panel.isConnected) panel.innerHTML = error.status === 401
       ? '<div class="space-empty">建立或恢复创作者身份后即可管理内容评论。</div>'
       : '<div class="space-empty">评论暂时无法读取，请稍后重试。</div>';
     if (more) more.disabled = false;
-  } finally { creatorCommentsLoading = false; }
+  } finally { if (requestId === creatorCommentsRequest) creatorCommentsLoading = false; }
 }
 
 let creatorMediaCursor = null;

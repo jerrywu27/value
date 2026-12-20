@@ -230,3 +230,9 @@ test("creator comment management is owner-scoped, paginated, and reversible", ()
   assert.match(frontend, /loadCreatorComments\(true\)/);
   assert.match(readme, /创作者评论管理/);
 });
+
+test("creator comment filters ignore stale responses and preserve the latest selection", () => {
+  assert.match(frontend, /creatorCommentsRequest/);
+  assert.match(frontend, /requestId !== creatorCommentsRequest/);
+  assert.match(frontend, /reset \? \+\+creatorCommentsRequest/);
+});
