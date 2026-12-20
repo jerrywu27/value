@@ -175,6 +175,11 @@ test("creator workspace explains conversion leaderboard thresholds and actionabl
   assert.match(frontend, /运营行动建议/);
   assert.ok(frontend.includes("const cell = value"));
   assert.ok(frontend.includes("[=+@-]"));
+  assert.match(frontend, /周期汇总/);
+  assert.match(frontend, /账号累计/);
+  assert.match(frontend, /上期对比/);
+  assert.match(frontend, /conversionLeaders \|\| \[\]/);
+  assert.doesNotMatch(frontend, /for \(const item of analytics\.opportunities \|\| \[\]\) rows\.push\(\["增长实验候选"/);
   assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
   assert.match(frontend, /少于 3 份估价/);
   assert.match(readme, /创作者内容转化分析/);
