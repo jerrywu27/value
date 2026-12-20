@@ -495,6 +495,54 @@ export default {
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items });
       }
 
+      if (url.pathname === "/api/me/media" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        const rawLimit = url.searchParams.get("limit") || "50";
+        const limit = Number(rawLimit);
+        const cursor = url.searchParams.get("cursor") || undefined;
+        if (!/^(?:[1-9]\\d?)$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
+            (cursor && (cursor.length > 2048 || /[\\r\\n]/.test(cursor)))) {
+          return json({ error: "INVALID_MEDIA_PAGE" }, 400);
+        }
+        const rate = await enforceRateLimit(env, request, "creator-media-list", 60, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const prefix = ownerHash.slice(0, 12) + "/";
+        const page = await env.MEDIA.list({
+          prefix, limit, ...(cursor ? { cursor } : {}),
+          include: ["customMetadata", "httpMetadata"]
+        });
+        const owned = (page.objects || []).filter(object =>
+          object.customMetadata?.ownerHash === ownerHash && object.key.startsWith(prefix)
+        );
+        const keys = owned.map(object => object.key);
+        let referenced = new Set();
+        if (keys.length) {
+          const placeholders = keys.map(() => "?").join(",");
+          const rows = await env.DB.prepare(`
+            SELECT media_key AS media_key FROM post_media WHERE media_key IN (${placeholders})
+            UNION
+            SELECT image_key AS media_key FROM posts WHERE image_key IN (${placeholders})
+          `).bind(...keys, ...keys).all();
+          referenced = new Set((rows.results || []).map(row => row.media_key).filter(Boolean));
+        }
+        return json({
+          items: owned.map(object => ({
+            key: object.key,
+            imageUrl: "/media/" + object.key,
+            size: Number(object.size || 0),
+            uploadedAt: object.uploaded || null,
+            contentType: object.httpMetadata?.contentType || null,
+            referenced: referenced.has(object.key)
+          })),
+          nextCursor: page.truncated ? page.cursor || null : null
+        });
+      }
+
       const mediaMatch = url.pathname.match(/^\/media\/([0-9a-f]{12}\/([0-9a-f-]{36})\.(jpg|png|webp|gif))$/i);
       if (mediaMatch && method === "GET") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
