@@ -762,6 +762,71 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/comments" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const status = url.searchParams.get("status") || "visible";
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset), limit = 30;
+        if (!["visible", "hidden", "all"].includes(status) ||
+            !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
+          return json({ error: "INVALID_COMMENT_PAGE" }, 400);
+        }
+        const rate = await enforceRateLimit(env, request, "creator-comments-read", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const filter = status === "all" ? "" : " AND c.status = ?";
+        const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter;
+        const listSql = \`
+          SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at,
+            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count
+          FROM post_comments c INNER JOIN posts p ON p.id = c.post_id
+          WHERE p.owner_hash = ?\${filter}
+          ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?
+        \`;
+        const [totalRow, page] = await Promise.all([
+          (status === "all" ? env.DB.prepare(countSql).bind(ownerHash) : env.DB.prepare(countSql).bind(ownerHash, status)).first(),
+          (status === "all" ? env.DB.prepare(listSql).bind(ownerHash, limit + 1, offset) : env.DB.prepare(listSql).bind(ownerHash, status, limit + 1, offset)).all()
+        ]);
+        const items = (page.results || []).slice(0, limit).map(row => ({
+          id: row.id, postId: row.post_id, postTitle: row.post_title, content: row.content,
+          status: row.status, createdAt: row.created_at, reactionCount: Number(row.reaction_count || 0)
+        }));
+        const total = Number(totalRow?.total || 0);
+        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length });
+      }
+
+      const creatorCommentActionMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)$/);
+      if (creatorCommentActionMatch && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const commentId = creatorCommentActionMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "creator-comment-moderation", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request), action = body?.action;
+        if (!["hide", "restore"].includes(action)) return json({ error: "INVALID_ACTION" }, 400);
+        const ownerHash = await sha256Hex(ownerId);
+        const existing = await env.DB.prepare(\`
+          SELECT c.id, c.status FROM post_comments c
+          INNER JOIN posts p ON p.id = c.post_id
+          WHERE c.id = ? AND p.owner_hash = ?
+        \`).bind(commentId, ownerHash).first();
+        if (!existing) return json({ error: "NOT_FOUND" }, 404);
+        const expected = action === "hide" ? "visible" : "hidden";
+        const nextStatus = action === "hide" ? "hidden" : "visible";
+        if (existing.status !== expected) return json({ error: "COMMENT_STATE_CONFLICT", status: existing.status }, 409);
+        const result = await env.DB.prepare(
+          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ?"
+        ).bind(nextStatus, commentId, expected).run();
+        if (Number(result?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
+        return json({ ok: true, id: commentId, status: nextStatus });
+      }
+
       if (url.pathname === "/api/me/analytics" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {

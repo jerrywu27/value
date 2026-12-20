@@ -218,3 +218,15 @@ test("creator analytics period selector reloads and ignores stale responses", ()
   assert.match(frontend, /creatorAnalyticsRequest/);
   assert.match(frontend, /loadCreatorAnalytics\(Number\(event\.target\.value\)\)/);
 });
+
+test("creator comment management is owner-scoped, paginated, and reversible", () => {
+  assert.match(worker, /url\.pathname === "\/api\/me\/comments" && method === "GET"/);
+  assert.match(worker, /p\.owner_hash = \?/);
+  assert.match(worker, /creator-comment-moderation/);
+  assert.match(worker, /COMMENT_STATE_CONFLICT/);
+  assert.match(worker, /\["hide", "restore"\]/);
+  assert.match(frontend, /id="creator-comment-management"/);
+  assert.match(frontend, /data-creator-comment-action/);
+  assert.match(frontend, /loadCreatorComments\(true\)/);
+  assert.match(readme, /创作者评论管理/);
+});
