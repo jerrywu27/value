@@ -23,6 +23,7 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /creator-analytics-daily-followers-v1/);
   assert.match(route, /creator_follows/);
   assert.match(route, /creator_profiles/);
+  assert.match(route, /cp\.is_public = 1/);
   assert.match(route, /creator-analytics-leaders-v1/);
   assert.doesNotMatch(route, /request\.json\(\)/);
 });
