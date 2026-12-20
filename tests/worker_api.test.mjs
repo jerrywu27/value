@@ -37,9 +37,6 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
-        if (q.includes("discover-total-v1")) {
-          return { total: [...db.posts.values()].filter(post => post.status === "active").length };
-        }
         if (q.includes("valuation-report-v1")) {
           const amounts=db.bids.filter(b=>b.post_id===args[0]).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
           const n=amounts.length;
@@ -226,21 +223,6 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
-        if (sql.includes("discover-feed-v1")) {
-          const rows=[...db.posts.values()].filter(post=>post.status==="active")
-            .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")))
-            .map(post=>{
-              const profile=[...db.creatorProfiles.values()].find(p=>p.owner_hash===post.owner_hash&&p.is_public===1);
-              const votes=db.bids.filter(bid=>bid.post_id===post.id).length;
-              const following=args[3] ? db.creatorFollows.has(args[3]+":"+profile?.public_id) : false;
-              return {id:post.id,title:post.title,category:post.category,ask_minor:post.ask_minor??null,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,
-                votes,average_minor:null,median_minor:null,q1_minor:null,q3_minor:null,minimum_minor:null,maximum_minor:null,
-                creator_public_id:profile?.public_id||null,creator_display_name:profile?.display_name||null,
-                creator_is_own:Boolean(args[1] && profile?.owner_hash===args[1]),creator_is_following:following?1:0};
-            });
-          return {results:rows.slice(Number(args[args.length-1]||0),Number(args[args.length-1]||0)+100)};
-        }
-
         if (sql.includes("SELECT media_key AS media_key FROM post_media") && sql.includes("UNION")) {
           const keys = new Set(args.slice(0, args.length / 2));
           const used = [];
