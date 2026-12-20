@@ -2650,7 +2650,10 @@ document.addEventListener("change", async event => {
       const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error || "UPLOAD_FAILED");
-      current.push(result.key);\n      const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);\n      uploaded.push(result.key);\n      panel.dataset.galleryUploaded = [...new Set(uploaded)].join("|");
+      current.push(result.key);
+      const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
+      uploaded.push(result.key);
+      panel.dataset.galleryUploaded = [...new Set(uploaded)].join("|");
     }
     renderGalleryEditor(panel,current);
     if(status)status.textContent="图片已上传，记得点击「保存图库」使其关联到商品。";
