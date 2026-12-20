@@ -381,6 +381,33 @@ export default {
         const profile = await env.DB.prepare(`INSERT INTO creator_profiles (owner_hash, public_id, display_name, bio, is_public) VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET display_name = excluded.display_name, bio = excluded.bio, is_public = excluded.is_public, updated_at = CURRENT_TIMESTAMP RETURNING public_id, display_name, bio, is_public, created_at, updated_at`).bind(ownerHash, crypto.randomUUID(), displayName, bio, body.isPublic ? 1 : 0).first();
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } });
       }
+      if (url.pathname === "/api/me/following" && (method === "GET" || method === "PUT")) {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
+        if (method === "GET") {
+          const rate = await enforceRateLimit(env, request, "creator-following-read", 60, 15 * 60);
+          if (!rate.allowed) return rateLimited(rate.retryAfter);
+          const rows = await env.DB.prepare("SELECT f.creator_public_id AS public_id, p.display_name, p.bio FROM creator_follows f INNER JOIN creator_profiles p ON p.public_id = f.creator_public_id WHERE f.follower_hash = ? AND p.is_public = 1 ORDER BY f.created_at DESC, f.creator_public_id DESC LIMIT 100").bind(ownerHash).all();
+          return json({ following: (rows.results || []).map(row => ({ publicId: row.public_id, displayName: row.display_name, bio: row.bio || "" })) });
+        }
+        const rate = await enforceRateLimit(env, request, "creator-following-write", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const publicId = typeof body?.publicId === "string" ? body.publicId.toLowerCase() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publicId) || typeof body?.following !== "boolean") return json({ error: "INVALID_FOLLOW" }, 400);
+        const profile = await env.DB.prepare("SELECT public_id, owner_hash FROM creator_profiles WHERE public_id = ? AND is_public = 1").bind(publicId).first();
+        if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
+        if (profile.owner_hash === ownerHash) return json({ error: "CANNOT_FOLLOW_SELF" }, 409);
+        if (body.following) {
+          await env.DB.prepare("INSERT OR IGNORE INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)").bind(ownerHash, publicId).run();
+        } else {
+          await env.DB.prepare("DELETE FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(ownerHash, publicId).run();
+        }
+        const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first();
+        return json({ following: body.following, followerCount: Number(count?.total || 0) });
+      }
+
       const creatorPublicMatch = url.pathname.match(/^\/api\/creators\/([0-9a-f-]{36})$/i);
       if (creatorPublicMatch && method === "GET") {
         const publicId = creatorPublicMatch[1].toLowerCase();
@@ -390,7 +417,12 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT 30`).bind(profile.owner_hash).all();
         const items = (rows.results || []).map(row => ({ id: row.id, title: row.title, category: row.category, imageUrl: row.image_key ? "/media/" + row.image_key : null, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
-        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0) }, posts: items });
+        const followerCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first();
+        const ownerId = getCookie(request, "value_owner");
+        const viewerHash = ownerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId) ? await sha256Hex(ownerId) : "";
+        const isOwn = Boolean(viewerHash && viewerHash === profile.owner_hash);
+        const followed = viewerHash && !isOwn ? await env.DB.prepare("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(viewerHash, publicId).first() : null;
+        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items });
       }
 
       const mediaMatch = url.pathname.match(/^\/media\/([0-9a-f]{12}\/([0-9a-f-]{36})\.(jpg|png|webp|gif))$/i);

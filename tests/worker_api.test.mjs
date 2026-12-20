@@ -10,6 +10,7 @@ class FakeD1 {
   constructor() {
     this.posts = new Map();
     this.creatorProfiles = new Map();
+    this.creatorFollows = new Map();
     this.savedPosts = new Map();
     this.bids = [];
     this.views = new Set();
@@ -64,6 +65,9 @@ class FakeD1 {
           medians.sort((a,b)=>a.median-b.median);const n=medians.length;
           return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
         }
+        if (q.includes("SELECT public_id, owner_hash FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{public_id:p.public_id,owner_hash:p.owner_hash}:null; }
+        if (q.includes("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?")) return {total:[...db.creatorFollows.values()].filter(row=>row.creator_public_id===args[0]).length};
+        if (q.includes("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?")) return db.creatorFollows.has(args[0]+":"+args[1])?{followed:1}:null;
         if (q.includes("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?")) return db.creatorProfiles.get(args[0]) || null;
         if (q.includes("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{...p}:null; }
         if (q.includes("INSERT INTO creator_profiles")) { const [ownerHash,publicId,displayName,bio,isPublic]=args,old=db.creatorProfiles.get(ownerHash); const p={owner_hash:ownerHash,public_id:old?.public_id||publicId,display_name:displayName,bio,is_public:isPublic,created_at:old?.created_at||"2026-12-20 00:00:00",updated_at:"2026-12-20 00:00:00"};db.creatorProfiles.set(ownerHash,p);return {...p}; }
@@ -187,6 +191,9 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM creator_follows f INNER JOIN creator_profiles p")) {
+          return {results:[...db.creatorFollows.values()].filter(row=>row.follower_hash===args[0]).map(row=>[...db.creatorProfiles.values()].find(p=>p.public_id===row.creator_public_id&&p.is_public===1)).filter(Boolean).map(p=>({public_id:p.public_id,display_name:p.display_name,bio:p.bio||""}))};
+        }
         if (sql.includes("FROM saved_posts s INNER JOIN posts p")) {
           const ownerHash = args[0];
           return {results:[...db.savedPosts.values()].filter(row => row.owner_hash === ownerHash && db.posts.get(row.post_id)?.status === "active")
@@ -373,6 +380,13 @@ class FakeD1 {
       },
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q.startsWith("INSERT OR IGNORE INTO creator_follows")) {
+          const key=args[0]+":"+args[1];if(!db.creatorFollows.has(key))db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00"});
+          return {meta:{changes:1}};
+        }
+        if (q.startsWith("DELETE FROM creator_follows")) {
+          const changed=db.creatorFollows.delete(args[0]+":"+args[1]);return {meta:{changes:changed?1:0}};
+        }
         if (q.startsWith("INSERT OR IGNORE INTO saved_posts")) {
           const [ownerHash, postId] = args;
           const key = ownerHash + ":" + postId;
@@ -2282,6 +2296,38 @@ test("creator public profiles expose only opted-in active content and no identit
  await worker.fetch(request("/api/me/profile",{method:"PUT",headers,body:{displayName:"价格观察员",bio:"",isPublic:false}}),e);
  assert.equal((await worker.fetch(request("/api/creators/"+saved.profile.publicId),e)).status,404);
 });
+test("creator follows are private per anonymous owner, idempotent, and only target public creators",async()=>{
+ const e=env();
+ const owner="123e4567-e89b-42d3-a456-426614174000";
+ const follower="223e4567-e89b-42d3-a456-426614174000";
+ const hash=await sha256ForTest(owner);
+ const targetHash=await sha256ForTest("323e4567-e89b-42d3-a456-426614174000");
+ e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:"423e4567-e89b-42d3-a456-426614174000",display_name:"公开创作者",bio:"",is_public:1});
+ e.DB.creatorProfiles.set(hash,{owner_hash:hash,public_id:"523e4567-e89b-42d3-a456-426614174000",display_name:"本人",bio:"",is_public:1});
+ const target="423e4567-e89b-42d3-a456-426614174000";
+ const self=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:"523e4567-e89b-42d3-a456-426614174000",following:true}}),e);
+ assert.equal(self.status,409);
+ const follow=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
+ assert.equal(follow.status,200);assert.equal((await follow.json()).followerCount,1);
+ await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
+ const list=await worker.fetch(request("/api/me/following",{headers:{Cookie:"value_owner="+owner}}),e);
+ assert.equal((await list.json()).following.length,1);
+ const isolated=await worker.fetch(request("/api/me/following",{headers:{Cookie:"value_owner="+follower}}),e);
+ assert.equal((await isolated.json()).following.length,0);
+ const remove=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:false}}),e);
+ assert.equal((await remove.json()).followerCount,0);
+ e.DB.creatorProfiles.get(targetHash).is_public=0;
+ const hidden=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
+ assert.equal(hidden.status,404);
+});
+test("creator following requires a valid anonymous owner and validates payload",async()=>{
+ const e=env();
+ assert.equal((await worker.fetch(request("/api/me/following"),e)).status,401);
+ const owner="123e4567-e89b-42d3-a456-426614174000";
+ const bad=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:"bad",following:true}}),e);
+ assert.equal(bad.status,400);
+});
+
 test("media upload requires creator identity and an available R2 binding",async()=>{
  const e=env();
  const unavailable=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",body:new Uint8Array([0xff,0xd8,0xff])}),e);

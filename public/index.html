@@ -2242,7 +2242,8 @@ async function renderPublicCreator(publicId) {
     const result=await api("/api/creators/"+encodeURIComponent(publicId)); if(currentPage!=="creator"||!content?.isConnected)return;
     const profile=result.profile||{};
     const cards=(result.posts||[]).map(post=>`<article class="card"><div class="card-top"><span>${esc(post.category)}</span><span>${Number(post.views)} 次浏览 · ${Number(post.votes)} 份估价</span></div><h3><a href="#item=${encodeURIComponent(post.id)}" data-open-post="${esc(post.id)}">${esc(post.title)}</a></h3><div class="sub">${esc(post.createdAt||"")}</div></article>`).join("");
-    content.innerHTML=`<section class="panel"><div class="section-title"><h2>${esc(profile.displayName)}</h2><span class="report-pill">${Number(result.stats?.publicPosts||0)} 件公开内容</span></div><p>${esc(profile.bio||"这位创作者还没有填写介绍。")}</p><p class="muted">累计公开内容浏览 ${Number(result.stats?.views||0)} 次</p></section><section class="panel"><div class="section-title"><h2>公开内容</h2></div><div class="grid">${cards||'<div class="empty">暂时没有公开内容。</div>'}</div></section><p class="muted">页面只展示创作者主动公开的主页资料和当前公开内容。</p>`;
+    const viewer=result.viewer||{};
+    content.innerHTML=`<section class="panel"><div class="section-title"><h2>${esc(profile.displayName)}</h2><span class="report-pill">${Number(result.stats?.publicPosts||0)} 件公开内容</span></div><p>${esc(profile.bio||"这位创作者还没有填写介绍。")}</p><div class="space-intro"><div class="space-stat"><span class="muted">累计浏览</span><strong>${Number(result.stats?.views||0)}</strong><span class="muted">次</span></div><div class="space-stat"><span class="muted">粉丝</span><strong data-follower-count>${Number(result.stats?.followers||0)}</strong><span class="muted">人</span></div></div>${viewer.isOwn?"":`<button type="button" data-follow-creator="${esc(profile.publicId)}" aria-pressed="${viewer.isFollowing?"true":"false"}">${viewer.isFollowing?"已关注 · 取消关注":"＋ 关注创作者"}</button>`} </section><section class="panel"><div class="section-title"><h2>公开内容</h2></div><div class="grid">${cards||'<div class="empty">暂时没有公开内容。</div>'}</div></section><p class="muted">页面只展示创作者主动公开的主页资料和当前公开内容；关注关系不公开你的匿名身份。</p>`;
   } catch(error){content.innerHTML=`<div class="space-empty">${error.status===404?"该创作者主页不存在或暂未公开。":"主页暂时无法加载，请稍后重试。"}</div>`;}
 }
 
@@ -2460,6 +2461,23 @@ document.addEventListener("submit",async event=>{
   try{await api("/api/me/profile",{method:"PUT",body});toast("创作者主页已保存");await loadCreatorProfile();}
   catch(error){if(status)status.textContent=error.status===429?"保存过于频繁，请稍后再试。":"保存失败，请稍后重试。";}
   finally{if(button?.isConnected)button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+  const followButton=event.target.closest("[data-follow-creator]");
+  if(followButton){
+    followButton.disabled=true;
+    const following=followButton.getAttribute("aria-pressed")!=="true";
+    try{
+      const result=await api("/api/me/following",{method:"PUT",body:{publicId:followButton.dataset.followCreator,following}});
+      followButton.setAttribute("aria-pressed",String(result.following));
+      followButton.textContent=result.following?"已关注 · 取消关注":"＋ 关注创作者";
+      const count=document.querySelector("[data-follower-count]");
+      if(count)count.textContent=String(result.followerCount);
+      toast(result.following?"已关注创作者":"已取消关注");
+    }catch(error){toast(error.status===401?"身份暂不可用，请刷新后重试":error.status===409?"不能关注自己的主页":"关注操作失败，请稍后重试");}
+    finally{if(followButton.isConnected)followButton.disabled=false;}
+    return;
+  }
 });
 document.addEventListener("click",async event=>{
   const button=event.target.closest("[data-copy-creator-link]");if(!button)return;

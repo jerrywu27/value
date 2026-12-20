@@ -53,6 +53,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0019_creator_public_profiles.sql").read_text())
         self.db.executescript((MIGRATIONS / "0020_post_media.sql").read_text())
         self.db.executescript((MIGRATIONS / "0021_saved_posts.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0022_creator_follows.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -265,6 +266,20 @@ if __name__ == "__main__":
     def test_posts_can_reference_uploaded_media(self):
         columns = {row[1] for row in self.db.execute("PRAGMA table_info('posts')")}
         self.assertIn("image_key", columns)
+
+    def test_creator_follows_are_unique_indexed_and_cascade_with_profiles(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info('creator_follows')")}
+        self.assertEqual(columns, {"follower_hash", "creator_public_id", "created_at"})
+        owner = "a" * 64
+        self.db.execute("INSERT INTO creator_profiles (owner_hash, public_id, display_name, is_public) VALUES (?, ?, ?, 1)", (owner, "creator-follow-target", "Creator"))
+        self.db.execute("INSERT INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)", ("b" * 64, "creator-follow-target"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)", ("b" * 64, "creator-follow-target"))
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('creator_follows')")}
+        self.assertIn("idx_creator_follows_follower_created", indexes)
+        self.assertIn("idx_creator_follows_creator_created", indexes)
+        self.db.execute("DELETE FROM creator_profiles WHERE public_id = ?", ("creator-follow-target",))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM creator_follows").fetchone()[0], 0)
 
     def test_saved_posts_are_unique_and_cascade_with_posts(self):
         columns = {row[1] for row in self.db.execute("PRAGMA table_info('saved_posts')")}
