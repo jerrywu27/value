@@ -2123,6 +2123,22 @@ function creatorCardMarkup(item) {
   </article>`;
 }
 
+async function deleteUnusedGalleryMedia(keys) {
+  const unique = [...new Set(keys.filter(Boolean))];
+  let deleted = 0, inUse = 0, failed = 0;
+  for (const key of unique) {
+    try {
+      await api("/api/media/" + encodeURIComponent(key), { method: "DELETE" });
+      deleted++;
+    } catch (error) {
+      if (error.status === 409) inUse++;
+      else if (error.status === 404) { /* Already removed or no longer owned. */ }
+      else failed++;
+    }
+  }
+  return { deleted, inUse, failed };
+}
+
 function galleryKeysFromPanel(panel) {
   return (panel?.dataset.galleryKeys || "").split("|").filter(Boolean);
 }
@@ -2634,7 +2650,7 @@ document.addEventListener("change", async event => {
       const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error || "UPLOAD_FAILED");
-      current.push(result.key);
+      current.push(result.key);\n      const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);\n      uploaded.push(result.key);\n      panel.dataset.galleryUploaded = [...new Set(uploaded)].join("|");
     }
     renderGalleryEditor(panel,current);
     if(status)status.textContent="图片已上传，记得点击「保存图库」使其关联到商品。";
@@ -2826,8 +2842,14 @@ document.addEventListener("click", async event => {
   const galleryCancel = event.target.closest("[data-gallery-cancel]");
   if (galleryCancel) {
     const panel = galleryCancel.closest("[data-gallery-editor]");
-    renderGalleryEditor(panel,(panel.dataset.galleryOriginal || "").split("|").filter(Boolean));
-    panel.querySelector("[data-gallery-status]").textContent = "已恢复到上次读取/保存的状态。";
+    const original = (panel.dataset.galleryOriginal || "").split("|").filter(Boolean);
+    const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
+    renderGalleryEditor(panel,original);
+    panel.dataset.galleryUploaded = "";
+    const cleanup = await deleteUnusedGalleryMedia(uploaded);
+    panel.querySelector("[data-gallery-status]").textContent = cleanup.deleted
+      ? "已撤销修改，并清理 " + cleanup.deleted + " 张未使用图片。" + (cleanup.inUse ? " 另有 " + cleanup.inUse + " 张仍被其他内容使用，已保留。" : "")
+      : "已恢复到上次读取/保存的状态。";
     return;
   }
   const gallerySave = event.target.closest("[data-gallery-save]");
@@ -2836,10 +2858,18 @@ document.addEventListener("click", async event => {
     const keys = galleryKeysFromPanel(panel);
     gallerySave.disabled = true;
     try {
+      const previous = (panel.dataset.galleryOriginal || "").split("|").filter(Boolean);
+      const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
       const result = await api("/api/me/posts/" + encodeURIComponent(panel.dataset.galleryEditor) + "/media",{method:"PUT",body:{mediaKeys:keys}});
       renderGalleryEditor(panel,(result.items || []).map(item=>item.key));
       panel.dataset.galleryOriginal = panel.dataset.galleryKeys;
-      panel.querySelector("[data-gallery-status]").textContent = "保存成功，封面与图片顺序已更新。";
+      panel.dataset.galleryUploaded = "";
+      const removed = [...previous, ...uploaded].filter(key => !keys.includes(key));
+      const cleanup = await deleteUnusedGalleryMedia(removed);
+      const cleanupNote = cleanup.deleted || cleanup.inUse || cleanup.failed
+        ? " 已清理 " + cleanup.deleted + " 张；" + cleanup.inUse + " 张仍被其他内容引用而保留。" + (cleanup.failed ? " " + cleanup.failed + " 张清理失败，可稍后重试。" : "")
+        : "";
+      panel.querySelector("[data-gallery-status]").textContent = "保存成功，封面与图片顺序已更新。" + cleanupNote;
       toast("商品图库已保存");
       await loadPosts();
     } catch(error) {
