@@ -805,11 +805,9 @@ export default {
         const body = await readJson(request), action = body?.action;
         if (!["hide", "restore"].includes(action)) return json({ error: "INVALID_ACTION" }, 400);
         const ownerHash = await sha256Hex(ownerId);
-        const existing = await env.DB.prepare(\`
-          SELECT c.id, c.status FROM post_comments c
-          INNER JOIN posts p ON p.id = c.post_id
-          WHERE c.id = ? AND p.owner_hash = ?
-        \`).bind(commentId, ownerHash).first();
+        const existing = await env.DB.prepare(
+          "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = ? AND p.owner_hash = ?"
+        ).bind(commentId, ownerHash).first();
         if (!existing) return json({ error: "NOT_FOUND" }, 404);
         const expected = action === "hide" ? "visible" : "hidden";
         const nextStatus = action === "hide" ? "hidden" : "visible";
