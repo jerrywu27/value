@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const workerSource = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 
 test("inline frontend JavaScript parses without syntax errors", () => {
@@ -212,4 +213,11 @@ test("public creator pages provide progressive loading for large portfolios", ()
  assert.match(html, /public-creator-more/);
  assert.match(html, /cursor=/);
  assert.match(html, /已加载 /);
+});
+
+test("creator analytics daily view and estimate queries bind their recursive date windows before owner hash", () => {
+  const views = workerSource.match(/\/\* creator-analytics-daily-views-v1 \*\/([\s\S]*?)\.all\(\)/)?.[1] || "";
+  const estimates = workerSource.match(/\/\* creator-analytics-daily-bids-v1 \*\/([\s\S]*?)\.all\(\)/)?.[1] || "";
+  assert.match(views, /\.bind\(windowDays, windowDays, ownerHash\)/);
+  assert.match(estimates, /\.bind\(windowDays, windowDays, ownerHash\)/);
 });

@@ -987,7 +987,7 @@ export default {
               AND v.viewed_at < CAST(strftime('%s', days.day, '+1 day') AS INTEGER) * 1000
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
-          `).bind(windowDays, ownerHash, windowDays).all(),
+          `).bind(windowDays, windowDays, ownerHash).all(),
           env.DB.prepare(`
             /* creator-analytics-daily-bids-v1 */
             WITH RECURSIVE days(day, n) AS (
@@ -999,7 +999,7 @@ export default {
               AND b.created_at < date(days.day, '+1 day') || ' 00:00:00'
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
-          `).bind(windowDays, ownerHash, windowDays).all(),
+          `).bind(windowDays, windowDays, ownerHash).all(),
           env.DB.prepare(`
             /* creator-analytics-daily-followers-v1 */
             WITH RECURSIVE days(day, n) AS (
