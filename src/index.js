@@ -348,9 +348,40 @@ export default {
         if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
         const rate = await enforceRateLimit(env, request, "creator-public-profile", 60, 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT 30`).bind(profile.owner_hash).all();
-        const items = (rows.results || []).map(row => ({ id: row.id, title: row.title, category: row.category, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
+        const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT 30`).bind(profile.owner_hash).all();
+        const items = (rows.results || []).map(row => ({ id: row.id, title: row.title, category: row.category, imageUrl: row.image_key ? "/media/" + row.image_key : null, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0) }, posts: items });
+      }
+
+      const mediaMatch = url.pathname.match(/^\/media\/([0-9a-f]{12}\/([0-9a-f-]{36})\.(jpg|png|webp|gif))$/i);
+      if (mediaMatch && method === "GET") {
+        if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        const object = await env.MEDIA.get(mediaMatch[1]);
+        if (!object) return json({ error: "MEDIA_NOT_FOUND" }, 404);
+        const contentType = object.httpMetadata?.contentType || "application/octet-stream";
+        if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)) return json({ error: "MEDIA_TYPE_INVALID" }, 415);
+        return new Response(object.body, { headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" }});
+      }
+      if (url.pathname === "/api/media" && method === "POST") {
+        if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rate = await enforceRateLimit(env, request, "creator-media-upload", 10, 3600);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const declaredLength = Number(request.headers.get("content-length") || 0);
+        if (declaredLength > 5 * 1024 * 1024) return json({ error: "MEDIA_TOO_LARGE" }, 413);
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        if (!bytes.length || bytes.length > 5 * 1024 * 1024) return json({ error: "MEDIA_TOO_LARGE" }, 413);
+        let mime = "", extension = "";
+        if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) { mime = "image/jpeg"; extension = "jpg"; }
+        else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) { mime = "image/png"; extension = "png"; }
+        else if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP") { mime = "image/webp"; extension = "webp"; }
+        else if (bytes.length >= 6 && ["GIF87a", "GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) { mime = "image/gif"; extension = "gif"; }
+        else return json({ error: "UNSUPPORTED_IMAGE_FORMAT" }, 415);
+        const ownerHash = await sha256Hex(ownerId);
+        const key = ownerHash.slice(0, 12) + "/" + crypto.randomUUID() + "." + extension;
+        await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: mime, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { ownerHash } });
+        return json({ key, imageUrl: "/media/" + key, contentType: mime, size: bytes.byteLength }, 201);
       }
 
       if (url.pathname === "/api/config" && method === "GET") {
@@ -918,7 +949,7 @@ export default {
         }[sort];
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.created_at,
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at,
               COALESCE(v.votes, 0) AS votes
             FROM posts p
             LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
@@ -989,7 +1020,7 @@ export default {
         }
         const { results = [] } = await env.DB.prepare(`
           WITH active_posts AS (
-            SELECT id, title, category, ask_minor, currency, views, created_at
+            SELECT id, title, category, ask_minor, currency, views, image_key, created_at
             FROM posts
             WHERE status = 'active'
             ORDER BY created_at DESC, id DESC
@@ -1112,7 +1143,7 @@ export default {
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_post");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
 
-        const title = typeof body?.title === "string" ? body.title.trim() : "";
+        const title = typeof body?.title === "string" ? body.title.trim() : "";\n        const imageKey = typeof body?.imageKey === "string" ? body.imageKey : null;
         const category = body?.category;
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
         const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
@@ -1129,11 +1160,15 @@ export default {
         const id = crypto.randomUUID();
         const ownerId = getCookie(request, "value_owner") || crypto.randomUUID();
         const ownerHash = await sha256Hex(ownerId);
-
+        if (imageKey) {
+          if (!env.MEDIA || !/^[0-9a-f]{12}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i.test(imageKey)) return json({ error: "INVALID_MEDIA_KEY" }, 400);
+          const image = await env.MEDIA.get(imageKey);
+          if (!image || image.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
+        }
         await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash)
-          VALUES (?, ?, ?, ?, ?, 0, ?, ?)
-        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash).run();
+          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key)
+          VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey).run();
 
         return setOwnerCookie(json({
           id,
