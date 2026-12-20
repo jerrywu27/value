@@ -20,6 +20,9 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /creator-analytics-summary-v1/);
   assert.match(route, /creator-analytics-daily-views-v1/);
   assert.match(route, /creator-analytics-daily-bids-v1/);
+  assert.match(route, /creator-analytics-daily-followers-v1/);
+  assert.match(route, /creator_follows/);
+  assert.match(route, /creator_profiles/);
   assert.match(route, /creator-analytics-leaders-v1/);
   assert.doesNotMatch(route, /request\.json\(\)/);
 });
@@ -29,6 +32,8 @@ test("creator analytics only emits aggregated metrics and owner content summarie
   const end = worker.indexOf("const creatorStatusMatch", start);
   const route = worker.slice(start, end);
   assert.match(route, /estimatesPer100Views/);
+  assert.match(route, /followers: Number\\(summary\\?\\.followers/);
+  assert.match(route, /newFollowers: Number\\(dailyFollowers/);
   assert.match(route, /windowDays,/);
   assert.match(route, /\["7", "14", "30", "90"\]/);
   assert.match(route, /LIMIT 5/);
@@ -148,6 +153,8 @@ test("creator analytics ranks meaningful estimate efficiency and flags high-view
 
 test("creator workspace explains conversion leaderboard thresholds and actionable opportunities", () => {
   assert.match(frontend, /互动效率领先/);
+  assert.match(frontend, /当前粉丝/);
+  assert.match(frontend, /新增关注/);
   assert.match(frontend, /值得优化的内容/);
   assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
   assert.match(frontend, /少于 3 份估价/);

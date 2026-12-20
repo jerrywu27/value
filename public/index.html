@@ -2067,10 +2067,12 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       const daily = analytics.daily || [];
       const maxViews = Math.max(1, ...daily.map(row => Number(row.views || 0)));
       const maxBids = Math.max(1, ...daily.map(row => Number(row.estimates || 0)));
+      const maxFollowers = Math.max(1, ...daily.map(row => Number(row.newFollowers || 0)));
       const metric = (label, value, note) => `<div class="space-stat"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${note}</span></div>`;
       const bars = daily.map(row => `<div style="flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;height:112px" title="${esc(row.day)}：${row.views} 次浏览，${row.estimates} 份估价">
         <div style="height:${Math.max(2, Number(row.estimates || 0) / maxBids * 54)}px;background:var(--lime);border-radius:3px 3px 0 0"></div>
         <div style="height:${Math.max(2, Number(row.views || 0) / maxViews * 54)}px;background:#78b9ff;border-radius:3px 3px 0 0"></div>
+        <div style="height:${Number(row.newFollowers || 0) ? Math.max(2, Number(row.newFollowers || 0) / maxFollowers * 24) : 0}px;background:#b69cff;border-radius:3px 3px 0 0"></div>
       </div>`).join("");
       const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
       const leaders = (analytics.leaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
@@ -2101,12 +2103,13 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       </section>
       <div class="space-intro" style="margin:0 0 14px">
           ${metric("内容总数",s.posts,"件")}
+          ${metric("当前粉丝",s.followers || 0,"位关注者")}
           ${metric("公开中",s.active,"件")}
           ${metric("已暂停",s.paused,"件")}
           ${metric("估价揭晓",s.revealed,"件")}
           ${metric("估价 / 100 次浏览",s.estimatesPer100Views == null ? "—" : s.estimatesPer100Views,"互动强度参考")}
         </div>
-        <div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 浏览</span><span style="color:var(--lime)">■ 估价</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
+        <div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 浏览</span><span style="color:var(--lime)">■ 估价</span><span style="color:#b69cff">■ 新增关注</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
         <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
         <h4 style="margin:16px 0 6px">估价数量领先</h4>
         ${leaders || '<div class="muted">发布内容后，这里会显示表现靠前的主题。</div>'}

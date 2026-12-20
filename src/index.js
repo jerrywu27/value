@@ -776,7 +776,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, leaders, conversionLeaders, opportunities] = await Promise.all([
+        const [summary, dailyViews, dailyBids, dailyFollowers, leaders, conversionLeaders, opportunities] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -784,9 +784,10 @@ export default {
               COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
               SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
-              SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused
+              SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused,
+              (SELECT COUNT(*) FROM creator_follows f JOIN creator_profiles cp ON cp.public_id = f.creator_public_id WHERE cp.owner_hash = ?) AS followers
             FROM posts p WHERE owner_hash = ?
-          `).bind(ownerHash).first(),
+          `).bind(ownerHash, ownerHash).first(),
           env.DB.prepare(`
             /* creator-analytics-daily-views-v1 */
             WITH RECURSIVE days(day, n) AS (
@@ -811,6 +812,19 @@ export default {
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
           `).bind(windowDays, ownerHash, windowDays).all(),
+          env.DB.prepare(`
+            /* creator-analytics-daily-followers-v1 */
+            WITH RECURSIVE days(day, n) AS (
+              SELECT date('now', '-' || (? - 1) || ' days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < ? - 1
+            )
+            SELECT days.day, COUNT(f.follower_hash) AS followers
+            FROM days LEFT JOIN creator_profiles cp ON cp.owner_hash = ?
+            LEFT JOIN creator_follows f ON f.creator_public_id = cp.public_id
+              AND f.created_at >= days.day || ' 00:00:00'
+              AND f.created_at < date(days.day, '+1 day') || ' 00:00:00'
+            GROUP BY days.day ORDER BY days.day
+          `).bind(windowDays, windowDays, ownerHash).all(),
           env.DB.prepare(`
             /* creator-analytics-leaders-v1 */
             SELECT p.id, p.title, p.category, p.status, p.views,
@@ -848,11 +862,13 @@ export default {
             posts: Number(summary?.posts || 0), views,
             estimates, revealed: Number(summary?.revealed || 0),
             active: Number(summary?.active || 0), paused: Number(summary?.paused || 0),
+            followers: Number(summary?.followers || 0),
             estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
           },
           daily: (dailyViews.results || []).map((row, index) => ({
             day: row.day, views: Number(row.views || 0),
-            estimates: Number(dailyBids.results?.[index]?.estimates || 0)
+            estimates: Number(dailyBids.results?.[index]?.estimates || 0),
+            newFollowers: Number(dailyFollowers.results?.[index]?.followers || 0)
           })),
           leaders: (leaders.results || []).map(row => ({
             id: row.id, title: row.title, category: row.category, status: row.status,
