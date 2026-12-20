@@ -72,6 +72,37 @@ async function readJson(request) {
   }
 }
 
+async function readBytesLimited(request, maxBytes) {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return null;
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 function validId(id) {
   return typeof id === "string" && id.length > 0 && id.length <= 100;
 }
@@ -480,10 +511,16 @@ export default {
         const ownerId = existingOwnerId || crypto.randomUUID();
         const rate = await enforceRateLimit(env, request, "creator-media-upload", 10, 3600);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const declaredLength = Number(request.headers.get("content-length") || 0);
-        if (declaredLength > 5 * 1024 * 1024) return json({ error: "MEDIA_TOO_LARGE" }, 413);
-        const bytes = new Uint8Array(await request.arrayBuffer());
-        if (!bytes.length || bytes.length > 5 * 1024 * 1024) return json({ error: "MEDIA_TOO_LARGE" }, 413);
+        const maxMediaBytes = 5 * 1024 * 1024;
+        const declaredLength = request.headers.get("content-length");
+        if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maxMediaBytes)) {
+          return json({ error: "MEDIA_TOO_LARGE" }, 413);
+        }
+        // Enforce the limit while streaming. Do not buffer an attacker-controlled
+        // request body in full before discovering that it exceeds the upload cap.
+        const bytes = await readBytesLimited(request, maxMediaBytes);
+        if (bytes === null) return json({ error: "MEDIA_TOO_LARGE" }, 413);
+        if (!bytes.length) return json({ error: "EMPTY_MEDIA" }, 400);
         let mime = "", extension = "";
         if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) { mime = "image/jpeg"; extension = "jpg"; }
         else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) { mime = "image/png"; extension = "png"; }
