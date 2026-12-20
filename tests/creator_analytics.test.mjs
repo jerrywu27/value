@@ -297,3 +297,20 @@ test("creator analytics exposes an honest content-level participation funnel", (
   assert.match(frontend, /内容参与漏斗/);
   assert.match(frontend, /不是用户级转化路径/);
 });
+
+
+test("creator analytics surfaces aging active listings with stage-specific recommendations", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /creator-analytics-stale-listings-v1/);
+  assert.match(route, /p\.status = 'active'/);
+  assert.match(route, /julianday\(p\.created_at\) <= julianday\('now', '-7 days'\)/);
+  assert.match(route, /age_days/);
+  assert.match(route, /staleListings: \(staleListings\.results \|\| \[\]\)\.map/);
+  assert.match(route, /已公开至少 7 天但浏览不足 20 次/);
+  assert.match(frontend, /长期待优化内容 · 已公开至少 7 天/);
+  assert.match(frontend, /analytics\.staleListings/);
+  assert.match(frontend, /长期待优化内容/);
+  assert.match(frontend, /长期待优化内容/);
+});

@@ -964,7 +964,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, dailyFollowers, currentVisitors, previousViews, previousBids, leaders, conversionLeaders, opportunities, categoryPerformance] = await Promise.all([
+        const [summary, dailyViews, dailyBids, dailyFollowers, currentVisitors, previousViews, previousBids, leaders, conversionLeaders, opportunities, staleListings, categoryPerformance] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -1069,6 +1069,18 @@ export default {
             LIMIT 3
           `).bind(ownerHash).all(),
           env.DB.prepare(`
+            /* creator-analytics-stale-listings-v1 */
+            SELECT p.id, p.title, p.category, p.views, p.created_at,
+              CAST(julianday('now') - julianday(p.created_at) AS INTEGER) AS age_days,
+              (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
+            FROM posts p
+            WHERE p.owner_hash = ? AND p.status = 'active'
+              AND julianday(p.created_at) <= julianday('now', '-7 days')
+              AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) < 3
+            ORDER BY p.views DESC, p.created_at ASC
+            LIMIT 5
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
             /* creator-analytics-category-performance-v1 */
             SELECT p.category, COUNT(*) AS posts,
               COALESCE(SUM(p.views), 0) AS views,
@@ -1146,6 +1158,14 @@ export default {
             id: row.id, title: row.title, category: row.category,
             views: Number(row.views || 0), estimates: Number(row.estimates || 0),
             suggestion: "内容已有一定浏览，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
+          })),
+          staleListings: (staleListings.results || []).map(row => ({
+            id: row.id, title: row.title, category: row.category,
+            views: Number(row.views || 0), estimates: Number(row.estimates || 0),
+            ageDays: Math.max(7, Number(row.age_days || 0)),
+            suggestion: Number(row.views || 0) < 20
+              ? "已公开至少 7 天但浏览不足 20 次：先检查标题可搜索性、封面与分享渠道。"
+              : "已有一定浏览但估价不足 3 份：补充规格、成色、使用时间、瑕疵和交易条件。"
           })),
           categoryPerformance: (categoryPerformance.results || []).map(row => {
             const views = Number(row.views || 0), estimates = Number(row.estimates || 0);
