@@ -74,7 +74,8 @@ test("creator analytics turns category and funnel evidence into bounded growth e
   assert.match(html, /下一步增长实验/);
   assert.match(html, /不代表因果结论或增长保证/);
   assert.match(html, /一次只改一类信息/);
-  assert.match(html, /增长实验候选/);
+  assert.match(html, /增长实验建议/);
+  assert.match(html, /buildCreatorGrowthExperiments\(analytics\)/);
 });
 
 test("creator comment management supports safe page selection and bounded bulk moderation", () => {
