@@ -192,3 +192,9 @@ test("following feed supports searchable, category-based filtering across loaded
   assert.match(html, /function applyCreatorFeedFilters\(\)/);
   assert.match(html, /筛选仅作用于已加载动态/);
 });
+
+test("creator inbox lets users mark one notification read without exposing other creators", () => {
+  assert.match(html, /data-notification-read-one=/);
+  assert.match(html, /\/api\/me\/notifications\/.*\/read/);
+  assert.match(html, /这条通知已标为已读/);
+});

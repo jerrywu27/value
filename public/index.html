@@ -2089,6 +2089,19 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("click", async event => {
+  const markOne = event.target.closest("[data-notification-read-one]");
+  if (markOne) {
+    markOne.disabled = true;
+    try {
+      await api("/api/me/notifications/" + encodeURIComponent(markOne.dataset.notificationReadOne) + "/read", { method: "POST", body: {} });
+      await loadCreatorNotifications(true);
+      toast("这条通知已标为已读");
+    } catch (error) {
+      markOne.disabled = false;
+      toast(error.status === 404 ? "通知不存在或已被清理" : "更新通知状态失败，请稍后重试");
+    }
+    return;
+  }
   const more = event.target.closest("#creator-notifications-more");
   if (more) { await loadCreatorNotifications(false); return; }
   const refresh = event.target.closest("#creator-notifications-refresh");
@@ -2515,7 +2528,7 @@ async function loadCreatorNotifications(reset = true) {
     const result = await api("/api/me/notifications?offset=" + creatorNotificationsOffset);
     if (requestId !== creatorNotificationsRequest || currentPage !== "space" || !panel.isConnected) return;
     const items = Array.isArray(result.items) ? result.items : [];
-    const markup = items.map(item => '<article class="card" data-notification-type="' + esc(item.type || "") + '" data-notification-read="' + (item.readAt ? "true" : "false") + '" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + '">查看内容</a>' : '') + (item.readAt ? '<span class="muted">已读</span>' : '<span class="muted">未读</span>') + '</div></article>').join("");
+    const markup = items.map(item => '<article class="card" data-notification-type="' + esc(item.type || "") + '" data-notification-read="' + (item.readAt ? "true" : "false") + '" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + '">查看内容</a>' : '') + (item.readAt ? '<span class="muted">已读</span>' : '<span class="muted">未读</span><button class="secondary" type="button" data-notification-read-one="' + esc(item.id) + '">标为已读</button>') + '</div></article>').join("");
     if (reset) panel.innerHTML = markup || '<div class="empty">暂时没有新消息。收到评论或新关注时，会在这里提醒你。</div>';
     else if (markup) panel.insertAdjacentHTML("beforeend", markup);
     creatorNotificationsOffset = Number.isSafeInteger(Number(result.nextOffset)) ? Number(result.nextOffset) : creatorNotificationsOffset + items.length;

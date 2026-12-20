@@ -2936,3 +2936,11 @@ test("creator notification endpoints enforce creator ownership, bounded paginati
   assert.match(source, /creator_notifications \(id, owner_hash, type, post_id, comment_id, message\)/);
   assert.match(source, /new_follower/);
 });
+
+test("creator notifications support owner-scoped single-item read updates", () => {
+  assert.match(source, /notificationReadMatch = url\.pathname\.match/);
+  assert.match(source, /creator-notifications-write/);
+  assert.match(source, /WHERE id = \? AND owner_hash = \?/);
+  assert.match(source, /NOTIFICATION_NOT_FOUND/);
+  assert.match(source, /unreadCount: Number\(unread\?\.total \|\| 0\)/);
+});
