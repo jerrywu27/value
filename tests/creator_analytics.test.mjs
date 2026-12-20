@@ -21,6 +21,8 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /creator-analytics-daily-views-v1/);
   assert.match(route, /creator-analytics-daily-bids-v1/);
   assert.match(route, /creator-analytics-daily-followers-v1/);
+  assert.match(route, /creator-analytics-previous-views-v1/);
+  assert.match(route, /creator-analytics-previous-bids-v1/);
   assert.match(route, /creator_follows/);
   assert.match(route, /creator_profiles/);
   assert.match(route, /cp\.is_public = 1/);
@@ -35,6 +37,8 @@ test("creator analytics only emits aggregated metrics and owner content summarie
   assert.match(route, /estimatesPer100Views/);
   assert.match(route, /followers: Number\(summary\?\.followers/);
   assert.match(route, /newFollowers: Number\(dailyFollowers/);
+  assert.match(route, /viewsChangePercent: changePercent/);
+  assert.match(route, /estimatesChangePercent: changePercent/);
   assert.match(route, /windowDays,/);
   assert.match(route, /\["7", "14", "30", "90"\]/);
   assert.match(route, /LIMIT 5/);
@@ -45,6 +49,7 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /api\("\/api\/me\/analytics\?days="/);
   assert.match(frontend, /analytics\.windowDays/);
   assert.match(frontend, /新增关注/);
+  assert.match(frontend, /较上一周期/);
   assert.match(frontend, /creator-analytics-window/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);

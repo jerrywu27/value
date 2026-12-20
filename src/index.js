@@ -776,7 +776,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, dailyFollowers, leaders, conversionLeaders, opportunities] = await Promise.all([
+        const [summary, dailyViews, dailyBids, dailyFollowers, previousViews, previousBids, leaders, conversionLeaders, opportunities] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -826,6 +826,22 @@ export default {
             GROUP BY days.day ORDER BY days.day
           `).bind(windowDays, windowDays, ownerHash).all(),
           env.DB.prepare(`
+            /* creator-analytics-previous-views-v1 */
+            SELECT COUNT(*) AS views FROM post_views v
+            INNER JOIN posts p ON p.id = v.post_id
+            WHERE p.owner_hash = ?
+              AND v.viewed_at >= CAST(strftime('%s', date('now', '-' || (2 * ? - 1) || ' days')) AS INTEGER) * 1000
+              AND v.viewed_at < CAST(strftime('%s', date('now', '-' || (? - 1) || ' days')) AS INTEGER) * 1000
+          `).bind(ownerHash, windowDays, windowDays).first(),
+          env.DB.prepare(`
+            /* creator-analytics-previous-bids-v1 */
+            SELECT COUNT(*) AS estimates FROM bids b
+            INNER JOIN posts p ON p.id = b.post_id
+            WHERE p.owner_hash = ?
+              AND b.created_at >= date('now', '-' || (2 * ? - 1) || ' days') || ' 00:00:00'
+              AND b.created_at < date('now', '-' || (? - 1) || ' days') || ' 00:00:00'
+          `).bind(ownerHash, windowDays, windowDays).first(),
+          env.DB.prepare(`
             /* creator-analytics-leaders-v1 */
             SELECT p.id, p.title, p.category, p.status, p.views,
               (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
@@ -856,8 +872,19 @@ export default {
         ]);
         const views = Number(summary?.views || 0);
         const estimates = Number(summary?.estimates || 0);
+        const periodViews = (dailyViews.results || []).reduce((sum, row) => sum + Number(row.views || 0), 0);
+        const periodEstimates = (dailyBids.results || []).reduce((sum, row) => sum + Number(row.estimates || 0), 0);
+        const priorViews = Number(previousViews?.views || 0);
+        const priorEstimates = Number(previousBids?.estimates || 0);
+        const changePercent = (current, previous) => previous > 0 ? Math.round((current - previous) * 1000 / previous) / 10 : null;
         return json({
           windowDays,
+          comparison: {
+            currentViews: periodViews, previousViews: priorViews,
+            currentEstimates: periodEstimates, previousEstimates: priorEstimates,
+            viewsChangePercent: changePercent(periodViews, priorViews),
+            estimatesChangePercent: changePercent(periodEstimates, priorEstimates)
+          },
           summary: {
             posts: Number(summary?.posts || 0), views,
             estimates, revealed: Number(summary?.revealed || 0),
