@@ -2821,6 +2821,20 @@ async function loadMarketData() {
     const metric = (label, value, hint) => `<div class="valuation-metric"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${hint}</span></div>`;
     const categories = data.categories || [];
     const trends = data.trends || [];
+    const categorySignals = categories.map(categoryRow => {
+      const rows = trends.filter(item => item.category === categoryRow.category)
+        .sort((a,b) => a.week.localeCompare(b.week));
+      const values = rows.map(item => Number(item.median)).filter(value => Number.isFinite(value) && value > 0);
+      const latest = values.length ? values[values.length - 1] : null;
+      const previous = values.length >= 2 ? values[values.length - 2] : null;
+      const change = latest !== null && previous !== null && previous > 0 ? (latest - previous) / previous : null;
+      const center = values.length ? values.reduce((sum,value) => sum + value,0) / values.length : null;
+      const spread = values.length >= 3 && center > 0 ? (Math.max(...values) - Math.min(...values)) / center : null;
+      const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
+      const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
+      return {...categoryRow, latest, change, spread, direction, volatility, buckets: values.length};
+    });
+    const signalRows = categorySignals.map(row => \`<tr><th>\${esc(row.category)}</th><td>\${row.latest === null ? "—" : scale(row.latest)}</td><td>\${row.change === null ? "样本不足" : \`\${row.change > 0 ? "+" : ""}\${(row.change * 100).toFixed(1)}% · \${row.direction}\`}</td><td>\${row.volatility}\${row.spread === null ? "" : \` · \${(row.spread * 100).toFixed(1)}%\`}</td><td>\${row.posts} 件 / \${row.quotes} 份</td></tr>\`).join("");
     const categoryNames = [...new Set(trends.map(item => item.category))];
     const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
     const weeks = [...new Set(trends.map(item => item.week))].sort();
@@ -2849,6 +2863,11 @@ async function loadMarketData() {
       <section class="valuation-report">
         <div class="section-title"><div><h2>市场价格趋势</h2><p class="muted">按周汇总 · 每个商品周至少 5 份报价 · 每个公开时间段至少 3 件商品</p></div><span class="report-pill">近 ${data.days} 天</span></div>
         ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
+      </section>
+      <section class="valuation-report">
+        <div class="section-title"><div><h2>分类趋势信号</h2><p class="muted">用最近两个达标周观察方向，用至少三个达标周观察区间波动</p></div><span class="report-pill">\${categorySignals.length} 个分类</span></div>
+        \${categorySignals.length ? \`<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>最新周中位数</th><th>周度变化</th><th>区间波动</th><th>样本覆盖</th></tr></thead><tbody>\${signalRows}</tbody></table></div>\` : \`<div class="empty">当前没有达到公开门槛的分类趋势信号。</div>\`}
+        <p class="report-note">变化率仅比较最近两个达到公开门槛的周，不代表连续每周都有数据；区间波动为所选周期内周度中位数的最大值与最小值之差相对均值的比例。样本不足时不推断方向或波动等级。</p>
       </section>
       <section class="valuation-report">
         <div class="section-title"><h2>分类市场概览</h2><span class="muted">${categories.length} 个可公开分类</span></div>

@@ -53,6 +53,14 @@ test("creator media library supports selecting and safely deleting unused assets
 });
 
 
+test("market dashboard derives bounded category momentum and volatility from mature weekly buckets", () => {
+  assert.match(html, /const categorySignals = categories\.map/);
+  assert.match(html, /const change = latest !== null && previous !== null/);
+  assert.match(html, /const spread = values\.length >= 3/);
+  assert.match(html, /分类趋势信号/);
+  assert.match(html, /样本不足时不推断方向或波动等级/);
+});
+
 test("valuation report compares an item with a time-bounded category market benchmark", () => {
   assert.match(html, /marketContext/);
   assert.match(html, /近 90 天同类市场位置/);
