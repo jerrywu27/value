@@ -372,3 +372,8 @@ test("comment composer provides a live character count and actionable submission
   assert.match(html, /正在发布评论/);
   assert.match(html, /评论已发布，正在刷新讨论/);
 });
+
+test("stale detail fetch and view-count responses cannot replace a newer detail route", () => {
+  assert.match(html, /if \(isCurrentDetail\(id\)\) app\.innerHTML = .*找不到这条内容/);
+  assert.match(html, /if \(currentPage === "detail" && location\.hash === "#item=" \+ encodeURIComponent\(id\)\) render\("detail", id\);/);
+});

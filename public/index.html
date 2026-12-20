@@ -1137,7 +1137,7 @@ async function openPost(id) {
     .then(result => {
       const cached = posts.find(item => item.id === id);
       if (result.counted && cached) cached.views = Number(cached.views || 0) + 1;
-      if (currentPage === "detail") render("detail", id);
+      if (currentPage === "detail" && location.hash === "#item=" + encodeURIComponent(id)) render("detail", id);
     })
     .catch(() => {});
 }
@@ -1265,7 +1265,7 @@ async function renderDetail(id) {
     }
   } catch {
     if (!post) {
-      if (currentPage === "detail") app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
+      if (isCurrentDetail(id)) app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
       return;
     }
   }
