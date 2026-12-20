@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 
 test("inline frontend JavaScript parses without syntax errors", () => {
   assert.ok(scripts.length > 0, "expected at least one inline application script");
@@ -14,8 +14,8 @@ test("inline frontend JavaScript parses without syntax errors", () => {
 });
 
 test("creator gallery cleanup uses the owner-safe media deletion endpoint", () => {
-  assert.match(html, /async function deleteUnusedGalleryMedia\\(keys\\)/);
-  assert.match(html, /await api\\("\/api\/media\/" \\+ key, \\{ method: "DELETE" \\}\\)/);
-  assert.match(html, /panel\\.dataset\\.galleryUploaded/);
+  assert.match(html, /async function deleteUnusedGalleryMedia\(keys\)/);
+  assert.match(html, /await api\("\/api\/media\/" \+ key, \{ method: "DELETE" \}\)/);
+  assert.match(html, /panel\.dataset\.galleryUploaded/);
   assert.match(html, /仍被其他内容引用而保留/);
 });
