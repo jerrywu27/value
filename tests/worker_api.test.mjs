@@ -505,7 +505,8 @@ class FakeD1 {
         if (q.startsWith("UPDATE posts SET status = ?")) {
           const [status, postId, ownerHash] = args;
           const post = db.posts.get(postId);
-          if (!post || post.owner_hash !== ownerHash || !["active","closed"].includes(post.status)) {
+          const canRestore = q.includes("status = 'deleted'") && post?.status === "deleted";
+          if (!post || post.owner_hash !== ownerHash || (!canRestore && !["active","closed"].includes(post.status))) {
             return {meta:{changes:0}};
           }
           post.status = status;
@@ -2993,4 +2994,24 @@ test("public creator portfolio keyset pagination returns stable non-overlapping 
   assert.equal(second.nextCursor,null);
   assert.equal(new Set([...first.posts,...second.posts].map(post=>post.id)).size,32);
   assert.deepEqual(second.posts.map(post=>post.id),["bbbbbbbb-bbbb-4bbb-8bbb-000000000001","bbbbbbbb-bbbb-4bbb-8bbb-000000000000"]);
+});
+
+test("creator can restore only their own soft-deleted posts into a paused state", async () => {
+  const e = env();
+  const owner = "creator-restore-device-token-123456";
+  const ownerHash = await sha256ForTest(owner);
+  e.DB.posts.set("deleted-mine", {id:"deleted-mine",owner_hash:ownerHash,status:"deleted",title:"可恢复内容"});
+  e.DB.posts.set("deleted-other", {id:"deleted-other",owner_hash:"f".repeat(64),status:"deleted",title:"他人的内容"});
+  const headers = {Cookie:"value_owner="+owner};
+  const noIdentity = await worker.fetch(request("/api/me/posts/deleted-mine/restore",{method:"POST"}),e);
+  assert.equal(noIdentity.status,401);
+  const forbidden = await worker.fetch(request("/api/me/posts/deleted-other/restore",{method:"POST",headers}),e);
+  assert.equal(forbidden.status,404);
+  assert.equal(e.DB.posts.get("deleted-other").status,"deleted");
+  const restored = await worker.fetch(request("/api/me/posts/deleted-mine/restore",{method:"POST",headers}),e);
+  assert.equal(restored.status,200);
+  assert.deepEqual(await restored.json(),{ok:true,id:"deleted-mine",status:"closed",restored:true});
+  assert.equal(e.DB.posts.get("deleted-mine").status,"closed");
+  const repeated = await worker.fetch(request("/api/me/posts/deleted-mine/restore",{method:"POST",headers}),e);
+  assert.equal(repeated.status,404);
 });
