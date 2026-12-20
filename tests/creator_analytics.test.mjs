@@ -361,3 +361,17 @@ test("creator comment inbox supports deterministic newest and helpful sorting", 
   assert.match(frontend, /new URLSearchParams\(\{status, sort, offset:/);
   assert.match(frontend, /#creator-comments-status, #creator-comments-sort/);
 });
+
+
+test("creator comment bulk moderation is owner-scoped, bounded, and reports per-item outcomes", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/comments/bulk"');
+  const end = worker.indexOf("const creatorCommentReplyMatch", start);
+  assert.ok(start >= 0 && end > start);
+  const route = worker.slice(start, end);
+  assert.match(route, /ids\.length > 10/);
+  assert.match(route, /p\.owner_hash = \?/);
+  assert.match(route, /env\.DB\.batch\(statements\)/);
+  assert.match(route, /status: !byId\.has\(id\) \? "not_found"/);
+  assert.match(frontend, /api\("\\/api\\/me\\/comments\\/bulk"/);
+  assert.doesNotMatch(frontend, /for \(const item of selected\) \{\s*try \{\s*await api\("\\/api\\/me\\/comments\\//);
+});

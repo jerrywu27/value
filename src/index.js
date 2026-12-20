@@ -907,6 +907,41 @@ export default {
         return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, q: search, sort } });
       }
 
+      if (url.pathname === "/api/me/comments/bulk" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const rate = await enforceRateLimit(env, request, "creator-comment-moderation-bulk", 10, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const action = body?.action;
+        const ids = Array.isArray(body?.ids) ? [...new Set(body.ids)] : [];
+        if (!["hide", "restore"].includes(action) || ids.length < 1 || ids.length > 10 ||
+            ids.some(id => typeof id !== "string" || !validId(id))) {
+          return json({ error: "INVALID_BULK_COMMENT_ACTION" }, 400);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const placeholders = ids.map(() => "?").join(",");
+        const rows = await env.DB.prepare(
+          "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ? AND c.id IN (" + placeholders + ")"
+        ).bind(ownerHash, ...ids).all();
+        const byId = new Map((rows.results || []).map(row => [row.id, row.status]));
+        const expected = action === "hide" ? "visible" : "hidden";
+        const nextStatus = action === "hide" ? "hidden" : "visible";
+        const eligible = ids.filter(id => byId.get(id) === expected);
+        const statements = eligible.map(id => env.DB.prepare(
+          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+        ).bind(nextStatus, id, expected, ownerHash));
+        const results = statements.length ? await env.DB.batch(statements) : [];
+        const changedIds = new Set(eligible.filter((id, index) => Number(results[index]?.meta?.changes || 0) === 1));
+        const outcomes = ids.map(id => ({
+          id,
+          status: !byId.has(id) ? "not_found" : byId.get(id) !== expected ? "conflict" : changedIds.has(id) ? "updated" : "conflict"
+        }));
+        return json({ ok: true, action, outcomes, updated: changedIds.size });
+      }
+
       const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);
       if (creatorCommentReplyMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");

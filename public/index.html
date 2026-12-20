@@ -2714,17 +2714,16 @@ document.addEventListener("click", async event => {
     if (!window.confirm("确定" + (action === "hide" ? "隐藏" : "恢复") + "选中的 " + selected.length + " 条评论？")) return;
     const buttons = [document.querySelector("#creator-comments-bulk-hide"), document.querySelector("#creator-comments-bulk-restore")];
     buttons.forEach(button => { if (button) button.disabled = true; });
-    let changed = 0, conflicts = 0, failed = 0;
-    for (const item of selected) {
-      try {
-        await api("/api/me/comments/" + encodeURIComponent(item.dataset.creatorComment), {method:"POST", body:{action}});
-        changed++;
-      } catch (error) {
-        if (error.status === 409 || error.status === 404) conflicts++;
-        else failed++;
-      }
+    try {
+      const result = await api("/api/me/comments/bulk", {method:"POST", body:{action, ids:selected.map(item => item.dataset.creatorComment)}});
+      const outcomes = result.outcomes || [];
+      const changed = outcomes.filter(item => item.status === "updated").length;
+      const conflicts = outcomes.filter(item => item.status === "conflict").length;
+      const missing = outcomes.filter(item => item.status === "not_found").length;
+      toast((action === "hide" ? "已隐藏 " : "已恢复 ") + changed + " 条" + (conflicts ? "，" + conflicts + " 条状态已变化" : "") + (missing ? "，" + missing + " 条已不存在或无权访问" : ""));
+    } catch (error) {
+      toast(error.status === 429 ? "批量操作过于频繁，请稍后重试" : error.status === 401 ? "创作者身份已失效" : "批量操作失败，请稍后重试");
     }
-    toast((action === "hide" ? "已隐藏 " : "已恢复 ") + changed + " 条" + (conflicts ? "，" + conflicts + " 条状态已变化" : "") + (failed ? "，" + failed + " 条操作失败" : ""));
     const selectPage = document.querySelector("#creator-comments-select-page");
     if (selectPage) selectPage.checked = false;
     await loadCreatorComments(true);
