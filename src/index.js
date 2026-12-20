@@ -1037,10 +1037,15 @@ export default {
         const category = url.searchParams.get("category") || "";
         const currency = url.searchParams.get("currency") || "";
         const reveal = url.searchParams.get("reveal") || "all";
+        const media = url.searchParams.get("media") || "all";
+        const minVotesRaw = url.searchParams.get("minVotes") || "0";
+        const minVotes = Number(minVotesRaw);
         const sort = url.searchParams.get("sort") || "newest";
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
             !["all", "revealed", "waiting"].includes(reveal) ||
+            !["all", "with-image"].includes(media) ||
+            !["0", "5", "10", "20"].includes(minVotesRaw) ||
             !["newest", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
@@ -1065,6 +1070,11 @@ export default {
           filterClauses.push(`COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES}`);
         } else if (reveal === "waiting") {
           filterClauses.push(`COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}`);
+        }
+        if (media === "with-image") filterClauses.push("(p.image_key IS NOT NULL AND p.image_key <> '')");
+        if (minVotes > 0) {
+          filterClauses.push("COALESCE(v.votes, 0) >= ?");
+          filterArgs.push(minVotes);
         }
         const filterSql = filterClauses.join(" AND ");
         const totalRow = await env.DB.prepare(`
@@ -1131,7 +1141,7 @@ export default {
               MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
             FROM ranked_bids GROUP BY post_id
           )
-          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
             p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
@@ -1146,6 +1156,7 @@ export default {
           const postCurrency = post.currency || "CNY";
           return {
             id: post.id, title: post.title, category: post.category,
+            imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: postCurrency,
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
             views: Number(post.views || 0), votes, revealed,
