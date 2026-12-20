@@ -513,7 +513,7 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const maxMediaBytes = 5 * 1024 * 1024;
         const declaredLength = request.headers.get("content-length");
-        if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maxMediaBytes)) {
+        if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxMediaBytes)) {
           return json({ error: "MEDIA_TOO_LARGE" }, 413);
         }
         // Enforce the limit while streaming. Do not buffer an attacker-controlled
