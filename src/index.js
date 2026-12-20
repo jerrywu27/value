@@ -1124,7 +1124,7 @@ export default {
         const revealed = votes >= MIN_REVEAL_VOTES;
         const postCurrency = post.currency || "CNY";
         return json({
-          id: post.id, title: post.title, category: post.category, currency: postCurrency,
+          id: post.id, title: post.title, category: post.category, imageUrl: post.image_key ? "/media/" + post.image_key : null, currency: postCurrency,
           ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
           views: Number(post.views || 0), votes, revealed,
           average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
