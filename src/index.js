@@ -504,7 +504,7 @@ export default {
         if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)) return json({ error: "MEDIA_TYPE_INVALID" }, 415);
         return new Response(object.body, { headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" }});
       }
-      const mediaDeleteMatch = url.pathname.match(/^\\/api\\/media\\/([0-9a-f]{12}\\/[0-9a-f-]{36}\\.(?:jpg|png|webp|gif))$/i);
+      const mediaDeleteMatch = url.pathname.match(/^\/api\/media\/([0-9a-f]{12}\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif))$/i);
       if (mediaDeleteMatch && method === "DELETE") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
         const ownerId = getCookie(request, "value_owner");
