@@ -2337,6 +2337,29 @@ test("valuation report benchmarks only active same-category same-currency posts 
 
 
 
+test("valuation peer selection filters for mature samples before applying the recent-post limit", async () => {
+  const e = env();
+  e.DB.posts.set("mature-target", {id:"mature-target",title:"目标",owner_hash:"target-owner",category:"闲置好物",currency:"CNY",status:"active"});
+  for (let i=0;i<60;i++) {
+    const id="immature-newer-"+i;
+    e.DB.posts.set(id,{id,title:id,owner_hash:"other-"+i,category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-20 "+String(i%24).padStart(2,"0")+":00:00"});
+    e.DB.bids.push({id:id+"-bid",post_id:id,amount_minor:10000+i});
+  }
+  e.DB.posts.set("mature-older",{id:"mature-older",title:"较早但有效的同类作品",owner_hash:"other-mature",category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-10 10:00:00"});
+  for(let i=0;i<5;i++) e.DB.bids.push({id:"mature-older-"+i,post_id:"mature-older",amount_minor:15000+i*100});
+  for(let i=0;i<5;i++) e.DB.bids.push({id:"mature-target-"+i,post_id:"mature-target",amount_minor:12000+i*100});
+
+  const response=await worker.fetch(request("/api/posts/mature-target/insights"),e);
+  assert.equal(response.status,200);
+  const report=await response.json();
+  assert.deepEqual(report.comparables.map(item=>item.id),["mature-older"]);
+  assert.equal(report.peerCount,1);
+  assert.equal(report.peerMedian,152);
+  const query=e.DB.executedSql.find(sql=>sql.includes("valuation-comparables-v1"));
+  assert.match(query,/SELECT COUNT\\(\\*\\) FROM bids eligible_bids/);
+  assert.match(query,/eligible_bids\\.post_id = p\\.id/);
+});
+
 test("valuation peer benchmarks include legacy CNY posts with null currency", async () => {
   const e = env();
   e.DB.posts.set("legacy-target", {id:"legacy-target",title:"目标",owner_hash:"creator-a",category:"闲置好物",currency:null,status:"active"});

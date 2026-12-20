@@ -1759,11 +1759,12 @@ export default {
         const comparableRows = await env.DB.prepare(`
           /* valuation-comparables-v1 */
           WITH eligible_posts AS (
-            SELECT id, title, created_at
-            FROM posts
-            WHERE status = 'active' AND category = ? AND COALESCE(currency, 'CNY') = ? AND id <> ?
-              AND COALESCE(owner_hash, '') <> ?
-            ORDER BY created_at DESC, id DESC
+            SELECT p.id, p.title, p.created_at
+            FROM posts p
+            WHERE p.status = 'active' AND p.category = ? AND COALESCE(p.currency, 'CNY') = ? AND p.id <> ?
+              AND COALESCE(p.owner_hash, '') <> ?
+              AND (SELECT COUNT(*) FROM bids eligible_bids WHERE eligible_bids.post_id = p.id) >= ?
+            ORDER BY p.created_at DESC, p.id DESC
             LIMIT 50
           ),
           ranked_bids AS (
