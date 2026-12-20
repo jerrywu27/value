@@ -419,6 +419,20 @@ export default {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
+        const rawCursor = url.searchParams.get("cursor");
+        let cursorParts = null;
+        if (rawCursor !== null) {
+          const separator = rawCursor.indexOf("|");
+          const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
+          const postId = separator > 0 ? rawCursor.slice(separator + 1) : "";
+          if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(createdAt) || !validId(postId)) {
+            return json({ error: "INVALID_FEED_CURSOR" }, 400);
+          }
+          cursorParts = { createdAt, postId };
+        }
+        const cursorClause = cursorParts
+          ? " AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))"
+          : "";
         const rate = await enforceRateLimit(env, request, "creator-feed-read", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const rows = await env.DB.prepare(`
@@ -435,10 +449,12 @@ export default {
           WHERE f.follower_hash = ?
             AND cp.public_id = f.creator_public_id AND cp.is_public = 1
             AND p.owner_hash = cp.owner_hash AND p.status = 'active'
+            ${cursorClause}
           ORDER BY p.created_at DESC, p.id DESC
-          LIMIT 30 OFFSET ?
-        `).bind(ownerHash, offset).all();
-        const posts = (rows.results || []).map(row => {
+          LIMIT 31 OFFSET ?
+        `).bind(...(cursorParts ? [ownerHash, cursorParts.createdAt, cursorParts.createdAt, cursorParts.postId, offset] : [ownerHash, offset])).all();
+        const pageRows = (rows.results || []).slice(0, 30);
+        const posts = pageRows.map(row => {
           const votes = Number(row.votes || 0);
           const revealed = votes >= 5;
           const scale = currencyScale(row.currency || "CNY");
@@ -450,7 +466,12 @@ export default {
             maximum: revealed && row.maximum_minor !== null ? Number(row.maximum_minor) / scale : null,
             ask: revealed && row.ask_minor !== null ? Number(row.ask_minor) / scale : null };
         });
-        return json({ posts, offset, limit: 30, hasMore: posts.length === 30, nextOffset: offset + posts.length });
+        const hasMore = (rows.results || []).length > 30;
+        const lastPost = posts[posts.length - 1];
+        const nextCursor = hasMore && lastPost?.createdAt
+          ? lastPost.createdAt + "|" + lastPost.id
+          : null;
+        return json({ posts, offset, limit: 30, hasMore, nextOffset: offset + posts.length, nextCursor });
       }
 
       if (url.pathname === "/api/me/following" && (method === "GET" || method === "PUT")) {

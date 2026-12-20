@@ -2080,18 +2080,41 @@ document.addEventListener("change", event => {
 });
 
 let creatorFeedOffset=0;
+let creatorFeedCursor=null;
 let creatorFeedLoading=false;
+function diversifyCreatorFeed(posts) {
+  const groups = new Map();
+  for (const post of posts || []) {
+    const creatorId = post.creatorPublicId || post.creatorName || "unknown";
+    if (!groups.has(creatorId)) groups.set(creatorId, []);
+    groups.get(creatorId).push(post);
+  }
+  const diversified = [];
+  let remaining = true;
+  while (remaining) {
+    remaining = false;
+    for (const group of groups.values()) {
+      if (group.length) {
+        diversified.push(group.shift());
+        remaining = true;
+      }
+    }
+  }
+  return diversified;
+}
 async function loadCreatorFeed(reset=false) {
   const panel=document.querySelector("#creator-feed-list");if(!panel||creatorFeedLoading)return;
-  if(reset){creatorFeedOffset=0;panel.innerHTML='<div class="empty">正在整理关注动态…</div>';}
+  if(reset){creatorFeedOffset=0;creatorFeedCursor=null;panel.innerHTML='<div class="empty">正在整理关注动态…</div>';}
   const button=document.querySelector("#load-more-feed");creatorFeedLoading=true;if(button)button.disabled=true;
   try{
-    const result=await api("/api/me/feed?offset="+creatorFeedOffset);
+    const query=creatorFeedCursor?"?cursor="+encodeURIComponent(creatorFeedCursor):"";
+    const result=await api("/api/me/feed"+query);
     if(currentPage!=="space"||!panel.isConnected)return;
-    const posts=result.posts||[];
-    const markup=posts.map(post=>card(post).replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(post.creatorName||"创作者")+"</p><h3>")).join("");
-    panel.innerHTML=(reset?"":panel.innerHTML)+(markup||(!creatorFeedOffset?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':""));
-    creatorFeedOffset=Number(result.nextOffset||creatorFeedOffset+posts.length);
+    const posts=diversifyCreatorFeed(result.posts||[]);
+    const markup=posts.map(post=>card(post).replace("<h3>","<p class=\\"muted\\">来自创作者 · "+esc(post.creatorName||"创作者")+"</p><h3>")).join("");
+    panel.innerHTML=(reset?"":panel.innerHTML)+(markup||(!creatorFeedCursor?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':""));
+    creatorFeedOffset=Number(result.nextOffset||creatorFeedOffset+(result.posts||[]).length);
+    creatorFeedCursor=result.nextCursor||null;
     if(button){button.hidden=!result.hasMore;button.disabled=false;}
   }catch(error){if(panel.isConnected)panel.innerHTML='<div class="space-empty">关注动态暂时不可用，请稍后重试。</div>';if(button)button.disabled=false;}
   finally{creatorFeedLoading=false;}

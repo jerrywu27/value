@@ -2842,3 +2842,17 @@ test("creator media library requires identity, storage, and bounded pagination",
   }),e);
   assert.equal(invalid.status,400);
 });
+
+
+test("creator feed supports stable keyset cursors and rejects malformed cursors",async()=>{
+ const e=env(),owner="123e4567-e89b-42d3-a456-426614174000";
+ const headers={Cookie:"value_owner="+owner};
+ const invalid=await worker.fetch(request("/api/me/feed?cursor=not-a-cursor",{headers}),e);
+ assert.equal(invalid.status,400);
+ assert.equal((await invalid.json()).error,"INVALID_FEED_CURSOR");
+ const valid=await worker.fetch(request("/api/me/feed?cursor="+encodeURIComponent("2026-12-20 10:00:00|feed-active"),{headers}),e);
+ assert.equal(valid.status,200);
+ const body=await valid.json();
+ assert.equal(body.limit,30);
+ assert.equal(body.nextCursor,null);
+});
