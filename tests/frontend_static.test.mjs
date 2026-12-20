@@ -276,7 +276,7 @@ test("creator follow suggestions explain public activity ranking and are wired i
 
 
 test("personalized, trending, and quality discovery rotate prolific creators without discarding ranked posts", () => {
-  assert.match(html, /function diversifyDiscoveryCreators\(source,perCreator=2\)/);
+  assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
   assert.match(html, /const displayIncoming=\["for-you","trending","quality"\]\.includes\(sort\.value\)/);
   assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
   assert.match(html, /items=items\.concat\(displayIncoming\.filter/);
