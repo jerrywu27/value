@@ -384,6 +384,7 @@ export default {
       if (url.pathname === "/api/me/feed" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
