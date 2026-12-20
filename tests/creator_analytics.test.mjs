@@ -341,7 +341,7 @@ test("creator comment inbox supports bounded server-side search across comment t
   assert.match(route, /search\.length > 80/);
   assert.match(route, /instr\(lower\(c\.content\), lower\(\?\)\) > 0/);
   assert.match(route, /instr\(lower\(p\.title\), lower\(\?\)\) > 0/);
-  assert.match(route, /\.bind\(ownerHash, \.\.\.statusArgs, \.\.\.searchArgs/);
+  assert.match(route, /\.bind\(ownerHash, \.\.\.statusArgs, \.\.\.replyArgs, \.\.\.searchArgs/);
   assert.match(frontend, /creator-comments-search/);
   assert.match(frontend, /query\.set\("q", search\)/);
 });
