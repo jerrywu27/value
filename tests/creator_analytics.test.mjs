@@ -49,7 +49,7 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /api\("\/api\/me\/analytics\?days="/);
   assert.match(frontend, /analytics\.windowDays/);
   assert.match(frontend, /新增关注/);
-  assert.match(frontend, /较上一周期/);
+  assert.match(frontend, /较上一周期/);\n  assert.match(frontend, /data-creator-analytics-export/);\n  assert.match(frontend, /exportCreatorAnalyticsCsv/);\n  assert.match(frontend, /value-analytics-/);\n  assert.match(frontend, /运营行动建议/);\n  assert.match(frontend, /^[\\s\\u0000-\\u001f]*\[=\+@-\]/m);
   assert.match(frontend, /creator-analytics-window/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);

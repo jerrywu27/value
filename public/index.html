@@ -2057,11 +2057,31 @@ async function loadCreatorProfile() {
 }
 
 let creatorAnalyticsRequest = 0;
+let creatorAnalyticsSnapshot = null;
+
+function exportCreatorAnalyticsCsv() {
+  const analytics = creatorAnalyticsSnapshot;
+  if (!analytics) { toast("请等待经营分析加载完成"); return; }
+  const rows = [["记录类型", "日期", "内容标题", "浏览次数", "估价份数", "新增关注", "说明"]];
+  for (const item of analytics.daily || []) rows.push(["每日趋势", item.day || "", "", Number(item.views || 0), Number(item.estimates || 0), Number(item.newFollowers || 0), ""]);
+  for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", ""]);
+  for (const item of analytics.opportunities || []) rows.push(["优化机会", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", item.suggestion || ""]);
+  const cell = value => { let text = value == null ? "" : String(value); if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; };
+  const csv = "\\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\\r\\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `value-analytics-${Number(analytics.windowDays || 14)}d.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  toast("经营分析 CSV 已导出");
+}
 async function loadCreatorAnalytics(windowDays = Number(document.querySelector("#creator-analytics-window")?.value || 14)) {
   const requestId = ++creatorAnalyticsRequest;
   try {
     const analytics = await api("/api/me/analytics?days=" + encodeURIComponent(String(windowDays)));
     if (requestId !== creatorAnalyticsRequest) return;
+    creatorAnalyticsSnapshot = analytics;
     if (currentPage === "space" && document.querySelector("#creator-analytics")) {
       const s = analytics.summary || {};
       const daily = analytics.daily || [];
@@ -2117,6 +2137,20 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         </div>
         <div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 浏览</span><span style="color:var(--lime)">■ 估价</span><span style="color:#b69cff">■ 新增关注</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
         <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
+        <section style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px" aria-label="经营行动建议">
+          <h4 style="margin:0 0 8px">运营行动建议</h4>
+          ${(() => {
+            const actions = [];
+            if (comparison.viewsChangePercent != null && comparison.viewsChangePercent <= -20) actions.push(`浏览量较上一周期下降 ${Math.abs(comparison.viewsChangePercent)}%，优先检查标题关键词、封面清晰度和发布后的分享渠道。`);
+            else if (comparison.viewsChangePercent != null && comparison.viewsChangePercent >= 20) actions.push(`浏览量较上一周期增长 ${comparison.viewsChangePercent}%，建议复用表现较好的选题和展示方式。`);
+            if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent <= -20) actions.push(`估价量较上一周期下降 ${Math.abs(comparison.estimatesChangePercent)}%，检查描述是否包含成色、规格、使用时间和瑕疵。`);
+            else if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent >= 20) actions.push(`估价量较上一周期增长 ${comparison.estimatesChangePercent}%，可总结高互动内容的描述结构。`);
+            if ((analytics.opportunities || []).length) actions.push(`有 ${analytics.opportunities.length} 条内容达到优化提示门槛，先补充细节与图片，再观察下一周期变化。`);
+            if (!(daily.some(row => Number(row.views || 0) > 0))) actions.push("所选周期尚无浏览记录，先完善内容标题、分类和图片，再通过社区渠道获取首批浏览。");
+            if (!actions.length) actions.push("当前没有明显的异常信号。保持稳定更新，并持续观察浏览、估价与关注趋势。");
+            return actions.map((item, index) => `<p class="muted" style="margin:6px 0">${index + 1}. ${esc(item)}</p>`).join("");
+          })()}
+        </section>
         <h4 style="margin:16px 0 6px">估价数量领先</h4>
         ${leaders || '<div class="muted">发布内容后，这里会显示表现靠前的主题。</div>'}
         <h4 style="margin:16px 0 6px">互动效率领先</h4>
@@ -2413,7 +2447,7 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
-        <div class="section-title"><h3>经营表现</h3><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div>
+        <div class="section-title"><h3>经营表现</h3><div class="actions"><button class="secondary" type="button" data-creator-analytics-export>导出本周期 CSV</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div>
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
@@ -3000,6 +3034,8 @@ document.addEventListener("click", async event => {
     }
     return;
   }
+  const analyticsExportButton = event.target.closest("[data-creator-analytics-export]");
+  if (analyticsExportButton) { exportCreatorAnalyticsCsv(); return; }
   const creatorExportButton = event.target.closest("[data-creator-export]");
   if (creatorExportButton) {
     await exportCreatorData(creatorExportButton.dataset.creatorExport);
