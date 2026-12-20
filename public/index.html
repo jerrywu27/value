@@ -3444,19 +3444,21 @@ function errorMessage(error, fallback) {
 }
 async function submitReport(event, id) {
   event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
   const reason = document.querySelector("#reportReason").value;
   const details = document.querySelector("#reportDetails").value.trim();
-  const turnstileToken = getTurnstileToken("reportTurnstile");
   if (!reason) {
     toast("请选择举报原因");
     return;
   }
+  const turnstileToken = getTurnstileToken("reportTurnstile");
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
-    form.dataset.submitting = "false";
     return;
   }
-  const button = event.currentTarget.querySelector("button[type='submit']");
+  const button = form.querySelector("button[type='submit']");
+  form.dataset.submitting = "true";
   button.disabled = true;
   try {
     await api(`/api/posts/${encodeURIComponent(id)}/reports`, {
@@ -3468,7 +3470,9 @@ async function submitReport(event, id) {
   } catch (error) {
     toast(errorMessage(error, "举报失败，请稍后重试"));
     resetTurnstile("reportTurnstile");
-    button.disabled = false;
+  } finally {
+    form.dataset.submitting = "false";
+    if (button.isConnected) button.disabled = false;
   }
 }
 

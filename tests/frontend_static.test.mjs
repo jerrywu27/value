@@ -377,3 +377,15 @@ test("stale detail fetch and view-count responses cannot replace a newer detail 
   assert.match(html, /if \(isCurrentDetail\(id\)\) app\.innerHTML = .*找不到这条内容/);
   assert.match(html, /if \(currentPage === "detail" && location\.hash === "#item=" \+ encodeURIComponent\(id\)\) render\("detail", id\);/);
 });
+
+test("report submission validates before locking and always releases its in-flight state", () => {
+  const start = html.indexOf("async function submitReport");
+  const end = html.indexOf("async function submitBid", start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /const form = event\.currentTarget/);
+  assert.match(handler, /if \(form\.dataset\.submitting === "true"\) return/);
+  assert.ok(handler.indexOf("if \(turnstileConfig") > handler.indexOf("const turnstileToken"));
+  assert.ok(handler.indexOf("form\.dataset\.submitting = \"true\"") > handler.indexOf("if \(turnstileConfig"));
+  assert.match(handler, /finally \{[\s\S]*?form\.dataset\.submitting = "false"[\s\S]*?button\.disabled = false/);
+  assert.doesNotMatch(handler, /form\.dataset\.submitting = "false";\s*return;/);
+});
