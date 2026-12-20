@@ -2277,6 +2277,11 @@ async function renderSpace() {
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
+      <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library">
+        <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div>
+        <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
+        <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
+      </section>
       <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名凭据识别创作者，不收集实名信息。请先保存上方恢复码；它可以在其他浏览器恢复创作者内容，但不提供账号密码找回或云端身份同步。</p>
     </section>
     <section class="panel space-section" id="creator-profile-panel">
