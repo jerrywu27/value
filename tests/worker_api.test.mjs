@@ -2351,7 +2351,12 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   // as developing rather than mislabeling the central spread as high.
   assert.equal(report.signalQuality.dispersion, "low");
   assert.equal(report.signalQuality.level, "developing");
-  assert.equal(report.methodology, "median_iqr_trimmed_mean_v1");
+  assert.ok(report.signalQuality.reasons.includes("outlier_share_high"));
+  assert.equal(report.centralAgreement, "strong");
+  assert.equal(report.medianTrimmedGapRatio, 0);
+  assert.equal(report.peerEvidence.level, "unavailable");
+  assert.equal(report.peerEvidence.sampleSize, 0);
+  assert.equal(report.methodology, "median_iqr_trimmed_mean_agreement_v2");
   assert.equal("amounts" in report, false);
   assert.equal("visitorIds" in report, false);
 

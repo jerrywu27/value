@@ -1853,11 +1853,24 @@ export default {
           : null;
         const outlierCount = Math.max(0, Math.min(votes, Number(stats.outlier_count || 0)));
         const outlierRatio = votes ? outlierCount / votes : 0;
-        // This is a descriptive data-quality signal, not a statistical confidence interval.
+        const trimmedMean = amount(stats.trimmed_mean_minor);
+        const medianTrimmedGapRatio = median > 0 && trimmedMean !== null
+          ? Math.abs(trimmedMean - median) / median
+          : null;
+        const centralAgreement = medianTrimmedGapRatio === null ? "unknown"
+          : medianTrimmedGapRatio <= 0.05 ? "strong"
+            : medianTrimmedGapRatio <= 0.15 ? "moderate" : "weak";
+        // Descriptive diagnostics only: these are not a statistical confidence interval.
         const dispersion = spreadRatio === null ? "unknown"
           : spreadRatio >= 0.75 ? "high" : spreadRatio >= 0.35 ? "moderate" : "low";
-        const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2
-          ? "limited" : votes < 30 || dispersion === "moderate" || outlierRatio >= 0.1
+        const signalReasons = [];
+        if (votes < 10) signalReasons.push("sample_size_small");
+        if (dispersion === "high") signalReasons.push("price_dispersion_high");
+        if (outlierRatio >= 0.2) signalReasons.push("outlier_share_high");
+        if (centralAgreement === "weak") signalReasons.push("central_estimates_diverge");
+        if (votes >= 30 && dispersion === "low" && outlierRatio < 0.1 && centralAgreement === "strong") signalReasons.push("signals_consistent");
+        const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2 || centralAgreement === "weak"
+          ? "limited" : votes < 30 || dispersion === "moderate" || outlierRatio >= 0.1 || centralAgreement === "moderate"
             ? "developing" : "strong";
         const comparableRows = await env.DB.prepare(`
           /* valuation-comparables-v1 */
@@ -1902,15 +1915,21 @@ export default {
           revealed: true, currency, votes,
           average: amount(stats.average_minor),
           median,
-          trimmedMean: amount(stats.trimmed_mean_minor),
+          trimmedMean,
+          medianTrimmedGapRatio,
+          centralAgreement,
           q1, q3,
           minimum: amount(stats.minimum_minor),
           maximum: amount(stats.maximum_minor),
           outlierCount,
           outlierRatio,
           spreadRatio,
-          signalQuality: { level: signalLevel, dispersion, sampleSize: votes },
-          methodology: "median_iqr_trimmed_mean_v1",
+          signalQuality: { level: signalLevel, dispersion, sampleSize: votes, reasons: signalReasons },
+          peerEvidence: {
+            level: comparables.length >= 3 ? "supporting" : comparables.length > 0 ? "limited" : "unavailable",
+            sampleSize: comparables.length
+          },
+          methodology: "median_iqr_trimmed_mean_agreement_v2",
           peerCount: comparables.length,
           peerMedian,
           comparables

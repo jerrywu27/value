@@ -909,6 +909,24 @@ function valuationReportMarkup(report) {
   const signalDetail = signal
     ? `样本量 ${votes} 份 · 离散程度 ${signal.dispersion === "high" ? "较高" : signal.dispersion === "moderate" ? "中等" : signal.dispersion === "low" ? "较低" : "未知"} · 极端值占比 ${Math.round(Math.max(0, Math.min(1, Number(report.outlierRatio) || 0)) * 100)}%`
     : "";
+  const agreement = report.centralAgreement === "strong" ? "高度接近"
+    : report.centralAgreement === "moderate" ? "存在一定差异"
+      : report.centralAgreement === "weak" ? "差异较明显" : "暂不可判断";
+  const gapRatio = Number(report.medianTrimmedGapRatio);
+  const agreementDetail = Number.isFinite(gapRatio)
+    ? `截尾均值与中位数相差 ${(Math.max(0, gapRatio) * 100).toFixed(1)}%`
+    : "当前样本暂不足以比较两种稳健估价";
+  const reasonLabels = {
+    sample_size_small: "样本数量较少",
+    price_dispersion_high: "报价分布较分散",
+    outlier_share_high: "极端报价占比较高",
+    central_estimates_diverge: "截尾均值与中位数差异较大",
+    signals_consistent: "样本量、价格分布和稳健估价相互印证"
+  };
+  const reasons = Array.isArray(signal?.reasons) ? signal.reasons.filter(key => reasonLabels[key]).map(key => reasonLabels[key]) : [];
+  const peerEvidence = report.peerEvidence?.level === "supporting" ? "有一定同类样本支撑"
+    : report.peerEvidence?.level === "limited" ? "同类样本较少"
+      : "暂无足够同类样本";
   const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
     item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
   ) : [];
@@ -931,7 +949,9 @@ function valuationReportMarkup(report) {
       <div class="valuation-metric"><span class="muted">中间 50% 报价</span><strong>${money(Number(report.q1), report.currency)} – ${money(Number(report.q3), report.currency)}</strong><span class="muted">四分位区间</span></div>
       <div class="valuation-metric"><span class="muted">极端报价提示</span><strong>${outliers} / ${votes}</strong><span class="muted">按 1.5 倍四分位距规则识别</span></div>
     </div>
-    <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度和极端值占比综合提示")}</span></div>
+    <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度、极端值占比和估价一致性综合提示")}</span>${reasons.length ? `<span class="muted">判断依据：${esc(reasons.join(" · "))}</span>` : ""}</div>
+    <div class="valuation-metric" style="margin-top:12px"><span class="muted">稳健估价一致性</span><strong>${agreement}</strong><span class="muted">${esc(agreementDetail)}。这只是两种统计摘要的一致程度，不是置信区间。</span></div>
+    <div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本支撑</span><strong>${peerEvidence}</strong><span class="muted">当前找到 ${Math.max(0, Math.min(5, Number(report.peerCount) || 0))} 条达到揭晓门槛的同类内容；同类样本不足时不应过度外推。</span></div>
     <p class="report-note">${disagreement}</p>
     <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
     ${peerInsightMarkup}
