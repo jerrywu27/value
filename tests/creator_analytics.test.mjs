@@ -173,7 +173,8 @@ test("creator workspace explains conversion leaderboard thresholds and actionabl
   assert.match(frontend, /exportCreatorAnalyticsCsv/);
   assert.match(frontend, /value-analytics-/);
   assert.match(frontend, /运营行动建议/);
-  assert.match(frontend, /text = "\'" \\+ text/);
+  assert.ok(frontend.includes("const cell = value"));
+  assert.ok(frontend.includes("[=+@-]"));
   assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
   assert.match(frontend, /少于 3 份估价/);
   assert.match(readme, /创作者内容转化分析/);
