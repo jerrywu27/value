@@ -200,8 +200,8 @@ test("creator analytics uses indexable time ranges for its 14-day trend scans", 
 
 
 test("creator analytics exports the same evidence-based growth experiments shown in the workspace", () => {
-  assert.match(frontend, /function buildCreatorGrowthExperiments\\(analytics\\)/);
-  assert.match(frontend, /for \\(const item of buildCreatorGrowthExperiments\\(analytics\\)\\) rows\\.push\\(\\["增长实验建议"/);
+  assert.match(frontend, /function buildCreatorGrowthExperiments\(analytics\)/);
+  assert.match(frontend, /for \\(const item of buildCreatorGrowthExperiments\(analytics\)\) rows\.push\(\["增长实验建议"/);
   assert.match(frontend, /至少 20 次浏览、3 份估价/);
   assert.match(frontend, /建立可比较的增长实验/);
   assert.match(frontend, /一次只改一类信息/);
