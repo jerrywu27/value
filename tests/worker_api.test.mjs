@@ -2423,7 +2423,7 @@ test("valuation report benchmarks only active same-category same-currency posts 
   assert.equal(report.peerCount,3);
   assert.equal(report.peerMedian,170);
   assert.deepEqual(report.marketContext,{level:"supporting",windowDays:90,maturePosts:3,quotes:15,median:170});
-  assert.deepEqual(report.comparables.map(item=>item.id),["peer-b","peer-a"]);
+  assert.deepEqual(report.comparables.map(item=>item.id),["peer-c","peer-b","peer-a"]);
   assert.ok(report.comparables.every(item=>item.votes>=5));
 });
 
