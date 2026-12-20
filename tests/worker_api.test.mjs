@@ -1963,8 +1963,8 @@ test("discover API validates filter values and pagination offsets", async () => 
   const filtered = await worker.fetch(request("/api/discover?media=with-image&minVotes=10"),e);
   assert.equal(filtered.status,200);
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
-  assert.match(query,/p\\.image_key IS NOT NULL/);
-  assert.match(query,/COALESCE\\(v\\.votes, 0\\) >= \\?/);
+  assert.match(query,/p\.image_key IS NOT NULL/);
+  assert.match(query,/COALESCE\(v\.votes, 0\) >= \?/);
 });
 
 test("discovery UI delegates search, filtering, sorting, and pagination to the server", async () => {
@@ -1979,8 +1979,8 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
   assert.match(discover, /data-load-more/);
   assert.match(discover, /id="mediaFilter"/);
   assert.match(discover, /id="minVotesFilter"/);
-  assert.match(discover, /media:media\\.value/);
-  assert.match(discover, /minVotes:minVotes\\.value/);
+  assert.match(discover, /media:media\.value/);
+  assert.match(discover, /minVotes:minVotes\.value/);
   assert.match(discover, /requestId!==sequence/);
   assert.doesNotMatch(discover, /filterDiscoverPosts\(sorted/);
 });
