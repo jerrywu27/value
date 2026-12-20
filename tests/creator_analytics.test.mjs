@@ -29,14 +29,16 @@ test("creator analytics only emits aggregated metrics and owner content summarie
   const end = worker.indexOf("const creatorStatusMatch", start);
   const route = worker.slice(start, end);
   assert.match(route, /estimatesPer100Views/);
-  assert.match(route, /windowDays: 14/);
+  assert.match(route, /windowDays,/);
+  assert.match(route, /\["7", "14", "30", "90"\]/);
   assert.match(route, /LIMIT 5/);
   assert.doesNotMatch(route, /voter_id|viewer_id|ownerId\s*:/);
 });
 
 test("creator workspace exposes 14-day trend and top-content analysis", () => {
-  assert.match(frontend, /api\("\/api\/me\/analytics"\)/);
-  assert.match(frontend, /近 14 天经营表现/);
+  assert.match(frontend, /api\("\/api\/me\/analytics\?days="/);
+  assert.match(frontend, /近 \$\{analytics\.windowDays \|\| windowDays\} 天经营表现/);
+  assert.match(frontend, /creator-analytics-window/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);
   assert.match(readme, /创作者经营分析工作台/);
