@@ -159,3 +159,12 @@ test("creator workspace includes private notification inbox with refresh and mar
   assert.match(html, /收到新评论/);
   assert.match(html, /新增主页关注/);
 });
+
+test("public creator pages support content search, category filtering, and share links", () => {
+  assert.match(html, /id="public-creator-search"/);
+  assert.match(html, /id="public-creator-category"/);
+  assert.match(html, /public-creator-no-results/);
+  assert.match(html, /data-share-public-creator/);
+  assert.match(html, /navigator\.share/);
+  assert.match(html, /loading="lazy" decoding="async"/);
+});
