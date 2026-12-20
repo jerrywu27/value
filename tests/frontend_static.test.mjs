@@ -154,7 +154,7 @@ test("creator workspace includes private notification inbox with refresh and mar
   assert.match(html, /id="creator-notifications"/);
   assert.match(html, /id="creator-notifications-list"/);
   assert.match(html, /id="creator-notifications-unread"/);
-  assert.match(html, /creator-notifications\/read-all/);
+  assert.match(html, /api\/me\/notifications\/read-all/);
   assert.match(html, /loadCreatorNotifications\(true\)/);
   assert.match(html, /收到新评论/);
   assert.match(html, /新增主页关注/);
