@@ -621,7 +621,7 @@ class FakeD1 {
         const post = comment && this.posts.get(comment.post_id);
         changes = comment && post?.owner_hash === ownerHash && comment.status === expected ? 1 : 0;
         if (changes) comment.status = nextStatus;
-      if (q.startsWith("UPDATE comment_reports SET status")) {
+      } else if (q.startsWith("UPDATE comment_reports SET status")) {
         const report = this.commentReportRows.get(a[1]);
         changes = report && report.status === "pending" ? 1 : 0;
         if (changes) report.status = a[0];
