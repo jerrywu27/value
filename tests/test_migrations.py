@@ -57,6 +57,7 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("UPDATE posts SET image_key = ? WHERE id = ?", ("abcdef123456/12345678-1234-4234-8234-123456789abc.jpg", "post-1"))
         self.db.executescript((MIGRATIONS / "0023_post_media_gallery.sql").read_text())
         self.db.executescript((MIGRATIONS / "0024_creator_analytics_time_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0025_creator_feed_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -236,6 +237,33 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM comment_reports").fetchone(), (0,))
 
 
+
+
+    def test_creator_feed_index_supports_owner_status_and_newest_first_scan(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('posts')")
+        }
+        self.assertEqual(
+            indexes.get("idx_posts_owner_status_created_id"),
+            ["owner_hash", "status", "created_at", "id"],
+        )
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT p.id
+            FROM creator_follows f
+            INNER JOIN creator_profiles cp
+              ON cp.public_id = f.creator_public_id AND cp.is_public = 1
+            INNER JOIN posts p
+              ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+            WHERE f.follower_hash = ?
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT 30
+        """, ("f" * 64,)).fetchall()
+        self.assertTrue(
+            any("idx_posts_owner_status_created_id" in row[3] for row in plan),
+            plan,
+        )
 
     def test_creator_analytics_time_index_supports_recent_view_range_scans(self):
         indexes = {
