@@ -388,4 +388,4 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 
 - 新增迁移 `0025_creator_feed_index.sql`，为帖子建立 `owner_hash + status + created_at + id` 复合索引。
 - 该索引对应关注动态流的核心访问路径：先按公开创作者归属筛选 active 内容，再按发布时间与 ID 稳定倒序；减少创作者内容增长后对帖子表的扫描与排序成本。
-- 迁移测试检查索引列顺序，并通过 SQLite `EXPLAIN QUERY PLAN` 验证关注动态查询能使用该索引。只新增索引，不改动现有数据和 feed 响应结构。
+- 迁移测试检查索引列顺序，并通过 SQLite `EXPLAIN QUERY PLAN` 验证已知创作者归属后的 active 内容检索能使用该索引；复杂 JOIN 的最终索引选择仍由 D1/SQLite 优化器根据实际数据分布决定。只新增索引，不改动现有数据和 feed 响应结构。
