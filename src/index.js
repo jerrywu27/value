@@ -893,7 +893,7 @@ export default {
         const replyFilter = reply === "all" ? "" : reply === "unanswered" ? " AND COALESCE(c.creator_reply, '') = ''" : " AND COALESCE(c.creator_reply, '') <> ''";
         const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
         const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + replyFilter + searchFilter;
-        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter + " ORDER BY " + (sort === "helpful" ? "reaction_count DESC, c.created_at DESC, c.id DESC" : "c.created_at DESC, c.id DESC") + " LIMIT ? OFFSET ?";
+        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + replyFilter + searchFilter + " ORDER BY " + (sort === "helpful" ? "reaction_count DESC, c.created_at DESC, c.id DESC" : "c.created_at DESC, c.id DESC") + " LIMIT ? OFFSET ?";
         const statusArgs = status === "all" ? [] : [status];
         const replyArgs = [];
         const searchArgs = search ? [search, search] : [];
