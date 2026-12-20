@@ -1872,35 +1872,73 @@ export default {
         const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2 || centralAgreement === "weak"
           ? "limited" : votes < 30 || dispersion === "moderate" || outlierRatio >= 0.1 || centralAgreement === "moderate"
             ? "developing" : "strong";
-        const comparableRows = await env.DB.prepare(`
-          /* valuation-comparables-v1 */
-          WITH eligible_posts AS (
-            SELECT p.id, p.title, p.created_at
-            FROM posts p
-            WHERE p.status = 'active' AND p.category = ? AND COALESCE(p.currency, 'CNY') = ? AND p.id <> ?
-              AND COALESCE(p.owner_hash, '') <> ?
-              AND (SELECT COUNT(*) FROM bids eligible_bids WHERE eligible_bids.post_id = p.id) >= ?
+        const [comparableRows, marketSnapshot] = await Promise.all([
+          env.DB.prepare(`
+            /* valuation-comparables-v1 */
+            WITH eligible_posts AS (
+              SELECT p.id, p.title, p.created_at
+              FROM posts p
+              WHERE p.status = 'active' AND p.category = ? AND COALESCE(p.currency, 'CNY') = ? AND p.id <> ?
+                AND COALESCE(p.owner_hash, '') <> ?
+                AND (SELECT COUNT(*) FROM bids eligible_bids WHERE eligible_bids.post_id = p.id) >= ?
+              ORDER BY p.created_at DESC, p.id DESC
+              LIMIT 50
+            ),
+            ranked_bids AS (
+              SELECT b.post_id, b.amount_minor,
+                ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+                COUNT(*) OVER (PARTITION BY b.post_id) AS total
+              FROM bids b INNER JOIN eligible_posts p ON p.id = b.post_id
+            ),
+            bid_stats AS (
+              SELECT post_id, COUNT(*) AS votes,
+                ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                  THEN amount_minor END)) AS median_minor
+              FROM ranked_bids GROUP BY post_id
+            )
+            SELECT p.id, p.title, s.votes, s.median_minor
+            FROM eligible_posts p INNER JOIN bid_stats s ON s.post_id = p.id
+            WHERE s.votes >= ?
             ORDER BY p.created_at DESC, p.id DESC
-            LIMIT 50
-          ),
-          ranked_bids AS (
-            SELECT b.post_id, b.amount_minor,
-              ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
-              COUNT(*) OVER (PARTITION BY b.post_id) AS total
-            FROM bids b INNER JOIN eligible_posts p ON p.id = b.post_id
-          ),
-          bid_stats AS (
-            SELECT post_id, COUNT(*) AS votes,
-              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN amount_minor END)) AS median_minor
-            FROM ranked_bids GROUP BY post_id
-          )
-          SELECT p.id, p.title, s.votes, s.median_minor
-          FROM eligible_posts p INNER JOIN bid_stats s ON s.post_id = p.id
-          WHERE s.votes >= ?
-          ORDER BY p.created_at DESC, p.id DESC
-          LIMIT 5
-        `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES).all();
+            LIMIT 5
+          `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES, MIN_REVEAL_VOTES).all(),
+          env.DB.prepare(`
+            /* valuation-market-snapshot-v1 */
+            WITH eligible_posts AS (
+              SELECT p.id
+              FROM posts p
+              WHERE p.status = 'active' AND p.category = ?
+                AND COALESCE(p.currency, 'CNY') = ?
+                AND p.id <> ? AND COALESCE(p.owner_hash, '') <> ?
+                AND p.created_at >= datetime('now', '-90 days')
+            ),
+            ranked_bids AS (
+              SELECT b.post_id, b.amount_minor,
+                ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor, b.id) AS position,
+                COUNT(*) OVER (PARTITION BY b.post_id) AS total
+              FROM bids b INNER JOIN eligible_posts p ON p.id = b.post_id
+              WHERE b.created_at >= datetime('now', '-90 days')
+            ),
+            post_stats AS (
+              SELECT post_id, COUNT(*) AS votes,
+                ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+                  THEN amount_minor END)) AS median_minor
+              FROM ranked_bids GROUP BY post_id HAVING COUNT(*) >= ?
+            ),
+            market_ranked AS (
+              SELECT median_minor,
+                ROW_NUMBER() OVER (ORDER BY median_minor) AS position,
+                COUNT(*) OVER () AS total
+              FROM post_stats
+            )
+            SELECT COUNT(*) AS mature_posts,
+              COALESCE((SELECT SUM(votes) FROM post_stats), 0) AS quote_count,
+              CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE
+                WHEN position IN ((total + 1) / 2, (total + 2) / 2) THEN median_minor END))
+                ELSE NULL END AS market_median_minor
+            FROM market_ranked
+          `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES).first()
+        ]);
         const comparables = (comparableRows.results || []).map(row => ({
           id: row.id, title: row.title, votes: Number(row.votes || 0),
           median: Number(row.median_minor) / scale
@@ -1932,6 +1970,13 @@ export default {
           methodology: "median_iqr_trimmed_mean_agreement_v2",
           peerCount: comparables.length,
           peerMedian,
+          marketContext: {
+            level: Number(marketSnapshot?.mature_posts || 0) >= 3 ? "supporting" : "unavailable",
+            windowDays: 90,
+            maturePosts: Number(marketSnapshot?.mature_posts || 0),
+            quotes: Number(marketSnapshot?.quote_count || 0),
+            median: marketSnapshot?.market_median_minor == null ? null : Number(marketSnapshot.market_median_minor) / scale
+          },
           comparables
         });
       }

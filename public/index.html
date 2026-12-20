@@ -930,6 +930,15 @@ function valuationReportMarkup(report) {
   const comparables = Array.isArray(report.comparables) ? report.comparables.slice(0, 5).filter(item =>
     item && typeof item.title === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
   ) : [];
+  const market = report.marketContext && typeof report.marketContext === "object" ? report.marketContext : null;
+  const marketMedian = Number(market?.median);
+  const marketGap = market?.level === "supporting" && Number.isFinite(marketMedian) && marketMedian > 0
+    ? (Number(report.median) - marketMedian) / marketMedian : null;
+  const marketPosition = marketGap === null ? "" : Math.abs(marketGap) < 0.05
+    ? "与近期市场基准接近" : marketGap < 0 ? "低于近期市场基准" : "高于近期市场基准";
+  const marketMarkup = marketGap === null
+    ? `<div class="valuation-metric" style="margin-top:12px"><span class="muted">近 90 天同类市场基准</span><strong>样本暂不足</strong><span class="muted">至少需要 3 件其他创作者发布的同分类、同币种公开内容，每件至少 5 份近期估价；当前 ${Math.max(0,Number(market?.maturePosts)||0)} 件达标。不会用不足样本推算市场价格。</span></div>`
+    : `<div class="valuation-metric" style="margin-top:12px"><span class="muted">近 90 天同类市场位置</span><strong>${marketPosition} · ${Math.abs(marketGap*100).toFixed(1)}%</strong><span class="muted">本商品中位数 ${money(Number(report.median),report.currency)} · 市场基准 ${money(marketMedian,report.currency)} · ${Number(market.maturePosts)} 件内容 / ${Number(market.quotes)} 份估价。市场基准为每件内容先计算中位数，再对内容中位数取中位数；不代表成交价。</span></div>`;
   const peerMedian = Number(report.peerMedian);
   const peerGap = Number.isFinite(peerMedian) && peerMedian > 0
     ? (Number(report.median) - peerMedian) / peerMedian
@@ -951,6 +960,7 @@ function valuationReportMarkup(report) {
     </div>
     <div class="valuation-metric" style="margin-top:12px"><span class="muted">估价信号质量（描述性指标）</span><strong>${signalLabel}</strong><span class="muted">${esc(signalDetail || "依据样本数量、报价离散程度、极端值占比和估价一致性综合提示")}</span>${reasons.length ? `<span class="muted">判断依据：${esc(reasons.join(" · "))}</span>` : ""}</div>
     <div class="valuation-metric" style="margin-top:12px"><span class="muted">稳健估价一致性</span><strong>${agreement}</strong><span class="muted">${esc(agreementDetail)}。这只是两种统计摘要的一致程度，不是置信区间。</span></div>
+    ${marketMarkup}
     <div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本支撑</span><strong>${peerEvidence}</strong><span class="muted">当前找到 ${Math.max(0, Math.min(5, Number(report.peerCount) || 0))} 条达到揭晓门槛的同类内容；同类样本不足时不应过度外推。</span></div>
     <p class="report-note">${disagreement}</p>
     <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>

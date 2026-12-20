@@ -53,6 +53,14 @@ test("creator media library supports selecting and safely deleting unused assets
 });
 
 
+test("valuation report compares an item with a time-bounded category market benchmark", () => {
+  assert.match(html, /valuation-market-snapshot-v1/);
+  assert.match(html, /近 90 天同类市场位置/);
+  assert.match(html, /至少需要 3 件其他创作者/);
+  assert.match(html, /不代表成交价/);
+  assert.match(html, /marketContext/);
+});
+
 test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
   assert.match(html, /const reliableCategories =/);
   assert.match(html, /至少 20 次浏览、3 份估价/);

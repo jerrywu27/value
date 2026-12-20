@@ -306,6 +306,19 @@ class FakeD1 {
           }
           return {results};
         }
+        if (sql.includes("valuation-market-snapshot-v1")) {
+          const [category,currency,excludeId,excludeOwnerHash,minVotes]=args;
+          const eligible=[];
+          for(const post of db.posts.values()){
+            if(post.id===excludeId||(post.owner_hash||"")===excludeOwnerHash||post.status!=="active"||post.category!==category||(post.currency||"CNY")!==currency)continue;
+            if(Date.parse(post.created_at||"")<Date.now()-90*86400000)continue;
+            const values=db.bids.filter(b=>b.post_id===post.id&&b.created_at&&Date.parse(b.created_at)>=Date.now()-90*86400000).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
+            if(values.length<Number(minVotes))continue;
+            eligible.push({votes:values.length,median:(values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2});
+          }
+          const medians=eligible.map(row=>row.median).sort((a,b)=>a-b),n=medians.length;
+          return {mature_posts:n,quote_count:eligible.reduce((sum,row)=>sum+row.votes,0),market_median_minor:n>=3?(medians[Math.floor((n-1)/2)]+medians[Math.floor(n/2)])/2:null};
+        }
         if (sql.includes("valuation-comparables-v1")) {
           const [category,currency,excludeId,excludeOwnerHash,minVotes]=args;
           const rows=[];
@@ -2374,6 +2387,7 @@ test("valuation report benchmarks only active same-category same-currency posts 
   for (const [id,title,currency,category,status,values] of [
     ["peer-a","同类商品 A","CNY","闲置好物","active",[10000,11000,12000,13000,14000]],
     ["peer-b","同类商品 B","CNY","闲置好物","active",[20000,21000,22000,23000,24000]],
+    ["peer-c","同类商品 C","CNY","闲置好物","active",[15000,16000,17000,18000,19000]],
     ["peer-small","样本不足","CNY","闲置好物","active",[10000,11000]],
     ["peer-usd","美元商品","USD","闲置好物","active",[10000,11000,12000,13000,14000]],
     ["peer-hidden","隐藏商品","CNY","闲置好物","hidden",[10000,11000,12000,13000,14000]],
@@ -2386,8 +2400,9 @@ test("valuation report benchmarks only active same-category same-currency posts 
   const response=await worker.fetch(request("/api/posts/target/insights"),e);
   assert.equal(response.status,200);
   const report=await response.json();
-  assert.equal(report.peerCount,2);
+  assert.equal(report.peerCount,3);
   assert.equal(report.peerMedian,170);
+  assert.deepEqual(report.marketContext,{level:"supporting",windowDays:90,maturePosts:3,quotes:15,median:170});
   assert.deepEqual(report.comparables.map(item=>item.id),["peer-b","peer-a"]);
   assert.ok(report.comparables.every(item=>item.votes>=5));
 });
