@@ -420,23 +420,34 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const rows = await env.DB.prepare(`
           /* follow-suggestions-v1 */
-          SELECT cp.public_id, cp.display_name, cp.bio,
-            COUNT(DISTINCT p.id) AS active_posts,
-            MAX(p.created_at) AS latest_post,
-            (SELECT p2.category FROM posts p2
-              WHERE p2.owner_hash = cp.owner_hash AND p2.status = 'active'
-              GROUP BY p2.category
-              ORDER BY COUNT(*) DESC, MAX(p2.created_at) DESC, p2.category ASC
-              LIMIT 1) AS top_category
-          FROM creator_profiles cp
-          INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
-          WHERE cp.is_public = 1 AND cp.owner_hash <> ?
-            AND NOT EXISTS (
-              SELECT 1 FROM creator_follows mine
-              WHERE mine.follower_hash = ? AND mine.creator_public_id = cp.public_id
-            )
-          GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
-          ORDER BY MAX(p.created_at) DESC, COUNT(DISTINCT p.id) DESC, cp.public_id ASC
+          WITH creator_candidates AS (
+            SELECT cp.public_id, cp.display_name, cp.bio, cp.owner_hash,
+              COUNT(DISTINCT p.id) AS active_posts,
+              MAX(p.created_at) AS latest_post,
+              (SELECT p2.category FROM posts p2
+                WHERE p2.owner_hash = cp.owner_hash AND p2.status = 'active'
+                GROUP BY p2.category
+                ORDER BY COUNT(*) DESC, MAX(p2.created_at) DESC, p2.category ASC
+                LIMIT 1) AS top_category
+            FROM creator_profiles cp
+            INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+            WHERE cp.is_public = 1 AND cp.owner_hash <> ?
+              AND NOT EXISTS (
+                SELECT 1 FROM creator_follows mine
+                WHERE mine.follower_hash = ? AND mine.creator_public_id = cp.public_id
+              )
+            GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
+          ),
+          ranked_candidates AS (
+            SELECT *, ROW_NUMBER() OVER (
+              PARTITION BY COALESCE(top_category, '其他')
+              ORDER BY latest_post DESC, active_posts DESC, public_id ASC
+            ) AS category_rank
+            FROM creator_candidates
+          )
+          SELECT public_id, display_name, bio, active_posts, latest_post, top_category
+          FROM ranked_candidates
+          ORDER BY category_rank ASC, latest_post DESC, active_posts DESC, public_id ASC
           LIMIT 40
         `).bind(ownerHash, ownerHash).all();
         // Pull a wider candidate pool, then rotate across primary categories.
