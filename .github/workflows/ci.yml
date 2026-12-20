@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# PR commits are checked once. Cancel obsolete runs when a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Wrangler
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Validate Worker bundle with Wrangler (dry run only)
+        run: npm exec -- wrangler deploy --dry-run
+      - name: Check Worker syntax
+        run: node --check src/index.js
+      - name: Test Worker API behavior
+        run: node --test tests/*.test.mjs
+      - name: Test database migrations and rate-limit SQL
+        run: python -m unittest discover -s tests -v
