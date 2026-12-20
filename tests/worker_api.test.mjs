@@ -492,6 +492,18 @@ function request(path, {method="GET",body,headers={}}={}) {
 }
 
 
+test("creator CSV export uses real UTF-8 BOM and CRLF row separators", () => {
+  assert.ok(source.includes(String.raw`.join("\r\n");`), "CSV rows must use actual CRLF separators");
+  assert.ok(source.includes(String.raw`new Response("\uFEFF" + csv`), "CSV must begin with a UTF-8 BOM");
+  assert.ok(!source.includes(String.raw`.join("\\r\\n");`), "CSV must not contain literal backslash escape text");
+  assert.ok(!source.includes(String.raw`new Response("\\uFEFF" + csv`), "BOM must not be emitted as literal text");
+});
+
+test("post detail query selects each valuation field only once", () => {
+  assert.ok(source.includes("b.q1_minor, b.q3_minor, b.minimum_minor"));
+  assert.ok(!source.includes("b.q1_minor, b.q3_minor, b.q1_minor, b.q3_minor"));
+});
+
 test("post listing scopes bid statistics to the latest active posts and uses stable indexed ordering", async () => {
   assert.match(source, /WITH active_posts AS \([\s\S]*?WHERE status = 'active'[\s\S]*?ORDER BY created_at DESC, id DESC[\s\S]*?LIMIT 100[\s\S]*?ranked_bids AS/);
   assert.match(source, /LEFT JOIN bid_stats b ON b\.post_id = p\.id[\s\S]*?ORDER BY p\.created_at DESC, p\.id DESC/);
