@@ -1926,7 +1926,20 @@ async function loadCreatorAnalytics() {
         <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
       </article>`).join("");
       document.querySelector("#creator-analytics").innerHTML = `
-        <div class="space-intro" style="margin:0 0 14px">
+        <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
+        <div class="section-title"><h3>跨设备恢复创作者身份</h3><button class="secondary" type="button" data-owner-recovery>显示本设备恢复码</button></div>
+        <p class="muted">恢复码可在换浏览器、换设备或清除 Cookie 后找回你发布的内容。它等同于管理凭证，请离线妥善保管，不要发送给任何人。</p>
+        <div id="owner-recovery-result" hidden style="margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
+          <code id="owner-recovery-code" style="display:block;overflow-wrap:anywhere;font-size:16px;user-select:all"></code>
+          <button class="secondary" type="button" data-copy-owner-recovery style="margin-top:10px">复制恢复码</button>
+        </div>
+        <div class="filters" style="margin-top:12px">
+          <input id="owner-recovery-input" type="text" maxlength="36" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴之前保存的 36 位恢复码" aria-label="创作者恢复码">
+          <button type="button" data-owner-restore>恢复我的内容</button>
+        </div>
+        <p class="muted" id="owner-recovery-status" role="status" aria-live="polite"></p>
+      </section>
+      <div class="space-intro" style="margin:0 0 14px">
           ${metric("内容总数",s.posts,"件")}
           ${metric("公开中",s.active,"件")}
           ${metric("已暂停",s.paused,"件")}
@@ -1987,7 +2000,7 @@ async function renderSpace() {
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
-      <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名设备凭据识别本设备创建的内容，不收集实名信息。清除 Cookie、换浏览器或换设备后，当前版本无法恢复这份身份；请勿把它当作账号云同步。</p>
+      <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名凭据识别创作者，不收集实名信息。请先保存上方恢复码；它可以在其他浏览器恢复创作者内容，但不提供账号密码找回或云端身份同步。</p>
     </section>
     <section class="panel space-section">
       <div class="section-title"><h2>我的收藏</h2><span class="muted">最多保存 30 条</span></div>
@@ -1997,7 +2010,7 @@ async function renderSpace() {
       <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
-    <p class="muted" style="margin-top:14px">隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。创作者中心只读取由本设备匿名凭据创建的公开内容统计；清除 Cookie 后无法恢复。</p>`;
+    <p class="muted" style="margin-top:14px">隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。创作者恢复码仅用于恢复匿名创作者凭据；任何获得恢复码的人都可以管理对应内容。</p>`;
   const creatorContainer = document.querySelector("#creator-posts");
   try {
     const creator = await api("/api/me/posts");
@@ -2401,6 +2414,50 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const ownerRecoveryButton = event.target.closest("[data-owner-recovery]");
+  if (ownerRecoveryButton) {
+    ownerRecoveryButton.disabled = true;
+    try {
+      const result = await api("/api/me/recovery-code");
+      const panel = document.querySelector("#owner-recovery-result");
+      const code = document.querySelector("#owner-recovery-code");
+      if (panel && code) { code.textContent = result.code; panel.hidden = false; }
+      const status = document.querySelector("#owner-recovery-status");
+      if (status) status.textContent = "恢复码已显示。请保存到密码管理器或离线位置。";
+    } catch (error) {
+      toast(error.status === 401 ? "当前浏览器没有可用的创作者身份" : error.status === 429 ? "操作过于频繁，请稍后再试" : "恢复码暂时无法读取");
+    } finally { ownerRecoveryButton.disabled = false; }
+    return;
+  }
+  const copyRecoveryButton = event.target.closest("[data-copy-owner-recovery]");
+  if (copyRecoveryButton) {
+    const code = document.querySelector("#owner-recovery-code")?.textContent || "";
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast("恢复码已复制，请妥善保管");
+    } catch { toast("复制失败，请手动选择恢复码复制"); }
+    return;
+  }
+  const ownerRestoreButton = event.target.closest("[data-owner-restore]");
+  if (ownerRestoreButton) {
+    const input = document.querySelector("#owner-recovery-input");
+    const code = input?.value.trim() || "";
+    if (!code) { toast("请先输入恢复码"); input?.focus(); return; }
+    ownerRestoreButton.disabled = true;
+    try {
+      await api("/api/me/recover", {method:"POST",body:{code}});
+      if (input) input.value = "";
+      const status = document.querySelector("#owner-recovery-status");
+      if (status) status.textContent = "身份恢复成功，正在重新读取你的创作者内容…";
+      toast("创作者身份恢复成功");
+      await renderSpace();
+    } catch (error) {
+      toast(error.status === 400 ? "恢复码格式不正确，请检查后重试" : error.status === 429 ? "尝试次数过多，请稍后再试" : "恢复失败，请检查恢复码");
+      ownerRestoreButton.disabled = false;
+    }
+    return;
+  }
   const creatorLoadMore = event.target.closest("[data-creator-load-more]");
   if (creatorLoadMore) {
     if (creatorLoadMore.disabled) return;
