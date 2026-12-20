@@ -2067,7 +2067,13 @@ document.addEventListener("change", event => {
 });
 document.addEventListener("change", event => {
   if (event.target.matches("#creator-comments-select-page")) {
-    document.querySelectorAll("#creator-comments-list [data-creator-comment-select]").forEach(input => { input.checked = event.target.checked; });
+    const inputs = [...document.querySelectorAll("#creator-comments-list [data-creator-comment-select]")];
+    if (event.target.checked) {
+      inputs.forEach((input, index) => { input.checked = index < 10; });
+      if (inputs.length > 10) toast("已选择当前页前 10 条；完成本批操作后可继续处理其余评论。");
+    } else {
+      inputs.forEach(input => { input.checked = false; });
+    }
     updateCreatorCommentBulkControls();
     return;
   }
@@ -2640,7 +2646,7 @@ function updateCreatorCommentBulkControls() {
   if (hide) hide.disabled = visible === 0;
   if (restore) restore.disabled = hidden === 0;
   if (selectPage) {
-    selectPage.disabled = total === 0 || (selected.length >= 10 && selected.length < total);
+    selectPage.disabled = total === 0;
     selectPage.checked = total > 0 && selected.length === total;
     selectPage.indeterminate = selected.length > 0 && selected.length < total;
   }
