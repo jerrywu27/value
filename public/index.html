@@ -2307,18 +2307,13 @@ async function loadCreatorComments(reset = false) {
     const result = await api("/api/me/comments?" + query.toString());
     if (currentPage !== "space" || !panel.isConnected) return;
     const items = result.items || [];
-    const markup = items.map(item => \`
-      <article class="card" style="padding:12px;margin:8px 0" data-creator-comment="\${esc(item.id)}">
-        <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">
-          <strong>\${esc(item.postTitle || "已删除内容")}</strong>
-          <span class="muted">\${item.status === "visible" ? "展示中" : "已隐藏"}</span>
-        </div>
-        <p style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">\${esc(item.content)}</p>
-        <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
-          <span class="muted">\${esc(item.createdAt || "时间未知")} · \${Number(item.reactionCount || 0)} 个有帮助</span>
-          <button class="secondary" type="button" data-creator-comment-action="\${item.status === "visible" ? "hide" : "restore"}" data-comment-id="\${esc(item.id)}">\${item.status === "visible" ? "隐藏评论" : "恢复展示"}</button>
-        </div>
-      </article>\`).join("");
+    const markup = items.map(item =>
+      '<article class="card" style="padding:12px;margin:8px 0" data-creator-comment="' + esc(item.id) + '">' +
+        '<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><strong>' + esc(item.postTitle || "已删除内容") + '</strong><span class="muted">' + (item.status === "visible" ? "展示中" : "已隐藏") + '</span></div>' +
+        '<p style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(item.content) + '</p>' +
+        '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="muted">' + esc(item.createdAt || "时间未知") + ' · ' + Number(item.reactionCount || 0) + ' 个有帮助</span>' +
+        '<button class="secondary" type="button" data-creator-comment-action="' + (item.status === "visible" ? "hide" : "restore") + '" data-comment-id="' + esc(item.id) + '">' + (item.status === "visible" ? "隐藏评论" : "恢复展示") + '</button></div></article>'
+    ).join("");
     if (reset) panel.innerHTML = markup || '<div class="empty">暂时没有符合条件的评论。</div>';
     else if (markup) panel.insertAdjacentHTML("beforeend", markup);
     creatorCommentsOffset = Number(result.nextOffset || 0);

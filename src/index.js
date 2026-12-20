@@ -779,13 +779,7 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const filter = status === "all" ? "" : " AND c.status = ?";
         const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter;
-        const listSql = \`
-          SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at,
-            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count
-          FROM post_comments c INNER JOIN posts p ON p.id = c.post_id
-          WHERE p.owner_hash = ?\${filter}
-          ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?
-        \`;
+        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
         const [totalRow, page] = await Promise.all([
           (status === "all" ? env.DB.prepare(countSql).bind(ownerHash) : env.DB.prepare(countSql).bind(ownerHash, status)).first(),
           (status === "all" ? env.DB.prepare(listSql).bind(ownerHash, limit + 1, offset) : env.DB.prepare(listSql).bind(ownerHash, status, limit + 1, offset)).all()
