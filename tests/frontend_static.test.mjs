@@ -94,7 +94,9 @@ test("creator comment bulk selection enforces the ten-item batch limit before su
   assert.match(html, /checked\.length > 10/);
   assert.match(html, /每次最多选择 10 条评论/);
   assert.match(html, /已选 " \+ selected\.length \+ " \/ 10 条/);
-  assert.match(html, /selected\.length >= 10 && selected\.length < total/);
+  assert.match(html, /inputs\.forEach\(\(input, index\) => \{ input\.checked = index < 10; \}\)/);
+  assert.match(html, /已选择当前页前 10 条/);
+  assert.match(html, /selectPage\.disabled = total === 0/);
 });
 
 test("valuation history offers selectable date ranges and aggregation granularity", () => {
