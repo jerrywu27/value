@@ -316,3 +316,14 @@ test("creator diversification is reapplied across the complete loaded discovery 
   assert.match(html, /const combined=items\.concat\(incoming\.filter\(post=>!known\.has\(post\.id\)\)\)/);
   assert.match(html, /items=\["for-you","trending","quality"\]\.includes\(sort\.value\)\?diversifyDiscoveryCreators\(combined,2\):combined/);
 });
+
+
+test("discovery offers explicit cold-start category entry points without silently profiling visitors", () => {
+  assert.match(html, /id="discover-cold-start"/);
+  assert.match(html, /data-discover-category="闲置好物"/);
+  assert.match(html, /data-discover-category="技能服务"/);
+  assert.match(html, /data-discover-category="奇怪需求"/);
+  assert.match(html, /这里只用于本次筛选，不会自动建立兴趣画像/);
+  assert.match(html, /coldStart\.hidden=active/);
+  assert.match(html, /category\.value=choice\.dataset\.discoverCategory/);
+});

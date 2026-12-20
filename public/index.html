@@ -73,6 +73,11 @@
     .leader:last-child { border:0 }
     .rank { color:var(--lime); font-weight:800; margin-right:10px }
     .empty { color:var(--muted); text-align:center; padding:26px 8px }
+    .cold-start-panel { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:14px; margin:12px 0 16px; border:1px solid var(--line); border-radius:14px; background:var(--panel2); }
+    .cold-start-panel p { margin:4px 0 0; }
+    .cold-start-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .cold-start-actions button { min-height:40px; padding:8px 12px; }
+    @media(max-width:600px) { .cold-start-panel { align-items:stretch; flex-direction:column; } .cold-start-actions { display:grid; grid-template-columns:1fr; } }
     .back { background:transparent; color:var(--muted); padding:4px 0; margin-bottom:12px }
     .detail-title { font-size:clamp(28px,5vw,44px); letter-spacing:-1px; margin:16px 0 }
     .bidbox { display:flex; gap:9px; margin-top:12px }
@@ -1720,6 +1725,14 @@ function renderDiscover() {
       </select>
     </div>
     <p class="muted" id="qualitySortHint">为你推荐会参考你关注的公开创作者近期发布的内容类别，并结合社区参与、讨论反馈与新鲜度；不会展示你自己的作品。尚无关注偏好时，会退回内容质量与新鲜度排序。该排序不是个人兴趣画像或真实性认证。</p>
+    <section class="cold-start-panel" id="discover-cold-start" aria-labelledby="discover-cold-start-title">
+      <div><strong id="discover-cold-start-title">第一次来？从感兴趣的方向开始</strong><p class="muted">选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。</p></div>
+      <div class="cold-start-actions">
+        <button class="secondary" type="button" data-discover-category="闲置好物">闲置好物</button>
+        <button class="secondary" type="button" data-discover-category="技能服务">技能服务</button>
+        <button class="secondary" type="button" data-discover-category="奇怪需求">奇怪需求</button>
+      </div>
+    </section>
     <div class="filters" style="grid-template-columns:1fr auto auto;align-items:center">
       <span class="muted" id="resultCount" aria-live="polite"></span>
       <button class="secondary" id="copyDiscoverLink" data-copy-discover type="button">复制筛选链接</button>
@@ -1829,6 +1842,8 @@ function renderDiscover() {
   const update=()=>{
     syncUrl();
     const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||sort.value!=="newest");
+    const coldStart=document.querySelector("#discover-cold-start");
+    if(coldStart)coldStart.hidden=active;
     document.querySelector("#resetDiscover").disabled=!active;
     clearTimeout(debounceHandle);
     debounceHandle=setTimeout(()=>fetchPage(false),search===document.activeElement?250:0);
@@ -1843,6 +1858,12 @@ function renderDiscover() {
   });
   results.addEventListener("click",event=>{
     if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
+  });
+  document.querySelector("#discover-cold-start").addEventListener("click",event=>{
+    const choice=event.target.closest("[data-discover-category]");
+    if(!choice)return;
+    category.value=choice.dataset.discoverCategory;
+    update();
   });
   update();
 }
