@@ -3287,7 +3287,7 @@ async function renderPublicCreator(publicId) {
     if(currentPage!=="creator"||!content?.isConnected)return;
     const profile=result.profile||{}, viewer=result.viewer||{}, posts=result.posts||[];
     const stats=result.stats||{};
-    const renderPostCard=post=>'<article class="card public-creator-post" data-category="'+esc(post.category)+'" data-title="'+esc(post.title.toLowerCase())+'">'+
+    const renderPostCard=post=>'<article class="card public-creator-post" data-category="'+esc(post.category)+'" data-title="'+esc(post.title.toLowerCase())+'" data-views="'+Number(post.views||0)+'" data-votes="'+Number(post.votes||0)+'" data-created-at="'+esc(post.createdAt||"")+'">'+
       (post.imageUrl?'<a class="card-cover" href="#item='+encodeURIComponent(post.id)+'" data-open-post="'+esc(post.id)+'"><img src="'+esc(post.imageUrl)+'" alt="'+esc(post.title)+'" loading="lazy" decoding="async"></a>':'')+
       '<div class="card-top"><span>'+esc(post.category)+'</span><span>'+Number(post.views)+' 次浏览 · '+Number(post.votes)+' 份估价</span></div>'+
       '<h3><a href="#item='+encodeURIComponent(post.id)+'" data-open-post="'+esc(post.id)+'">'+esc(post.title)+'</a></h3>'+
@@ -3301,20 +3301,22 @@ async function renderPublicCreator(publicId) {
       '<div class="actions">'+(viewer.isOwn?"":'<button type="button" data-follow-creator="'+esc(profile.publicId)+'" aria-pressed="'+(viewer.isFollowing?"true":"false")+'">'+(viewer.isFollowing?"已关注 · 取消关注":"＋ 关注创作者")+'</button>')+
       '<button type="button" class="secondary" data-share-public-creator="'+esc(profile.publicId)+'">分享主页</button></div></section>'+
       '<section class="panel"><div class="section-title"><h2>公开内容</h2><span class="muted" id="public-creator-loaded">已加载 '+posts.length+' 件 · 共 '+Number(stats.publicPosts||0)+' 件</span></div>'+
-      '<div class="filters"><input id="public-creator-search" type="search" placeholder="搜索这位创作者的内容…" aria-label="搜索创作者内容"><select id="public-creator-category" aria-label="按分类筛选"><option value="">全部分类</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+'</option>').join("")+'</select></div>'+
+      '<div class="filters"><input id="public-creator-search" type="search" placeholder="搜索这位创作者的内容…" aria-label="搜索创作者内容"><select id="public-creator-category" aria-label="按分类筛选"><option value="">全部分类</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+'</option>').join("")+'</select><select id="public-creator-sort" aria-label="排序公开内容"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select></div><p class="muted" id="public-creator-filter-count" aria-live="polite">当前已加载内容。排序仅作用于已加载内容。</p>>'+
       '<div class="grid" id="public-creator-posts">'+(cards||'<div class="empty">暂时没有公开内容。</div>')+'</div><p class="empty" id="public-creator-no-results" hidden>没有符合条件的内容，试试其他关键词或分类。</p><div class="actions" style="justify-content:center;margin-top:16px"><button type="button" class="secondary" id="public-creator-more" '+(nextCursor?'':'hidden')+'>加载更多公开内容</button></div></section>'+
       '<p class="muted">页面只展示创作者主动公开的主页资料和当前公开内容；关注关系不公开你的匿名身份。</p>';
-    const search=document.querySelector("#public-creator-search"), category=document.querySelector("#public-creator-category");
+    const search=document.querySelector("#public-creator-search"), category=document.querySelector("#public-creator-category"), sort=document.querySelector("#public-creator-sort");
     const applyFilters=()=>{
-      const query=(search.value||"").normalize("NFKC").trim().toLowerCase(), selected=category.value;
-      let visible=0;
-      document.querySelectorAll("#public-creator-posts .public-creator-post").forEach(card=>{
-        const match=(!query||card.dataset.title.includes(query))&&(!selected||card.dataset.category===selected);
-        card.hidden=!match;if(match)visible++;
-      });
+      const query=(search.value||"").normalize("NFKC").trim().toLowerCase(), selected=category.value, mode=sort.value;
+      const list=document.querySelector("#public-creator-posts"), cards=[...list.querySelectorAll(".public-creator-post")];
+      cards.sort((a,b)=>mode==="views"?Number(b.dataset.views)-Number(a.dataset.views)||b.dataset.createdAt.localeCompare(a.dataset.createdAt):mode==="votes"?Number(b.dataset.votes)-Number(a.dataset.votes)||b.dataset.createdAt.localeCompare(a.dataset.createdAt):b.dataset.createdAt.localeCompare(a.dataset.createdAt));
+      cards.forEach(card=>{list.appendChild(card);card.hidden=!((!query||card.dataset.title.includes(query))&&(!selected||card.dataset.category===selected));});
+      const visible=cards.filter(card=>!card.hidden).length;
       document.querySelector("#public-creator-no-results").hidden=visible>0;
+      const count=document.querySelector("#public-creator-filter-count");if(count)count.textContent="当前已加载 "+cards.length+" 件，符合筛选条件 "+visible+" 件。排序仅作用于已加载内容。";
+      const counts=new Map();cards.forEach(card=>counts.set(card.dataset.category,(counts.get(card.dataset.category)||0)+1));
+      [...category.options].forEach(option=>{if(option.value)option.textContent=option.value+"（"+(counts.get(option.value)||0)+"）";else option.textContent="全部分类（"+cards.length+"）";});
     };
-    search.addEventListener("input",applyFilters);category.addEventListener("change",applyFilters);
+    search.addEventListener("input",applyFilters);category.addEventListener("change",applyFilters);sort.addEventListener("change",applyFilters);
     const more=document.querySelector("#public-creator-more");
     more?.addEventListener("click",async()=>{
       if(loadingMore||!nextCursor)return;

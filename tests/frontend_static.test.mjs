@@ -289,3 +289,14 @@ test("creator suggestion cards explain their public activity signals and show th
   assert.match(html, /推荐依据：公开作品活跃度与主要内容分类/);
   assert.match(html, /不代表专业认证或交易信誉/);
 });
+
+
+test("public creator profile supports loaded-content sorting and transparent live filter counts", () => {
+  assert.match(html, /id="public-creator-sort"/);
+  assert.match(html, /data-views=/);
+  assert.match(html, /data-votes=/);
+  assert.match(html, /mode==="views"\?Number\(b\.dataset\.views\)-Number\(a\.dataset\.views\)/);
+  assert.match(html, /符合筛选条件/);
+  assert.match(html, /排序仅作用于已加载内容/);
+  assert.match(html, /sort\.addEventListener\("change",applyFilters\)/);
+});
