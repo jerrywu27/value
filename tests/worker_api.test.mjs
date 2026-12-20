@@ -2199,22 +2199,22 @@ test("creator public profiles expose only opted-in active content and no identit
 });
 test("media upload requires creator identity and an available R2 binding",async()=>{
  const e=env();
- assert.equal((await worker.fetch(new Request("https://example.com/api/media",{method:"POST",body:new Uint8Array([0xff,0xd8,0xff])}),e)).status,401);
- const owner="11111111-1111-4111-8111-111111111111";
- const unavailable=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",headers:{Cookie:"value_owner="+owner},body:new Uint8Array([0xff,0xd8,0xff])}),e);
+ const unavailable=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",body:new Uint8Array([0xff,0xd8,0xff])}),e);
  assert.equal(unavailable.status,503);
 });
 test("media upload validates image signatures and records creator ownership metadata",async()=>{
  const stored=new Map();
  const e=env({MEDIA:{async put(key,value,options){stored.set(key,{value,options});},async get(key){const item=stored.get(key);return item?{customMetadata:item.options.customMetadata,httpMetadata:item.options.httpMetadata,body:new Response(item.value).body}:null;}}});
- const owner="11111111-1111-4111-8111-111111111111",headers={Cookie:"value_owner="+owner,"Content-Type":"image/jpeg"};
+ const headers={"Content-Type":"image/jpeg"};
  const bad=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",headers,body:new Uint8Array([1,2,3])}),e);
  assert.equal(bad.status,415);
  const good=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",headers,body:new Uint8Array([0xff,0xd8,0xff,0x00])}),e);
  assert.equal(good.status,201);
  const result=await good.json();assert.match(result.key,/^[0-9a-f]{12}\/[0-9a-f-]{36}\.jpg$/);
+ assert.match(good.headers.get("set-cookie") || "",/value_owner=/);
  const object=stored.get(result.key);assert.equal(object.options.httpMetadata.contentType,"image/jpeg");
- assert.equal(object.options.customMetadata.ownerHash,await sha256ForTest(owner));
+ const cookie=good.headers.get("set-cookie").match(/value_owner=([^;]+)/)[1];
+ assert.equal(object.options.customMetadata.ownerHash,await sha256ForTest(cookie));
 });
 test("creator profile rejects missing identity and invalid fields",async()=>{
  const e=env();assert.equal((await worker.fetch(request("/api/me/profile"),e)).status,401);

@@ -364,8 +364,9 @@ export default {
       }
       if (url.pathname === "/api/media" && method === "POST") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const existingOwnerId = getCookie(request, "value_owner");
+        if (existingOwnerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingOwnerId)) return json({ error: "CREATOR_IDENTITY_INVALID" }, 401);
+        const ownerId = existingOwnerId || crypto.randomUUID();
         const rate = await enforceRateLimit(env, request, "creator-media-upload", 10, 3600);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -381,7 +382,7 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const key = ownerHash.slice(0, 12) + "/" + crypto.randomUUID() + "." + extension;
         await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: mime, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { ownerHash } });
-        return json({ key, imageUrl: "/media/" + key, contentType: mime, size: bytes.byteLength }, 201);
+        return setOwnerCookie(json({ key, imageUrl: "/media/" + key, contentType: mime, size: bytes.byteLength }, 201), ownerId);
       }
 
       if (url.pathname === "/api/config" && method === "GET") {
