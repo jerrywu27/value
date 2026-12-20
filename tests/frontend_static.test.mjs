@@ -240,3 +240,19 @@ test("comparison report visualizes comparable price ranges on one validated scal
   assert.match(html, /同一刻度/);
   assert.match(html, /<th>.*Mean|均值/);
 });
+
+test("discovery explains each ranking mode and refreshes the explanation with the selected sort", () => {
+  assert.match(html, /const sortHints=/);
+  assert.match(html, /syncSortHint=\(\)=>/);
+  assert.match(html, /sort\.addEventListener\("change",\(\)=>\{syncSortHint\(\);update\(\);\}\)/);
+  assert.match(html, /综合质量推荐/);
+  assert.match(html, /近 7 天的浏览、报价和讨论活动/);
+  assert.match(html, /不同币种分组，不进行汇率换算/);
+});
+
+test("discovery gives actionable feedback when personalized recommendations lack a valid identity", () => {
+  assert.match(html, /error\.status===401/);
+  assert.match(html, /个性化推荐暂不可用/);
+  assert.match(html, /当前浏览器身份尚未建立或已失效/);
+  assert.match(html, /使用「综合质量推荐」/);
+});

@@ -1731,6 +1731,20 @@ function renderDiscover() {
   const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
   const media=document.querySelector("#mediaFilter"), minVotes=document.querySelector("#minVotesFilter");
   const sort=document.querySelector("#sort"), resultCount=document.querySelector("#resultCount"), results=document.querySelector("#results");
+  const sortHint=document.querySelector("#qualitySortHint");
+  const sortHints={
+    "newest":"按发布时间排序，适合查看刚刚发布的内容。",
+    "for-you":"参考你关注的公开创作者近期发布的内容类别，并结合社区参与、讨论反馈与新鲜度；不会展示你自己的作品。尚无关注偏好时，会退回质量与新鲜度排序。这不是个人兴趣画像或真实性认证。",
+    "trending":"依据近 7 天的浏览、报价和讨论活动排序；热度不等于估价准确度，也不代表真实成交。",
+    "quality":"优先展示达到揭晓门槛的内容，并综合报价参与、浏览、讨论反馈和价格分布；这是内容发现排序，不是真实性认证。",
+    "relevance":"优先匹配标题，其次匹配分类和币种；没有关键词时按最新发布排序。",
+    "views":"按累计围观次数排序，适合寻找被广泛浏览的内容；浏览量不代表认可或交易。",
+    "votes":"按累计报价人数排序，适合查看参与度较高的内容。",
+    "price-low":"按已达到揭晓门槛的群体估价中位数从低到高排列；不同币种分组，不进行汇率换算。",
+    "price-high":"按已达到揭晓门槛的群体估价中位数从高到低排列；不同币种分组，不进行汇率换算。",
+    "disagreement":"优先展示报价区间相对中位数分歧较大的成熟样本；分歧大不代表价格异常。"
+  };
+  const syncSortHint=()=>{if(sortHint)sortHint.textContent=sortHints[sort.value]||sortHints.newest;};
   const queryParams=new URLSearchParams(location.search);
   const allowedSorts=new Set(["newest","for-you","trending","views","votes","price-low","price-high","disagreement","quality","relevance"]);
   const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
@@ -1777,8 +1791,14 @@ function renderDiscover() {
       posts=[...cachedPosts.values()];
       offset+=incoming.length;total=Number(data.total||0);hasMore=Boolean(data.hasMore);
       draw();
-    }catch{
-      if(requestId===sequence){results.innerHTML='<div class="notice">加载失败，请稍后重试。</div>';resultCount.textContent="";}
+    }catch(error){
+      if(requestId===sequence){
+        const message=sort.value==="for-you" && error.status===401
+          ? "个性化推荐暂不可用：当前浏览器身份尚未建立或已失效。你可以先使用「综合质量推荐」，刷新页面后再试；关注公开创作者后，推荐会逐步参考其内容类别。"
+          : "加载失败，请稍后重试。";
+        results.innerHTML='<div class="notice">'+esc(message)+'</div>';
+        resultCount.textContent="";
+      }
     }finally{if(requestId===sequence){busy=false;if(items.length)draw();}}
   };
   const update=()=>{
@@ -1791,9 +1811,10 @@ function renderDiscover() {
   search.addEventListener("input",update);
   category.addEventListener("change",update);reveal.addEventListener("change",update);
   currency.addEventListener("change",update);media.addEventListener("change",update);
-  minVotes.addEventListener("change",update);sort.addEventListener("change",update);
+  minVotes.addEventListener("change",update);sort.addEventListener("change",()=>{syncSortHint();update();});
+  syncSortHint();
   document.querySelector("#resetDiscover").addEventListener("click",()=>{
-    search.value="";category.value="";reveal.value="all";currency.value="";media.value="all";minVotes.value="0";sort.value="newest";update();search.focus();
+    search.value="";category.value="";reveal.value="all";currency.value="";media.value="all";minVotes.value="0";sort.value="newest";syncSortHint();update();search.focus();
   });
   results.addEventListener("click",event=>{
     if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
