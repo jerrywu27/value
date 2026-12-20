@@ -1288,7 +1288,7 @@ export default {
             !["all", "revealed", "waiting"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
-            !["newest", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
+            !["newest", "trending", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
 
@@ -1336,6 +1336,7 @@ export default {
                 p.created_at DESC, p.id DESC`
             : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
+          trending: `(MIN(COALESCE(ts.recent_views, 0), 200) * 0.1 + MIN(COALESCE(ts.recent_bids, 0), 30) * 3 + MIN(COALESCE(ts.recent_comments, 0), 20) * 0.5 + MIN(COALESCE(ts.helpful_reactions, 0), 30) * 0.25) DESC, p.created_at DESC, p.id DESC`,
           views: "p.views DESC, p.created_at DESC, p.id DESC",
           votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
           "price-low": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC`,
@@ -1369,6 +1370,37 @@ export default {
             WHERE c.status = 'visible'
             GROUP BY c.post_id
           ),
+          recent_views AS (
+            SELECT pv.post_id, COUNT(*) AS recent_views FROM post_views pv
+            INNER JOIN filtered_posts fp ON fp.id = pv.post_id
+            WHERE pv.viewed_at >= CAST(strftime('%s', 'now', '-7 days') AS INTEGER) * 1000
+            GROUP BY pv.post_id
+          ),
+          recent_bids AS (
+            SELECT b.post_id, COUNT(*) AS recent_bids FROM bids b
+            INNER JOIN filtered_posts fp ON fp.id = b.post_id
+            WHERE b.created_at >= datetime('now', '-7 days')
+            GROUP BY b.post_id
+          ),
+          recent_discussion AS (
+            SELECT c.post_id, COUNT(DISTINCT c.id) AS recent_comments,
+              COUNT(cr.comment_id) AS helpful_reactions
+            FROM post_comments c
+            INNER JOIN filtered_posts fp ON fp.id = c.post_id
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
+            WHERE c.status = 'visible' AND c.created_at >= datetime('now', '-7 days')
+            GROUP BY c.post_id
+          ),
+          trend_signals AS (
+            SELECT fp.id AS post_id, COALESCE(rv.recent_views, 0) AS recent_views,
+              COALESCE(rb.recent_bids, 0) AS recent_bids,
+              COALESCE(rd.recent_comments, 0) AS recent_comments,
+              COALESCE(rd.helpful_reactions, 0) AS helpful_reactions
+            FROM filtered_posts fp
+            LEFT JOIN recent_views rv ON rv.post_id = fp.id
+            LEFT JOIN recent_bids rb ON rb.post_id = fp.id
+            LEFT JOIN recent_discussion rd ON rd.post_id = fp.id
+          ),
           ranked_bids AS (
             SELECT b.post_id, b.amount_minor,
               ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
@@ -1391,6 +1423,7 @@ export default {
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN comment_signals cs ON cs.post_id = p.id
+          LEFT JOIN trend_signals ts ON ts.post_id = p.id
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
         `).bind(...filterArgs, ...orderByArgs, offset).all();

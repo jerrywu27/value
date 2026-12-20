@@ -1973,6 +1973,20 @@ test("discovery price sorts interpolate the reveal threshold into executable SQL
   }
 });
 
+test("discovery trending ranking uses capped seven-day activity signals", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/discover?sort=trending"), e);
+  assert.equal(response.status, 200);
+  const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(query);
+  assert.ok(query.includes("pv.viewed_at >= CAST(strftime('%s', 'now', '-7 days') AS INTEGER) * 1000"));
+  assert.ok(query.includes("b.created_at >= datetime('now', '-7 days')"));
+  assert.ok(query.includes("c.created_at >= datetime('now', '-7 days')"));
+  assert.ok(query.includes("MIN(COALESCE(ts.recent_views, 0), 200)"));
+  assert.ok(query.includes("MIN(COALESCE(ts.recent_bids, 0), 30)"));
+  assert.ok(query.includes("LEFT JOIN trend_signals ts ON ts.post_id = p.id"));
+});
+
 test("community quality ranking incorporates helpful feedback and visible discussion signals", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/discover?sort=quality"), e);

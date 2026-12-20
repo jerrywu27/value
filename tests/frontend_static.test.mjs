@@ -78,3 +78,11 @@ test("valuation history offers selectable date ranges and aggregation granularit
   assert.match(html, /averageVotes/);
   assert.match(html, /data\.item\.bucket|point\.item\.bucket/);
 });
+
+
+test("discovery exposes a shareable seven-day trending sort", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /value="trending">近 7 天热度/);
+  assert.match(html, /"newest","trending","views"/);
+  assert.match(html, /sort:sort\.value/);
+});
