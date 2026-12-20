@@ -418,14 +418,14 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
         const rawCursor = url.searchParams.get("cursor");
         let cursorParts = null;
         if (rawCursor !== null) {
           const separator = rawCursor.indexOf("|");
           const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
           const postId = separator > 0 ? rawCursor.slice(separator + 1) : "";
-          if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(createdAt) || !validId(postId)) {
+          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId)) {
             return json({ error: "INVALID_FEED_CURSOR" }, 400);
           }
           cursorParts = { createdAt, postId };
