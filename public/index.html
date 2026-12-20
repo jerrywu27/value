@@ -1501,7 +1501,7 @@ async function renderComments(postId, offset = 0) {
     const incoming = Array.isArray(data.comments) ? data.comments : [];
     const previous = offset > 0 ? (commentPages.get(postId) || []) : [];
     const known = new Set(previous.map(item => item.id));
-    const comments = [...previous, ...incoming.filter(item => !known.has(item.id))];
+    const comments = [...incoming.filter(item => !known.has(item.id)), ...previous];
     commentPages.set(postId, comments);
 
     const total = Math.max(0, Number(data.total) || 0);

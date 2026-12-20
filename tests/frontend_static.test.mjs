@@ -364,6 +364,10 @@ test("detail rendering ignores stale responses after navigation to another item"
   assert.match(html, /if \(!isCurrentDetail\(id\)\) return;/);
 });
 
+test("loading older public comments prepends them before newer discussion", () => {
+  assert.match(html, /const comments = \[\.\.\.incoming\.filter\(item => !known\.has\(item\.id\)\), \.\.\.previous\];/);
+});
+
 test("comment composer provides a live character count and actionable submission feedback", () => {
   assert.match(html, /id="commentLength" aria-live="polite">0 \/ 500/);
   assert.match(html, /commentInput\.addEventListener\("input"/);
