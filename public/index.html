@@ -2111,7 +2111,7 @@ async function loadCreatorFeed(reset=false) {
     const result=await api("/api/me/feed"+query);
     if(currentPage!=="space"||!panel.isConnected)return;
     const posts=diversifyCreatorFeed(result.posts||[]);
-    const markup=posts.map(post=>card(post).replace("<h3>","<p class=\\"muted\\">来自创作者 · "+esc(post.creatorName||"创作者")+"</p><h3>")).join("");
+    const markup=posts.map(post=>card(post).replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(post.creatorName||"创作者")+"</p><h3>")).join("");
     panel.innerHTML=(reset?"":panel.innerHTML)+(markup||(!creatorFeedCursor?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':""));
     creatorFeedOffset=Number(result.nextOffset||creatorFeedOffset+(result.posts||[]).length);
     creatorFeedCursor=result.nextCursor||null;
