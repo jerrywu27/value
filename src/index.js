@@ -373,8 +373,8 @@ export default {
           if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text;
           return '"' + text.replace(/"/g, '""') + '"';
         };
-        const csv = [columns.join(","), ...items.map(item => columns.map(key => cell(item[key])).join(","))].join("\\r\\n");
-        return new Response("\\uFEFF" + csv, {
+        const csv = [columns.join(","), ...items.map(item => columns.map(key => cell(item[key])).join(","))].join("\r\n");
+        return new Response("\uFEFF" + csv, {
           headers: {
             "Content-Type": "text/csv; charset=utf-8",
             "Content-Disposition": 'attachment; filename="value-creator-export.csv"',
@@ -1033,7 +1033,7 @@ export default {
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
-            b.q1_minor, b.q3_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
+            b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
           WHERE p.id = ? AND p.status = 'active'
         `).bind(id, id).first();
