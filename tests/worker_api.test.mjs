@@ -2385,6 +2385,22 @@ test("media upload requires creator identity and an available R2 binding",async(
  const unavailable=await worker.fetch(new Request("https://example.com/api/media",{method:"POST",body:new Uint8Array([0xff,0xd8,0xff])}),e);
  assert.equal(unavailable.status,503);
 });
+test("media upload validates declared content length and rejects oversized requests early", async () => {
+  const e = env({MEDIA:{async put(){throw new Error("invalid declared size must not be stored");}}});
+  const owner = "value_owner=11111111-1111-4111-8111-111111111111";
+  const invalid = await worker.fetch(new Request("https://example.com/api/media", {
+    method: "POST",
+    headers: {"Content-Type":"image/jpeg","Content-Length":"four",Cookie:owner},
+    body: new Uint8Array([0xff,0xd8,0xff,0x00])
+  }), e);
+  assert.equal(invalid.status, 413);
+  const oversized = await worker.fetch(new Request("https://example.com/api/media", {
+    method: "POST",
+    headers: {"Content-Type":"image/jpeg","Content-Length":String(5 * 1024 * 1024 + 1),Cookie:owner}
+  }), e);
+  assert.equal(oversized.status, 413);
+});
+
 test("media upload validates image signatures and records creator ownership metadata",async()=>{
  const stored=new Map();
  const e=env({MEDIA:{async put(key,value,options){stored.set(key,{value,options});},async get(key){const item=stored.get(key);return item?{customMetadata:item.options.customMetadata,httpMetadata:item.options.httpMetadata,body:new Response(item.value).body}:null;}}});
