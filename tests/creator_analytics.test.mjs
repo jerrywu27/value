@@ -278,3 +278,22 @@ test("creator analytics compares period-level estimate efficiency without invent
   assert.match(frontend, /comparison\.estimatesPer100ViewsChangePercent/);
   assert.match(frontend, /每百次浏览估价：本期/);
 });
+
+
+test("creator analytics exposes an honest content-level participation funnel", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /posts_with_views/);
+  assert.match(route, /posts_with_estimates/);
+  assert.match(route, /funnel: \(\(\) =>/);
+  assert.match(route, /viewedPosts: viewed/);
+  assert.match(route, /participatedPosts: participated/);
+  assert.match(route, /revealedPosts: revealed/);
+  assert.match(route, /estimateParticipationPercent: rate\(participated, viewed\)/);
+  assert.match(route, /revealAmongParticipatingPercent: rate\(revealed, participated\)/);
+  assert.match(frontend, /内容参与漏斗 · 全部内容累计/);
+  assert.match(frontend, /analytics\.funnel/);
+  assert.match(frontend, /内容参与漏斗/);
+  assert.match(frontend, /不是用户级转化路径/);
+});

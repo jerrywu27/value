@@ -970,6 +970,8 @@ export default {
             SELECT COUNT(*) AS posts,
               COALESCE(SUM(views), 0) AS views,
               COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              SUM(CASE WHEN p.views > 0 THEN 1 ELSE 0 END) AS posts_with_views,
+              SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 1 THEN 1 ELSE 0 END) AS posts_with_estimates,
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
               SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
               SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused,
@@ -1109,6 +1111,19 @@ export default {
             followers: Number(summary?.followers || 0),
             estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
           },
+          funnel: (() => {
+            const total = Number(summary?.posts || 0);
+            const viewed = Number(summary?.posts_with_views || 0);
+            const participated = Number(summary?.posts_with_estimates || 0);
+            const revealed = Number(summary?.revealed || 0);
+            const rate = (count, base) => base > 0 ? Math.round(count * 1000 / base) / 10 : null;
+            return {
+              totalPosts: total, viewedPosts: viewed, participatedPosts: participated, revealedPosts: revealed,
+              viewCoveragePercent: rate(viewed, total),
+              estimateParticipationPercent: rate(participated, viewed),
+              revealAmongParticipatingPercent: rate(revealed, participated)
+            };
+          })(),
           daily: (dailyViews.results || []).map((row, index) => ({
             day: row.day, views: Number(row.views || 0),
             visitors: Number(row.visitors || 0),
