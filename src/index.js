@@ -835,7 +835,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, dailyFollowers, previousViews, previousBids, leaders, conversionLeaders, opportunities] = await Promise.all([
+        const [summary, dailyViews, dailyBids, dailyFollowers, previousViews, previousBids, leaders, conversionLeaders, opportunities, categoryPerformance] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -927,6 +927,18 @@ export default {
               AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) < 3
             ORDER BY p.views DESC, p.created_at DESC
             LIMIT 3
+          `).bind(ownerHash).all(),
+          env.DB.prepare(`
+            /* creator-analytics-category-performance-v1 */
+            SELECT p.category, COUNT(*) AS posts,
+              COALESCE(SUM(p.views), 0) AS views,
+              COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
+              SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END) AS active
+            FROM posts p
+            WHERE p.owner_hash = ?
+            GROUP BY p.category
+            ORDER BY estimates DESC, views DESC, p.category ASC
+            LIMIT 10
           `).bind(ownerHash).all()
         ]);
         const views = Number(summary?.views || 0);
@@ -972,7 +984,15 @@ export default {
             id: row.id, title: row.title, category: row.category,
             views: Number(row.views || 0), estimates: Number(row.estimates || 0),
             suggestion: "内容已有一定浏览，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
-          }))
+          })),
+          categoryPerformance: (categoryPerformance.results || []).map(row => {
+            const views = Number(row.views || 0), estimates = Number(row.estimates || 0);
+            return {
+              category: row.category, posts: Number(row.posts || 0),
+              active: Number(row.active || 0), views, estimates,
+              estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
+            };
+          })
         });
       }
 
