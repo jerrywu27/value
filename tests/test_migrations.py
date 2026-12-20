@@ -58,6 +58,8 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0023_post_media_gallery.sql").read_text())
         self.db.executescript((MIGRATIONS / "0024_creator_analytics_time_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0025_creator_feed_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0026_creator_comment_replies.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0027_creator_notifications.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -358,3 +360,20 @@ if __name__ == "__main__":
             self.db.execute("INSERT INTO saved_posts (owner_hash, post_id) VALUES (?, ?)", (owner, "post-1"))
         self.db.execute("DELETE FROM posts WHERE id = ?", ("post-1",))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM saved_posts WHERE owner_hash = ?", (owner,)).fetchone()[0], 0)
+
+
+    def test_creator_notifications_are_private_indexed_and_cascade_with_content(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info('creator_notifications')")}
+        self.assertEqual(columns, {"id", "owner_hash", "type", "post_id", "comment_id", "message", "created_at", "read_at"})
+        owner = "a" * 64
+        self.db.execute("INSERT INTO creator_notifications (id, owner_hash, type, post_id, message) VALUES (?, ?, 'new_follower', NULL, ?)", ("notice-follow", owner, "有新用户关注"))
+        self.db.execute("INSERT INTO post_comments (id, post_id, author_hash, content) VALUES (?, ?, ?, ?)", ("comment-notice", "post-1", "b" * 64, "你好"))
+        self.db.execute("INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) VALUES (?, ?, 'new_comment', ?, ?, ?)", ("notice-comment", owner, "post-1", "comment-notice", "收到评论"))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL", (owner,)).fetchone(), (2,))
+        self.db.execute("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND read_at IS NULL", (owner,))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL", (owner,)).fetchone(), (0,))
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('creator_notifications')")}
+        self.assertIn("idx_creator_notifications_owner_created", indexes)
+        self.assertIn("idx_creator_notifications_owner_unread", indexes)
+        self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
+        self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())

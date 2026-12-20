@@ -148,3 +148,14 @@ test("public comment threads render official creator replies and creator inbox c
   assert.match(html, /\/reply/);
   assert.match(html, /作者公开回复/);
 });
+
+
+test("creator workspace includes private notification inbox with refresh and mark-all-read actions", () => {
+  assert.match(html, /id="creator-notifications"/);
+  assert.match(html, /id="creator-notifications-list"/);
+  assert.match(html, /id="creator-notifications-unread"/);
+  assert.match(html, /creator-notifications\/read-all/);
+  assert.match(html, /loadCreatorNotifications\(true\)/);
+  assert.match(html, /收到新评论/);
+  assert.match(html, /新增主页关注/);
+});

@@ -2088,6 +2088,20 @@ document.addEventListener("change", event => {
   }
 });
 
+document.addEventListener("click", async event => {
+  const refresh = event.target.closest("#creator-notifications-refresh");
+  if (refresh) { refresh.disabled = true; await loadCreatorNotifications(true); refresh.disabled = false; return; }
+  const readAll = event.target.closest("#creator-notifications-read-all");
+  if (readAll) {
+    readAll.disabled = true;
+    try {
+      await api("/api/me/notifications/read-all", { method: "POST", body: {} });
+      await loadCreatorNotifications(true);
+      toast("通知已全部标为已读");
+    } catch { toast("更新通知状态失败，请稍后重试"); readAll.disabled = false; }
+  }
+});
+
 let creatorFeedOffset=0;
 let creatorFeedCursor=null;
 let creatorFeedLoading=false;
@@ -2452,6 +2466,31 @@ async function openGalleryEditor(postId) {
   } finally { if (button) button.disabled = false; }
 }
 
+let creatorNotificationsOffset = 0;
+let creatorNotificationsRequest = 0;
+async function loadCreatorNotifications(reset = true) {
+  const panel = document.querySelector("#creator-notifications-list");
+  if (!panel) return;
+  const requestId = reset ? ++creatorNotificationsRequest : creatorNotificationsRequest;
+  if (reset) { creatorNotificationsOffset = 0; panel.innerHTML = '<div class="empty">正在读取消息…</div>'; }
+  try {
+    const result = await api("/api/me/notifications?offset=" + creatorNotificationsOffset);
+    if (requestId !== creatorNotificationsRequest || currentPage !== "space" || !panel.isConnected) return;
+    const items = result.items || [];
+    const markup = items.map(item => '<article class="card" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + '">查看内容</a>' : '') + (item.readAt ? '<span class="muted">已读</span>' : '<span class="muted">未读</span>') + '</div></article>').join("");
+    panel.innerHTML = markup || '<div class="empty">暂时没有新消息。收到评论或新关注时，会在这里提醒你。</div>';
+    creatorNotificationsOffset = Number(result.nextOffset || items.length);
+    const count = document.querySelector("#creator-notifications-unread");
+    if (count) count.textContent = "未读 " + Number(result.unreadCount || 0) + " 条";
+    const readAll = document.querySelector("#creator-notifications-read-all");
+    if (readAll) readAll.disabled = Number(result.unreadCount || 0) === 0;
+  } catch (error) {
+    if (requestId === creatorNotificationsRequest && panel.isConnected) panel.innerHTML = error.status === 401
+      ? '<div class="space-empty">恢复创作者身份后即可查看通知。</div>'
+      : '<div class="space-empty">通知暂时无法读取，请稍后重试。</div>';
+  }
+}
+
 let creatorCommentsOffset = 0;
 let creatorCommentsLoading = false;
 let creatorCommentsRequest = 0;
@@ -2730,6 +2769,11 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">收到估价</span><strong id="creator-estimates">—</strong><span class="muted">份</span></div>
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
+      <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-notifications">
+        <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button></div></div>
+        <p class="muted">及时了解新评论和主页关注。通知只对对应创作者本人可见。</p>
+        <div id="creator-notifications-list"><div class="empty">正在读取消息…</div></div>
+      </section>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
         <div class="section-title"><h3>经营表现</h3><div class="actions"><button class="secondary" type="button" data-creator-analytics-export>导出本周期 CSV</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div></div>
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
@@ -2771,6 +2815,7 @@ async function renderSpace() {
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
   loadCreatorMediaLibrary(true);
+  loadCreatorNotifications(true);
   loadCreatorProfile();
   loadCreatorFollowing();
   loadCreatorFeed(true);

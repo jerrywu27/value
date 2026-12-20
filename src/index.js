@@ -493,7 +493,10 @@ export default {
         if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
         if (profile.owner_hash === ownerHash) return json({ error: "CANNOT_FOLLOW_SELF" }, 409);
         if (body.following) {
-          await env.DB.prepare("INSERT OR IGNORE INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)").bind(ownerHash, publicId).run();
+          const followed = await env.DB.prepare("INSERT OR IGNORE INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)").bind(ownerHash, publicId).run();
+          if (Number(followed?.meta?.changes || 0) > 0) {
+            await env.DB.prepare("INSERT INTO creator_notifications (id, owner_hash, type, message) VALUES (?, ?, 'new_follower', '有新用户关注了你的创作者主页')").bind(crypto.randomUUID(), profile.owner_hash).run();
+          }
         } else {
           await env.DB.prepare("DELETE FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(ownerHash, publicId).run();
         }
@@ -783,6 +786,39 @@ export default {
           identity: "anonymous_device_cookie",
           recovery: "not_available"
         });
+      }
+
+      if (url.pathname === "/api/me/notifications" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rawOffset = url.searchParams.get("offset") || "0";
+        const offset = Number(rawOffset);
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-read", 60, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const [page, unread] = await Promise.all([
+          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ? ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(ownerHash, offset).all(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first()
+        ]);
+        const rows = page.results || [];
+        const items = rows.slice(0, 50).map(row => ({
+          id: row.id, type: row.type, message: row.message,
+          postId: row.post_id || null, postTitle: row.post_title || null,
+          commentId: row.comment_id || null, createdAt: row.created_at,
+          readAt: row.read_at || null
+        }));
+        return json({ items, unreadCount: Number(unread?.total || 0), offset, limit: 50, hasMore: rows.length > 50, nextOffset: offset + items.length });
+      }
+
+      if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-write", 10, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const result = await env.DB.prepare("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).run();
+        return json({ ok: true, markedRead: Number(result?.meta?.changes || 0) });
       }
 
       if (url.pathname === "/api/me/comments" && method === "GET") {
@@ -2223,7 +2259,7 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const postRate = await enforceRateLimit(env, request, `post-comment:${id}`, 5, 60 * 60);
         if (!postRate.allowed) return rateLimited(postRate.retryAfter);
-        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        const post = await env.DB.prepare("SELECT id, owner_hash FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
         if (!post) return json({ error: "NOT_FOUND" }, 404);
 
         const body = await readJson(request);
@@ -2244,10 +2280,18 @@ export default {
         const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
         const authorHash = await sha256Hex(voterId);
         const commentId = crypto.randomUUID();
-        await env.DB.prepare(`
+        const commentInsert = env.DB.prepare(`
           INSERT INTO post_comments (id, post_id, parent_id, author_hash, content)
           VALUES (?, ?, ?, ?, ?)
-        `).bind(commentId, id, parentId, authorHash, content).run();
+        `).bind(commentId, id, parentId, authorHash, content);
+        if (post.owner_hash) {
+          await env.DB.batch([
+            commentInsert,
+            env.DB.prepare("INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) VALUES (?, ?, 'new_comment', ?, ?, '你的内容收到一条新评论')").bind(crypto.randomUUID(), post.owner_hash, id, commentId)
+          ]);
+        } else {
+          await commentInsert.run();
+        }
         return setVoterCookie(json({
           ok: true,
           comment: { id: commentId, parentId, author: `访客-${authorHash.slice(0, 6)}`,

@@ -2907,3 +2907,14 @@ test("creator replies are owner-scoped, rate-limited, and only exposed on public
   assert.match(source, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = \? AND cp\.is_public = 1/);
   assert.match(source, /creatorReplyAuthor/);
 });
+
+
+test("creator notification endpoints enforce creator ownership, bounded pagination, and read-all updates", () => {
+  assert.match(source, /url\.pathname === "\/api\/me\/notifications"/);
+  assert.match(source, /creator-notifications-read/);
+  assert.match(source, /creator-notifications-write/);
+  assert.match(source, /INVALID_NOTIFICATION_PAGE/);
+  assert.match(source, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = \? AND read_at IS NULL/);
+  assert.match(source, /creator_notifications \(id, owner_hash, type, post_id, comment_id, message\)/);
+  assert.match(source, /new_follower/);
+});
