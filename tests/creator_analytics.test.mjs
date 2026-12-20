@@ -314,3 +314,19 @@ test("creator analytics surfaces aging active listings with stage-specific recom
   assert.match(frontend, /长期待优化内容/);
   assert.match(frontend, /长期待优化内容/);
 });
+
+
+test("creator notifications support validated server-side type filters", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/notifications"');
+  const end = worker.indexOf('url.pathname === "/api/me/notifications/read-all"', start);
+  assert.ok(start >= 0 && end > start, "notification list route must exist");
+  const route = worker.slice(start, end);
+  assert.match(route, /const type = url\.searchParams\.get\("type"\) \|\| "all"/);
+  assert.match(route, /\["all", "new_comment", "new_follower"\]\.includes\(type\)/);
+  assert.match(route, /const typeFilter = type === "all" \? "" : " AND n\.type = \?"/);
+  assert.match(route, /\+ readFilter \+ typeFilter/);
+  assert.match(route, /type === "all" \? \[ownerHash, offset\] : \[ownerHash, type, offset\]/);
+  assert.match(frontend, /creator-notifications-type/);
+  assert.match(frontend, /notificationType/);
+  assert.match(frontend, /#creator-notifications-status, #creator-notifications-type/);
+});

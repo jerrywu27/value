@@ -811,13 +811,18 @@ export default {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         const status = url.searchParams.get("status") || "all";
-        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 || !["all", "unread", "read"].includes(status)) return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
+        const type = url.searchParams.get("type") || "all";
+        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+            !["all", "unread", "read"].includes(status) || !["all", "new_comment", "new_follower"].includes(type)) {
+          return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
+        }
         const rate = await enforceRateLimit(env, request, "creator-notifications-read", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
         const readFilter = status === "unread" ? " AND n.read_at IS NULL" : status === "read" ? " AND n.read_at IS NOT NULL" : "";
+        const typeFilter = type === "all" ? "" : " AND n.type = ?";
         const [page, unread] = await Promise.all([
-          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ?" + readFilter + " ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(ownerHash, offset).all(),
+          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ?" + readFilter + typeFilter + " ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(...(type === "all" ? [ownerHash, offset] : [ownerHash, type, offset])).all(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first()
         ]);
         const rows = page.results || [];
@@ -827,7 +832,7 @@ export default {
           commentId: row.comment_id || null, createdAt: row.created_at,
           readAt: row.read_at || null
         }));
-        return json({ items, unreadCount: Number(unread?.total || 0), offset, limit: 50, hasMore: rows.length > 50, nextOffset: offset + items.length });
+        return json({ items, unreadCount: Number(unread?.total || 0), offset, limit: 50, hasMore: rows.length > 50, nextOffset: offset + items.length, filters: { status, type } });
       }
 
       if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
