@@ -877,10 +877,11 @@ export default {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const status = url.searchParams.get("status") || "visible";
+        const sort = url.searchParams.get("sort") || "newest";
         const search = (url.searchParams.get("q") || "").normalize("NFKC").trim();
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset), limit = 30;
-        if (!["visible", "hidden", "all"].includes(status) || search.length > 80 ||
+        if (!["visible", "hidden", "all"].includes(status) || !["newest", "helpful"].includes(sort) || search.length > 80 ||
             !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
           return json({ error: "INVALID_COMMENT_PAGE" }, 400);
         }
@@ -890,7 +891,7 @@ export default {
         const filter = status === "all" ? "" : " AND c.status = ?";
         const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
         const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter;
-        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
+        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter + " ORDER BY " + (sort === "helpful" ? "reaction_count DESC, c.created_at DESC, c.id DESC" : "c.created_at DESC, c.id DESC") + " LIMIT ? OFFSET ?";
         const statusArgs = status === "all" ? [] : [status];
         const searchArgs = search ? [search, search] : [];
         const [totalRow, page] = await Promise.all([
@@ -903,7 +904,7 @@ export default {
           creatorReply: row.creator_reply || "", creatorRepliedAt: row.creator_replied_at || null
         }));
         const total = Number(totalRow?.total || 0);
-        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, q: search } });
+        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, q: search, sort } });
       }
 
       const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);

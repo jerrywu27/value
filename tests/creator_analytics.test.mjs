@@ -345,3 +345,19 @@ test("creator comment inbox supports bounded server-side search across comment t
   assert.match(frontend, /creator-comments-search/);
   assert.match(frontend, /query\.set\("q", search\)/);
 });
+
+
+test("creator comment inbox supports deterministic newest and helpful sorting", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/comments"');
+  const end = worker.indexOf("const creatorCommentReplyMatch", start);
+  assert.ok(start >= 0 && end > start);
+  const route = worker.slice(start, end);
+  assert.match(route, /const sort = url\.searchParams\.get\("sort"\) \|\| "newest"/);
+  assert.match(route, /\["newest", "helpful"\]\.includes\(sort\)/);
+  assert.match(route, /reaction_count DESC, c\.created_at DESC, c\.id DESC/);
+  assert.match(route, /c\.created_at DESC, c\.id DESC/);
+  assert.match(frontend, /id="creator-comments-sort"/);
+  assert.match(frontend, /option value="helpful">最有帮助/);
+  assert.match(frontend, /new URLSearchParams\(\{status, sort, offset:/);
+  assert.match(frontend, /#creator-comments-status, #creator-comments-sort/);
+});
