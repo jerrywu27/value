@@ -175,7 +175,7 @@ test("creator following management supports search and direct unfollow", () => {
   assert.match(html, /creator-following-search/);
   assert.match(html, /creator-following-cards/);
   assert.match(html, /data-follow-creator=.*已关注/);
-  assert.match(html, /loadCreatorFollowing\(\);loadCreatorFeed\(true\)/);
+  assert.match(html, /loadCreatorFollowing\(\),[\s\S]*loadCreatorFeed\(true\)/);
 });
 
 test("creator notification inbox paginates without replacing earlier notifications", () => {
