@@ -272,3 +272,12 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - 上传对象写入 R2，携带创作者 owner hash 元数据；发布商品时再次验证对象归属，防止引用他人的上传文件。公开图片通过同源 `/media/...` 读取，并设置不可变缓存和 `nosniff`。
 - 需要在 Cloudflare 创建 R2 bucket，并在 `wrangler.jsonc` 为 Worker 配置 `MEDIA` R2 binding。未配置时图片功能明确返回 503，普通文字发布不受影响。当前不会自动创建 bucket，也不会修改生产 Cloudflare 配置。
 - 商品图片字段依赖迁移 `0020_post_media.sql`；先在 Preview D1 验证后再考虑生产迁移。
+
+ 
+## 云端收藏与跨设备恢复
+
+- `GET /api/me/saved` 读取匿名创作者身份下的收藏；`PUT /api/me/saved` 添加或移除单条收藏；`POST /api/me/saved` 合并旧浏览器收藏。
+- 收藏存储在 D1 `saved_posts` 表中，使用匿名 owner hash 隔离；只允许收藏仍处于 active 状态的内容，每个匿名身份最多 30 条。
+- 旧版浏览器 `localStorage` 收藏会在应用启动时合并到服务端；最近浏览历史仍留在本地。
+- 跨设备恢复收藏需要在新设备使用原有创作者恢复码恢复匿名身份。恢复码是敏感凭据，应离线妥善保管。
+- 数据库迁移：`0021_saved_posts.sql`。
