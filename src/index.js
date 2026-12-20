@@ -1144,7 +1144,8 @@ export default {
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_post");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
 
-        const title = typeof body?.title === "string" ? body.title.trim() : "";\n        const imageKey = typeof body?.imageKey === "string" ? body.imageKey : null;
+        const title = typeof body?.title === "string" ? body.title.trim() : "";
+        const imageKey = typeof body?.imageKey === "string" ? body.imageKey : null;
         const category = body?.category;
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
         const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
