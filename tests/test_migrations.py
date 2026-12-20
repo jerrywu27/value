@@ -110,19 +110,18 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(rows, [("abcdef123456/12345678-1234-4234-8234-123456789abc.jpg", 0)])
 
     def test_post_media_enforces_six_images_and_unique_positions(self):
-        for index in range(6):
+        for index in range(1, 6):
             key = f"abcdef123456/{index:08x}-1234-4234-8234-123456789abc.jpg"
             self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)", (key, "post-1", index))
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
-                ("abcdef123456/ffffffff-1234-4234-8234-123456789abc.jpg", "post-1", 0))
+                ("abcdef123456/ffffffff-1234-4234-8234-123456789abc.jpg", "post-1", 5))
+        self.db.execute("DELETE FROM post_media WHERE post_id = 'post-1' AND position = 5")
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
-                ("abcdef123456/eeeeeeee-1234-4234-8234-123456789abc.jpg", "post-1", 5))
+                ("abcdef123456/eeeeeeee-1234-4234-8234-123456789abc.jpg", "post-1", 0))
 
     def test_post_media_cascades_when_post_is_deleted(self):
-        key = "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg"
-        self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, 0)", (key, "post-1"))
         self.db.execute("DELETE FROM posts WHERE id = 'post-1'")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_media").fetchone(), (0,))
 
