@@ -183,3 +183,12 @@ test("creator notification inbox paginates without replacing earlier notificatio
   assert.match(html, /data-notification-type/);
   assert.match(html, /more\.hidden = !creatorNotificationsHasMore/);
 });
+
+test("following feed supports searchable, category-based filtering across loaded pages", () => {
+  assert.match(html, /id="creator-feed-search"/);
+  assert.match(html, /id="creator-feed-category"/);
+  assert.match(html, /data-feed-search=/);
+  assert.match(html, /data-feed-category=/);
+  assert.match(html, /function applyCreatorFeedFilters\(\)/);
+  assert.match(html, /筛选仅作用于已加载动态/);
+});
