@@ -298,7 +298,7 @@ class FakeD1 {
           const [category,currency,excludeId,excludeOwnerHash,minVotes]=args;
           const rows=[];
           for (const post of db.posts.values()) {
-            if (post.id===excludeId || post.owner_hash===excludeOwnerHash || post.status!=="active" || post.category!==category || (post.currency||"CNY")!==currency) continue;
+            if (post.id===excludeId || (post.owner_hash||"")===excludeOwnerHash || post.status!=="active" || post.category!==category || (post.currency||"CNY")!==currency) continue;
             const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
             if (amounts.length<Number(minVotes)) continue;
             const median=(amounts[Math.floor((amounts.length-1)/2)]+amounts[Math.floor(amounts.length/2)])/2;
@@ -2336,6 +2336,19 @@ test("valuation report benchmarks only active same-category same-currency posts 
 });
 
 
+
+test("valuation peer benchmarks include legacy CNY posts with null currency", async () => {
+  const e = env();
+  e.DB.posts.set("legacy-target", {id:"legacy-target",title:"目标",owner_hash:"creator-a",category:"闲置好物",currency:null,status:"active"});
+  e.DB.posts.set("legacy-peer", {id:"legacy-peer",title:"旧版同类内容",owner_hash:"creator-b",category:"闲置好物",currency:null,status:"active",created_at:"2026-12-18 10:00:00"});
+  for (let i=0;i<5;i++) e.DB.bids.push({id:"legacy-bid-"+i,post_id:"legacy-peer",amount_minor:8800+i*100});
+  for (let i=0;i<5;i++) e.DB.bids.push({id:"legacy-target-bid-"+i,post_id:"legacy-target",amount_minor:10000+i*100});
+  const response=await worker.fetch(request("/api/posts/legacy-target/insights"),e);
+  assert.equal(response.status,200);
+  const report=await response.json();
+  assert.deepEqual(report.comparables.map(item=>item.id),["legacy-peer"]);
+  assert.equal(report.peerMedian,90);
+});
 
 test("valuation peer benchmarks exclude the current creator's own posts", async () => {
   const e = env();

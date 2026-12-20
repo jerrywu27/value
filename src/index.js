@@ -1759,8 +1759,8 @@ export default {
           WITH eligible_posts AS (
             SELECT id, title, created_at
             FROM posts
-            WHERE status = 'active' AND category = ? AND currency = ? AND id <> ?
-              AND owner_hash <> ?
+            WHERE status = 'active' AND category = ? AND COALESCE(currency, 'CNY') = ? AND id <> ?
+              AND COALESCE(owner_hash, '') <> ?
             ORDER BY created_at DESC, id DESC
             LIMIT 50
           ),
