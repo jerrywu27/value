@@ -2362,7 +2362,7 @@ function updateCreatorCommentBulkControls() {
   if (hide) hide.disabled = visible === 0;
   if (restore) restore.disabled = hidden === 0;
   if (selectPage) {
-    selectPage.disabled = total === 0;
+    selectPage.disabled = total === 0 || (selected.length >= 10 && selected.length < total);
     selectPage.checked = total > 0 && selected.length === total;
     selectPage.indeterminate = selected.length > 0 && selected.length < total;
   }
