@@ -315,7 +315,7 @@ export default {
 
       if (url.pathname === "/api/me/recover" && method === "POST") {
         const body = await readJson(request);
-        const code = typeof body?.code === "string" ? body.code.trim() : "";
+        const code = typeof body?.code === "string" ? body.code.trim().toLowerCase() : "";
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(code)) {
           return json({ error: "INVALID_RECOVERY_CODE" }, 400);
         }
