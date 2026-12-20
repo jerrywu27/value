@@ -47,7 +47,8 @@ test("creator analytics only emits aggregated metrics and owner content summarie
   assert.match(route, /windowDays,/);
   assert.match(route, /\["7", "14", "30", "90"\]/);
   assert.match(route, /LIMIT 5/);
-  assert.doesNotMatch(route, /voter_id|viewer_id|ownerId\s*:/);
+  assert.doesNotMatch(route, /voter_id|ownerId\s*:/);
+  assert.match(route, /COUNT\(DISTINCT v\.viewer_id\) AS visitors/);
 });
 
 test("creator workspace exposes 14-day trend and top-content analysis", () => {
