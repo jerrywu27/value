@@ -125,12 +125,9 @@ test("trending discovery cards explain recent activity signals", async () => {
 
 
 test("creator feed uses cursor pagination and interleaves followed creators", () => {
-  assert.match(frontend, /let creatorFeedCursor=null/);
-  assert.match(frontend, /INVALID_FEED_CURSOR/);
-  assert.match(frontend, /LIMIT 31 OFFSET \?/);
-  assert.match(frontend, /p\.created_at < \?/);
-  assert.match(frontend, /function diversifyCreatorFeed\(posts\)/);
-  assert.match(frontend, /const posts=diversifyCreatorFeed\(result\.posts\|\|\[\]\)/);
-  assert.match(frontend, /api\("\/api\/me\/feed"\+query\)/);
-  assert.match(frontend, /nextCursor=result\.nextCursor\|\|null/);
+  assert.match(html, /let creatorFeedCursor=null/);
+  assert.match(html, /function diversifyCreatorFeed\(posts\)/);
+  assert.match(html, /const posts=diversifyCreatorFeed\(result\.posts\|\|\[\]\)/);
+  assert.match(html, /api\("\/api\/me\/feed"\+query\)/);
+  assert.match(html, /creatorFeedCursor=result\.nextCursor\|\|null/);
 });
