@@ -13,7 +13,8 @@ test("market report offers a filter-aware CSV export", () => {
 });
 
 test("market CSV export protects spreadsheet formulas and stale filter responses", () => {
-  assert.match(frontend, /\[\^\\\\s\\\\u0000-\\\\u001f\]\*\[=\+@-\]/);
+  assert.ok(frontend.includes(String.raw`if (/^[\s\u0000-\u001f]*[=+@-]/.test(text))`));
+  assert.ok(frontend.includes(String.raw`const csv = "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n")`));
   assert.match(frontend, /let marketDataRequest = 0/);
   assert.match(frontend, /requestId !== marketDataRequest/);
   assert.match(frontend, /marketDataSnapshot = null/);

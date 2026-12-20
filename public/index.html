@@ -2134,7 +2134,7 @@ function exportCreatorAnalyticsCsv() {
   for (const item of analytics.opportunities || []) rows.push(["优化机会", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", item.suggestion || ""]);
   for (const item of analytics.categoryPerformance || []) rows.push(["分类表现", "", item.category || "", Number(item.views || 0), Number(item.estimates || 0), "", `内容 ${Number(item.posts || 0)} 件；公开中 ${Number(item.active || 0)} 件；每百次浏览估价 ${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
   for (const item of analytics.opportunities || []) rows.push(["增长实验候选", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", item.suggestion || ""]);
-  const cell = value => { let text = value == null ? "" : String(value); if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; };
+  const cell = value => { let text = value == null ? "" : String(value); if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; };
   const csv = "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -2838,10 +2838,10 @@ function exportMarketCsv() {
   }
   const cell = value => {
     let text = value == null ? "" : String(value);
-    if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text;
+    if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
-  const csv = "\\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\\r\\n");
+  const csv = "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
