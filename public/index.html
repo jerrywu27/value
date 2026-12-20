@@ -180,6 +180,10 @@
     }
     .creator-media-meta { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
     .creator-media-meta > * { overflow-wrap:anywhere; }
+    .creator-media-bulk { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; margin:8px 0; border:1px solid var(--line); border-radius:12px; background:var(--panel2); }
+    .creator-media-bulk label, .creator-media-select { display:inline-flex; align-items:center; gap:7px; }
+    .creator-media-bulk input, .creator-media-select input { width:17px; height:17px; accent-color:var(--lime); }
+    .creator-media-bulk button:disabled { opacity:.5; cursor:not-allowed; }
     @media(max-width:480px) {
       .creator-media-item { align-items:flex-start; gap:10px; }
       .creator-media-item > img { width:88px; height:76px; flex-basis:88px; }
@@ -2343,6 +2347,7 @@ document.addEventListener("click", async event => {
   try {
     await api("/api/media/" + key, {method:"DELETE"});
     item.remove();
+    updateCreatorMediaBulkControls();
     const count = document.querySelector("#creator-media-count");
     const panel = document.querySelector("#creator-media-items");
     if (count && panel) count.textContent = panel.querySelectorAll("[data-media-key]").length + " 张图片";
