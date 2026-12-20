@@ -304,6 +304,14 @@ test("public creator profile supports loaded-content sorting and transparent liv
 });
 
 
+test("creator follow success synchronizes all visible controls and refreshes workspace surfaces", () => {
+  assert.match(html, /relatedButtons\.forEach\(button=>\{/);
+  assert.match(html, /document\.querySelectorAll\("\[data-follower-count\]"\)\.forEach/);
+  assert.match(html, /if\(result\.following&&suggestionCard\)suggestionCard\.remove\(\)/);
+  assert.match(html, /Promise\.allSettled\(\[/);
+  assert.match(html, /loadCreatorSuggestions\(\),[\s\S]*loadCreatorFollowing\(\),[\s\S]*loadCreatorFeed\(true\)/);
+});
+
 test("creator follow state synchronizes every visible control for the same public creator", () => {
   assert.match(html, /const publicId=followButton\.dataset\.followCreator/);
   assert.match(html, /const relatedButtons=\[\.\.\.document\.querySelectorAll\("\[data-follow-creator\]"\)\]\.filter\(button=>button\.dataset\.followCreator===publicId\)/);
