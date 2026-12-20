@@ -502,7 +502,7 @@ test("creator recovery code can restore the anonymous owner cookie across browse
   assert.equal((await shown.json()).code, code);
 
   const restored = await worker.fetch(request("/api/me/recover", {
-    method:"POST", body:{code}
+    method:"POST", body:{code:code.toUpperCase()}
   }), e);
   assert.equal(restored.status, 200);
   assert.equal((await restored.json()).restored, true);
