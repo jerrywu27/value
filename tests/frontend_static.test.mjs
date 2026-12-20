@@ -273,3 +273,12 @@ test("creator follow suggestions explain public activity ranking and are wired i
   assert.match(html, /公开内容活跃度，不代表专业认证或交易信誉/);
   assert.match(html, /data-follow-creator=/);
 });
+
+
+test("personalized, trending, and quality discovery rotate prolific creators without discarding ranked posts", () => {
+  assert.match(html, /function diversifyDiscoveryCreators\(source,perCreator=2\)/);
+  assert.match(html, /const displayIncoming=\["for-you","trending","quality"\]\.includes\(sort\.value\)/);
+  assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
+  assert.match(html, /items=items\.concat\(displayIncoming\.filter/);
+  assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
+});
