@@ -504,6 +504,34 @@ export default {
         if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)) return json({ error: "MEDIA_TYPE_INVALID" }, 415);
         return new Response(object.body, { headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" }});
       }
+      const mediaDeleteMatch = url.pathname.match(/^\\/api\\/media\\/([0-9a-f]{12}\\/[0-9a-f-]{36}\\.(?:jpg|png|webp|gif))$/i);
+      if (mediaDeleteMatch && method === "DELETE") {
+        if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const key = mediaDeleteMatch[1];
+        if (!key.startsWith(ownerHash.slice(0, 12) + "/")) return json({ error: "MEDIA_NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "creator-media-delete", 20, 3600);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const object = await env.MEDIA.get(key);
+        // Deliberately hide whether another creator owns a guessed media key.
+        if (!object || object.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_FOUND" }, 404);
+        const references = await env.DB.prepare(`
+          SELECT (
+            EXISTS(SELECT 1 FROM posts WHERE image_key = ?)
+            OR EXISTS(SELECT 1 FROM post_media WHERE media_key = ?)
+          ) AS referenced
+        `).bind(key, key).first();
+        if (Number(references?.referenced || 0) !== 0) {
+          return json({ error: "MEDIA_IN_USE", message: "This image is still attached to a post." }, 409);
+        }
+        await env.MEDIA.delete(key);
+        return json({ deleted: true, key });
+      }
+
       if (url.pathname === "/api/media" && method === "POST") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
         const existingOwnerId = getCookie(request, "value_owner");
