@@ -492,6 +492,44 @@ function request(path, {method="GET",body,headers={}}={}) {
 }
 
 
+test("creator recovery code can restore the anonymous owner cookie across browsers", async () => {
+  const e = env();
+  const code = "123e4567-e89b-42d3-a456-426614174000";
+  const shown = await worker.fetch(request("/api/me/recovery-code", {
+    headers:{Cookie:"value_owner=" + code}
+  }), e);
+  assert.equal(shown.status, 200);
+  assert.equal((await shown.json()).code, code);
+
+  const restored = await worker.fetch(request("/api/me/recover", {
+    method:"POST", body:{code}
+  }), e);
+  assert.equal(restored.status, 200);
+  assert.equal((await restored.json()).restored, true);
+  assert.match(restored.headers.get("Set-Cookie") || "", new RegExp("value_owner=" + code));
+
+  const verified = await worker.fetch(request("/api/me/recovery-code", {
+    headers:{Cookie:"value_owner=" + code}
+  }), e);
+  assert.equal(verified.status, 200);
+  assert.equal((await verified.json()).code, code);
+});
+
+test("creator recovery endpoints reject missing or malformed credentials", async () => {
+  const e = env();
+  const missing = await worker.fetch(request("/api/me/recovery-code"), e);
+  assert.equal(missing.status, 401);
+  const malformed = await worker.fetch(request("/api/me/recover", {
+    method:"POST", body:{code:"not-a-recovery-code"}
+  }), e);
+  assert.equal(malformed.status, 400);
+  assert.equal((await malformed.json()).error, "INVALID_RECOVERY_CODE");
+  const invalidCookie = await worker.fetch(request("/api/me/recovery-code", {
+    headers:{Cookie:"value_owner=attacker-controlled"}
+  }), e);
+  assert.equal(invalidCookie.status, 401);
+});
+
 test("creator CSV export uses real UTF-8 BOM and CRLF row separators", () => {
   assert.ok(source.includes(String.raw`.join("\r\n");`), "CSV rows must use actual CRLF separators");
   assert.ok(source.includes(String.raw`new Response("\uFEFF" + csv`), "CSV must begin with a UTF-8 BOM");
