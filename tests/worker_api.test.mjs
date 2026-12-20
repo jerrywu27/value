@@ -10,6 +10,7 @@ class FakeD1 {
   constructor() {
     this.posts = new Map();
     this.creatorProfiles = new Map();
+    this.savedPosts = new Map();
     this.bids = [];
     this.views = new Set();
     this.limits = new Map();
@@ -179,6 +180,12 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM saved_posts s INNER JOIN posts p")) {
+          const ownerHash = args[0];
+          return {results:[...db.savedPosts.values()].filter(row => row.owner_hash === ownerHash && db.posts.get(row.post_id)?.status === "active")
+            .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || String(b.post_id).localeCompare(String(a.post_id)))
+            .slice(0,30).map(row=>({post_id:row.post_id}))};
+        }
         if (sql.includes("FROM posts p") && sql.includes("WHERE p.owner_hash = ? AND p.status = 'active'")) { const ownerHash=args[0];return {results:[...db.posts.values()].filter(p=>p.owner_hash===ownerHash&&p.status==="active").slice(0,30).map(p=>({id:p.id,title:p.title,category:p.category,currency:p.currency||"CNY",views:p.views||0,created_at:p.created_at||null,votes:db.bids.filter(b=>b.post_id===p.id).length}))}; }
         if (sql.includes("creator-workspace-posts-v1")) {
           const ownerHash = args[0];
@@ -359,6 +366,24 @@ class FakeD1 {
       },
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q.startsWith("INSERT OR IGNORE INTO saved_posts")) {
+          const [ownerHash, postId] = args;
+          const key = ownerHash + ":" + postId;
+          if (!db.savedPosts.has(key) && db.posts.get(postId)?.status === "active") db.savedPosts.set(key,{owner_hash:ownerHash,post_id:postId,created_at:"2026-12-20 00:00:00"});
+          return {meta:{changes:1}};
+        }
+        if (q.startsWith("INSERT INTO saved_posts")) {
+          const [ownerHash, postId] = args;
+          const key = ownerHash + ":" + postId;
+          if (!db.posts.has(postId) || db.posts.get(postId)?.status !== "active") throw new Error("missing post");
+          db.savedPosts.set(key,{owner_hash:ownerHash,post_id:postId,created_at:"2026-12-20 00:00:00"});
+          return {meta:{changes:1}};
+        }
+        if (q.startsWith("DELETE FROM saved_posts")) {
+          const [ownerHash,postId] = args;
+          const changed = db.savedPosts.delete(ownerHash + ":" + postId);
+          return {meta:{changes:changed?1:0}};
+        }
         if (q.startsWith("INSERT INTO posts")) {
           const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = args;
           db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,image_key:image_key || null,views:0,status:"active"});
@@ -497,6 +522,32 @@ function request(path, {method="GET",body,headers={}}={}) {
   return new Request("https://value.test"+path,{method,headers:h,body:body === undefined ? undefined : JSON.stringify(body)});
 }
 
+
+test("saved posts persist per anonymous owner and sync legacy browser ids", async () => {
+  const e = env();
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  e.DB.posts.set("saved-1",{id:"saved-1",title:"Saved item",category:"闲置好物",currency:"CNY",status:"active"});
+  e.DB.posts.set("hidden-1",{id:"hidden-1",title:"Hidden item",category:"闲置好物",currency:"CNY",status:"closed"});
+  const sync = await worker.fetch(request("/api/me/saved",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{postIds:["saved-1","hidden-1","saved-1"]}}),e);
+  assert.equal(sync.status,200);
+  assert.deepEqual((await sync.json()).savedIds,["saved-1"]);
+  const read = await worker.fetch(request("/api/me/saved",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.deepEqual((await read.json()).savedIds,["saved-1"]);
+  const other = await worker.fetch(request("/api/me/saved",{headers:{Cookie:"value_owner=223e4567-e89b-42d3-a456-426614174000"}}),e);
+  assert.deepEqual((await other.json()).savedIds,[]);
+  const remove = await worker.fetch(request("/api/me/saved",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{postId:"saved-1",saved:false}}),e);
+  assert.deepEqual((await remove.json()).savedIds,[]);
+});
+test("saved posts establish anonymous identity and reject invalid or inactive post ids", async () => {
+  const e = env();
+  const read = await worker.fetch(request("/api/me/saved"),e);
+  assert.equal(read.status,200);
+  assert.match(read.headers.get("set-cookie") || "",/value_owner=/);
+  const invalid = await worker.fetch(request("/api/me/saved",{method:"PUT",body:{postId:"",saved:true}}),e);
+  assert.equal(invalid.status,400);
+  const inactive = await worker.fetch(request("/api/me/saved",{method:"PUT",body:{postId:"missing",saved:true}}),e);
+  assert.equal(inactive.status,404);
+});
 
 test("creator recovery code can restore the anonymous owner cookie across browsers", async () => {
   const e = env();
