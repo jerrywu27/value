@@ -2907,3 +2907,11 @@ test("creator feed keyset pagination returns each followed post once across new 
  assert.equal(secondBody.nextCursor,null);
 });
 
+
+
+test("discovery recommendations expose only public creator profiles and viewer-safe follow flags", () => {
+  assert.match(source, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = p\.owner_hash AND cp\.is_public = 1/);
+  assert.match(source, /CASE WHEN \? <> '' AND cp\.owner_hash = \? THEN 1 ELSE 0 END AS creator_is_own/);
+  assert.match(source, /cf\.follower_hash = \? AND cf\.creator_public_id = cp\.public_id/);
+  assert.match(source, /canFollow: Boolean\(viewerHash\)/);
+});

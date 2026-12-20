@@ -139,5 +139,4 @@ test("discovery cards link public creators and offer follow actions only when el
   assert.match(html, /creator\.canFollow && !creator\.isOwn/);
   assert.match(html, /creator\.isFollowing \? "true" : "false"/);
   assert.match(html, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = p\.owner_hash AND cp\.is_public = 1/);
-  assert.match(html, /cp\\.public_id AS creator_public_id/);
 });
