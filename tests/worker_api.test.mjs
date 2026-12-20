@@ -2640,3 +2640,57 @@ test("comment reports are private, deduplicated, reviewable and can hide only th
   }),e);
   assert.equal(repeated.status,409);
 });
+
+
+test("creator media library lists only owned assets and marks attached images", async () => {
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  const prefix = ownerHash.slice(0,12) + "/";
+  const usedKey = prefix + "123e4567-e89b-42d3-a456-426614174099.jpg";
+  const freeKey = prefix + "223e4567-e89b-42d3-a456-426614174099.webp";
+  const foreignKey = prefix + "323e4567-e89b-42d3-a456-426614174099.png";
+  let listOptions;
+  const e = env({MEDIA:{
+    async list(options) {
+      listOptions = options;
+      return {
+        objects:[
+          {key:usedKey,size:1200,uploaded:"2026-12-20T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/jpeg"}},
+          {key:freeKey,size:2400,uploaded:"2026-12-19T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/webp"}},
+          {key:foreignKey,size:999,customMetadata:{ownerHash:"f".repeat(64)},httpMetadata:{contentType:"image/png"}}
+        ],
+        truncated:true,cursor:"next-page-token"
+      };
+    }
+  }});
+  e.DB.posts.set("media-owner-post",{id:"media-owner-post",image_key:usedKey});
+  const response = await worker.fetch(new Request("https://value.test/api/me/media?limit=25", {
+    headers:{Cookie:"value_owner="+owner,"CF-Connecting-IP":"203.0.113.10"}
+  }),e);
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.deepEqual(body.items.map(item=>item.key),[usedKey,freeKey]);
+  assert.equal(body.items[0].referenced,true);
+  assert.equal(body.items[1].referenced,false);
+  assert.equal(body.items[0].size,1200);
+  assert.equal(body.items[0].contentType,"image/jpeg");
+  assert.equal(body.nextCursor,"next-page-token");
+  assert.equal(listOptions.prefix,prefix);
+  assert.equal(listOptions.limit,25);
+  assert.deepEqual(listOptions.include,["customMetadata","httpMetadata"]);
+});
+
+test("creator media library requires identity, storage, and bounded pagination", async () => {
+  const unauthorized = await worker.fetch(new Request("https://value.test/api/me/media"),env());
+  assert.equal(unauthorized.status,401);
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const noStorage = await worker.fetch(new Request("https://value.test/api/me/media", {
+    headers:{Cookie:"value_owner="+owner}
+  }),env());
+  assert.equal(noStorage.status,503);
+  const e = env({MEDIA:{async list(){return {objects:[],truncated:false};}}});
+  const invalid = await worker.fetch(new Request("https://value.test/api/me/media?limit=1000", {
+    headers:{Cookie:"value_owner="+owner}
+  }),e);
+  assert.equal(invalid.status,400);
+});
