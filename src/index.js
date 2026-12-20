@@ -1146,7 +1146,6 @@ export default {
         }
         const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : action === "restore" ? "closed" : "deleted";
         const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "status IN ('active', 'closed')";
-        const placeholders = ids.map(() => "?").join(", ");
         const statements = ids.map(id => env.DB.prepare(`
           UPDATE posts SET status = ?
           WHERE owner_hash = ? AND ${eligibleStatuses} AND id = ?
