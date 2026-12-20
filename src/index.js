@@ -437,9 +437,28 @@ export default {
             )
           GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
           ORDER BY MAX(p.created_at) DESC, COUNT(DISTINCT p.id) DESC, cp.public_id ASC
-          LIMIT 8
+          LIMIT 40
         `).bind(ownerHash, ownerHash).all();
-        return json({ suggestions: (rows.results || []).map(row => ({
+        // Pull a wider candidate pool, then rotate across primary categories.
+        // This avoids filling the entire first screen with one popular category.
+        const groups = new Map();
+        for (const row of rows.results || []) {
+          const category = row.top_category || "其他";
+          if (!groups.has(category)) groups.set(category, []);
+          groups.get(category).push(row);
+        }
+        const orderedGroups = [...groups.entries()].sort((a, b) => {
+          const latestA = String(a[1][0]?.latest_post || "");
+          const latestB = String(b[1][0]?.latest_post || "");
+          return latestB.localeCompare(latestA) || a[0].localeCompare(b[0]);
+        });
+        const suggestions = [];
+        while (suggestions.length < 8 && orderedGroups.some(([, items]) => items.length)) {
+          for (const [, items] of orderedGroups) {
+            if (items.length && suggestions.length < 8) suggestions.push(items.shift());
+          }
+        }
+        return json({ suggestions: suggestions.map(row => ({
           publicId: row.public_id, displayName: row.display_name, bio: row.bio || "",
           activePosts: Number(row.active_posts || 0), topCategory: row.top_category || null
         })) });

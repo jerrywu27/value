@@ -273,7 +273,7 @@ class FakeD1 {
             suggestions.push({public_id:profile.public_id,display_name:profile.display_name,bio:profile.bio||"",active_posts:active.length,latest_post:active.map(post=>String(post.created_at||"")).sort().at(-1)||"",top_category:topCategory});
           }
           suggestions.sort((a,b)=>b.latest_post.localeCompare(a.latest_post)||b.active_posts-a.active_posts||a.public_id.localeCompare(b.public_id));
-          return {results:suggestions.slice(0,8)};
+          return {results:suggestions.slice(0,40)};
         }
         if (sql.includes("FROM creator_follows f") && sql.includes("CROSS JOIN posts p")) {
           const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
@@ -3175,4 +3175,22 @@ test("creator follow suggestions require identity, exclude own and followed prof
   assert.equal(body.suggestions[0].activePosts,1);
   assert.equal(body.suggestions[0].topCategory,"闲置好物");
   assert.doesNotMatch(JSON.stringify(body),/owner_hash|follower_hash/);
+
+  // A dense single category must not crowd every slot when other categories
+  // have similarly fresh public creators available.
+  const categories=["闲置好物","技能服务","奇怪需求"];
+  for(let i=0;i<12;i++){
+    const creatorOwner="723e4567-e89b-42d3-a456-"+String(i+1).padStart(12,"0");
+    const creatorHash=await sha256ForTest(creatorOwner);
+    const publicId="823e4567-e89b-42d3-a456-"+String(i+1).padStart(12,"0");
+    const category=categories[i%categories.length];
+    e.DB.creatorProfiles.set(creatorHash,{owner_hash:creatorHash,public_id:publicId,display_name:"推荐"+i,bio:"",is_public:1});
+    e.DB.posts.set("suggestion-diverse-"+i,{id:"suggestion-diverse-"+i,owner_hash:creatorHash,status:"active",category,created_at:"2026-12-20 11:"+String(59-i).padStart(2,"0")+":00"});
+  }
+  const diverseResponse=await worker.fetch(request("/api/me/follow-suggestions",{headers:{Cookie:"value_owner="+owner}}),e);
+  const diverseBody=await diverseResponse.json();
+  assert.equal(diverseBody.suggestions.length,8);
+  assert.equal(new Set(diverseBody.suggestions.slice(0,3).map(item=>item.topCategory)).size,3);
+  const counts=diverseBody.suggestions.reduce((map,item)=>map.set(item.topCategory,(map.get(item.topCategory)||0)+1),new Map());
+  assert.ok(Math.max(...counts.values())<=3);
 });
