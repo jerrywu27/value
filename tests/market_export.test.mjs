@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const frontend = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+
+test("market report offers a filter-aware CSV export", () => {
+  assert.match(frontend, /id="export-market-csv"/);
+  assert.match(frontend, /link\.download = `value-market-\$\{currency\}-\$\{Number\(data\.days \|\| 90\)\}d\.csv`/);
+  assert.match(frontend, /\["市场概览", currency, data\.days/);
+  assert.match(frontend, /\["分类概览", currency, data\.days/);
+  assert.match(frontend, /\["周度趋势", currency, data\.days/);
+});
+
+test("market CSV export protects spreadsheet formulas and stale filter responses", () => {
+  assert.match(frontend, /\[\^\\\\s\\\\u0000-\\\\u001f\]\*\[=\+@-\]/);
+  assert.match(frontend, /let marketDataRequest = 0/);
+  assert.match(frontend, /requestId !== marketDataRequest/);
+  assert.match(frontend, /marketDataSnapshot = null/);
+  assert.match(frontend, /URL\.revokeObjectURL\(url\)/);
+});
+
+test("market export remains opt-in and reports unavailable data clearly", () => {
+  assert.match(frontend, /exportButton\) exportButton\.disabled = true/);
+  assert.match(frontend, /请等待市场数据加载完成/);
+  assert.match(frontend, /市场报告 CSV 已导出/);
+});

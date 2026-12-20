@@ -2804,7 +2804,58 @@ async function renderSpace() {
 }
 
 
+let marketDataSnapshot = null;
+let marketDataRequest = 0;
+
+function exportMarketCsv() {
+  const data = marketDataSnapshot;
+  if (!data) { toast("请等待市场数据加载完成"); return; }
+  const currency = data.currency || "CNY";
+  const rows = [
+    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级"]
+  ];
+  const summary = data.summary || {};
+  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", ""]);
+  for (const item of data.categories || []) {
+    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", ""]);
+  }
+  const trends = data.trends || [];
+  const categories = data.categories || [];
+  for (const category of categories) {
+    const series = trends.filter(item => item.category === category.category)
+      .sort((a, b) => String(a.week).localeCompare(String(b.week)));
+    const values = series.map(item => Number(item.median)).filter(value => Number.isFinite(value) && value > 0);
+    const latest = values.length ? values[values.length - 1] : null;
+    const previous = values.length >= 2 ? values[values.length - 2] : null;
+    const change = latest !== null && previous !== null && previous > 0 ? (latest - previous) / previous : null;
+    const center = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    const spread = values.length >= 3 && center > 0 ? (Math.max(...values) - Math.min(...values)) / center : null;
+    const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
+    const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
+    for (const point of series) {
+      rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility]);
+    }
+  }
+  const cell = value => {
+    let text = value == null ? "" : String(value);
+    if (/^[\\s\\u0000-\\u001f]*[=+@-]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = "\\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\\r\\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `value-market-${currency}-${Number(data.days || 90)}d.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  toast("市场报告 CSV 已导出");
+}
+
 async function loadMarketData() {
+  const requestId = ++marketDataRequest;
+  marketDataSnapshot = null;
+  const exportButton = document.querySelector("#export-market-csv");
+  if (exportButton) exportButton.disabled = true;
   const currency = document.querySelector("#marketCurrency")?.value || "CNY";
   const category = document.querySelector("#marketCategory")?.value || "";
   const days = document.querySelector("#marketDays")?.value || "90";
@@ -2815,7 +2866,9 @@ async function loadMarketData() {
     const params = new URLSearchParams({ currency, days });
     if (category) params.set("category", category);
     const data = await api("/api/market/overview?" + params.toString());
-    if (currentPage !== "market" || !document.querySelector("#marketContent")) return;
+    if (requestId !== marketDataRequest || currentPage !== "market" || !document.querySelector("#marketContent")) return;
+    marketDataSnapshot = data;
+    if (exportButton?.isConnected) exportButton.disabled = false;
     const summary = data.summary || {};
     const scale = value => value == null ? "—" : money(value, currency);
     const metric = (label, value, hint) => `<div class="valuation-metric"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${hint}</span></div>`;
@@ -2875,6 +2928,9 @@ async function loadMarketData() {
       </section>
       <p class="report-note">口径说明：先对每件商品计算群体中位数，再对商品中位数进行等权汇总。单件商品至少 5 份报价；分类和趋势时间段至少 3 件成熟商品。仅统计 active 内容及所选币种，不跨币种换算。数据代表社区估价，不代表真实成交、挂牌或专业鉴定。</p>`;
   } catch (error) {
+    if (requestId !== marketDataRequest) return;
+    marketDataSnapshot = null;
+    if (exportButton?.isConnected) exportButton.disabled = true;
     content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
   }
 }
@@ -2887,12 +2943,13 @@ function renderMarket() {
         <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
         <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
       </div>
-      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span></div>
+      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button></div>
     </section>
     <div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
   for (const id of ["marketCurrency","marketDays","marketCategory"]) {
     document.querySelector("#"+id)?.addEventListener("change", loadMarketData);
   }
+  document.querySelector("#export-market-csv")?.addEventListener("click", exportMarketCsv);
   loadMarketData();
 }
 
