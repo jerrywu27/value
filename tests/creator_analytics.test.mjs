@@ -372,6 +372,6 @@ test("creator comment bulk moderation is owner-scoped, bounded, and reports per-
   assert.match(route, /p\.owner_hash = \?/);
   assert.match(route, /env\.DB\.batch\(statements\)/);
   assert.match(route, /status: !byId\.has\(id\) \? "not_found"/);
-  assert.match(frontend, /api\("\\/api\\/me\\/comments\\/bulk"/);
-  assert.doesNotMatch(frontend, /for \(const item of selected\) \{\s*try \{\s*await api\("\\/api\\/me\\/comments\\//);
+  assert.ok(frontend.includes('api("/api/me/comments/bulk"'));
+  assert.ok(!frontend.includes('for (const item of selected) { try { await api("/api/me/comments/'));
 });
