@@ -2352,6 +2352,7 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.equal(report.signalQuality.dispersion, "low");
   assert.equal(report.signalQuality.level, "developing");
   assert.ok(report.signalQuality.reasons.includes("outlier_share_high"));
+  assert.equal(report.outlierRatio, 0.1, "a 10% outlier share should be surfaced as a quality warning");
   assert.equal(report.centralAgreement, "strong");
   assert.equal(report.medianTrimmedGapRatio, 0);
   assert.equal(report.peerEvidence.level, "unavailable");

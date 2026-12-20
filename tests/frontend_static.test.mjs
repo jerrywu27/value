@@ -53,6 +53,15 @@ test("creator media library supports selecting and safely deleting unused assets
 });
 
 
+test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
+  assert.match(html, /const reliableCategories =/);
+  assert.match(html, /至少 20 次浏览、3 份估价/);
+  assert.match(html, /下一步增长实验/);
+  assert.match(html, /不代表因果结论或增长保证/);
+  assert.match(html, /一次只改一类信息/);
+  assert.match(html, /增长实验候选/);
+});
+
 test("creator comment management supports safe page selection and bounded bulk moderation", () => {
   assert.match(html, /creator-comments-select-page/);
   assert.match(html, /creator-comments-bulk-hide/);

@@ -1866,7 +1866,7 @@ export default {
         const signalReasons = [];
         if (votes < 10) signalReasons.push("sample_size_small");
         if (dispersion === "high") signalReasons.push("price_dispersion_high");
-        if (outlierRatio >= 0.2) signalReasons.push("outlier_share_high");
+        if (outlierRatio >= 0.1) signalReasons.push("outlier_share_high");
         if (centralAgreement === "weak") signalReasons.push("central_estimates_diverge");
         if (votes >= 30 && dispersion === "low" && outlierRatio < 0.1 && centralAgreement === "strong") signalReasons.push("signals_consistent");
         const signalLevel = votes < 10 || dispersion === "high" || outlierRatio >= 0.2 || centralAgreement === "weak"
