@@ -282,3 +282,10 @@ test("personalized, trending, and quality discovery rotate prolific creators wit
   assert.match(html, /items=items\.concat\(displayIncoming\.filter/);
   assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
 });
+
+
+test("creator suggestion cards explain their public activity signals and show the latest public update date", () => {
+  assert.match(html, /item\.latestPostAt\?String\(item\.latestPostAt\)\.slice\(0,10\)/);
+  assert.match(html, /推荐依据：公开作品活跃度与主要内容分类/);
+  assert.match(html, /不代表专业认证或交易信誉/);
+});

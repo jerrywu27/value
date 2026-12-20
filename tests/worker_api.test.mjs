@@ -3196,9 +3196,3 @@ test("creator follow suggestions require identity, exclude own and followed prof
   assert.ok(Math.max(...counts.values())<=3);
 });
 
-
-test("creator suggestion cards explain their public activity signals and show the latest public update date", () => {
-  assert.match(html, /item\.latestPostAt\?String\(item\.latestPostAt\)\.slice\(0,10\)/);
-  assert.match(html, /推荐依据：公开作品活跃度与主要内容分类/);
-  assert.match(html, /不代表专业认证或交易信誉/);
-});
