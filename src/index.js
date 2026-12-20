@@ -1322,10 +1322,13 @@ export default {
           "price-high": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC`,
           disagreement: `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC`,
           quality: `CASE WHEN COALESCE(b.votes, 0) >= ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
-            (COALESCE(b.votes, 0) * 3
+            (MIN(COALESCE(b.votes, 0), 50) * 3
               + MIN(COALESCE(p.views, 0), 1000) / 100.0
               + MIN(COALESCE(cs.helpful_reactions, 0), 50) * 0.5
-              + MIN(COALESCE(cs.visible_comments, 0), 20) * 0.1) DESC,
+              + MIN(COALESCE(cs.visible_comments, 0), 20) * 0.1
+              - CASE WHEN b.median_minor > 0 AND b.q1_minor IS NOT NULL AND b.q3_minor IS NOT NULL
+                THEN MIN(MAX((b.q3_minor - b.q1_minor) * 1.0 / b.median_minor, 0), 2) * 2
+                ELSE 0 END) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
         const { results = [] } = await env.DB.prepare(`

@@ -1924,7 +1924,9 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   assert.ok(e.DB.executedSql.some(sql => sql.includes("p.views DESC, p.created_at DESC, p.id DESC")));
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
-  assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(b.votes, 0) * 3")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0), 50) * 3")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("b.q1_minor IS NOT NULL AND b.q3_minor IS NOT NULL")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("b.q3_minor - b.q1_minor")));
 });
 
 test("Wrangler config declares Worker Previews without sharing the production D1 database", async () => {
