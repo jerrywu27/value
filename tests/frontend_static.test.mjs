@@ -51,3 +51,14 @@ test("creator media library supports selecting and safely deleting unused assets
   assert.match(html, /updateCreatorMediaBulkControls/);
   assert.match(html, /error\.status === 409/);
 });
+
+
+test("creator comment management supports safe page selection and bounded bulk moderation", () => {
+  assert.match(html, /creator-comments-select-page/);
+  assert.match(html, /creator-comments-bulk-hide/);
+  assert.match(html, /creator-comments-bulk-restore/);
+  assert.match(html, /data-creator-comment-select/);
+  assert.match(html, /\.slice\(0, 10\)/);
+  assert.match(html, /updateCreatorCommentBulkControls/);
+  assert.match(html, /COMMENT_STATE_CONFLICT|error\.status === 409/);
+});
