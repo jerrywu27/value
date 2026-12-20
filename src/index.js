@@ -1077,6 +1077,7 @@ export default {
             id: post.id,
             title: post.title,
             category: post.category,
+            imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: post.currency || "CNY",
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(post.currency || "CNY") : null,
             views: Number(post.views || 0),
@@ -1113,7 +1114,7 @@ export default {
               MIN(amount_minor) AS minimum_minor, MAX(amount_minor) AS maximum_minor
             FROM ranked_bids GROUP BY post_id
           )
-          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views,
+          SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
@@ -1176,6 +1177,7 @@ export default {
           id,
           title,
           category,
+          imageUrl: imageKey ? "/media/" + imageKey : null,
           currency,
           ask: askMinor / currencyScale(currency),
           views: 0,
