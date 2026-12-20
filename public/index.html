@@ -1247,6 +1247,10 @@ function renderPublish() {
   });
 }
 
+function isCurrentDetail(id) {
+  return currentPage === "detail" && location.hash === "#item=" + encodeURIComponent(id);
+}
+
 async function renderDetail(id) {
   let post = posts.find(item => item.id === id);
 
@@ -1265,7 +1269,7 @@ async function renderDetail(id) {
       return;
     }
   }
-  if (currentPage !== "detail") return;
+  if (!isCurrentDetail(id)) return;
   recordRecentPost(id);
   let valuationReport = null;
   let valuationHistory = null;
@@ -1277,7 +1281,7 @@ async function renderDetail(id) {
     if (reportResult.status === "fulfilled") valuationReport = reportResult.value;
     if (historyResult.status === "fulfilled") valuationHistory = historyResult.value;
   }
-  if (currentPage !== "detail") return;
+  if (!isCurrentDetail(id)) return;
 
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
@@ -1321,8 +1325,10 @@ async function renderDetail(id) {
         <input type="hidden" id="commentParentId" value="">
         <div id="replyingTo" class="muted" aria-live="polite"></div>
         <textarea id="commentContent" maxlength="500" rows="3" placeholder="聊聊你的看法、使用体验或估价依据（最多 500 字）" aria-label="评论内容" required></textarea>
+        <div class="card-top"><span class="muted">分享具体体验或估价依据，帮助后来者判断</span><span class="muted" id="commentLength" aria-live="polite">0 / 500</span></div>
         <div id="commentTurnstile"></div>
         <div class="actions"><button type="submit">发布评论</button><button class="secondary" type="button" id="cancelReply" hidden>取消回复</button></div>
+        <p id="commentStatus" class="muted" role="status" aria-live="polite"></p>
         <p class="muted">请勿发布联系方式或个人隐私。访客标识仅用于显示匿名参与者，不代表实名身份。</p>
       </form>
       <div id="commentsList" data-post-id="${esc(post.id)}" aria-live="polite"><div class="empty">正在加载讨论…</div></div>
@@ -1345,6 +1351,11 @@ async function renderDetail(id) {
   mountTurnstile("reportTurnstile", "report_post");
   mountTurnstile("commentTurnstile", "create_comment");
   renderComments(post.id);
+  const commentInput = document.querySelector("#commentContent");
+  const commentLength = document.querySelector("#commentLength");
+  commentInput.addEventListener("input", () => {
+    if (commentLength) commentLength.textContent = `${commentInput.value.length} / 500`;
+  });
   document.querySelector("#commentForm").addEventListener("submit", event => submitComment(event, post.id));
   document.querySelector("#commentsList").addEventListener("click", async event => {
     const older = event.target.closest("[data-load-older-comments]");
@@ -1561,31 +1572,42 @@ async function submitComment(event, postId) {
   const contentInput = document.querySelector("#commentContent");
   const content = contentInput.value.trim();
   const parentId = document.querySelector("#commentParentId").value || null;
+  const status = form.querySelector("#commentStatus");
+  const counter = form.querySelector("#commentLength");
   if (!content || content.length > 500) {
     toast("评论请填写 1–500 个字");
+    if (status) status.textContent = "请填写 1–500 个字的评论。";
+    contentInput.focus();
     return;
   }
   const turnstileToken = getTurnstileToken("commentTurnstile");
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
+    if (status) status.textContent = "完成人机验证后即可发布。";
     return;
   }
   form.dataset.submitting = "true";
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
+  if (status) status.textContent = "正在发布评论…";
   try {
     await api(`/api/posts/${encodeURIComponent(postId)}/comments`, {
       method: "POST", body: JSON.stringify({ content, parentId, turnstileToken })
     });
     contentInput.value = "";
+    if (counter) counter.textContent = "0 / 500";
     document.querySelector("#commentParentId").value = "";
     document.querySelector("#replyingTo").textContent = "";
     document.querySelector("#cancelReply").hidden = true;
     resetTurnstile("commentTurnstile");
+    if (status) status.textContent = "评论已发布，正在刷新讨论…";
     toast("评论已发布");
     await renderComments(postId);
+    if (status) status.textContent = "评论已发布。";
   } catch (error) {
-    toast(errorMessage(error, "评论发布失败，请稍后重试"));
+    const message = errorMessage(error, "评论发布失败，请稍后重试");
+    toast(message);
+    if (status) status.textContent = message;
     resetTurnstile("commentTurnstile");
   } finally {
     form.dataset.submitting = "false";

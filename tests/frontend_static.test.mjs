@@ -357,3 +357,18 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /正在安全提交你的独立估价/);
   assert.match(html, /估价已接收，正在更新群体进度/);
 });
+
+test("detail rendering ignores stale responses after navigation to another item", () => {
+  assert.match(html, /function isCurrentDetail\(id\)/);
+  assert.match(html, /location\.hash === "#item=" \+ encodeURIComponent\(id\)/);
+  assert.match(html, /if \(!isCurrentDetail\(id\)\) return;/);
+});
+
+test("comment composer provides a live character count and actionable submission feedback", () => {
+  assert.match(html, /id="commentLength" aria-live="polite">0 \/ 500/);
+  assert.match(html, /commentInput\.addEventListener\("input"/);
+  assert.match(html, /id="commentStatus" class="muted" role="status" aria-live="polite"/);
+  assert.match(html, /完成人机验证后即可发布/);
+  assert.match(html, /正在发布评论/);
+  assert.match(html, /评论已发布，正在刷新讨论/);
+});
