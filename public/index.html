@@ -2094,10 +2094,7 @@ function diversifyCreatorFeed(posts) {
   while (remaining) {
     remaining = false;
     for (const group of groups.values()) {
-      if (group.length) {
-        diversified.push(group.shift());
-        remaining = true;
-      }
+      if (group.length) { diversified.push(group.shift()); remaining = true; }
     }
   }
   return diversified;
@@ -2119,7 +2116,6 @@ async function loadCreatorFeed(reset=false) {
   }catch(error){if(panel.isConnected)panel.innerHTML='<div class="space-empty">关注动态暂时不可用，请稍后重试。</div>';if(button)button.disabled=false;}
   finally{creatorFeedLoading=false;}
 }
-
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
   try{
@@ -2188,13 +2184,18 @@ function buildCreatorGrowthExperiments(analytics) {
 function exportCreatorAnalyticsCsv() {
   const analytics = creatorAnalyticsSnapshot;
   if (!analytics) { toast("请等待经营分析加载完成"); return; }
+  const summary = analytics.summary || {};
+  const comparison = analytics.comparison || {};
   const rows = [["记录类型", "日期", "内容标题", "浏览次数", "估价份数", "新增关注", "说明"]];
+  rows.push(["周期汇总", "", "当前周期", Number(comparison.currentViews || 0), Number(comparison.currentEstimates || 0), (analytics.daily || []).reduce((sum, item) => sum + Number(item.newFollowers || 0), 0), `统计周期：近 ${Number(analytics.windowDays || 14)} 天`]);
+  rows.push(["账号累计", "", "全部内容", Number(summary.views || 0), Number(summary.estimates || 0), "", `内容 ${Number(summary.posts || 0)} 件；公开中 ${Number(summary.active || 0)} 件；已暂停 ${Number(summary.paused || 0)} 件；当前粉丝 ${Number(summary.followers || 0)}；已揭晓 ${Number(summary.revealed || 0)} 件；每百次浏览估价 ${summary.estimatesPer100Views == null ? "暂无" : summary.estimatesPer100Views}`]);
+  rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousEstimates || 0), "", `浏览变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}`]);
   for (const item of analytics.daily || []) rows.push(["每日趋势", item.day || "", "", Number(item.views || 0), Number(item.estimates || 0), Number(item.newFollowers || 0), ""]);
-  for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", ""]);
+  for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", `分类：${item.category || ""}；状态：${item.status || ""}`]);
+  for (const item of analytics.conversionLeaders || []) rows.push(["互动效率领先", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", `分类：${item.category || ""}；每百次浏览估价：${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
   for (const item of analytics.opportunities || []) rows.push(["优化机会", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", item.suggestion || ""]);
   for (const item of analytics.categoryPerformance || []) rows.push(["分类表现", "", item.category || "", Number(item.views || 0), Number(item.estimates || 0), "", `内容 ${Number(item.posts || 0)} 件；公开中 ${Number(item.active || 0)} 件；每百次浏览估价 ${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
   for (const item of buildCreatorGrowthExperiments(analytics)) rows.push(["增长实验建议", "", item.title, "", "", "", item.evidence + "；行动：" + item.action]);
-  for (const item of analytics.opportunities || []) rows.push(["增长实验候选", "", item.title || "", Number(item.views || 0), Number(item.estimates || 0), "", item.suggestion || ""]);
   const cell = value => { let text = value == null ? "" : String(value); if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; };
   const csv = "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2250,39 +2251,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <p class="muted" style="margin:8px 0 0">互动效率：${efficiency}</p>
         </article>`;
       }).join("");
-
-      const reliableCategories = (analytics.categoryPerformance || []).filter(item =>
-        Number(item.views || 0) >= 20 && Number(item.estimates || 0) >= 3 && item.estimatesPer100Views != null
-      );
-      const strongestCategory = [...reliableCategories].sort((a, b) =>
-        Number(b.estimatesPer100Views) - Number(a.estimatesPer100Views)
-      )[0];
-      const growthExperiments = [];
-      if (strongestCategory) growthExperiments.push({
-        title: "复用高互动分类",
-        evidence: strongestCategory.category + "：每百次浏览约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 20 次浏览、3 份估价）",
-        action: "围绕这个分类再发布 1–2 条信息完整、图片清晰的内容，观察相同周期内的浏览与估价变化。"
-      });
-      if ((analytics.opportunities || []).length) growthExperiments.push({
-        title: "修复浏览到估价的断点",
-        evidence: (analytics.opportunities || []).length + " 条公开内容已有 20 次以上浏览，但估价少于 3 份",
-        action: "先完善成色、型号/规格、使用年限、瑕疵和交易条件；一次只改一类信息，便于观察变化。"
-      });
-      if (comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
-        title: "测试内容曝光",
-        evidence: "本周期浏览量较上一周期 " + Math.abs(comparison.viewsChangePercent) + "%",
-        action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期浏览量；不要同时改动太多变量。"
-      });
-      if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent < 0) growthExperiments.push({
-        title: "提升估价参与",
-        evidence: "本周期估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%",
-        action: "补足可判断价格的关键细节，并在分享时说明希望大家评估的具体问题。"
-      });
-      if (!growthExperiments.length) growthExperiments.push({
-        title: "建立可比较的增长实验",
-        evidence: "当前数据尚不足以识别稳定的分类优势或明显瓶颈",
-        action: "选择一个分类连续发布两条结构相近的内容，记录 7–14 天浏览和估价变化，积累可比较样本。"
-      });
+      const growthExperiments = buildCreatorGrowthExperiments(analytics);
       const growthExperimentMarkup = growthExperiments.slice(0, 4).map((item, index) => `<article class="card" style="padding:12px">
         <div class="card-top"><strong>${index + 1}. ${esc(item.title)}</strong><span class="muted">建议实验</span></div>
         <p class="muted" style="margin:8px 0">${esc(item.evidence)}</p>
