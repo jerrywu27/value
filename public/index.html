@@ -1102,15 +1102,17 @@ function renderPublish() {
 async function renderDetail(id) {
   let post = posts.find(item => item.id === id);
 
-  if (!post) {
-    app.innerHTML = `<div class="empty">正在加载这条内容…</div>`;
-    try {
-      post = await api(`/api/posts/${encodeURIComponent(id)}`);
-      posts.push(post);
-    } catch {
-      if (currentPage === "detail") {
-        app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
-      }
+  app.innerHTML = `<div class="empty">正在加载这条内容…</div>`;
+  try {
+    const freshPost = await api(`/api/posts/${encodeURIComponent(id)}`);
+    if (freshPost && freshPost.id) {
+      post = freshPost;
+      const existingIndex = posts.findIndex(item => item.id === id);
+      if (existingIndex >= 0) posts[existingIndex] = freshPost; else posts.push(freshPost);
+    }
+  } catch {
+    if (!post) {
+      if (currentPage === "detail") app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
       return;
     }
   }
@@ -1145,7 +1147,7 @@ async function renderDetail(id) {
       <span>${votes} 人参与估价</span>
     </div>
     <h1 class="detail-title">${esc(post.title)}</h1>
-    ${post.imageUrl ? `<img src="${esc(post.imageUrl)}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;margin:16px 0;background:var(--surface-2)">` : ""}
+    ${(post.imageUrls?.length ? post.imageUrls : (post.imageUrl ? [post.imageUrl] : [])).length ? `<div class="detail-gallery" style="margin:16px 0"><img data-gallery-main src="${esc((post.imageUrls?.length ? post.imageUrls : [post.imageUrl])[0])}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;background:#10120f">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).length > 1 ? `<div style="display:flex;gap:9px;overflow-x:auto;padding:10px 0">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).map((url,index)=>`<button class="secondary" type="button" data-gallery-preview="${esc(url)}" aria-label="查看第 ${index+1} 张图片" style="padding:3px;flex:0 0 76px;border:2px solid ${index===0?"var(--lime)":"var(--line)"}"><img src="${esc(url)}" alt="" loading="lazy" style="width:66px;height:62px;object-fit:cover;border-radius:7px"></button>`).join("")}</div>` : ""}<p class="muted">${(post.imageUrls?.length || 1)} 张商品图片</p></div>` : ""}
     ${hasRevealedPrice(post) && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
@@ -2768,6 +2770,14 @@ document.addEventListener("click", async event => {
         error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "删除失败，请稍后重试");
       creatorDeleteButton.disabled = false;
     }
+    return;
+  }
+  const galleryPreview = event.target.closest("[data-gallery-preview]");
+  if (galleryPreview) {
+    const gallery = galleryPreview.closest(".detail-gallery");
+    const main = gallery?.querySelector("[data-gallery-main]");
+    if (main) main.src = galleryPreview.dataset.galleryPreview;
+    gallery?.querySelectorAll("[data-gallery-preview]").forEach(button => button.style.borderColor = button === galleryPreview ? "var(--lime)" : "var(--line)");
     return;
   }
   const galleryOpen = event.target.closest("[data-gallery-open]");

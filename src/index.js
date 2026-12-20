@@ -1263,6 +1263,7 @@ export default {
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
+            COALESCE((SELECT GROUP_CONCAT(pm.media_key, '|') FROM post_media pm WHERE pm.post_id = p.id ORDER BY pm.position), p.image_key) AS gallery_keys,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
           FROM posts p LEFT JOIN bid_stats b ON b.post_id = p.id
@@ -1273,7 +1274,8 @@ export default {
         const revealed = votes >= MIN_REVEAL_VOTES;
         const postCurrency = post.currency || "CNY";
         return json({
-          id: post.id, title: post.title, category: post.category, imageUrl: post.image_key ? "/media/" + post.image_key : null, currency: postCurrency,
+          id: post.id, title: post.title, category: post.category, imageUrl: post.image_key ? "/media/" + post.image_key : null,
+          imageUrls: (post.gallery_keys || post.image_key || "").split("|").filter(Boolean).map(key => "/media/" + key), currency: postCurrency,
           ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
           views: Number(post.views || 0), votes, revealed,
           average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
