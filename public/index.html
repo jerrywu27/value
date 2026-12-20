@@ -1306,9 +1306,12 @@ async function renderDetail(id) {
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
+      <label for="bidAmount">你的独立判断（${esc(post.currency || "CNY")}）</label>
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
+      <p class="muted">请独立判断，不必迎合发布者心理价。个人报价不会公开；达到 5 份有效报价后才展示群体统计。</p>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
+      <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
     </form>
     <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
     <div id="comparePanel" aria-live="polite"></div>
@@ -3451,40 +3454,40 @@ async function submitBid(event, id) {
   event.preventDefault();
   const form = event.currentTarget;
   if (form.dataset.submitting === "true") return;
-  form.dataset.submitting = "true";
-
-  const input = document.querySelector("#bidAmount");
+  const status = form.querySelector("#bidStatus");
+  const input = form.querySelector("#bidAmount");
+  const button = form.querySelector('button[type="submit"]');
   const amount = input.value;
-
   if (!validMoneyInput(amount, posts.find(post => post.id === id)?.currency || "CNY")) {
     toast("请输入有效价格；非日元支持最多两位小数");
-    form.dataset.submitting = "false";
+    input.focus();
     return;
   }
-
   const turnstileToken = getTurnstileToken("bidTurnstile");
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
+    if (status) status.textContent = "完成人机验证后即可提交。";
     return;
   }
-
-  const button = event.currentTarget.querySelector("button");
+  form.dataset.submitting = "true";
   button.disabled = true;
-
+  if (status) status.textContent = "正在安全提交你的独立估价…";
   try {
     await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
       body:JSON.stringify({ amount, turnstileToken })
     });
   } catch (error) {
-    toast(errorMessage(error, "提交失败，请稍后重试"));
+    const message = errorMessage(error, "提交失败，请稍后重试");
+    toast(message);
+    if (status) status.textContent = message;
     resetTurnstile("bidTurnstile");
     button.disabled = false;
     form.dataset.submitting = "false";
     return;
   }
-
   resetTurnstile("bidTurnstile");
+  if (status) status.textContent = "估价已接收，正在更新群体进度…";
   let refreshed = true;
   try {
     await loadPosts();

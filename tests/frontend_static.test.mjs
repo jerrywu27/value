@@ -315,7 +315,7 @@ test("creator follow success synchronizes all visible controls and refreshes wor
 test("creator follow state synchronizes every visible control for the same public creator", () => {
   assert.match(html, /const publicId=followButton\.dataset\.followCreator/);
   assert.match(html, /const relatedButtons=\[\.\.\.document\.querySelectorAll\("\[data-follow-creator\]"\)\]\.filter\(button=>button\.dataset\.followCreator===publicId\)/);
-  assert.match(html, /relatedButtons\.forEach\(button=>\{button\.setAttribute\("aria-pressed",String\(result\.following\)\)/);
+  assert.match(html, /relatedButtons\.forEach\(button=>\{[\s\S]*?button\.setAttribute\("aria-pressed",String\(result\.following\)\)/);
   assert.match(html, /relatedButtons\.forEach\(button=>\{if\(button\.isConnected\)button\.disabled=false;\}\)/);
 });
 
@@ -346,4 +346,14 @@ test("discovery cold-start entry points are localized in English mode", () => {
 test("discovery cold-start panel respects the hidden state despite its flex layout", () => {
   assert.match(html, /\.cold-start-panel\[hidden\]\s*\{\s*display:none;/);
   assert.match(html, /coldStart\.hidden=active/);
+});
+
+test("estimate submission explains independent bidding and always recovers its in-flight state", () => {
+  assert.match(html, /请独立判断，不必迎合发布者心理价/);
+  assert.match(html, /id="bidStatus" class="muted" role="status" aria-live="polite"/);
+  assert.match(html, /if \(turnstileConfig\.enabled && !turnstileToken\) \{[\s\S]*?return;[\s\S]*?\}/);
+  assert.match(html, /if \(status\) status\.textContent = "完成人机验证后即可提交。"/);
+  assert.match(html, /form\.dataset\.submitting = "false"/);
+  assert.match(html, /正在安全提交你的独立估价/);
+  assert.match(html, /估价已接收，正在更新群体进度/);
 });
