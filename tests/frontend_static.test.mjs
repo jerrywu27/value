@@ -134,10 +134,10 @@ test("creator feed uses cursor pagination and interleaves followed creators", ()
 
 
 test("discovery cards link public creators and offer follow actions only when eligible", () => {
-  assert.match(frontend, /const creatorHtml = creator/);
-  assert.match(frontend, /data-follow-creator=/);
-  assert.match(frontend, /creator\.canFollow && !creator\.isOwn/);
-  assert.match(frontend, /creator\.isFollowing \? "true" : "false"/);
-  assert.match(frontend, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = p\.owner_hash AND cp\.is_public = 1/);
-  assert.match(frontend, /cp\\.public_id AS creator_public_id/);
+  assert.match(html, /const creatorHtml = creator/);
+  assert.match(html, /data-follow-creator=/);
+  assert.match(html, /creator\.canFollow && !creator\.isOwn/);
+  assert.match(html, /creator\.isFollowing \? "true" : "false"/);
+  assert.match(html, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = p\.owner_hash AND cp\.is_public = 1/);
+  assert.match(html, /cp\\.public_id AS creator_public_id/);
 });
