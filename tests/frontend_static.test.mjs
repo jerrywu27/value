@@ -83,7 +83,7 @@ test("valuation history offers selectable date ranges and aggregation granularit
 test("discovery exposes a shareable seven-day trending sort", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /value="trending">近 7 天热度/);
-  assert.match(html, /"newest","trending","views"/);
+  assert.match(html, /"newest","for-you","trending","views"/);
   assert.match(html, /sort:sort\.value/);
 });
 
@@ -91,6 +91,8 @@ test("discovery exposes a shareable seven-day trending sort", async () => {
 test("trending discovery cards explain recent activity signals", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /const trend = post\.trend/);
+  assert.match(html, /value="for-you"/);
+  assert.match(html, /followedCreators/);
   assert.match(html, /近 7 天：/);
   assert.match(html, /新报价/);
   assert.match(html, /条讨论/);

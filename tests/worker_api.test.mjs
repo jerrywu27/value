@@ -1973,6 +1973,26 @@ test("discovery price sorts interpolate the reveal threshold into executable SQL
   }
 });
 
+test("personalized discovery requires identity and ranks followed creator category affinity", async () => {
+  const anonymous = await worker.fetch(request("/api/discover?sort=for-you"), env());
+  assert.equal(anonymous.status, 401);
+  assert.equal((await anonymous.json()).error, "PERSONALIZATION_REQUIRES_IDENTITY");
+  const e = env();
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const response = await worker.fetch(request("/api/discover?sort=for-you", {
+    headers: { Cookie: "value_owner=" + owner }
+  }), e);
+  assert.equal(response.status, 200);
+  const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(query);
+  assert.match(query, /followed_category_affinity AS/);
+  assert.match(query, /COUNT\(DISTINCT f\.creator_public_id\) AS followed_creators/);
+  assert.match(query, /f\.follower_hash = \?/);
+  assert.match(query, /COALESCE\(p\.owner_hash, ''\) <> \?/);
+  assert.match(query, /LEFT JOIN followed_category_affinity fca ON fca\.category = p\.category/);
+  assert.match(query, /MIN\(COALESCE\(fca\.followed_creators, 0\), 5\) \* 8/);
+});
+
 test("discovery trending ranking uses capped seven-day activity signals", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/discover?sort=trending"), e);

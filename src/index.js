@@ -1283,12 +1283,20 @@ export default {
         const minVotesRaw = url.searchParams.get("minVotes") || "0";
         const minVotes = Number(minVotesRaw);
         const sort = url.searchParams.get("sort") || "newest";
+        let personalizationHash = "";
+        if (sort === "for-you") {
+          const ownerId = getCookie(request, "value_owner");
+          if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+            return json({ error: "PERSONALIZATION_REQUIRES_IDENTITY" }, 401);
+          }
+          personalizationHash = await sha256Hex(ownerId);
+        }
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
             !["all", "revealed", "waiting"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
-            !["newest", "trending", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
+            !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
 
@@ -1318,6 +1326,10 @@ export default {
           filterClauses.push("COALESCE(v.votes, 0) >= ?");
           filterArgs.push(minVotes);
         }
+        if (sort === "for-you") {
+          filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
+          filterArgs.push(personalizationHash);
+        }
         const filterSql = filterClauses.join(" AND ");
         const totalRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total
@@ -1336,6 +1348,11 @@ export default {
                 p.created_at DESC, p.id DESC`
             : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
+          "for-you": `(MIN(COALESCE(fca.followed_creators, 0), 5) * 8
+            + MIN(COALESCE(b.votes, 0), 30) * 0.5
+            + MIN(COALESCE(cs.helpful_reactions, 0), 20) * 0.5
+            + MIN(MAX(30 - (julianday('now') - julianday(p.created_at)), 0), 30) * 0.2) DESC,
+            p.created_at DESC, p.id DESC`,
           trending: `(MIN(COALESCE(ts.recent_views, 0), 200) * 0.1 + MIN(COALESCE(ts.recent_bids, 0), 30) * 3 + MIN(COALESCE(ts.recent_comments, 0), 20) * 0.5 + MIN(COALESCE(ts.helpful_reactions, 0), 30) * 0.25) DESC, p.created_at DESC, p.id DESC`,
           views: "p.views DESC, p.created_at DESC, p.id DESC",
           votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
@@ -1352,6 +1369,18 @@ export default {
                 ELSE 0 END) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
+        const personalizationCtes = sort === "for-you" ? `
+          followed_category_affinity AS (
+            SELECT followed_posts.category, COUNT(DISTINCT f.creator_public_id) AS followed_creators
+            FROM creator_follows f
+            INNER JOIN creator_profiles cp ON cp.public_id = f.creator_public_id AND cp.is_public = 1
+            INNER JOIN posts followed_posts ON followed_posts.owner_hash = cp.owner_hash AND followed_posts.status = 'active'
+            WHERE f.follower_hash = ?
+            GROUP BY followed_posts.category
+          )` : "";
+        const personalizationJoin = sort === "for-you" ? "LEFT JOIN followed_category_affinity fca ON fca.category = p.category" : "";
+        const personalizationSelect = sort === "for-you" ? ", COALESCE(fca.followed_creators, 0) AS followed_creators" : "";
+        const personalizationArgs = sort === "for-you" ? [personalizationHash] : [];
         const trendingCtes = sort === "trending" ? `
           recent_views AS (
             SELECT pv.post_id, COUNT(*) AS recent_views FROM post_views pv
@@ -1406,6 +1435,7 @@ export default {
             WHERE c.status = 'visible'
             GROUP BY c.post_id
           ),
+          ${personalizationCtes}${personalizationCtes ? "," : ""}
           ${trendingCtes}${trendingCtes ? "," : ""}
           ranked_bids AS (
             SELECT b.post_id, b.amount_minor,
@@ -1426,14 +1456,15 @@ export default {
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
             p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
-            ${trendingSelect}
+            ${trendingSelect}${personalizationSelect}
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN comment_signals cs ON cs.post_id = p.id
           ${trendingJoin}
+          ${personalizationJoin}
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
-        `).bind(...filterArgs, ...orderByArgs, offset).all();
+        `).bind(...filterArgs, ...orderByArgs, ...personalizationArgs, offset).all();
 
         const posts = results.map(post => {
           const votes = Number(post.votes || 0);
@@ -1455,6 +1486,10 @@ export default {
               views: Number(post.recent_views || 0),
               bids: Number(post.recent_bids || 0),
               comments: Number(post.recent_comments || 0)
+            } : null,
+            recommendation: sort === "for-you" ? {
+              followedCreators: Number(post.followed_creators || 0),
+              basis: Number(post.followed_creators || 0) > 0 ? "followed-category" : "quality-and-recency"
             } : null
           };
         });
