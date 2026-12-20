@@ -221,3 +221,10 @@ test("creator analytics daily view and estimate queries bind their recursive dat
   assert.match(views, /\.bind\(windowDays, windowDays, ownerHash\)/);
   assert.match(estimates, /\.bind\(windowDays, windowDays, ownerHash\)/);
 });
+
+test("creator workspace supports bulk restore of deleted content without auto-publishing", () => {
+  assert.match(html, /data-creator-bulk="restore">批量恢复/);
+  assert.match(html, /\["active", "closed", "deleted"\]\.includes\(item\.status\)/);
+  assert.match(html, /restore:"恢复到暂停状态"/);
+  assert.match(html, /恢复后统一进入暂停状态，不会自动公开/);
+});

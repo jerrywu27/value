@@ -1141,14 +1141,15 @@ export default {
           return json({ error: "INVALID_BULK_SELECTION", maximum: 50 }, 400);
         }
         const ids = [...new Set(rawIds)];
-        if (!["pause", "reopen", "delete"].includes(action)) {
+        if (!["pause", "reopen", "delete", "restore"].includes(action)) {
           return json({ error: "INVALID_BULK_ACTION" }, 400);
         }
-        const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : "deleted";
+        const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : action === "restore" ? "closed" : "deleted";
+        const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "status IN ('active', 'closed')";
         const placeholders = ids.map(() => "?").join(", ");
         const result = await env.DB.prepare(`
           UPDATE posts SET status = ?
-          WHERE owner_hash = ? AND status IN ('active', 'closed')
+          WHERE owner_hash = ? AND ${eligibleStatuses}
             AND id IN (${placeholders})
         `).bind(nextStatus, ownerHash, ...ids).run();
         const changed = Number(result.meta?.changes || 0);

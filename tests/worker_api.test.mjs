@@ -509,6 +509,16 @@ class FakeD1 {
           post.status = "closed";
           return {meta:{changes:1}};
         }
+        if (q.startsWith("UPDATE posts SET status = ?") && q.includes("id IN (")) {
+          const [status, ownerHash, ...ids] = args;
+          let changes = 0;
+          for (const id of ids) {
+            const post = db.posts.get(id);
+            const eligible = q.includes("status = 'deleted'") ? post?.status === "deleted" : ["active","closed"].includes(post?.status);
+            if (post && post.owner_hash === ownerHash && eligible) { post.status = status; changes++; }
+          }
+          return {meta:{changes}};
+        }
         if (q.startsWith("UPDATE posts SET status = ?")) {
           const [status, postId, ownerHash] = args;
           const post = db.posts.get(postId);
@@ -3021,4 +3031,30 @@ test("creator can restore only their own soft-deleted posts into a paused state"
   assert.equal(e.DB.posts.get("deleted-mine").status,"closed");
   const repeated = await worker.fetch(request("/api/me/posts/deleted-mine/restore",{method:"POST",headers}),e);
   assert.equal(repeated.status,404);
+});
+
+test("creator bulk restore restores only owned deleted posts into paused state", async () => {
+  const e = env();
+  const owner = "creator-bulk-restore-device-token-123456";
+  const ownerHash = await sha256ForTest(owner);
+  e.DB.posts.set("restore-a",{id:"restore-a",owner_hash:ownerHash,status:"deleted"});
+  e.DB.posts.set("restore-b",{id:"restore-b",owner_hash:ownerHash,status:"deleted"});
+  e.DB.posts.set("restore-active",{id:"restore-active",owner_hash:ownerHash,status:"active"});
+  e.DB.posts.set("restore-other",{id:"restore-other",owner_hash:"e".repeat(64),status:"deleted"});
+  const headers={Cookie:"value_owner="+owner};
+  const restored=await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:["restore-a","restore-b","restore-active","restore-other","restore-a"]}}),e);
+  assert.equal(restored.status,200);
+  assert.deepEqual(await restored.json(),{ok:true,action:"restore",status:"closed",requested:4,changed:2,skipped:2});
+  assert.equal(e.DB.posts.get("restore-a").status,"closed");
+  assert.equal(e.DB.posts.get("restore-b").status,"closed");
+  assert.equal(e.DB.posts.get("restore-active").status,"active");
+  assert.equal(e.DB.posts.get("restore-other").status,"deleted");
+});
+
+test("creator bulk restore validates action, identity, and selection limits", async () => {
+  const e=env(), owner="creator-bulk-restore-validation-123456", headers={Cookie:"value_owner="+owner};
+  assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",body:{action:"restore",ids:["deleted-a"]}}),e)).status,401);
+  assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:[]}}),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:Array.from({length:51},(_,i)=>"deleted-"+i)}}),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"unknown",ids:["deleted-a"]}}),e)).status,400);
 });
