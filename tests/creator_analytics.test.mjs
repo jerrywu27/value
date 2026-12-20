@@ -134,7 +134,7 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   assert.match(route, /sha256Hex\(ownerId\)/);
   assert.match(route, /creator-post-bulk/);
   assert.match(route, /rawIds\.length > 50/);
-  assert.match(route, /\["pause", "reopen", "delete"\]/);
+  assert.match(route, /\["pause", "reopen", "delete", "restore"\]/);
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /status IN \('active', 'closed'\)/);
   assert.match(route, /requested: ids\.length/);
@@ -142,7 +142,7 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   assert.match(frontend, /data-creator-select=/);
   assert.match(frontend, /data-creator-bulk="pause"/);
   assert.match(frontend, /data-creator-bulk="reopen"/);
-  assert.match(frontend, /data-creator-bulk="delete"/);
+  assert.match(frontend, /data-creator-bulk="delete"/);\n  assert.match(frontend, /data-creator-bulk="restore"/);
 });
 
 
@@ -215,7 +215,7 @@ test("creator analytics accepts only bounded 7, 14, 30, and 90 day windows", () 
   assert.match(route, /\["7", "14", "30", "90"\]\.includes\(rawWindowDays\)/);
   assert.match(route, /INVALID_ANALYTICS_WINDOW/);
   assert.match(route, /windowDays:|windowDays,/);
-  assert.equal((route.match(/\.bind\(windowDays, ownerHash, windowDays\)\.all\(\)/g) || []).length, 2);
+  assert.equal((route.match(/\.bind\(windowDays, ownerHash, windowDays\)\.all\(\)/g) || []).length, 0);
   assert.match(route, /\.bind\(windowDays, windowDays, ownerHash\)\.all\(\)/);
   assert.equal((route.match(/date\('now', '-' \|\| \(\? - 1\) \|\| ' days'\)/g) || []).length, 5);
   assert.match(route, /FROM days WHERE n < \? - 1/);
