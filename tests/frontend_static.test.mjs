@@ -168,3 +168,9 @@ test("public creator pages support content search, category filtering, and share
   assert.match(html, /navigator\.share/);
   assert.match(html, /loading="lazy" decoding="async"/);
 });
+test("creator following management supports search and direct unfollow", () => {
+  assert.match(html, /creator-following-search/);
+  assert.match(html, /creator-following-cards/);
+  assert.match(html, /data-follow-creator=.*已关注/);
+  assert.match(html, /loadCreatorFollowing\(\);loadCreatorFeed\(true\)/);
+});
