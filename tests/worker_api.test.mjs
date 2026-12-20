@@ -360,8 +360,8 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT INTO posts")) {
-          const [id,title,category,ask,currency,ask_minor,owner_hash] = args;
-          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,views:0,status:"active"});
+          const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = args;
+          db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,image_key:image_key || null,views:0,status:"active"});
           return { meta:{changes:1} };
         }
         if (q.startsWith("UPDATE posts SET status = ?")) {
@@ -742,6 +742,33 @@ test("publishing validates input and returns a new active post", async () => {
   assert.equal(posts.length,1);
   assert.equal(posts[0].ask,null,"publisher price must stay hidden before five bids");
   assert.equal(posts[0].currency,"SGD","post currency must be preserved");
+});
+
+test("uploaded media can only be attached by its creator and appears on the post", async () => {
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const ownerHash = await sha256ForTest(owner);
+  const stored = new Map();
+  const e = env({MEDIA:{
+    async put(key, value, options) { stored.set(key, {customMetadata:options.customMetadata, httpMetadata:options.httpMetadata, body:new Response(value).body}); },
+    async get(key) { return stored.get(key) || null; }
+  }});
+  const upload = await worker.fetch(new Request("https://example.com/api/media", {
+    method:"POST", headers:{Cookie:"value_owner="+owner,"Content-Type":"image/jpeg"},
+    body:new Uint8Array([0xff,0xd8,0xff,0x00])
+  }), e);
+  assert.equal(upload.status,201);
+  const media = await upload.json();
+  assert.equal(stored.get(media.key).customMetadata.ownerHash,ownerHash);
+  const created = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+    title:"带图片的键盘",ask:500,currency:"CNY",category:"闲置好物",imageKey:media.key
+  }}),e);
+  assert.equal(created.status,201);
+  assert.equal((await created.json()).imageUrl,media.imageUrl);
+  const otherOwner = "22222222-2222-4222-8222-222222222222";
+  const rejected = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+otherOwner},body:{
+    title:"盗用图片",ask:500,currency:"CNY",category:"闲置好物",imageKey:media.key
+  }}),e);
+  assert.equal(rejected.status,403);
 });
 
 test("fractional prices are stored and aggregated as exact minor units", async () => {
