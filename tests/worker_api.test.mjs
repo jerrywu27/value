@@ -268,7 +268,13 @@ class FakeD1 {
             .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || String(b.post_id).localeCompare(String(a.post_id)))
             .slice(0,30).map(row=>({post_id:row.post_id}))};
         }
-        if (sql.includes("FROM posts p") && sql.includes("WHERE p.owner_hash = ? AND p.status = 'active'")) { const ownerHash=args[0];return {results:[...db.posts.values()].filter(p=>p.owner_hash===ownerHash&&p.status==="active").slice(0,30).map(p=>({id:p.id,title:p.title,category:p.category,currency:p.currency||"CNY",views:p.views||0,created_at:p.created_at||null,votes:db.bids.filter(b=>b.post_id===p.id).length}))}; }
+        if (sql.includes("SELECT p.id, p.title, p.category, p.currency, p.views, p.image_key, p.created_at") && sql.includes("FROM posts p WHERE p.owner_hash = ? AND p.status = 'active'")) {
+          const ownerHash=args[0],hasCursor=sql.includes("p.created_at < ?"),cursorTime=hasCursor?args[1]:"",cursorId=hasCursor?args[3]:"";
+          let rows=[...db.posts.values()].filter(p=>p.owner_hash===ownerHash&&p.status==="active");
+          rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)));
+          if(hasCursor)rows=rows.filter(p=>String(p.created_at)<cursorTime||(String(p.created_at)===cursorTime&&String(p.id)<cursorId));
+          return {results:rows.slice(0,31).map(p=>({id:p.id,title:p.title,category:p.category,currency:p.currency||"CNY",views:p.views||0,image_key:p.image_key||null,created_at:p.created_at||null,votes:db.bids.filter(b=>b.post_id===p.id).length}))};
+        }
         if (sql.includes("creator-workspace-posts-v1")) {
           const ownerHash = args[0];
           const rows = [...db.posts.values()].filter(post => post.owner_hash === ownerHash)
@@ -2960,4 +2966,31 @@ test("public creator profile supports validated keyset pagination and aggregate 
  assert.match(source, /p\.created_at < \?/);
  assert.match(source, /LIMIT 31/);
  assert.match(source, /nextCursor/);
+});
+
+
+test("public creator portfolio keyset pagination returns stable non-overlapping pages and full totals", async () => {
+  const e=env(), owner="11111111-1111-4111-8111-111111111111", ownerHash=await sha256ForTest(owner);
+  const publicId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  e.DB.creatorProfiles.set(ownerHash,{owner_hash:ownerHash,public_id:publicId,display_name:"分页创作者",bio:"",is_public:1});
+  for(let i=0;i<32;i++){
+    const n=String(i).padStart(12,"0");
+    const id="bbbbbbbb-bbbb-4bbb-8bbb-"+n;
+    e.DB.posts.set(id,{id,owner_hash:ownerHash,status:"active",title:"作品 "+i,category:i%2?"数码":"闲置好物",views:i+1,created_at:"2026-12-20 10:"+String(i).padStart(2,"0")+":00"});
+  }
+  const firstResponse=await worker.fetch(request("/api/creators/"+publicId),e);
+  assert.equal(firstResponse.status,200);
+  const first=await firstResponse.json();
+  assert.equal(first.posts.length,30);
+  assert.equal(first.hasMore,true);
+  assert.equal(first.stats.publicPosts,32);
+  assert.equal(first.stats.views,528);
+  const secondResponse=await worker.fetch(request("/api/creators/"+publicId+"?cursor="+encodeURIComponent(first.nextCursor)),e);
+  assert.equal(secondResponse.status,200);
+  const second=await secondResponse.json();
+  assert.equal(second.posts.length,2);
+  assert.equal(second.hasMore,false);
+  assert.equal(second.nextCursor,null);
+  assert.equal(new Set([...first.posts,...second.posts].map(post=>post.id)).size,32);
+  assert.deepEqual(second.posts.map(post=>post.id),["bbbbbbbb-bbbb-4bbb-8bbb-000000000001","bbbbbbbb-bbbb-4bbb-8bbb-000000000000"]);
 });
