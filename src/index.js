@@ -1356,6 +1356,7 @@ export default {
         }
         const filterSql = filterClauses.join(" AND ");
         const totalRow = await env.DB.prepare(`
+          /* discover-total-v1 */
           SELECT COUNT(*) AS total
           FROM posts p
           LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
@@ -1442,6 +1443,7 @@ export default {
           ? ", COALESCE(ts.recent_views, 0) AS recent_views, COALESCE(ts.recent_bids, 0) AS recent_bids, COALESCE(ts.recent_comments, 0) AS recent_comments"
           : "";
         const { results = [] } = await env.DB.prepare(`
+          /* discover-feed-v1 */
           WITH filtered_posts AS (
             SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash,
               COALESCE(v.votes, 0) AS votes
