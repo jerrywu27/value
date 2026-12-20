@@ -164,3 +164,27 @@ test("creator analytics uses indexable time ranges for its 14-day trend scans", 
   assert.doesNotMatch(route, /date\(v\.viewed_at/);
   assert.doesNotMatch(route, /date\(b\.created_at/);
 });
+
+
+test("creator analytics accepts only bounded 7, 14, 30, and 90 day windows", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /url\.searchParams\.get\("days"\) \|\| "14"/);
+  assert.match(route, /\["7", "14", "30", "90"\]\.includes\(rawWindowDays\)/);
+  assert.match(route, /INVALID_ANALYTICS_WINDOW/);
+  assert.match(route, /windowDays:|windowDays,/);
+  assert.equal((route.match(/\.bind\(windowDays, ownerHash, windowDays\)\.all\(\)/g) || []).length, 2);
+  assert.match(route, /FROM days WHERE n < \? - 1/);
+  assert.match(route, /date\('now', '-' \|\| \(\? - 1\) \|\| ' days'\)/);
+});
+
+test("creator analytics period selector reloads and ignores stale responses", () => {
+  assert.match(frontend, /id="creator-analytics-window"/);
+  assert.match(frontend, /option value="7"/);
+  assert.match(frontend, /option value="30"/);
+  assert.match(frontend, /option value="90"/);
+  assert.match(frontend, /api\("\/api\/me\/analytics\?days="/);
+  assert.match(frontend, /creatorAnalyticsRequest/);
+  assert.match(frontend, /loadCreatorAnalytics\(Number\(event\.target\.value\)\)/);
+});

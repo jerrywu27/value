@@ -767,6 +767,11 @@ export default {
         if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
+        const rawWindowDays = url.searchParams.get("days") || "14";
+        const windowDays = Number(rawWindowDays);
+        if (!["7", "14", "30", "90"].includes(rawWindowDays)) {
+          return json({ error: "INVALID_ANALYTICS_WINDOW" }, 400);
+        }
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -785,15 +790,15 @@ export default {
           env.DB.prepare(`
             /* creator-analytics-daily-views-v1 */
             WITH RECURSIVE days(day, n) AS (
-              SELECT date('now', '-13 days'), 0
-              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
+              SELECT date('now', '-' || (? - 1) || ' days'), 0
+              UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < ? - 1
             )
             SELECT days.day, COUNT(v.post_id) AS views
             FROM days LEFT JOIN post_views v ON v.viewed_at >= CAST(strftime('%s', days.day) AS INTEGER) * 1000
               AND v.viewed_at < CAST(strftime('%s', days.day, '+1 day') AS INTEGER) * 1000
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
-          `).bind(ownerHash).all(),
+          `).bind(windowDays, ownerHash, windowDays).all(),
           env.DB.prepare(`
             /* creator-analytics-daily-bids-v1 */
             WITH RECURSIVE days(day, n) AS (
@@ -805,7 +810,7 @@ export default {
               AND b.created_at < date(days.day, '+1 day') || ' 00:00:00'
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
-          `).bind(ownerHash).all(),
+          `).bind(windowDays, ownerHash, windowDays).all(),
           env.DB.prepare(`
             /* creator-analytics-leaders-v1 */
             SELECT p.id, p.title, p.category, p.status, p.views,
@@ -838,7 +843,7 @@ export default {
         const views = Number(summary?.views || 0);
         const estimates = Number(summary?.estimates || 0);
         return json({
-          windowDays: 14,
+          windowDays,
           summary: {
             posts: Number(summary?.posts || 0), views,
             estimates, revealed: Number(summary?.revealed || 0),
