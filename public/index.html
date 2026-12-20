@@ -2177,6 +2177,72 @@ async function openGalleryEditor(postId) {
   } finally { if (button) button.disabled = false; }
 }
 
+let creatorMediaCursor = null;
+let creatorMediaLoading = false;
+async function loadCreatorMediaLibrary(reset = false) {
+  const panel = document.querySelector("#creator-media-items");
+  if (!panel || creatorMediaLoading) return;
+  if (reset) {
+    creatorMediaCursor = null;
+    panel.innerHTML = '<div class="empty">正在读取你的图片资产…</div>';
+  }
+  creatorMediaLoading = true;
+  const more = document.querySelector("#creator-media-more");
+  if (more) more.disabled = true;
+  try {
+    const query = new URLSearchParams({limit:"50"});
+    if (creatorMediaCursor) query.set("cursor", creatorMediaCursor);
+    const result = await api("/api/me/media?" + query.toString());
+    if (currentPage !== "space" || !panel.isConnected) return;
+    const items = result.items || [];
+    const markup = items.map(item => `
+      <article class="creator-media-item" data-media-key="${esc(item.key)}">
+        <img src="${esc(item.imageUrl)}" alt="我的上传图片" loading="lazy" decoding="async">
+        <div class="creator-media-meta">
+          <strong>${item.referenced ? "已关联内容" : "尚未使用"}</strong>
+          <span class="muted">${(Number(item.size || 0) / 1024).toFixed(1)} KB · ${esc(item.contentType || "图片")}</span>
+          <span class="muted">${esc(item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : "上传时间未知")}</span>
+          ${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}
+        </div>
+      </article>`).join("");
+    if (reset) panel.innerHTML = markup || '<div class="space-empty">图片库还是空的。发布内容并上传图片后，资产会集中显示在这里。</div>';
+    else if (markup) panel.insertAdjacentHTML("beforeend", markup);
+    creatorMediaCursor = result.nextCursor || null;
+    if (more) { more.hidden = !creatorMediaCursor; more.disabled = false; }
+    const count = document.querySelector("#creator-media-count");
+    if (count) count.textContent = (reset ? items.length : panel.querySelectorAll("[data-media-key]").length) + " 张图片";
+  } catch (error) {
+    if (panel.isConnected) panel.innerHTML = error.status === 401
+      ? '<div class="space-empty">建立创作者身份后即可管理图片资产。</div>'
+      : '<div class="space-empty">图片库暂时无法读取，请稍后重试。</div>';
+    if (more) more.disabled = false;
+  } finally {
+    creatorMediaLoading = false;
+  }
+}
+
+document.addEventListener("click", async event => {
+  const more = event.target.closest("#creator-media-more");
+  if (more) { await loadCreatorMediaLibrary(false); return; }
+  const remove = event.target.closest("[data-media-delete]");
+  if (!remove) return;
+  const item = remove.closest("[data-media-key]");
+  const key = item?.dataset.mediaKey;
+  if (!key || remove.disabled) return;
+  remove.disabled = true;
+  try {
+    await api("/api/media/" + key, {method:"DELETE"});
+    item.remove();
+    const count = document.querySelector("#creator-media-count");
+    const panel = document.querySelector("#creator-media-items");
+    if (count && panel) count.textContent = panel.querySelectorAll("[data-media-key]").length + " 张图片";
+    toast("未使用图片已删除");
+  } catch (error) {
+    remove.disabled = false;
+    toast(error.status === 409 ? "图片已被内容引用，暂时不能删除" : "删除失败，请稍后重试");
+  }
+});
+
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
     <div class="space-intro">
@@ -2219,6 +2285,7 @@ async function renderSpace() {
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
+  loadCreatorMediaLibrary(true);
   loadCreatorProfile();
   loadCreatorFollowing();
   loadCreatorFeed(true);
