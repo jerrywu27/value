@@ -68,6 +68,7 @@ class FakeD1 {
           return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
         }
         if (q.includes("SELECT public_id, owner_hash FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{public_id:p.public_id,owner_hash:p.owner_hash}:null; }
+        if (q.includes("SELECT COUNT(*) AS total, COALESCE(SUM(views), 0) AS views FROM posts WHERE owner_hash = ? AND status = 'active'")) { const owned=[...db.posts.values()].filter(post=>post.owner_hash===args[0]&&post.status==="active"); return {total:owned.length,views:owned.reduce((sum,post)=>sum+Number(post.views||0),0)}; }
         if (q.includes("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?")) return {total:[...db.creatorFollows.values()].filter(row=>row.creator_public_id===args[0]).length};
         if (q.includes("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?")) return db.creatorFollows.has(args[0]+":"+args[1])?{followed:1}:null;
         if (q.includes("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?")) return db.creatorProfiles.get(args[0]) || null;
