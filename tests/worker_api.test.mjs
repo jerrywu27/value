@@ -82,13 +82,15 @@ class FakeD1 {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
         }
-        if (q.includes("FROM posts p LEFT JOIN bid_stats") && q.includes("WHERE p.id = ? AND p.status = 'active'")) {
+        if (q.includes("FROM posts p") && q.includes("LEFT JOIN creator_profiles cp") && q.includes("WHERE p.id = ? AND p.status = 'active'")) {
           const post=db.posts.get(args[0]);
           if(!post || post.status!=="active")return null;
           const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>b.amount_minor).sort((a,b)=>a-b);
           const n=amounts.length, median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
+          const profile=[...db.creatorProfiles.values()].find(p=>p.owner_hash===post.owner_hash&&p.is_public===1);
           return {id:post.id,title:post.title,category:post.category,ask_minor:post.ask_minor??null,currency:post.currency||"CNY",views:post.views||0,votes:n,
-            average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null};
+            average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null,
+            creator_public_id:profile?.public_id||null,creator_name:profile?.display_name||null};
         }
 
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
@@ -1948,9 +1950,9 @@ test("community quality ranking incorporates helpful feedback and visible discus
   assert.match(query, /comment_signals AS/);
   assert.match(query, /COUNT\(DISTINCT c\.id\) AS visible_comments/);
   assert.match(query, /LEFT JOIN comment_signals cs ON cs\.post_id = p\.id/);
-  assert.ok(query.includes("COALESCE(v.votes, 0) >= ?"));
-  assert.ok(query.includes("COALESCE(v.votes, 0) >= ?"));
-  assert.ok(query.includes("COALESCE(v.votes, 0) >= ?"));
+  assert.ok(query.includes("comment_signals AS"));
+  assert.ok(query.includes("COUNT(DISTINCT c.id) AS visible_comments"));
+  assert.ok(query.includes("COUNT(cr.comment_id) AS helpful_reactions"));
 });
 
 test("discover API validates filter values and pagination offsets", async () => {
@@ -2009,6 +2011,18 @@ test("single-post API supports direct links beyond the first page and hides unre
   assert.equal(post.revealed,true);
   assert.equal(post.ask,123.45);
   assert.equal(post.median,120);
+  assert.equal(post.creatorPublicId,null);
+  assert.equal(post.creatorName,null);
+  const publicOwnerHash=await sha256ForTest("public-owner-id");
+  e.DB.posts.get("older-post").owner_hash=publicOwnerHash;
+  e.DB.creatorProfiles.set(publicOwnerHash,{owner_hash:publicOwnerHash,public_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",display_name:"公开创作者",is_public:1});
+  const publicPost=await (await worker.fetch(request("/api/posts/older-post"),e)).json();
+  assert.equal(publicPost.creatorPublicId,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  assert.equal(publicPost.creatorName,"公开创作者");
+  e.DB.creatorProfiles.get(publicOwnerHash).is_public=0;
+  const privatePost=await (await worker.fetch(request("/api/posts/older-post"),e)).json();
+  assert.equal(privatePost.creatorPublicId,null);
+  assert.equal(privatePost.creatorName,null);
   assert.equal((await worker.fetch(request("/api/posts/hidden-post"),e)).status,404);
   assert.equal((await worker.fetch(request("/api/posts/missing"),e)).status,404);
 });
@@ -2022,6 +2036,8 @@ test("detail rendering fetches uncached posts so deep share links work past the 
   assert.match(detail,/api\(\`\/api\/posts\/\${encodeURIComponent\(id\)}\`\)/);
   assert.match(detail,/posts\.push\(post\)/);
   assert.match(detail,/currentPage !== "detail"/);
+  assert.match(detail, /creatorPublicId && typeof post\.creatorName === "string"/);
+  assert.match(detail, /#creator=/);
 });
 
 
