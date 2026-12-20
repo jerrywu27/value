@@ -192,7 +192,7 @@ test("creator analytics accepts only bounded 7, 14, 30, and 90 day windows", () 
   assert.match(route, /windowDays:|windowDays,/);
   assert.equal((route.match(/\.bind\(windowDays, ownerHash, windowDays\)\.all\(\)/g) || []).length, 2);
   assert.match(route, /\.bind\(windowDays, windowDays, ownerHash\)\.all\(\)/);
-  assert.equal((route.match(/date\('now', '-' \|\| \(\? - 1\) \|\| ' days'\)/g) || []).length, 3);
+  assert.equal((route.match(/date\('now', '-' \|\| \(\? - 1\) \|\| ' days'\)/g) || []).length, 5);
   assert.match(route, /FROM days WHERE n < \? - 1/);
   assert.match(route, /date\('now', '-' \|\| \(\? - 1\) \|\| ' days'\)/);
 });
