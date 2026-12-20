@@ -262,3 +262,19 @@ test("creator comment filters ignore stale responses and preserve the latest sel
   assert.match(frontend, /requestId !== creatorCommentsRequest/);
   assert.match(frontend, /reset \? \+\+creatorCommentsRequest/);
 });
+
+
+test("creator analytics compares period-level estimate efficiency without inventing rates for zero-view periods", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /currentEstimatesPer100Views = periodViews > 0/);
+  assert.match(route, /previousEstimatesPer100Views = priorViews > 0/);
+  assert.match(route, /estimatesPer100ViewsChangePercent:/);
+  assert.match(route, /currentEstimatesPer100Views == null \|\| previousEstimatesPer100Views == null/);
+  assert.match(frontend, /每百次浏览估价 · 效率变化/);
+  assert.match(frontend, /comparison\.currentEstimatesPer100Views/);
+  assert.match(frontend, /comparison\.previousEstimatesPer100Views/);
+  assert.match(frontend, /comparison\.estimatesPer100ViewsChangePercent/);
+  assert.match(frontend, /每百次浏览估价：本期/);
+});

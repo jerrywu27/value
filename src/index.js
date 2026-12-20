@@ -1085,11 +1085,16 @@ export default {
         const periodEstimates = (dailyBids.results || []).reduce((sum, row) => sum + Number(row.estimates || 0), 0);
         const priorViews = Number(previousViews?.views || 0);
         const priorEstimates = Number(previousBids?.estimates || 0);
+        const currentEstimatesPer100Views = periodViews > 0 ? Math.round(periodEstimates * 10000 / periodViews) / 100 : null;
+        const previousEstimatesPer100Views = priorViews > 0 ? Math.round(priorEstimates * 10000 / priorViews) / 100 : null;
         const changePercent = (current, previous) => previous > 0 ? Math.round((current - previous) * 1000 / previous) / 10 : null;
         return json({
           windowDays,
           comparison: {
             currentViews: periodViews, previousViews: priorViews,
+            currentEstimatesPer100Views, previousEstimatesPer100Views,
+            estimatesPer100ViewsChangePercent: currentEstimatesPer100Views == null || previousEstimatesPer100Views == null
+              ? null : changePercent(currentEstimatesPer100Views, previousEstimatesPer100Views),
             currentVisitors: Number(currentVisitors?.visitors || 0),
             previousVisitors: Number(previousViews?.visitors || 0),
             currentEstimates: periodEstimates, previousEstimates: priorEstimates,
