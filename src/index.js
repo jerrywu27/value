@@ -324,6 +324,35 @@ export default {
         return setOwnerCookie(json({ restored: true }), code);
       }
 
+      if (url.pathname === "/api/me/profile" && (method === "GET" || method === "PUT")) {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
+        if (method === "GET") {
+          const profile = await env.DB.prepare("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?").bind(ownerHash).first();
+          return json({ profile: profile ? { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } : null });
+        }
+        const rate = await enforceRateLimit(env, request, "creator-profile-write", 10, 3600);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const displayName = typeof body?.displayName === "string" ? body.displayName.normalize("NFKC").trim() : "";
+        const bio = typeof body?.bio === "string" ? body.bio.normalize("NFKC").trim() : "";
+        if (!displayName || displayName.length > 30 || bio.length > 160 || typeof body?.isPublic !== "boolean") return json({ error: "INVALID_CREATOR_PROFILE" }, 400);
+        const profile = await env.DB.prepare(`INSERT INTO creator_profiles (owner_hash, public_id, display_name, bio, is_public) VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET display_name = excluded.display_name, bio = excluded.bio, is_public = excluded.is_public, updated_at = CURRENT_TIMESTAMP RETURNING public_id, display_name, bio, is_public, created_at, updated_at`).bind(ownerHash, crypto.randomUUID(), displayName, bio, body.isPublic ? 1 : 0).first();
+        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } });
+      }
+      const creatorPublicMatch = url.pathname.match(/^\/api\/creators\/([0-9a-f-]{36})$/i);
+      if (creatorPublicMatch && method === "GET") {
+        const publicId = creatorPublicMatch[1].toLowerCase();
+        const profile = await env.DB.prepare("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1").bind(publicId).first();
+        if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "creator-public-profile", 60, 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rows = await env.DB.prepare(`SELECT p.id, p.title, p.category, p.currency, p.views, p.created_at, (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS votes FROM posts p WHERE p.owner_hash = ? AND p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT 30`).bind(profile.owner_hash).all();
+        const items = (rows.results || []).map(row => ({ id: row.id, title: row.title, category: row.category, currency: row.currency || "CNY", views: Number(row.views || 0), votes: Number(row.votes || 0), createdAt: row.created_at || null }));
+        return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: items.length, views: items.reduce((sum, item) => sum + item.views, 0) }, posts: items });
+      }
+
       if (url.pathname === "/api/config" && method === "GET") {
         const enabled = env.TURNSTILE_REQUIRED === "true";
         return json({

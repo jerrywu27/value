@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+async function sha256ForTest(value){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const worker = (await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`)).default;
 
 class FakeD1 {
   constructor() {
     this.posts = new Map();
+    this.creatorProfiles = new Map();
     this.bids = [];
     this.views = new Set();
     this.limits = new Map();
@@ -61,6 +63,9 @@ class FakeD1 {
           medians.sort((a,b)=>a.median-b.median);const n=medians.length;
           return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
         }
+        if (q.includes("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?")) return db.creatorProfiles.get(args[0]) || null;
+        if (q.includes("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{...p}:null; }
+        if (q.includes("INSERT INTO creator_profiles")) { const [ownerHash,publicId,displayName,bio,isPublic]=args,old=db.creatorProfiles.get(ownerHash); const p={owner_hash:ownerHash,public_id:old?.public_id||publicId,display_name:displayName,bio,is_public:isPublic,created_at:old?.created_at||"2026-12-20 00:00:00",updated_at:"2026-12-20 00:00:00"};db.creatorProfiles.set(ownerHash,p);return {...p}; }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
@@ -174,6 +179,7 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("FROM posts p") && sql.includes("WHERE p.owner_hash = ? AND p.status = 'active'")) { const ownerHash=args[0];return {results:[...db.posts.values()].filter(p=>p.owner_hash===ownerHash&&p.status==="active").slice(0,30).map(p=>({id:p.id,title:p.title,category:p.category,currency:p.currency||"CNY",views:p.views||0,created_at:p.created_at||null,votes:db.bids.filter(b=>b.post_id===p.id).length}))}; }
         if (sql.includes("creator-workspace-posts-v1")) {
           const ownerHash = args[0];
           const rows = [...db.posts.values()].filter(post => post.owner_hash === ownerHash)
@@ -2178,6 +2184,24 @@ test("valuation report benchmarks only active same-category same-currency posts 
   assert.ok(report.comparables.every(item=>item.votes>=5));
 });
 
+
+test("creator public profiles expose only opted-in active content and no identity secrets",async()=>{
+ const e=env(),owner="11111111-1111-4111-8111-111111111111",hash=await sha256ForTest(owner);
+ e.DB.posts.set("public-post",{id:"public-post",owner_hash:hash,status:"active",title:"公开作品",category:"闲置好物",views:12});
+ e.DB.posts.set("paused-post",{id:"paused-post",owner_hash:hash,status:"closed",title:"暂停作品",category:"闲置好物",views:99});
+ const headers={Cookie:"value_owner="+owner};
+ const saved=await (await worker.fetch(request("/api/me/profile",{method:"PUT",headers,body:{displayName:"价格观察员",bio:"分享真实估价经验",isPublic:true}}),e)).json();
+ const response=await worker.fetch(request("/api/creators/"+saved.profile.publicId),e);assert.equal(response.status,200);
+ const result=await response.json();assert.equal(result.posts.length,1);assert.equal(result.posts[0].id,"public-post");
+ assert.equal("owner_hash" in result.profile,false);assert.equal("owner_hash" in result,false);
+ await worker.fetch(request("/api/me/profile",{method:"PUT",headers,body:{displayName:"价格观察员",bio:"",isPublic:false}}),e);
+ assert.equal((await worker.fetch(request("/api/creators/"+saved.profile.publicId),e)).status,404);
+});
+test("creator profile rejects missing identity and invalid fields",async()=>{
+ const e=env();assert.equal((await worker.fetch(request("/api/me/profile"),e)).status,401);
+ const headers={Cookie:"value_owner=11111111-1111-4111-8111-111111111111"};
+ assert.equal((await worker.fetch(request("/api/me/profile",{method:"PUT",headers,body:{displayName:"",bio:"x".repeat(161),isPublic:"yes"}}),e)).status,400);
+});
 
 test("creator workspace refuses requests without the anonymous device credential", async () => {
   const e = env();

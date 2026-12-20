@@ -50,6 +50,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0016_creator_ownership.sql").read_text())
         self.db.executescript((MIGRATIONS / "0017_comment_reactions.sql").read_text())
         self.db.executescript((MIGRATIONS / "0018_comment_reports.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0019_creator_public_profiles.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -250,3 +251,11 @@ if __name__ == "__main__":
         self.assertIsNone(self.db.execute("SELECT owner_hash FROM posts WHERE id = 'post-1'").fetchone()[0])
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list(posts)")}
         self.assertIn("idx_posts_owner_created", indexes)
+
+    def test_creator_public_profiles_are_unique_and_private_by_default(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info('creator_profiles')")}
+        self.assertEqual(columns, {"owner_hash", "public_id", "display_name", "bio", "is_public", "created_at", "updated_at"})
+        self.db.execute("INSERT INTO creator_profiles (owner_hash, public_id, display_name, bio) VALUES (?, ?, ?, ?)", ("a" * 64, "public-1", "Creator", "About"))
+        self.assertEqual(self.db.execute("SELECT is_public FROM creator_profiles WHERE owner_hash = ?", ("a" * 64,)).fetchone(), (0,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO creator_profiles (owner_hash, public_id, display_name) VALUES (?, ?, ?)", ("b" * 64, "public-1", "Other"))

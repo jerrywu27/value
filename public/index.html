@@ -1899,6 +1899,21 @@ document.addEventListener("change", event => {
   if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
 });
 
+async function loadCreatorProfile() {
+  const panel=document.querySelector("#creator-profile-editor"); if(!panel)return;
+  try {
+    const result=await api("/api/me/profile"); if(currentPage!=="space"||!panel.isConnected)return;
+    const profile=result.profile;
+    panel.innerHTML=`<form id="creator-profile-form" class="form">
+      <label>主页名称 <input name="displayName" maxlength="30" required value="${esc(profile?.displayName||"值不值创作者")}"></label>
+      <label>个人介绍 <textarea name="bio" maxlength="160" rows="3" placeholder="介绍你关注的品类、经验或分享方向…">${esc(profile?.bio||"")}</textarea></label>
+      <label style="display:flex;gap:8px;align-items:center"><input name="isPublic" type="checkbox" ${profile?.isPublic?"checked":""}> 公开主页（仅展示公开中的内容）</label>
+      <div class="actions"><button type="submit">保存主页</button>${profile?`<button type="button" class="secondary" data-copy-creator-link="${esc(profile.publicId)}">复制主页链接</button>`:""}</div>
+      <p class="muted" role="status" data-creator-profile-status>${profile?(profile.isPublic?"主页已公开":"主页暂未公开"):"保存后将生成专属主页链接。"} 不会公开恢复码、设备身份或私密内容。</p>
+    </form>`;
+  } catch {if(panel.isConnected)panel.innerHTML='<div class="space-empty">主页设置暂时不可用，请稍后重试。</div>';}
+}
+
 async function loadCreatorAnalytics() {
   try {
     const analytics = await api("/api/me/analytics");
@@ -2002,6 +2017,10 @@ async function renderSpace() {
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
       <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名凭据识别创作者，不收集实名信息。请先保存上方恢复码；它可以在其他浏览器恢复创作者内容，但不提供账号密码找回或云端身份同步。</p>
     </section>
+    <section class="panel space-section" id="creator-profile-panel">
+      <div class="section-title"><h2>公开创作者主页</h2><span class="muted">让社区认识你的内容</span></div>
+      <div id="creator-profile-editor"><div class="empty">正在读取主页设置…</div></div>
+    </section>
     <section class="panel space-section">
       <div class="section-title"><h2>我的收藏</h2><span class="muted">最多保存 30 条</span></div>
       <div id="saved-posts"><div class="empty">正在整理收藏…</div></div>
@@ -2011,6 +2030,7 @@ async function renderSpace() {
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。创作者恢复码仅用于恢复匿名创作者凭据；任何获得恢复码的人都可以管理对应内容。</p>`;
+  loadCreatorProfile();
   const creatorContainer = document.querySelector("#creator-posts");
   try {
     const creator = await api("/api/me/posts");
@@ -2170,6 +2190,17 @@ function renderMarket() {
   loadMarketData();
 }
 
+async function renderPublicCreator(publicId) {
+  app.innerHTML='<section class="hero"><h1>创作者主页</h1><p>正在加载公开内容…</p></section><div id="public-creator-content"></div>';
+  const content=document.querySelector("#public-creator-content");
+  try {
+    const result=await api("/api/creators/"+encodeURIComponent(publicId)); if(currentPage!=="creator"||!content?.isConnected)return;
+    const profile=result.profile||{};
+    const cards=(result.posts||[]).map(post=>`<article class="card"><div class="card-top"><span>${esc(post.category)}</span><span>${Number(post.views)} 次浏览 · ${Number(post.votes)} 份估价</span></div><h3><a href="#item=${encodeURIComponent(post.id)}" data-open-post="${esc(post.id)}">${esc(post.title)}</a></h3><div class="sub">${esc(post.createdAt||"")}</div></article>`).join("");
+    content.innerHTML=`<section class="panel"><div class="section-title"><h2>${esc(profile.displayName)}</h2><span class="report-pill">${Number(result.stats?.publicPosts||0)} 件公开内容</span></div><p>${esc(profile.bio||"这位创作者还没有填写介绍。")}</p><p class="muted">累计公开内容浏览 ${Number(result.stats?.views||0)} 次</p></section><section class="panel"><div class="section-title"><h2>公开内容</h2></div><div class="grid">${cards||'<div class="empty">暂时没有公开内容。</div>'}</div></section><p class="muted">页面只展示创作者主动公开的主页资料和当前公开内容。</p>`;
+  } catch(error){content.innerHTML=`<div class="space-empty">${error.status===404?"该创作者主页不存在或暂未公开。":"主页暂时无法加载，请稍后重试。"}</div>`;}
+}
+
 function render(page = currentPage, id) {
   cleanupTurnstileWidgets();
   currentPage = page;
@@ -2179,6 +2210,7 @@ function render(page = currentPage, id) {
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
+  if (page === "creator") return renderPublicCreator(id);
   if (page === "detail") return renderDetail(id);
 
   const sorted = [...posts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
@@ -2363,6 +2395,8 @@ function routeFromHash() {
     const id = hash.slice(5);
     currentPage = "detail";
     render("detail", id);
+  } else if (hash.startsWith("creator=")) {
+    currentPage="creator"; render("creator",hash.slice(8));
   } else if (["home", "discover", "rank", "market", "publish", "admin", "space"].includes(hash)) {
     currentPage = hash;
     render(hash);
@@ -2371,6 +2405,22 @@ function routeFromHash() {
     render("home");
   }
 }
+
+document.addEventListener("submit",async event=>{
+  const el=event.target.closest("#creator-profile-form");if(!el)return;event.preventDefault();
+  const button=el.querySelector('button[type="submit"]'),status=el.querySelector("[data-creator-profile-status]"),fd=new FormData(el);
+  const body={displayName:String(fd.get("displayName")||"").trim(),bio:String(fd.get("bio")||"").trim(),isPublic:el.querySelector('input[name="isPublic"]')?.checked===true};
+  if(!body.displayName||body.displayName.length>30||body.bio.length>160){if(status)status.textContent="名称需为 1–30 字，介绍不超过 160 字。";return;}
+  if(button)button.disabled=true;
+  try{await api("/api/me/profile",{method:"PUT",body});toast("创作者主页已保存");await loadCreatorProfile();}
+  catch(error){if(status)status.textContent=error.status===429?"保存过于频繁，请稍后再试。":"保存失败，请稍后重试。";}
+  finally{if(button?.isConnected)button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-copy-creator-link]");if(!button)return;
+  const url=location.origin+location.pathname+"#creator="+encodeURIComponent(button.dataset.copyCreatorLink);
+  try{await navigator.clipboard.writeText(url);toast("创作者主页链接已复制");}catch{window.prompt("复制创作者主页链接：",url);}
+});
 
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-creator-edit]");
