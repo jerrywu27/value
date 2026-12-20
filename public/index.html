@@ -3649,7 +3649,7 @@ document.addEventListener("click", async event => {
   const creatorDeleteButton = event.target.closest("[data-creator-delete]");
   if (creatorDeleteButton) {
     const postId = creatorDeleteButton.dataset.creatorDelete;
-    if (!postId || !window.confirm("确定删除这条内容吗？删除后将从公开列表下架，已有报价保留用于平台统计，且无法自行恢复。")) return;
+    if (!postId || !window.confirm("确定删除这条内容吗？删除后将从公开列表下架，已有报价保留用于平台统计；之后可在回收站恢复，恢复后会先进入暂停状态。")) return;
     creatorDeleteButton.disabled = true;
     try {
       await api("/api/me/posts/" + encodeURIComponent(postId), {method:"DELETE"});
