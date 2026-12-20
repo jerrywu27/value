@@ -1385,6 +1385,9 @@ export default {
             LEFT JOIN recent_discussion rd ON rd.post_id = fp.id
           )` : "";
         const trendingJoin = sort === "trending" ? "LEFT JOIN trend_signals ts ON ts.post_id = p.id" : "";
+        const trendingSelect = sort === "trending"
+          ? ", COALESCE(ts.recent_views, 0) AS recent_views, COALESCE(ts.recent_bids, 0) AS recent_bids, COALESCE(ts.recent_comments, 0) AS recent_comments"
+          : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
             SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at,
@@ -1423,6 +1426,7 @@ export default {
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
             p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
+            ${trendingSelect}
           FROM filtered_posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN comment_signals cs ON cs.post_id = p.id
@@ -1446,7 +1450,12 @@ export default {
             q1: revealed && post.q1_minor !== null ? Number(post.q1_minor) / currencyScale(postCurrency) : null,
             q3: revealed && post.q3_minor !== null ? Number(post.q3_minor) / currencyScale(postCurrency) : null,
             minimum: revealed && post.minimum_minor !== null ? Number(post.minimum_minor) / currencyScale(postCurrency) : null,
-            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null
+            maximum: revealed && post.maximum_minor !== null ? Number(post.maximum_minor) / currencyScale(postCurrency) : null,
+            trend: sort === "trending" ? {
+              views: Number(post.recent_views || 0),
+              bids: Number(post.recent_bids || 0),
+              comments: Number(post.recent_comments || 0)
+            } : null
           };
         });
         const total = Number(totalRow?.total || 0);

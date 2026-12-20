@@ -1985,6 +1985,9 @@ test("discovery trending ranking uses capped seven-day activity signals", async 
   assert.ok(query.includes("MIN(COALESCE(ts.recent_views, 0), 200)"));
   assert.ok(query.includes("MIN(COALESCE(ts.recent_bids, 0), 30)"));
   assert.ok(query.includes("LEFT JOIN trend_signals ts ON ts.post_id = p.id"));
+  assert.ok(query.includes("COALESCE(ts.recent_views, 0) AS recent_views"));
+  assert.ok(query.includes("COALESCE(ts.recent_bids, 0) AS recent_bids"));
+  assert.ok(query.includes("COALESCE(ts.recent_comments, 0) AS recent_comments"));
 });
 
 test("community quality ranking incorporates helpful feedback and visible discussion signals", async () => {

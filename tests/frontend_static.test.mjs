@@ -86,3 +86,12 @@ test("discovery exposes a shareable seven-day trending sort", async () => {
   assert.match(html, /"newest","trending","views"/);
   assert.match(html, /sort:sort\.value/);
 });
+
+
+test("trending discovery cards explain recent activity signals", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /const trend = post\.trend/);
+  assert.match(html, /近 7 天：/);
+  assert.match(html, /新报价/);
+  assert.match(html, /条讨论/);
+});

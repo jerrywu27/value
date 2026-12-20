@@ -955,6 +955,10 @@ function card(post) {
   const coverHtml = typeof post.imageUrl === "string" && post.imageUrl.startsWith("/media/")
     ? `<div class="card-cover"><img src="${esc(post.imageUrl)}" alt="${esc(post.title)}" loading="lazy" decoding="async"></div>`
     : "";
+  const trend = post.trend && typeof post.trend === "object" ? post.trend : null;
+  const trendHtml = trend
+    ? `<p class="sub trend-summary" aria-label="近七天活动：${Number(trend.views || 0)} 次浏览，${Number(trend.bids || 0)} 份报价，${Number(trend.comments || 0)} 条讨论">近 7 天：${Number(trend.bids || 0)} 份新报价 · ${Number(trend.comments || 0)} 条讨论 · ${Number(trend.views || 0)} 次浏览</p>`
+    : "";
 
   return `<article class="card">
     ${coverHtml}
@@ -970,6 +974,7 @@ function card(post) {
       </a>
     </h3>
 
+    ${trendHtml}
     ${publisherPriceHtml}
 
     ${averageHtml}
