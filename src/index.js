@@ -324,6 +324,42 @@ export default {
         return setOwnerCookie(json({ restored: true }), code);
       }
 
+      if (url.pathname === "/api/me/saved" && (method === "GET" || method === "PUT" || method === "POST")) {
+        const existingOwnerId = getCookie(request, "value_owner");
+        if (existingOwnerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingOwnerId)) return json({ error: "CREATOR_IDENTITY_INVALID" }, 401);
+        const ownerId = existingOwnerId || crypto.randomUUID();
+        const ownerHash = await sha256Hex(ownerId);
+        if (method === "GET") {
+          const rate = await enforceRateLimit(env, request, "saved-posts-read", 120, 15 * 60);
+          if (!rate.allowed) return rateLimited(rate.retryAfter);
+          const rows = await env.DB.prepare("SELECT s.post_id FROM saved_posts s INNER JOIN posts p ON p.id = s.post_id WHERE s.owner_hash = ? AND p.status = 'active' ORDER BY s.created_at DESC, s.post_id DESC LIMIT 30").bind(ownerHash).all();
+          return setOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerId);
+        }
+        if (method === "POST") {
+          const rate = await enforceRateLimit(env, request, "saved-posts-sync", 10, 15 * 60);
+          if (!rate.allowed) return rateLimited(rate.retryAfter);
+          const body = await readJson(request);
+          if (!Array.isArray(body?.postIds) || body.postIds.length > 30 || body.postIds.some(id => !validId(id))) return json({ error: "INVALID_SAVED_POSTS" }, 400);
+          for (const postId of [...new Set(body.postIds)]) {
+            await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) SELECT ?, id FROM posts WHERE id = ? AND status = 'active'").bind(ownerHash, postId).run();
+          }
+        } else {
+          const rate = await enforceRateLimit(env, request, "saved-posts-write", 60, 15 * 60);
+          if (!rate.allowed) return rateLimited(rate.retryAfter);
+          const body = await readJson(request);
+          if (!validId(body?.postId) || typeof body?.saved !== "boolean") return json({ error: "INVALID_SAVED_POST" }, 400);
+          if (body.saved) {
+            const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(body.postId).first();
+            if (!post) return json({ error: "POST_NOT_FOUND" }, 404);
+            await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) VALUES (?, ?)").bind(ownerHash, body.postId).run();
+          } else {
+            await env.DB.prepare("DELETE FROM saved_posts WHERE owner_hash = ? AND post_id = ?").bind(ownerHash, body.postId).run();
+          }
+        }
+        const rows = await env.DB.prepare("SELECT s.post_id FROM saved_posts s INNER JOIN posts p ON p.id = s.post_id WHERE s.owner_hash = ? AND p.status = 'active' ORDER BY s.created_at DESC, s.post_id DESC LIMIT 30").bind(ownerHash).all();
+        return setOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerId);
+      }
+
       if (url.pathname === "/api/me/profile" && (method === "GET" || method === "PUT")) {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
