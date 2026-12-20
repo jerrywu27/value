@@ -250,9 +250,14 @@ class MigrationTests(unittest.TestCase):
         )
         plan = self.db.execute("""
             EXPLAIN QUERY PLAN
-            SELECT id FROM posts
-            WHERE owner_hash = ? AND status = 'active'
-            ORDER BY created_at DESC, id DESC
+            SELECT p.id
+            FROM creator_follows f
+            CROSS JOIN creator_profiles cp
+            CROSS JOIN posts p
+            WHERE f.follower_hash = ?
+              AND cp.public_id = f.creator_public_id AND cp.is_public = 1
+              AND p.owner_hash = cp.owner_hash AND p.status = 'active'
+            ORDER BY p.created_at DESC, p.id DESC
             LIMIT 30
         """, ("a" * 64,)).fetchall()
         self.assertTrue(

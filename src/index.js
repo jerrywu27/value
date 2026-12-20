@@ -430,9 +430,11 @@ export default {
             (SELECT MAX(b.amount_minor) FROM bids b WHERE b.post_id = p.id) AS maximum_minor,
             p.ask_minor
           FROM creator_follows f
-          INNER JOIN creator_profiles cp ON cp.public_id = f.creator_public_id AND cp.is_public = 1
-          INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+          CROSS JOIN creator_profiles cp
+          CROSS JOIN posts p
           WHERE f.follower_hash = ?
+            AND cp.public_id = f.creator_public_id AND cp.is_public = 1
+            AND p.owner_hash = cp.owner_hash AND p.status = 'active'
           ORDER BY p.created_at DESC, p.id DESC
           LIMIT 30 OFFSET ?
         `).bind(ownerHash, offset).all();
