@@ -504,8 +504,8 @@ export default {
         const rawLimit = url.searchParams.get("limit") || "50";
         const limit = Number(rawLimit);
         const cursor = url.searchParams.get("cursor") || undefined;
-        if (!/^(?:[1-9]\\d?)$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100 ||
-            (cursor && (cursor.length > 2048 || /[\\r\\n]/.test(cursor)))) {
+        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100 || String(limit) !== rawLimit ||
+            (cursor && (cursor.length > 2048 || cursor.includes("\\r") || cursor.includes("\\n")))) {
           return json({ error: "INVALID_MEDIA_PAGE" }, 400);
         }
         const rate = await enforceRateLimit(env, request, "creator-media-list", 60, 15 * 60);
