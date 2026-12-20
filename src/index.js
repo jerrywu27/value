@@ -802,17 +802,44 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const filter = status === "all" ? "" : " AND c.status = ?";
         const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter;
-        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
+        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
         const [totalRow, page] = await Promise.all([
           (status === "all" ? env.DB.prepare(countSql).bind(ownerHash) : env.DB.prepare(countSql).bind(ownerHash, status)).first(),
           (status === "all" ? env.DB.prepare(listSql).bind(ownerHash, limit + 1, offset) : env.DB.prepare(listSql).bind(ownerHash, status, limit + 1, offset)).all()
         ]);
         const items = (page.results || []).slice(0, limit).map(row => ({
           id: row.id, postId: row.post_id, postTitle: row.post_title, content: row.content,
-          status: row.status, createdAt: row.created_at, reactionCount: Number(row.reaction_count || 0)
+          status: row.status, createdAt: row.created_at, reactionCount: Number(row.reaction_count || 0),
+          creatorReply: row.creator_reply || "", creatorRepliedAt: row.creator_replied_at || null
         }));
         const total = Number(totalRow?.total || 0);
         return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length });
+      }
+
+      const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);
+      if (creatorCommentReplyMatch && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const commentId = creatorCommentReplyMatch[1];
+        if (!validId(commentId)) return json({ error: "NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "creator-comment-reply", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const content = typeof body?.content === "string" ? body.content.normalize("NFKC").trim() : "";
+        if (!content || content.length > 500) return json({ error: "INVALID_CREATOR_REPLY" }, 400);
+        const ownerHash = await sha256Hex(ownerId);
+        const existing = await env.DB.prepare(
+          "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = ? AND p.owner_hash = ?"
+        ).bind(commentId, ownerHash).first();
+        if (!existing) return json({ error: "NOT_FOUND" }, 404);
+        if (existing.status !== "visible") return json({ error: "COMMENT_NOT_VISIBLE", status: existing.status }, 409);
+        const updated = await env.DB.prepare(
+          "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible'"
+        ).bind(content, commentId).run();
+        if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
+        return json({ ok: true, id: commentId, creatorReply: content });
       }
 
       const creatorCommentActionMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)$/);
@@ -2146,7 +2173,7 @@ export default {
       if (commentsMatch && method === "GET") {
         const id = commentsMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
-        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        const post = await env.DB.prepare("SELECT id, owner_hash FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
         if (!post) return json({ error: "NOT_FOUND" }, 404);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
@@ -2160,6 +2187,7 @@ export default {
         const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
         const { results = [] } = await env.DB.prepare(`
           SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
+            c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
             (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
             CASE WHEN ? IS NOT NULL AND EXISTS (
               SELECT 1 FROM comment_reactions mine
@@ -2167,15 +2195,19 @@ export default {
             ) THEN 1 ELSE 0 END AS reacted_by_me,
             CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
           FROM post_comments c
+          LEFT JOIN creator_profiles cp ON cp.owner_hash = ? AND cp.is_public = 1
           WHERE c.post_id = ? AND c.status = 'visible'
           ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
-        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
+        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, post.owner_hash, id, offset).all();
         const total = Number(totalRow?.total || 0);
         return json({
           comments: results.reverse().map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
             content: comment.content, createdAt: comment.created_at,
+            creatorReply: comment.creator_reply || null,
+            creatorReplyAuthor: comment.creator_reply ? (comment.creator_reply_author || "内容创作者") : null,
+            creatorRepliedAt: comment.creator_replied_at || null,
             reactionCount: Number(comment.reaction_count || 0),
             reactedByMe: Number(comment.reacted_by_me || 0) === 1,
             authoredByMe: Number(comment.authored_by_me || 0) === 1

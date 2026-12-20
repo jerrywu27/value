@@ -139,3 +139,12 @@ test("discovery cards link public creators and offer follow actions only when el
   assert.match(html, /creator\.canFollow && !creator\.isOwn/);
   assert.match(html, /creator\.isFollowing \? "true" : "false"/);
 });
+
+
+test("public comment threads render official creator replies and creator inbox can publish them", () => {
+  assert.match(html, /creator-comment-reply/);
+  assert.match(html, /data-creator-comment-reply/);
+  assert.match(html, /data-save-creator-comment-reply/);
+  assert.match(html, /\/reply/);
+  assert.match(html, /作者公开回复/);
+});

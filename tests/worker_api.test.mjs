@@ -2897,3 +2897,13 @@ test("discovery recommendations expose only public creator profiles and viewer-s
   assert.match(source, /cf\.follower_hash = \? AND cf\.creator_public_id = cp\.public_id/);
   assert.match(source, /canFollow: Boolean\(viewerHash\)/);
 });
+
+
+test("creator replies are owner-scoped, rate-limited, and only exposed on public comment threads", () => {
+  assert.match(source, /creatorCommentReplyMatch = url\.pathname\.match\(\/\^\\\/api\\\/me\\\/comments\\\/\(\[\^\/\]\+\)\\\/reply\$\/\)/);
+  assert.match(source, /p\.owner_hash = \?/);
+  assert.match(source, /creator-comment-reply/);
+  assert.match(source, /COMMENT_NOT_VISIBLE/);
+  assert.match(source, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = \? AND cp\.is_public = 1/);
+  assert.match(source, /creatorReplyAuthor/);
+});

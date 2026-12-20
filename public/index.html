@@ -1460,6 +1460,7 @@ async function renderComments(postId, offset = 0) {
       <article class="comment" style="padding:14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;${isReply ? "margin-left:22px;background:var(--surface)" : ""}">
         <div class="card-top"><strong>${esc(item.author || "访客")}</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
         <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(item.content)}</p>
+        ${item.creatorReply ? '<div class="creator-comment-reply" style="margin:12px 0 0;padding:12px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 10px 10px 0"><div class="card-top"><strong>创作者回复 · ' + esc(item.creatorReplyAuthor || "内容创作者") + '</strong><span class="muted">' + esc(item.creatorRepliedAt || "") + '</span></div><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">' + esc(item.creatorReply) + '</p></div>' : ""}
         <div class="actions">
           <button class="secondary" type="button" data-comment-reaction="${esc(item.id)}" data-reacted="${item.reactedByMe ? "true" : "false"}" aria-pressed="${item.reactedByMe ? "true" : "false"}">
             ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
@@ -2472,6 +2473,8 @@ async function loadCreatorComments(reset = false) {
       '<article class="card" style="padding:12px;margin:8px 0" data-creator-comment="' + esc(item.id) + '" data-comment-status="' + esc(item.status) + '">' +
         '<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-creator-comment-select aria-label="选择这条评论"><strong>' + esc(item.postTitle || "已删除内容") + '</strong></label><span class="muted">' + (item.status === "visible" ? "展示中" : "已隐藏") + '</span></div>' +
         '<p style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(item.content) + '</p>' +
+        (item.creatorReply ? '<div class="creator-comment-reply" style="margin:10px 0;padding:10px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 9px 9px 0"><strong>已公开的作者回复</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">' + esc(item.creatorReply) + '</p><span class="muted">' + esc(item.creatorRepliedAt || "") + '</span></div>' : '') +
+        (item.status === "visible" ? '<label class="muted" style="display:block;margin:10px 0 5px">作者公开回复（最多 500 字）</label><textarea data-creator-comment-reply maxlength="500" rows="2" style="width:100%" placeholder="回应问题、补充商品信息或说明估价依据">' + esc(item.creatorReply || '') + '</textarea><div class="actions"><button class="secondary" type="button" data-save-creator-comment-reply="' + esc(item.id) + '">' + (item.creatorReply ? '更新作者回复' : '发布作者回复') + '</button></div>' : '') +
         '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="muted">' + esc(item.createdAt || "时间未知") + ' · ' + Number(item.reactionCount || 0) + ' 个有帮助</span>' +
         '<button class="secondary" type="button" data-creator-comment-action="' + (item.status === "visible" ? "hide" : "restore") + '" data-comment-id="' + esc(item.id) + '">' + (item.status === "visible" ? "隐藏评论" : "恢复展示") + '</button></div></article>'
     ).join("");
@@ -2591,6 +2594,23 @@ document.addEventListener("click", async event => {
     const selectPage = document.querySelector("#creator-comments-select-page");
     if (selectPage) selectPage.checked = false;
     await loadCreatorComments(true);
+    return;
+  }
+  const saveCreatorReply = event.target.closest("[data-save-creator-comment-reply]");
+  if (saveCreatorReply) {
+    const card = saveCreatorReply.closest("[data-creator-comment]");
+    const editor = card?.querySelector("[data-creator-comment-reply]");
+    const content = editor?.value.trim() || "";
+    if (!content || content.length > 500) { toast("回复不能为空且不能超过 500 字"); editor?.focus(); return; }
+    saveCreatorReply.disabled = true;
+    try {
+      await api("/api/me/comments/" + encodeURIComponent(saveCreatorReply.dataset.saveCreatorCommentReply) + "/reply", {method:"POST", body:{content}});
+      toast("作者回复已公开");
+      await loadCreatorComments(true);
+    } catch (error) {
+      toast(error.status === 409 ? "这条评论已不可见，请刷新列表" : error.status === 401 ? "创作者身份已失效" : "回复保存失败，请稍后重试");
+      saveCreatorReply.disabled = false;
+    }
     return;
   }
   const commentAction = event.target.closest("[data-creator-comment-action]");
