@@ -2173,7 +2173,7 @@ export default {
       if (commentsMatch && method === "GET") {
         const id = commentsMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);
-        const post = await env.DB.prepare("SELECT id, owner_hash FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
+        const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(id).first();
         if (!post) return json({ error: "NOT_FOUND" }, 404);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
@@ -2195,10 +2195,10 @@ export default {
             ) THEN 1 ELSE 0 END AS reacted_by_me,
             CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
           FROM post_comments c
-          LEFT JOIN creator_profiles cp ON cp.owner_hash = ? AND cp.is_public = 1
+          LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
           WHERE c.post_id = ? AND c.status = 'visible'
           ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
-        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, post.owner_hash, id, offset).all();
+        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
         const total = Number(totalRow?.total || 0);
         return json({
           comments: results.reverse().map(comment => ({
