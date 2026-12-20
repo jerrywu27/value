@@ -67,6 +67,13 @@ class FakeD1 {
         if (q.includes("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?")) return db.creatorProfiles.get(args[0]) || null;
         if (q.includes("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{...p}:null; }
         if (q.includes("INSERT INTO creator_profiles")) { const [ownerHash,publicId,displayName,bio,isPublic]=args,old=db.creatorProfiles.get(ownerHash); const p={owner_hash:ownerHash,public_id:old?.public_id||publicId,display_name:displayName,bio,is_public:isPublic,created_at:old?.created_at||"2026-12-20 00:00:00",updated_at:"2026-12-20 00:00:00"};db.creatorProfiles.set(ownerHash,p);return {...p}; }
+        if (q.includes("SELECT id FROM posts WHERE id = ? AND status = 'active'")) {
+          const post = db.posts.get(args[0]);
+          return post && post.status === "active" ? {id:post.id} : null;
+        }
+        if (q.includes("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?")) {
+          return {total:[...db.savedPosts.values()].filter(row=>row.owner_hash===args[0]).length};
+        }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
