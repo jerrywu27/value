@@ -333,3 +333,9 @@ test("discovery cold-start entry points are localized in English mode", () => {
   assert.match(html, /"第一次来？从感兴趣的方向开始":"New here\? Start with a category"/);
   assert.match(html, /"选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。":"Choose a category to explore related posts\./);
 });
+
+
+test("discovery cold-start panel respects the hidden state despite its flex layout", () => {
+  assert.match(html, /\.cold-start-panel\[hidden\]\s*\{\s*display:none;/);
+  assert.match(html, /coldStart\.hidden=active/);
+});
