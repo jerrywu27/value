@@ -989,7 +989,10 @@ function renderPublish() {
         <option value="GBP">GBP · 英镑</option>
         <option value="JPY">JPY · 日元</option>
       </select>
-      <label for="postImage">商品图片（可选，JPEG / PNG / WebP / GIF，最大 5MB）</label>\n      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">\n      <div id="postImagePreview" class="muted" aria-live="polite"></div>\n      <select id="category" aria-label="内容分类" required>
+      <label for="postImage">商品图片（可选，JPEG / PNG / WebP / GIF，最大 5MB）</label>
+      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <div id="postImagePreview" class="muted" aria-live="polite"></div>
+      <select id="category" aria-label="内容分类" required>
         <option>闲置好物</option>
         <option>技能服务</option>
         <option>奇怪需求</option>
@@ -1005,7 +1008,25 @@ function renderPublish() {
   const askInput = document.querySelector("#ask");
   setMoneyInputCurrency(askInput, currencyInput.value);
   currencyInput.addEventListener("change", () => setMoneyInputCurrency(askInput, currencyInput.value));
-  let uploadedImageKey = null;\n  const imageInput = document.querySelector("#postImage");\n  imageInput.addEventListener("change", async () => {\n    uploadedImageKey = null;\n    const file = imageInput.files?.[0];\n    const preview = document.querySelector("#postImagePreview");\n    if (!file) { preview.textContent = ""; return; }\n    if (file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { toast("图片格式不支持或超过 5MB"); imageInput.value = ""; return; }\n    preview.textContent = "正在安全上传图片…";\n    try {\n      const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});\n      const result = await response.json().catch(() => ({}));\n      if (!response.ok) throw new Error(result.error || "图片上传失败");\n      uploadedImageKey = result.key;\n      preview.innerHTML = `<img src="${esc(result.imageUrl)}" alt="待发布商品图片" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"><span>图片已上传</span>`;\n    } catch (error) { preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE" ? "图片存储尚未配置，请先完成 R2 配置；也可以不上传图片继续发布。" : "图片上传失败，请重试或不上传图片。"; imageInput.value = ""; }\n  });\n\n  document.querySelector("#postForm").addEventListener("submit", async event => {
+  let uploadedImageKey = null;
+  const imageInput = document.querySelector("#postImage");
+  imageInput.addEventListener("change", async () => {
+    uploadedImageKey = null;
+    const file = imageInput.files?.[0];
+    const preview = document.querySelector("#postImagePreview");
+    if (!file) { preview.textContent = ""; return; }
+    if (file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { toast("图片格式不支持或超过 5MB"); imageInput.value = ""; return; }
+    preview.textContent = "正在安全上传图片…";
+    try {
+      const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "图片上传失败");
+      uploadedImageKey = result.key;
+      preview.innerHTML = `<img src="${esc(result.imageUrl)}" alt="待发布商品图片" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"><span>图片已上传</span>`;
+    } catch (error) { preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE" ? "图片存储尚未配置，请先完成 R2 配置；也可以不上传图片继续发布。" : "图片上传失败，请重试或不上传图片。"; imageInput.value = ""; }
+  });
+
+  document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     const title = document.querySelector("#title").value.trim();
@@ -1096,7 +1117,8 @@ async function renderDetail(id) {
       <span>${esc(post.category)} · ${Number(post.views || 0)} 次围观</span>
       <span>${votes} 人参与估价</span>
     </div>
-    <h1 class="detail-title">${esc(post.title)}</h1>\n    ${post.imageUrl ? `<img src="${esc(post.imageUrl)}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;margin:16px 0;background:var(--surface-2)">` : ""}
+    <h1 class="detail-title">${esc(post.title)}</h1>
+    ${post.imageUrl ? `<img src="${esc(post.imageUrl)}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;margin:16px 0;background:var(--surface-2)">` : ""}
     ${hasRevealedPrice(post) && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
