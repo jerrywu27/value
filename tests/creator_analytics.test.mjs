@@ -375,3 +375,18 @@ test("creator comment bulk moderation is owner-scoped, bounded, and reports per-
   assert.ok(frontend.includes('api("/api/me/comments/bulk"'));
   assert.ok(!frontend.includes('for (const item of selected) { try { await api("/api/me/comments/'));
 });
+
+test("creator comment inbox filters unanswered and replied discussions on the server", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/comments"');
+  const end = worker.indexOf("const creatorCommentReplyMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /const reply = url\.searchParams\.get\("reply"\) \|\| "all"/);
+  assert.match(route, /\["all", "unanswered", "replied"\]\.includes\(reply\)/);
+  assert.match(route, /COALESCE\(c\.creator_reply, ''\) = ''/);
+  assert.match(route, /COALESCE\(c\.creator_reply, ''\) <> ''/);
+  assert.match(route, /filter \+ replyFilter \+ searchFilter/);
+  assert.match(frontend, /id="creator-comments-reply"/);
+  assert.match(frontend, /option value="unanswered">仅未回复/);
+  assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
+  assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
+});

@@ -877,11 +877,12 @@ export default {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const status = url.searchParams.get("status") || "visible";
+        const reply = url.searchParams.get("reply") || "all";
         const sort = url.searchParams.get("sort") || "newest";
         const search = (url.searchParams.get("q") || "").normalize("NFKC").trim();
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset), limit = 30;
-        if (!["visible", "hidden", "all"].includes(status) || !["newest", "helpful"].includes(sort) || search.length > 80 ||
+        if (!["visible", "hidden", "all"].includes(status) || !["all", "unanswered", "replied"].includes(reply) || !["newest", "helpful"].includes(sort) || search.length > 80 ||
             !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
           return json({ error: "INVALID_COMMENT_PAGE" }, 400);
         }
@@ -889,14 +890,16 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
         const filter = status === "all" ? "" : " AND c.status = ?";
+        const replyFilter = reply === "all" ? "" : reply === "unanswered" ? " AND COALESCE(c.creator_reply, '') = ''" : " AND COALESCE(c.creator_reply, '') <> ''";
         const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
-        const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter;
+        const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + replyFilter + searchFilter;
         const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter + " ORDER BY " + (sort === "helpful" ? "reaction_count DESC, c.created_at DESC, c.id DESC" : "c.created_at DESC, c.id DESC") + " LIMIT ? OFFSET ?";
         const statusArgs = status === "all" ? [] : [status];
+        const replyArgs = [];
         const searchArgs = search ? [search, search] : [];
         const [totalRow, page] = await Promise.all([
-          env.DB.prepare(countSql).bind(ownerHash, ...statusArgs, ...searchArgs).first(),
-          env.DB.prepare(listSql).bind(ownerHash, ...statusArgs, ...searchArgs, limit + 1, offset).all()
+          env.DB.prepare(countSql).bind(ownerHash, ...statusArgs, ...replyArgs, ...searchArgs).first(),
+          env.DB.prepare(listSql).bind(ownerHash, ...statusArgs, ...replyArgs, ...searchArgs, limit + 1, offset).all()
         ]);
         const items = (page.results || []).slice(0, limit).map(row => ({
           id: row.id, postId: row.post_id, postTitle: row.post_title, content: row.content,
@@ -904,7 +907,7 @@ export default {
           creatorReply: row.creator_reply || "", creatorRepliedAt: row.creator_replied_at || null
         }));
         const total = Number(totalRow?.total || 0);
-        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, q: search, sort } });
+        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, reply, q: search, sort } });
       }
 
       if (url.pathname === "/api/me/comments/bulk" && method === "POST") {
