@@ -2218,7 +2218,7 @@ async function loadCreatorMediaLibrary(reset = false) {
           <strong>${item.referenced ? "已关联内容" : "尚未使用"}</strong>
           <span class="muted">${(Number(item.size || 0) / 1024).toFixed(1)} KB · ${esc(item.contentType || "图片")}</span>
           <span class="muted">${esc(item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : "上传时间未知")}</span>
-          ${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}
+          <div class="actions"><button class="secondary" type="button" data-media-copy="${esc(item.imageUrl)}">复制图片链接</button>${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}</div>
         </div>
       </article>`).join("");
     if (reset) panel.innerHTML = markup || '<div class="space-empty">图片库还是空的。发布内容并上传图片后，资产会集中显示在这里。</div>';
@@ -2246,6 +2246,17 @@ document.addEventListener("click", async event => {
   if (refresh) { await loadCreatorMediaLibrary(true); return; }
   const more = event.target.closest("#creator-media-more");
   if (more) { await loadCreatorMediaLibrary(false); return; }
+  const copy = event.target.closest("[data-media-copy]");
+  if (copy) {
+    const url = new URL(copy.dataset.mediaCopy, location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("图片链接已复制");
+    } catch {
+      window.prompt("复制图片链接：", url);
+    }
+    return;
+  }
   const remove = event.target.closest("[data-media-delete]");
   if (!remove) return;
   const item = remove.closest("[data-media-key]");
