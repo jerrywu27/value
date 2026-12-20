@@ -26,3 +26,11 @@ test("market export remains opt-in and reports unavailable data clearly", () => 
   assert.match(frontend, /请等待市场数据加载完成/);
   assert.match(frontend, /市场报告 CSV 已导出/);
 });
+
+test("market trend signals expose sample coverage tiers consistently", () => {
+  assert.match(frontend, /const coverage = Number\(categoryRow\.posts \|\| 0\) >= 10 \? "较广" : Number\(categoryRow\.posts \|\| 0\) >= 5 \? "一般" : "初步"/);
+  assert.match(frontend, /<strong>\$\{row\.coverage\}<\/strong>/);
+  assert.match(frontend, /"样本覆盖等级"\]/);
+  assert.match(frontend, /Number\(item\.posts \|\| 0\) >= 10 \? "较广"/);
+  assert.match(frontend, /初步（3–4 件）、一般（5–9 件）和较广（至少 10 件）/);
+});

@@ -2812,12 +2812,12 @@ function exportMarketCsv() {
   if (!data) { toast("请等待市场数据加载完成"); return; }
   const currency = data.currency || "CNY";
   const rows = [
-    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级"]
+    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级", "样本覆盖等级"]
   ];
   const summary = data.summary || {};
-  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", ""]);
+  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", "", Number(summary.maturePosts || 0) >= 10 ? "较广" : Number(summary.maturePosts || 0) >= 5 ? "一般" : "初步"]);
   for (const item of data.categories || []) {
-    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", ""]);
+    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", "", Number(item.posts || 0) >= 10 ? "较广" : Number(item.posts || 0) >= 5 ? "一般" : "初步"]);
   }
   const trends = data.trends || [];
   const categories = data.categories || [];
@@ -2833,7 +2833,7 @@ function exportMarketCsv() {
     const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
     const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
     for (const point of series) {
-      rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility]);
+      rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility, Number(point.posts || 0) >= 10 ? "较广" : Number(point.posts || 0) >= 5 ? "一般" : "初步"]);
     }
   }
   const cell = value => {
@@ -2885,9 +2885,10 @@ async function loadMarketData() {
       const spread = values.length >= 3 && center > 0 ? (Math.max(...values) - Math.min(...values)) / center : null;
       const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
       const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
-      return {...categoryRow, latest, change, spread, direction, volatility, buckets: values.length};
+      const coverage = Number(categoryRow.posts || 0) >= 10 ? "较广" : Number(categoryRow.posts || 0) >= 5 ? "一般" : "初步";
+      return {...categoryRow, latest, change, spread, direction, volatility, coverage, buckets: values.length};
     });
-    const signalRows = categorySignals.map(row => `<tr><th>${esc(row.category)}</th><td>${row.latest === null ? "—" : scale(row.latest)}</td><td>${row.change === null ? "样本不足" : `${row.change > 0 ? "+" : ""}${(row.change * 100).toFixed(1)}% · ${row.direction}`}</td><td>${row.volatility}${row.spread === null ? "" : ` · ${(row.spread * 100).toFixed(1)}%`}</td><td>${row.posts} 件 / ${row.quotes} 份</td></tr>`).join("");
+    const signalRows = categorySignals.map(row => `<tr><th>${esc(row.category)}</th><td>${row.latest === null ? "—" : scale(row.latest)}</td><td>${row.change === null ? "样本不足" : `${row.change > 0 ? "+" : ""}${(row.change * 100).toFixed(1)}% · ${row.direction}`}</td><td>${row.volatility}${row.spread === null ? "" : ` · ${(row.spread * 100).toFixed(1)}%`}</td><td><strong>${row.coverage}</strong><br><span class="muted">${row.posts} 件 / ${row.quotes} 份</span></td></tr>`).join("");
     const categoryNames = [...new Set(trends.map(item => item.category))];
     const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
     const weeks = [...new Set(trends.map(item => item.week))].sort();
@@ -2920,7 +2921,7 @@ async function loadMarketData() {
       <section class="valuation-report">
         <div class="section-title"><div><h2>分类趋势信号</h2><p class="muted">用最近两个达标周观察方向，用至少三个达标周观察区间波动</p></div><span class="report-pill">${categorySignals.length} 个分类</span></div>
         ${categorySignals.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>最新周中位数</th><th>周度变化</th><th>区间波动</th><th>样本覆盖</th></tr></thead><tbody>${signalRows}</tbody></table></div>` : `<div class="empty">当前没有达到公开门槛的分类趋势信号。</div>`}
-        <p class="report-note">变化率仅比较最近两个达到公开门槛的周，不代表连续每周都有数据；区间波动为所选周期内周度中位数的最大值与最小值之差相对均值的比例。样本不足时不推断方向或波动等级。</p>
+        <p class="report-note">变化率仅比较最近两个达到公开门槛的周，不代表连续每周都有数据；区间波动为所选周期内周度中位数的最大值与最小值之差相对均值的比例。样本不足时不推断方向或波动等级。样本覆盖按成熟商品数分为初步（3–4 件）、一般（5–9 件）和较广（至少 10 件），只是样本规模提示，不是统计置信度。</p>
       </section>
       <section class="valuation-report">
         <div class="section-title"><h2>分类市场概览</h2><span class="muted">${categories.length} 个可公开分类</span></div>
