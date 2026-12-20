@@ -163,6 +163,11 @@ test("creator workspace explains conversion leaderboard thresholds and actionabl
   assert.match(frontend, /当前粉丝/);
   assert.match(frontend, /新增关注/);
   assert.match(frontend, /值得优化的内容/);
+  assert.match(frontend, /data-creator-analytics-export/);
+  assert.match(frontend, /exportCreatorAnalyticsCsv/);
+  assert.match(frontend, /value-analytics-/);
+  assert.match(frontend, /运营行动建议/);
+  assert.match(frontend, /formula/);
   assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
   assert.match(frontend, /少于 3 份估价/);
   assert.match(readme, /创作者内容转化分析/);
