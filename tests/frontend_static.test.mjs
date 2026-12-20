@@ -33,3 +33,12 @@ test("creator media library exposes a copyable public media URL", () => {
   assert.match(html, /data-media-copy=/);
   assert.match(html, /navigator\.clipboard\.writeText\(url\)/);
 });
+
+test("creator gallery can reuse owner-scoped media library assets", () => {
+  assert.match(html, /data-gallery-library-open/);
+  assert.match(html, /data-gallery-library-add/);
+  assert.match(html, /data-gallery-library-more/);
+  assert.match(html, /loadGalleryMediaPicker/);
+  assert.match(html, /api\("\/api\/me\/media\?"/);
+  assert.match(html, /每条内容最多 6 张图片/);
+});
