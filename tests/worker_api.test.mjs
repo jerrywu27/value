@@ -291,10 +291,10 @@ class FakeD1 {
           return {results};
         }
         if (sql.includes("valuation-comparables-v1")) {
-          const [category,currency,excludeId,minVotes]=args;
+          const [category,currency,excludeId,excludeOwnerHash,minVotes]=args;
           const rows=[];
           for (const post of db.posts.values()) {
-            if (post.id===excludeId || post.status!=="active" || post.category!==category || (post.currency||"CNY")!==currency) continue;
+            if (post.id===excludeId || post.owner_hash===excludeOwnerHash || post.status!=="active" || post.category!==category || (post.currency||"CNY")!==currency) continue;
             const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
             if (amounts.length<Number(minVotes)) continue;
             const median=(amounts[Math.floor((amounts.length-1)/2)]+amounts[Math.floor(amounts.length/2)])/2;
@@ -2309,7 +2309,7 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
 
 test("valuation report benchmarks only active same-category same-currency posts with revealed samples", async () => {
   const e = env();
-  e.DB.posts.set("target", {id:"target",title:"目标商品",category:"闲置好物",currency:"CNY",status:"active"});
+  e.DB.posts.set("target", {id:"target",title:"目标商品",owner_hash:"target-owner",category:"闲置好物",currency:"CNY",status:"active"});
   for (const [id,title,currency,category,status,values] of [
     ["peer-a","同类商品 A","CNY","闲置好物","active",[10000,11000,12000,13000,14000]],
     ["peer-b","同类商品 B","CNY","闲置好物","active",[20000,21000,22000,23000,24000]],
@@ -2318,7 +2318,7 @@ test("valuation report benchmarks only active same-category same-currency posts 
     ["peer-hidden","隐藏商品","CNY","闲置好物","hidden",[10000,11000,12000,13000,14000]],
     ["peer-other","其他分类","CNY","技能服务","active",[10000,11000,12000,13000,14000]]
   ]) {
-    e.DB.posts.set(id,{id,title,category,currency,status,created_at:"2026-12-19 10:00:00"});
+    e.DB.posts.set(id,{id,title,owner_hash:"peer-owner-"+id,category,currency,status,created_at:"2026-12-19 10:00:00"});
     values.forEach((amount,i)=>e.DB.bids.push({id:id+"-bid-"+i,post_id:id,amount_minor:amount}));
   }
   [10000,11000,12000,13000,14000].forEach((amount,i)=>e.DB.bids.push({id:"target-bid-"+i,post_id:"target",amount_minor:amount}));
@@ -2331,6 +2331,22 @@ test("valuation report benchmarks only active same-category same-currency posts 
   assert.ok(report.comparables.every(item=>item.votes>=5));
 });
 
+
+
+test("valuation peer benchmarks exclude the current creator's own posts", async () => {
+  const e = env();
+  e.DB.posts.set("target-own", {id:"target-own",title:"目标",owner_hash:"creator-a",category:"闲置好物",currency:"CNY",status:"active"});
+  for (const [id,ownerHash,amount] of [["own-peer","creator-a",9000],["public-peer","creator-b",15000]]) {
+    e.DB.posts.set(id,{id,title:id,owner_hash:ownerHash,category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-19 10:00:00"});
+    for (let i=0;i<5;i++) e.DB.bids.push({id:id+"-"+i,post_id:id,amount_minor:amount+i*100});
+  }
+  for (let i=0;i<5;i++) e.DB.bids.push({id:"target-own-"+i,post_id:"target-own",amount_minor:12000+i*100});
+  const response=await worker.fetch(request("/api/posts/target-own/insights"),e);
+  assert.equal(response.status,200);
+  const report=await response.json();
+  assert.deepEqual(report.comparables.map(item=>item.id),["public-peer"]);
+  assert.equal(report.peerMedian,152);
+});
 
 test("creator public profiles expose only opted-in active content and no identity secrets",async()=>{
  const e=env(),owner="11111111-1111-4111-8111-111111111111",hash=await sha256ForTest(owner);

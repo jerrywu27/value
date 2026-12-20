@@ -1704,7 +1704,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "valuation-insights", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const post = await env.DB.prepare(
-          "SELECT id, status, currency FROM posts WHERE id = ?"
+          "SELECT id, status, currency, owner_hash FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
         const currency = post.currency || "CNY";
@@ -1760,6 +1760,7 @@ export default {
             SELECT id, title, created_at
             FROM posts
             WHERE status = 'active' AND category = ? AND currency = ? AND id <> ?
+              AND owner_hash <> ?
             ORDER BY created_at DESC, id DESC
             LIMIT 50
           ),
@@ -1780,7 +1781,7 @@ export default {
           WHERE s.votes >= ?
           ORDER BY p.created_at DESC, p.id DESC
           LIMIT 5
-        `).bind(post.category, currency, id, MIN_REVEAL_VOTES).all();
+        `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES).all();
         const comparables = (comparableRows.results || []).map(row => ({
           id: row.id, title: row.title, votes: Number(row.votes || 0),
           median: Number(row.median_minor) / scale
