@@ -2083,6 +2083,7 @@ document.addEventListener("change", event => {
     return;
   }
   if (event.target.matches("#creator-comments-status")) { loadCreatorComments(true); return; }
+  if (event.target.matches("#creator-comments-search")) { loadCreatorComments(true); return; }
   if (event.target.matches("#creator-analytics-window")) {
     loadCreatorAnalytics(Number(event.target.value));
   }
@@ -2588,12 +2589,14 @@ async function loadCreatorComments(reset = false) {
   if (!panel || (!reset && creatorCommentsLoading)) return;
   const requestId = reset ? ++creatorCommentsRequest : creatorCommentsRequest;
   const status = document.querySelector("#creator-comments-status")?.value || "visible";
+  const search = document.querySelector("#creator-comments-search")?.value.trim() || "";
   if (reset) { creatorCommentsOffset = 0; panel.innerHTML = '<div class="empty">正在读取评论…</div>'; }
   creatorCommentsLoading = true;
   const more = document.querySelector("#creator-comments-more");
   if (more) more.disabled = true;
   try {
     const query = new URLSearchParams({status, offset:String(creatorCommentsOffset)});
+    if (search) query.set("q", search);
     const result = await api("/api/me/comments?" + query.toString());
     if (requestId !== creatorCommentsRequest || currentPage !== "space" || !panel.isConnected) return;
     const items = result.items || [];
@@ -2692,6 +2695,8 @@ async function loadCreatorMediaLibrary(reset = false) {
 }
 
 document.addEventListener("click", async event => {
+  const commentsSearch = event.target.closest("#creator-comments-search-button");
+  if (commentsSearch) { await loadCreatorComments(true); return; }
   const commentsRefresh = event.target.closest("#creator-comments-refresh");
   if (commentsRefresh) { await loadCreatorComments(true); return; }
   const commentsMore = event.target.closest("#creator-comments-more");
@@ -2869,8 +2874,8 @@ async function renderSpace() {
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
-        <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
-        <p class="muted">管理你发布内容下的讨论。隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
+        <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
+        <p class="muted">管理你发布内容下的讨论。可按评论内容或内容标题搜索；隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
         <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复</button></div>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>

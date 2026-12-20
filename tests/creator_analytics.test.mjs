@@ -330,3 +330,18 @@ test("creator notifications support validated server-side type filters", () => {
   assert.match(frontend, /notificationType/);
   assert.match(frontend, /#creator-notifications-status, #creator-notifications-type/);
 });
+
+
+test("creator comment inbox supports bounded server-side search across comment text and post title", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/comments"');
+  const end = worker.indexOf("const creatorCommentReplyMatch", start);
+  assert.ok(start >= 0 && end > start, "creator comments route must exist");
+  const route = worker.slice(start, end);
+  assert.match(route, /normalize\("NFKC"\)\.trim\(\)/);
+  assert.match(route, /search\.length > 80/);
+  assert.match(route, /instr\(lower\(c\.content\), lower\(\?\)\) > 0/);
+  assert.match(route, /instr\(lower\(p\.title\), lower\(\?\)\) > 0/);
+  assert.match(route, /\.bind\(ownerHash, \.\.\.statusArgs, \.\.\.searchArgs/);
+  assert.match(frontend, /creator-comments-search/);
+  assert.match(frontend, /query\.set\("q", search\)/);
+});

@@ -877,9 +877,10 @@ export default {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const status = url.searchParams.get("status") || "visible";
+        const search = (url.searchParams.get("q") || "").normalize("NFKC").trim();
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset), limit = 30;
-        if (!["visible", "hidden", "all"].includes(status) ||
+        if (!["visible", "hidden", "all"].includes(status) || search.length > 80 ||
             !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
           return json({ error: "INVALID_COMMENT_PAGE" }, 400);
         }
@@ -887,11 +888,14 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
         const filter = status === "all" ? "" : " AND c.status = ?";
-        const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter;
-        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
+        const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
+        const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter;
+        const listSql = "SELECT c.id, c.post_id, p.title AS post_title, c.content, c.status, c.created_at, c.creator_reply, c.creator_replied_at, (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + searchFilter + " ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?";
+        const statusArgs = status === "all" ? [] : [status];
+        const searchArgs = search ? [search, search] : [];
         const [totalRow, page] = await Promise.all([
-          (status === "all" ? env.DB.prepare(countSql).bind(ownerHash) : env.DB.prepare(countSql).bind(ownerHash, status)).first(),
-          (status === "all" ? env.DB.prepare(listSql).bind(ownerHash, limit + 1, offset) : env.DB.prepare(listSql).bind(ownerHash, status, limit + 1, offset)).all()
+          env.DB.prepare(countSql).bind(ownerHash, ...statusArgs, ...searchArgs).first(),
+          env.DB.prepare(listSql).bind(ownerHash, ...statusArgs, ...searchArgs, limit + 1, offset).all()
         ]);
         const items = (page.results || []).slice(0, limit).map(row => ({
           id: row.id, postId: row.post_id, postTitle: row.post_title, content: row.content,
@@ -899,7 +903,7 @@ export default {
           creatorReply: row.creator_reply || "", creatorRepliedAt: row.creator_replied_at || null
         }));
         const total = Number(totalRow?.total || 0);
-        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length });
+        return json({ items, total, offset, limit, hasMore: offset + items.length < total, nextOffset: offset + items.length, filters: { status, q: search } });
       }
 
       const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);
