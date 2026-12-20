@@ -54,7 +54,7 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /exportCreatorAnalyticsCsv/);
   assert.match(frontend, /value-analytics-/);
   assert.match(frontend, /运营行动建议/);
-  assert.match(frontend, /text = "\'" \\+ text/);
+  assert.ok(frontend.includes("const cell = value"));\n  assert.ok(frontend.includes("[=+@-]"));
   assert.match(frontend, /creator-analytics-window/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);
