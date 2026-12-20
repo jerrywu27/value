@@ -2399,6 +2399,30 @@ test("media upload validates image signatures and records creator ownership meta
  const cookie=good.headers.get("set-cookie").match(/value_owner=([^;]+)/)[1];
  assert.equal(object.options.customMetadata.ownerHash,await sha256ForTest(cookie));
 });
+test("media upload cancels oversized streaming bodies before buffering the full payload", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(1024 * 1024));
+    },
+    cancel() {
+      cancelled = true;
+    }
+  });
+  const response = await worker.fetch(new Request("https://example.com/api/media", {
+    method: "POST",
+    headers: {
+      "Content-Type": "image/jpeg",
+      Cookie: "value_owner=11111111-1111-4111-8111-111111111111"
+    },
+    body,
+    duplex: "half"
+  }), env({MEDIA:{async put(){throw new Error("oversized upload must not be stored");}}}));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error, "MEDIA_TOO_LARGE");
+  assert.equal(cancelled, true);
+});
+
 test("creator profile rejects missing identity and invalid fields",async()=>{
  const e=env();assert.equal((await worker.fetch(request("/api/me/profile"),e)).status,401);
  const headers={Cookie:"value_owner=11111111-1111-4111-8111-111111111111"};
