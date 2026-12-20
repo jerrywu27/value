@@ -52,6 +52,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0018_comment_reports.sql").read_text())
         self.db.executescript((MIGRATIONS / "0019_creator_public_profiles.sql").read_text())
         self.db.executescript((MIGRATIONS / "0020_post_media.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0021_saved_posts.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -264,3 +265,13 @@ if __name__ == "__main__":
     def test_posts_can_reference_uploaded_media(self):
         columns = {row[1] for row in self.db.execute("PRAGMA table_info('posts')")}
         self.assertIn("image_key", columns)
+
+    def test_saved_posts_are_unique_and_cascade_with_posts(self):
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info('saved_posts')")}
+        self.assertEqual(columns, {"owner_hash", "post_id", "created_at"})
+        owner = "a" * 64
+        self.db.execute("INSERT INTO saved_posts (owner_hash, post_id) VALUES (?, ?)", (owner, "post-1"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO saved_posts (owner_hash, post_id) VALUES (?, ?)", (owner, "post-1"))
+        self.db.execute("DELETE FROM posts WHERE id = ?", ("post-1",))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM saved_posts WHERE owner_hash = ?", (owner,)).fetchone()[0], 0)
