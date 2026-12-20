@@ -2128,7 +2128,7 @@ async function deleteUnusedGalleryMedia(keys) {
   let deleted = 0, inUse = 0, failed = 0;
   for (const key of unique) {
     try {
-      await api("/api/media/" + encodeURIComponent(key), { method: "DELETE" });
+      await api("/api/media/" + key, { method: "DELETE" });
       deleted++;
     } catch (error) {
       if (error.status === 409) inUse++;
