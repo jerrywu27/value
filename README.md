@@ -264,4 +264,11 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - 每个匿名创作者身份对应一个稳定的随机公开 ID；主页链接可分享，关闭公开后立即返回 404。
 - 公开接口仅返回主动公开的主页资料与当前 active 内容，最多 30 件；不返回 owner_hash、恢复码、私有状态内容或设备凭证。
 - 主页资料通过 creator_profiles 表保存，依赖迁移 0019_creator_public_profiles.sql。必须先在独立 D1 Preview 执行并验证迁移，再安排生产迁移。
-\n\n## 商品图片与 R2 媒体存储\n\n- 图片上传通过 `POST /api/media`，仅允许 JPEG、PNG、WebP、GIF，服务端检查文件魔数，最大 5 MiB，每个创作者每小时最多 10 次。SVG 和任意外链图片不接受。\n- 上传对象写入 R2，携带创作者 owner hash 元数据；发布商品时再次验证对象归属，防止引用他人的上传文件。公开图片通过同源 `/media/...` 读取，并设置不可变缓存和 `nosniff`。\n- 需要在 Cloudflare 创建 R2 bucket，并在 `wrangler.jsonc` 为 Worker 配置 `MEDIA` R2 binding。未配置时图片功能明确返回 503，普通文字发布不受影响。当前不会自动创建 bucket，也不会修改生产 Cloudflare 配置。\n- 商品图片字段依赖迁移 `0020_post_media.sql`；先在 Preview D1 验证后再考虑生产迁移。\n
+
+
+## 商品图片与 R2 媒体存储
+
+- 图片上传通过 `POST /api/media`，仅允许 JPEG、PNG、WebP、GIF，服务端检查文件魔数，最大 5 MiB，每个创作者每小时最多 10 次。SVG 和任意外链图片不接受。
+- 上传对象写入 R2，携带创作者 owner hash 元数据；发布商品时再次验证对象归属，防止引用他人的上传文件。公开图片通过同源 `/media/...` 读取，并设置不可变缓存和 `nosniff`。
+- 需要在 Cloudflare 创建 R2 bucket，并在 `wrangler.jsonc` 为 Worker 配置 `MEDIA` R2 binding。未配置时图片功能明确返回 503，普通文字发布不受影响。当前不会自动创建 bucket，也不会修改生产 Cloudflare 配置。
+- 商品图片字段依赖迁移 `0020_post_media.sql`；先在 Preview D1 验证后再考虑生产迁移。
