@@ -259,6 +259,22 @@ class FakeD1 {
           }
           return {results:[...groups.values()].sort((a,b)=>b.estimates-a.estimates||b.views-a.views||String(a.category).localeCompare(String(b.category))).slice(0,10)};
         }
+        if (sql.includes("follow-suggestions-v1")) {
+          const ownerHash=args[0];
+          const followed=new Set([...db.creatorFollows.values()].filter(row=>row.follower_hash===ownerHash).map(row=>row.creator_public_id));
+          const suggestions=[];
+          for(const profile of db.creatorProfiles.values()){
+            if(profile.is_public!==1||profile.owner_hash===ownerHash||followed.has(profile.public_id))continue;
+            const active=[...db.posts.values()].filter(post=>post.owner_hash===profile.owner_hash&&post.status==="active");
+            if(!active.length)continue;
+            const categories=new Map();
+            for(const post of active){const row=categories.get(post.category)||{count:0,latest:""};row.count++;row.latest=String(post.created_at||"")>row.latest?String(post.created_at||""):row.latest;categories.set(post.category,row);}
+            const topCategory=[...categories.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].latest.localeCompare(a[1].latest)||String(a[0]).localeCompare(String(b[0])))[0]?.[0]||null;
+            suggestions.push({public_id:profile.public_id,display_name:profile.display_name,bio:profile.bio||"",active_posts:active.length,latest_post:active.map(post=>String(post.created_at||"")).sort().at(-1)||"",top_category:topCategory});
+          }
+          suggestions.sort((a,b)=>b.latest_post.localeCompare(a.latest_post)||b.active_posts-a.active_posts||a.public_id.localeCompare(b.public_id));
+          return {results:suggestions.slice(0,8)};
+        }
         if (sql.includes("FROM creator_follows f") && sql.includes("CROSS JOIN posts p")) {
           const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
           const rows=[];for(const profile of profiles)for(const post of db.posts.values()){if(post.owner_hash!==profile.owner_hash||post.status!=="active")continue;const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);rows.push({id:post.id,title:post.title,category:post.category,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,created_at:post.created_at||null,creator_public_id:profile.public_id,creator_name:profile.display_name,votes:amounts.length,average_minor:amounts.length?Math.round(amounts.reduce((a,b)=>a+b,0)/amounts.length):null,minimum_minor:amounts.length?amounts[0]:null,maximum_minor:amounts.length?amounts[amounts.length-1]:null,ask_minor:post.ask_minor??null});}
