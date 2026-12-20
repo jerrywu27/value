@@ -1804,8 +1804,11 @@ function renderDiscover() {
       const incoming=Array.isArray(data.posts)?data.posts:[];
       const displayIncoming=["for-you","trending","quality"].includes(sort.value)
         ? diversifyDiscoveryCreators(incoming,2) : incoming;
-      if(append){const known=new Set(items.map(post=>post.id));items=items.concat(displayIncoming.filter(post=>!known.has(post.id)));}
-      else items=displayIncoming;
+      if(append){
+        const known=new Set(items.map(post=>post.id));
+        const combined=items.concat(incoming.filter(post=>!known.has(post.id)));
+        items=["for-you","trending","quality"].includes(sort.value)?diversifyDiscoveryCreators(combined,2):combined;
+      }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
       // Keep every server-discovered result reachable there, not only the first 100 home posts.
       const cachedPosts=new Map(posts.map(post=>[post.id,post]));

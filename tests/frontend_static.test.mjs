@@ -279,7 +279,9 @@ test("personalized, trending, and quality discovery rotate prolific creators wit
   assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
   assert.match(html, /const displayIncoming=\["for-you","trending","quality"\]\.includes\(sort\.value\)/);
   assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
-  assert.match(html, /items=items\.concat\(displayIncoming\.filter/);
+  assert.match(html, /const combined=items\.concat\(incoming\.filter/);
+  assert.match(html, /diversifyDiscoveryCreators\(combined,2\)/);
+  assert.match(html, /if\(append\)\{[\s\S]*const combined=items\.concat/);
   assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
 });
 
@@ -307,4 +309,10 @@ test("creator follow state synchronizes every visible control for the same publi
   assert.match(html, /const relatedButtons=\[\.\.\.document\.querySelectorAll\("\[data-follow-creator\]"\)\]\.filter\(button=>button\.dataset\.followCreator===publicId\)/);
   assert.match(html, /relatedButtons\.forEach\(button=>\{button\.setAttribute\("aria-pressed",String\(result\.following\)\)/);
   assert.match(html, /relatedButtons\.forEach\(button=>\{if\(button\.isConnected\)button\.disabled=false;\}\)/);
+});
+
+
+test("creator diversification is reapplied across the complete loaded discovery list after pagination", () => {
+  assert.match(html, /const combined=items\.concat\(incoming\.filter\(post=>!known\.has\(post\.id\)\)\)/);
+  assert.match(html, /items=\["for-you","trending","quality"\]\.includes\(sort\.value\)\?diversifyDiscoveryCreators\(combined,2\):combined/);
 });
