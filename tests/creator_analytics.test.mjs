@@ -19,6 +19,11 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /Promise\.all/);
   assert.match(route, /creator-analytics-summary-v1/);
   assert.match(route, /creator-analytics-daily-views-v1/);
+  assert.match(route, /COUNT\(DISTINCT v\.viewer_id\) AS visitors/);
+  assert.match(route, /creator-analytics-current-visitors-v1/);
+  assert.match(route, /currentVisitors: Number\(currentVisitors\?\.visitors/);
+  assert.match(route, /visitorsChangePercent: changePercent/);
+  assert.match(route, /visitors: Number\(row\.visitors/);
   assert.match(route, /creator-analytics-daily-bids-v1/);
   assert.match(route, /creator-analytics-daily-followers-v1/);
   assert.match(route, /creator-analytics-previous-views-v1/);
@@ -50,6 +55,10 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /analytics\.windowDays/);
   assert.match(frontend, /新增关注/);
   assert.match(frontend, /较上一周期/);
+  assert.match(frontend, /独立访客 · 较上一周期/);
+  assert.match(frontend, /comparison\.currentVisitors/);
+  assert.match(frontend, /"独立访客"/);
+  assert.match(frontend, /Number\(item\.visitors \|\| 0\)/);
   assert.match(frontend, /data-creator-analytics-export/);
   assert.match(frontend, /exportCreatorAnalyticsCsv/);
   assert.match(frontend, /value-analytics-/);

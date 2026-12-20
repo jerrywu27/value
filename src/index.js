@@ -964,7 +964,7 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
-        const [summary, dailyViews, dailyBids, dailyFollowers, previousViews, previousBids, leaders, conversionLeaders, opportunities, categoryPerformance] = await Promise.all([
+        const [summary, dailyViews, dailyBids, dailyFollowers, currentVisitors, previousViews, previousBids, leaders, conversionLeaders, opportunities, categoryPerformance] = await Promise.all([
           env.DB.prepare(`
             /* creator-analytics-summary-v1 */
             SELECT COUNT(*) AS posts,
@@ -982,7 +982,8 @@ export default {
               SELECT date('now', '-' || (? - 1) || ' days'), 0
               UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < ? - 1
             )
-            SELECT days.day, COUNT(v.post_id) AS views
+            SELECT days.day, COUNT(v.post_id) AS views,
+              COUNT(DISTINCT v.viewer_id) AS visitors
             FROM days LEFT JOIN post_views v ON v.viewed_at >= CAST(strftime('%s', days.day) AS INTEGER) * 1000
               AND v.viewed_at < CAST(strftime('%s', days.day, '+1 day') AS INTEGER) * 1000
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
@@ -1014,8 +1015,16 @@ export default {
             GROUP BY days.day ORDER BY days.day
           `).bind(windowDays, windowDays, ownerHash).all(),
           env.DB.prepare(`
+            /* creator-analytics-current-visitors-v1 */
+            SELECT COUNT(DISTINCT v.viewer_id) AS visitors
+            FROM post_views v INNER JOIN posts p ON p.id = v.post_id
+            WHERE p.owner_hash = ?
+              AND v.viewed_at >= CAST(strftime('%s', date('now', '-' || (? - 1) || ' days')) AS INTEGER) * 1000
+              AND v.viewed_at < CAST(strftime('%s', date('now', '+1 day')) AS INTEGER) * 1000
+          `).bind(ownerHash, windowDays).first(),
+          env.DB.prepare(`
             /* creator-analytics-previous-views-v1 */
-            SELECT COUNT(*) AS views FROM post_views v
+            SELECT COUNT(*) AS views, COUNT(DISTINCT v.viewer_id) AS visitors FROM post_views v
             INNER JOIN posts p ON p.id = v.post_id
             WHERE p.owner_hash = ?
               AND v.viewed_at >= CAST(strftime('%s', date('now', '-' || (2 * ? - 1) || ' days')) AS INTEGER) * 1000
@@ -1081,8 +1090,11 @@ export default {
           windowDays,
           comparison: {
             currentViews: periodViews, previousViews: priorViews,
+            currentVisitors: Number(currentVisitors?.visitors || 0),
+            previousVisitors: Number(previousViews?.visitors || 0),
             currentEstimates: periodEstimates, previousEstimates: priorEstimates,
             viewsChangePercent: changePercent(periodViews, priorViews),
+            visitorsChangePercent: changePercent(Number(currentVisitors?.visitors || 0), Number(previousViews?.visitors || 0)),
             estimatesChangePercent: changePercent(periodEstimates, priorEstimates)
           },
           summary: {
@@ -1094,6 +1106,7 @@ export default {
           },
           daily: (dailyViews.results || []).map((row, index) => ({
             day: row.day, views: Number(row.views || 0),
+            visitors: Number(row.visitors || 0),
             estimates: Number(dailyBids.results?.[index]?.estimates || 0),
             newFollowers: Number(dailyFollowers.results?.[index]?.followers || 0)
           })),
