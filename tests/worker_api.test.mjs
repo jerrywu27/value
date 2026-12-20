@@ -2856,6 +2856,6 @@ test("creator feed supports stable keyset cursors and rejects malformed cursors"
  assert.equal(body.limit,30);
  assert.equal(body.nextCursor,null);
  assert.match(source,/LIMIT 31 OFFSET \?/);
- assert.match(source,/p\\.created_at < \?/);
+ assert.match(source,/p\.created_at < \?/);
  assert.match(source,/INVALID_FEED_CURSOR/);
 });
