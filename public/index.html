@@ -132,6 +132,14 @@
     .space-section { margin-top:22px }
     .save-button { min-width:44px; padding:9px 12px }
     .space-empty { border:1px dashed var(--line); border-radius:14px; padding:24px; color:var(--muted); text-align:center }
+    .gallery-editor { margin-top:12px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--panel2) }
+    .gallery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:10px; margin:12px 0 }
+    .gallery-item { min-width:0; border:1px solid var(--line); border-radius:12px; padding:8px; background:var(--panel) }
+    .gallery-item img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:#10120f }
+    .gallery-item .actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:7px }
+    .gallery-item .actions button { padding:6px 3px; min-height:36px; font-size:12px }
+    .gallery-item .cover-tag { display:block; color:var(--lime); font-size:12px; margin:5px 0 }
+    .gallery-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
     @media(max-width:760px) { .space-intro { grid-template-columns:1fr 1fr } }
     .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--lime); color:#15170f; padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
@@ -2061,6 +2069,7 @@ function creatorCardMarkup(item) {
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
+        <button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
         <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
       </div>
@@ -2068,8 +2077,59 @@ function creatorCardMarkup(item) {
         <label>内容标题 <input name="title" maxlength="60" value="${esc(item.title)}" required></label>
         <div class="actions"><button type="submit">保存标题</button><button class="secondary" type="button" data-creator-edit-cancel>取消</button></div>
         <p class="muted">修改标题不会更改报价记录。</p>
-      </form>` : `<p class="muted">${item.status === "hidden" ? "该内容已被平台审核隐藏，无法自行修改。" : "该内容已删除，不可恢复。"}</p>`}
+      </form>
+      <section class="gallery-editor" data-gallery-editor="${esc(item.id)}" hidden aria-label="商品图片管理">
+        <div class="section-title"><strong>商品图片图库</strong><span class="muted" data-gallery-count>最多 6 张</span></div>
+        <p class="muted">第一张为封面。使用左右调整按钮改变顺序；保存后公开页面会同步更新。</p>
+        <div class="gallery-grid" data-gallery-items></div>
+        <div class="gallery-toolbar">
+          <label class="secondary" style="display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;cursor:pointer">
+            ＋ 添加图片 <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-gallery-upload style="display:none">
+          </label>
+          <button type="button" data-gallery-save>保存图库</button>
+          <button type="button" class="secondary" data-gallery-cancel>取消修改</button>
+          <span class="muted" role="status" data-gallery-status></span>
+        </div>
+      </section>` : `<p class="muted">${item.status === "hidden" ? "该内容已被平台审核隐藏，无法自行修改。" : "该内容已删除，不可恢复。"}</p>`}
   </article>`;
+}
+
+function galleryKeysFromPanel(panel) {
+  return (panel?.dataset.galleryKeys || "").split("|").filter(Boolean);
+}
+function renderGalleryEditor(panel, keys) {
+  if (!panel) return;
+  panel.dataset.galleryKeys = keys.join("|");
+  const grid = panel.querySelector("[data-gallery-items]");
+  const count = panel.querySelector("[data-gallery-count]");
+  if (count) count.textContent = keys.length + "/6 张";
+  if (grid) grid.innerHTML = keys.length ? keys.map((key,index) => `
+    <div class="gallery-item">
+      <img src="/media/${esc(key)}" alt="商品图片 ${index+1}" loading="lazy">
+      <span class="cover-tag">${index === 0 ? "★ 当前封面" : "图片 " + (index+1)}</span>
+      <div class="actions">
+        <button class="secondary" type="button" data-gallery-move="-1" data-gallery-index="${index}" ${index===0?"disabled":""} aria-label="图片上移">↑</button>
+        <button class="secondary" type="button" data-gallery-move="1" data-gallery-index="${index}" ${index===keys.length-1?"disabled":""} aria-label="图片下移">↓</button>
+        <button class="secondary" type="button" data-gallery-remove data-gallery-index="${index}" aria-label="删除图片">×</button>
+      </div>
+    </div>`).join("") : '<div class="space-empty">还没有图片，添加图片后第一张将成为封面。</div>';
+}
+async function openGalleryEditor(postId) {
+  const panel = document.querySelector('[data-gallery-editor="' + CSS.escape(postId) + '"]');
+  if (!panel) return;
+  panel.hidden = false;
+  const status = panel.querySelector("[data-gallery-status]");
+  status.textContent = "正在读取图库…";
+  const button = document.querySelector('[data-gallery-open="' + CSS.escape(postId) + '"]');
+  if (button) button.disabled = true;
+  try {
+    const result = await api("/api/me/posts/" + encodeURIComponent(postId) + "/media");
+    renderGalleryEditor(panel, (result.items || []).map(item => item.key));
+    panel.dataset.galleryOriginal = panel.dataset.galleryKeys;
+    status.textContent = "已加载，可调整图片顺序或补传图片。";
+  } catch (error) {
+    status.textContent = error.status === 401 ? "创作者身份失效，请恢复身份后重试。" : "图库加载失败，请稍后重试。";
+  } finally { if (button) button.disabled = false; }
 }
 
 async function renderSpace() {
@@ -2528,6 +2588,30 @@ document.addEventListener("click",async event=>{
   try{await navigator.clipboard.writeText(url);toast("创作者主页链接已复制");}catch{window.prompt("复制创作者主页链接：",url);}
 });
 
+document.addEventListener("change", async event => {
+  const input = event.target.closest("[data-gallery-upload]");
+  if (!input) return;
+  const panel = input.closest("[data-gallery-editor]");
+  const status = panel?.querySelector("[data-gallery-status]");
+  const current = galleryKeysFromPanel(panel);
+  const files = [...(input.files || [])];
+  if (!files.length) return;
+  if (current.length + files.length > 6) { if(status)status.textContent="最多只能保留 6 张图片，请先删除部分图片。"; input.value=""; return; }
+  if (files.some(file=>file.size>5*1024*1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { if(status)status.textContent="图片格式不支持或单张超过 5MB。"; input.value=""; return; }
+  input.disabled=true;
+  try {
+    for (const file of files) {
+      if(status)status.textContent="正在上传图片…";
+      const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error || "UPLOAD_FAILED");
+      current.push(result.key);
+    }
+    renderGalleryEditor(panel,current);
+    if(status)status.textContent="图片已上传，记得点击「保存图库」使其关联到商品。";
+  } catch(error) { if(status)status.textContent=error.message==="MEDIA_STORAGE_UNAVAILABLE"?"图片存储尚未配置，请先完成 R2 配置。":"上传失败，请重新选择图片。"; }
+  finally { input.disabled=false; input.value=""; }
+});
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-creator-edit]");
   if (!form) return;
@@ -2684,6 +2768,46 @@ document.addEventListener("click", async event => {
         error.status === 404 ? "内容不存在、已隐藏或不属于本设备" : "删除失败，请稍后重试");
       creatorDeleteButton.disabled = false;
     }
+    return;
+  }
+  const galleryOpen = event.target.closest("[data-gallery-open]");
+  if (galleryOpen) { await openGalleryEditor(galleryOpen.dataset.galleryOpen); return; }
+  const galleryMove = event.target.closest("[data-gallery-move]");
+  if (galleryMove) {
+    const panel = galleryMove.closest("[data-gallery-editor]");
+    const keys = galleryKeysFromPanel(panel);
+    const index = Number(galleryMove.dataset.galleryIndex), next = index + Number(galleryMove.dataset.galleryMove);
+    if (next >= 0 && next < keys.length) { [keys[index],keys[next]] = [keys[next],keys[index]]; renderGalleryEditor(panel,keys); }
+    return;
+  }
+  const galleryRemove = event.target.closest("[data-gallery-remove]");
+  if (galleryRemove) {
+    const panel = galleryRemove.closest("[data-gallery-editor]");
+    const keys = galleryKeysFromPanel(panel); keys.splice(Number(galleryRemove.dataset.galleryIndex),1);
+    renderGalleryEditor(panel,keys); return;
+  }
+  const galleryCancel = event.target.closest("[data-gallery-cancel]");
+  if (galleryCancel) {
+    const panel = galleryCancel.closest("[data-gallery-editor]");
+    renderGalleryEditor(panel,(panel.dataset.galleryOriginal || "").split("|").filter(Boolean));
+    panel.querySelector("[data-gallery-status]").textContent = "已恢复到上次读取/保存的状态。";
+    return;
+  }
+  const gallerySave = event.target.closest("[data-gallery-save]");
+  if (gallerySave) {
+    const panel = gallerySave.closest("[data-gallery-editor]");
+    const keys = galleryKeysFromPanel(panel);
+    gallerySave.disabled = true;
+    try {
+      const result = await api("/api/me/posts/" + encodeURIComponent(panel.dataset.galleryEditor) + "/media",{method:"PUT",body:{mediaKeys:keys}});
+      renderGalleryEditor(panel,(result.items || []).map(item=>item.key));
+      panel.dataset.galleryOriginal = panel.dataset.galleryKeys;
+      panel.querySelector("[data-gallery-status]").textContent = "保存成功，封面与图片顺序已更新。";
+      toast("商品图库已保存");
+      await loadPosts();
+    } catch(error) {
+      panel.querySelector("[data-gallery-status]").textContent = error.status===403 ? "图片不属于当前创作者，无法保存。" : error.status===503 ? "图片存储暂不可用。" : "保存失败，请检查网络后重试。";
+    } finally { gallerySave.disabled=false; }
     return;
   }
   const creatorEditToggle = event.target.closest("[data-creator-edit-toggle]");
