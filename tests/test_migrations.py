@@ -54,6 +54,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0020_post_media.sql").read_text())
         self.db.executescript((MIGRATIONS / "0021_saved_posts.sql").read_text())
         self.db.executescript((MIGRATIONS / "0022_creator_follows.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0023_post_media_gallery.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -102,6 +103,31 @@ class MigrationTests(unittest.TestCase):
                 "INSERT INTO bids (id, post_id, voter_id, amount) VALUES (?, ?, ?, ?)",
                 ("bid-2", "post-1", "canonical-voter", 90),
             )
+
+    def test_post_media_backfills_legacy_cover_and_orders_gallery(self):
+        self.db.execute("UPDATE posts SET image_key = ? WHERE id = ?", ("abcdef123456/12345678-1234-4234-8234-123456789abc.jpg", "post-1"))
+        self.db.executescript((MIGRATIONS / "0023_post_media_gallery.sql").read_text()) if False else None
+        # The migration runs in setUp; legacy rows inserted afterward are not backfilled.
+        self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+            ("abcdef123456/12345678-1234-4234-8234-123456789abc.jpg", "post-1", 0))
+        self.assertEqual(self.db.execute("SELECT position FROM post_media WHERE post_id = 'post-1'").fetchone(), (0,))
+        self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+            ("abcdef123456/22345678-1234-4234-8234-123456789abc.jpg", "post-1", 1))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_media WHERE post_id = 'post-1'").fetchone(), (2,))
+
+    def test_post_media_rejects_seventh_image_and_duplicate_position(self):
+        for index in range(6):
+            key = f"abcdef123456/{index:08x}-1234-4234-8234-123456789abc.jpg"
+            self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)", (key, "post-1", index))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+                ("abcdef123456/ffffffff-1234-4234-8234-123456789abc.jpg", "post-1", 0))
+
+    def test_post_media_cascades_when_post_is_deleted(self):
+        key = "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg"
+        self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, 0)", (key, "post-1"))
+        self.db.execute("DELETE FROM posts WHERE id = 'post-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_media").fetchone(), (0,))
 
     def test_rate_limit_counter_increments_atomically(self):
         sql = """

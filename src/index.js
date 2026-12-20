@@ -838,6 +838,43 @@ export default {
         return json({ ok: true, id: postId, title });
       }
 
+      const creatorMediaMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/media$/);
+      if (creatorMediaMatch && (method === "GET" || method === "PUT")) {
+        let postId;
+        try { postId = decodeURIComponent(creatorMediaMatch[1]); }
+        catch { return json({ error: "INVALID_POST_ID" }, 400); }
+        if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
+        const post = await env.DB.prepare("SELECT id, image_key FROM posts WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')").bind(postId, ownerHash).first();
+        if (!post) return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
+        if (method === "GET") {
+          const rows = await env.DB.prepare("SELECT media_key, position FROM post_media WHERE post_id = ? ORDER BY position ASC").bind(postId).all();
+          const items = rows.results || [];
+          if (!items.length && post.image_key) items.push({ media_key: post.image_key, position: 0 });
+          return json({ items: items.map(item => ({ key: item.media_key, imageUrl: "/media/" + item.media_key, position: item.position })), limit: 6 });
+        }
+        const rate = await enforceRateLimit(env, request, "creator-post-media-write", 20, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const keys = body?.mediaKeys;
+        const keyPattern = /^[0-9a-f]{12}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i;
+        if (!Array.isArray(keys) || keys.length > 6 || keys.some(key => typeof key !== "string" || !keyPattern.test(key)) || new Set(keys).size !== keys.length) return json({ error: "INVALID_POST_MEDIA", limit: 6 }, 400);
+        if (keys.length && !env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        for (const key of keys) {
+          const object = await env.MEDIA.get(key);
+          if (!object || object.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
+        }
+        const statements = [
+          env.DB.prepare("DELETE FROM post_media WHERE post_id = ?").bind(postId),
+          ...keys.map((key, position) => env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, postId, position)),
+          env.DB.prepare("UPDATE posts SET image_key = ? WHERE id = ? AND owner_hash = ?").bind(keys[0] || null, postId, ownerHash)
+        ];
+        await env.DB.batch(statements);
+        return json({ ok: true, items: keys.map((key, position) => ({ key, imageUrl: "/media/" + key, position })), coverKey: keys[0] || null, limit: 6 });
+      }
+
       const creatorStatusMatch = url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/status$/);
       if (creatorStatusMatch && method === "POST") {
         const postId = decodeURIComponent(creatorStatusMatch[1]);
