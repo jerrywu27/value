@@ -22,6 +22,7 @@ class FakeD1 {
     this.commentReports = new Set();
     this.audit = [];
     this.comments = new Map();
+    this.notifications = new Map();
     this.commentReactions = new Set();
     this.failRateLimitCleanup = false;
     this.executedSql = [];
@@ -72,6 +73,10 @@ class FakeD1 {
         if (q.includes("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?")) return db.creatorProfiles.get(args[0]) || null;
         if (q.includes("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{...p}:null; }
         if (q.includes("INSERT INTO creator_profiles")) { const [ownerHash,publicId,displayName,bio,isPublic]=args,old=db.creatorProfiles.get(ownerHash); const p={owner_hash:ownerHash,public_id:old?.public_id||publicId,display_name:displayName,bio,is_public:isPublic,created_at:old?.created_at||"2026-12-20 00:00:00",updated_at:"2026-12-20 00:00:00"};db.creatorProfiles.set(ownerHash,p);return {...p}; }
+        if (q.includes("SELECT id, owner_hash FROM posts WHERE id = ? AND status = 'active'")) {
+          const post = db.posts.get(args[0]);
+          return post && post.status === "active" ? {id:post.id, owner_hash:post.owner_hash || null} : null;
+        }
         if (q.includes("SELECT id FROM posts WHERE id = ? AND status = 'active'")) {
           const post = db.posts.get(args[0]);
           return post && post.status === "active" ? {id:post.id} : null;
@@ -456,7 +461,12 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT OR IGNORE INTO creator_follows")) {
-          const key=args[0]+":"+args[1];if(!db.creatorFollows.has(key))db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00"});
+          const key=args[0]+":"+args[1];const inserted=!db.creatorFollows.has(key);if(inserted)db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00"});
+          return {meta:{changes:inserted?1:0}};
+        }
+        if (q.startsWith("INSERT INTO creator_notifications")) {
+          const [id,ownerHash,type,postId,commentId,message]=args;
+          db.notifications.set(id,{id,owner_hash:ownerHash,type,post_id:postId||null,comment_id:commentId||null,message:message||""});
           return {meta:{changes:1}};
         }
         if (q.startsWith("DELETE FROM creator_follows")) {
@@ -588,6 +598,14 @@ class FakeD1 {
       } else if (q.startsWith("INSERT INTO admin_audit_log")) {
         if (changes === 1) this.audit.push({report_id:a[0],post_id:a[1],action:a[2],post_hidden:a[3]});
         changes = changes === 1 ? 1 : 0;
+      } else if (q.startsWith("INSERT INTO post_comments")) {
+        const [id,post_id,parent_id,author_hash,content] = a;
+        this.comments.set(id,{id,post_id,parent_id,author_hash,content,status:"visible",created_at:"2026-12-19 00:00:00"});
+        changes = 1;
+      } else if (q.startsWith("INSERT INTO creator_notifications")) {
+        const [id,owner_hash,type,post_id,comment_id,message] = a;
+        this.notifications.set(id,{id,owner_hash,type,post_id:post_id||null,comment_id:comment_id||null,message:message||""});
+        changes = 1;
       } else if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
         const [post_id,viewer_id] = a;
         const key = post_id + ":" + viewer_id;
