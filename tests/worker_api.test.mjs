@@ -239,6 +239,14 @@ class FakeD1 {
           }
           return { results: used };
         }
+        if (sql.includes("SELECT c.id, c.status FROM post_comments c INNER JOIN posts p") && sql.includes("c.id IN (")) {
+          const ownerHash = args[0];
+          return {results:args.slice(1).flatMap(id => {
+            const comment = db.comments.get(id);
+            const post = comment && db.posts.get(comment.post_id);
+            return comment && post?.owner_hash === ownerHash ? [{id:comment.id,status:comment.status}] : [];
+          })};
+        }
         if (sql.includes("creator-analytics-category-performance-v1")) {
           const owned=[...db.posts.values()].filter(post=>post.owner_hash===args[0]);
           const groups=new Map();
@@ -607,6 +615,12 @@ class FakeD1 {
     for (const statement of statements) {
       const q = statement.sql.replace(/\s+/g, " ").trim();
       const a = statement.boundArgs;
+      if (q.startsWith("UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)")) {
+        const [nextStatus, id, expected, ownerHash] = a;
+        const comment = this.comments.get(id);
+        const post = comment && this.posts.get(comment.post_id);
+        changes = comment && post?.owner_hash === ownerHash && comment.status === expected ? 1 : 0;
+        if (changes) comment.status = nextStatus;
       if (q.startsWith("UPDATE comment_reports SET status")) {
         const report = this.commentReportRows.get(a[1]);
         changes = report && report.status === "pending" ? 1 : 0;
@@ -3073,4 +3087,54 @@ test("creator bulk restore validates action, identity, and selection limits", as
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:[]}}),e)).status,400);
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:Array.from({length:51},(_,i)=>"deleted-"+i)}}),e)).status,400);
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"unknown",ids:["deleted-a"]}}),e)).status,400);
+});
+
+test("creator bulk comment moderation enforces ownership and reports per-item outcomes", async () => {
+  const e = env();
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  e.DB.posts.set("comment-post-owned", {id:"comment-post-owned",owner_hash:ownerHash,status:"active"});
+  e.DB.posts.set("comment-post-other", {id:"comment-post-other",owner_hash:"f".repeat(64),status:"active"});
+  e.DB.comments.set("comment-visible", {id:"comment-visible",post_id:"comment-post-owned",status:"visible",content:"hello"});
+  e.DB.comments.set("comment-hidden", {id:"comment-hidden",post_id:"comment-post-owned",status:"hidden",content:"hidden"});
+  e.DB.comments.set("comment-foreign", {id:"comment-foreign",post_id:"comment-post-other",status:"visible",content:"private"});
+  const headers = {Cookie:"value_owner="+owner};
+
+  const noIdentity = await worker.fetch(request("/api/me/comments/bulk",{method:"POST",body:{action:"hide",ids:["comment-visible"]}}),e);
+  assert.equal(noIdentity.status,401);
+
+  const response = await worker.fetch(request("/api/me/comments/bulk",{
+    method:"POST",headers,body:{action:"hide",ids:["comment-visible","comment-hidden","comment-foreign","comment-missing"]}
+  }),e);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{
+    ok:true,action:"hide",updated:1,
+    outcomes:[
+      {id:"comment-visible",status:"updated"},
+      {id:"comment-hidden",status:"conflict"},
+      {id:"comment-foreign",status:"not_found"},
+      {id:"comment-missing",status:"not_found"}
+    ]
+  });
+  assert.equal(e.DB.comments.get("comment-visible").status,"hidden");
+  assert.equal(e.DB.comments.get("comment-hidden").status,"hidden");
+  assert.equal(e.DB.comments.get("comment-foreign").status,"visible");
+
+  const restored = await worker.fetch(request("/api/me/comments/bulk",{
+    method:"POST",headers,body:{action:"restore",ids:["comment-visible"]}
+  }),e);
+  assert.equal(restored.status,200);
+  assert.deepEqual(await restored.json(),{
+    ok:true,action:"restore",updated:1,outcomes:[{id:"comment-visible",status:"updated"}]
+  });
+  assert.equal(e.DB.comments.get("comment-visible").status,"visible");
+});
+
+test("creator bulk comment moderation rejects invalid payloads and oversized batches", async () => {
+  const e = env();
+  const owner = "123e4567-e89b-42d3-a456-426614174001";
+  const headers = {Cookie:"value_owner="+owner};
+  assert.equal((await worker.fetch(request("/api/me/comments/bulk",{method:"POST",headers,body:{action:"hide",ids:[]}}),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/me/comments/bulk",{method:"POST",headers,body:{action:"delete",ids:["comment-1"]}}),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/me/comments/bulk",{method:"POST",headers,body:{action:"hide",ids:Array.from({length:11},(_,i)=>"comment-"+i)}}),e)).status,400);
 });
