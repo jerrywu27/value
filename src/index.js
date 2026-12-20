@@ -303,6 +303,27 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/recovery-code" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        }
+        const rate = await enforceRateLimit(env, request, "creator-recovery-code", 3, 60 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        return json({ code: ownerId, warning: "Anyone with this code can manage your creator content. Store it privately and offline." });
+      }
+
+      if (url.pathname === "/api/me/recover" && method === "POST") {
+        const body = await readJson(request);
+        const code = typeof body?.code === "string" ? body.code.trim() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(code)) {
+          return json({ error: "INVALID_RECOVERY_CODE" }, 400);
+        }
+        const rate = await enforceRateLimit(env, request, "creator-recovery", 5, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        return setOwnerCookie(json({ restored: true }), code);
+      }
+
       if (url.pathname === "/api/config" && method === "GET") {
         const enabled = env.TURNSTILE_REQUIRED === "true";
         return json({
