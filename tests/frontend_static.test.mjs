@@ -19,3 +19,12 @@ test("creator gallery cleanup uses the owner-safe media deletion endpoint", () =
   assert.match(html, /panel\.dataset\.galleryUploaded/);
   assert.match(html, /仍被其他内容引用而保留/);
 });
+
+test("creator media library is mounted and supports refresh, pagination, and safe cleanup", () => {
+  assert.match(html, /id="creator-media-library"/);
+  assert.match(html, /id="creator-media-items"/);
+  assert.match(html, /id="creator-media-refresh"/);
+  assert.match(html, /id="creator-media-more"/);
+  assert.match(html, /api\("\/api\/me\/media\?"/);
+  assert.match(html, /data-media-delete/);
+});
