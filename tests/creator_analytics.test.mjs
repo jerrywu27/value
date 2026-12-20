@@ -151,3 +151,16 @@ test("creator workspace explains conversion leaderboard thresholds and actionabl
   assert.match(frontend, /少于 3 份估价/);
   assert.match(readme, /创作者内容转化分析/);
 });
+
+
+test("creator analytics uses indexable time ranges for its 14-day trend scans", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/analytics"');
+  const end = worker.indexOf("const creatorStatusMatch", start);
+  const route = worker.slice(start, end);
+  assert.match(route, /v\.viewed_at >= CAST\(strftime\('%s', days\.day\) AS INTEGER\) \* 1000/);
+  assert.match(route, /v\.viewed_at < CAST\(strftime\('%s', days\.day, '\+1 day'\) AS INTEGER\) \* 1000/);
+  assert.match(route, /b\.created_at >= days\.day \|\| ' 00:00:00'/);
+  assert.match(route, /b\.created_at < date\(days\.day, '\+1 day'\) \|\| ' 00:00:00'/);
+  assert.doesNotMatch(route, /date\(v\.viewed_at/);
+  assert.doesNotMatch(route, /date\(b\.created_at/);
+});

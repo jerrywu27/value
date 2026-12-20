@@ -789,7 +789,8 @@ export default {
               UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
             )
             SELECT days.day, COUNT(v.post_id) AS views
-            FROM days LEFT JOIN post_views v ON date(v.viewed_at / 1000, 'unixepoch') = days.day
+            FROM days LEFT JOIN post_views v ON v.viewed_at >= CAST(strftime('%s', days.day) AS INTEGER) * 1000
+              AND v.viewed_at < CAST(strftime('%s', days.day, '+1 day') AS INTEGER) * 1000
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = v.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
           `).bind(ownerHash).all(),
@@ -800,7 +801,8 @@ export default {
               UNION ALL SELECT date(day, '+1 day'), n + 1 FROM days WHERE n < 13
             )
             SELECT days.day, COUNT(b.id) AS estimates
-            FROM days LEFT JOIN bids b ON date(b.created_at) = days.day
+            FROM days LEFT JOIN bids b ON b.created_at >= days.day || ' 00:00:00'
+              AND b.created_at < date(days.day, '+1 day') || ' 00:00:00'
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = b.post_id AND p.owner_hash = ?)
             GROUP BY days.day ORDER BY days.day
           `).bind(ownerHash).all(),

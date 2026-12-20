@@ -56,6 +56,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0022_creator_follows.sql").read_text())
         self.db.execute("UPDATE posts SET image_key = ? WHERE id = ?", ("abcdef123456/12345678-1234-4234-8234-123456789abc.jpg", "post-1"))
         self.db.executescript((MIGRATIONS / "0023_post_media_gallery.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0024_creator_analytics_time_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -234,6 +235,23 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("DELETE FROM post_comments WHERE id = 'comment-1'")
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM comment_reports").fetchone(), (0,))
 
+
+
+    def test_creator_analytics_time_index_supports_recent_view_range_scans(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('post_views')")
+        }
+        self.assertEqual(
+            indexes.get("idx_post_views_viewed_at_post_id"),
+            ["viewed_at", "post_id"],
+        )
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT post_id FROM post_views
+            WHERE viewed_at >= 1767225600000 AND viewed_at < 1767312000000
+        """).fetchall()
+        self.assertTrue(any("idx_post_views_viewed_at_post_id" in row[3] for row in plan), plan)
 
 if __name__ == "__main__":
     unittest.main()
