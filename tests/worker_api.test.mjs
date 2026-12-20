@@ -248,7 +248,10 @@ class FakeD1 {
         if (sql.includes("FROM creator_follows f") && sql.includes("CROSS JOIN posts p")) {
           const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
           const rows=[];for(const profile of profiles)for(const post of db.posts.values()){if(post.owner_hash!==profile.owner_hash||post.status!=="active")continue;const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);rows.push({id:post.id,title:post.title,category:post.category,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,created_at:post.created_at||null,creator_public_id:profile.public_id,creator_name:profile.display_name,votes:amounts.length,average_minor:amounts.length?Math.round(amounts.reduce((a,b)=>a+b,0)/amounts.length):null,minimum_minor:amounts.length?amounts[0]:null,maximum_minor:amounts.length?amounts[amounts.length-1]:null,ask_minor:post.ask_minor??null});}
-          rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)));return {results:rows.slice(Number(args[1]||0),Number(args[1]||0)+30)};
+          rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)));
+          const hasCursor=args.length===5, cursorTime=hasCursor?args[1]:null, cursorId=hasCursor?args[3]:null, offset=hasCursor?Number(args[4]||0):Number(args[1]||0);
+          const filtered=hasCursor?rows.filter(row=>String(row.created_at)<cursorTime||(String(row.created_at)===cursorTime&&String(row.id)<cursorId)):rows;
+          return {results:filtered.slice(offset,offset+31)};
         }
         if (sql.includes("FROM creator_follows f INNER JOIN creator_profiles p")) {
           return {results:[...db.creatorFollows.values()].filter(row=>row.follower_hash===args[0]).map(row=>[...db.creatorProfiles.values()].find(p=>p.public_id===row.creator_public_id&&p.is_public===1)).filter(Boolean).map(p=>({public_id:p.public_id,display_name:p.display_name,bio:p.bio||""}))};
@@ -2858,4 +2861,30 @@ test("creator feed supports stable keyset cursors and rejects malformed cursors"
  assert.match(source,/LIMIT 31 OFFSET \?/);
  assert.match(source,/p\.created_at < \?/);
  assert.match(source,/INVALID_FEED_CURSOR/);
+});
+
+
+test("creator feed keyset pagination returns each followed post once across new pages",async()=>{
+ const e=env(),owner="123e4567-e89b-42d3-a456-426614174000";
+ const ownerHash=await sha256ForTest(owner),targetHash=await sha256ForTest("323e4567-e89b-42d3-a456-426614174000");
+ const targetId="423e4567-e89b-42d3-a456-426614174000";
+ e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:targetId,display_name:"关注对象",bio:"",is_public:1});
+ e.DB.creatorFollows.set(ownerHash+":"+targetId,{follower_hash:ownerHash,creator_public_id:targetId});
+ for(let n=0;n<32;n++){
+  const minute=String(n).padStart(2,"0");
+  e.DB.posts.set("feed-"+minute,{id:"feed-"+minute,owner_hash:targetHash,title:"内容 "+minute,category:"闲置好物",status:"active",created_at:"2026-12-20 10:"+minute+":00",currency:"CNY",views:1});
+ }
+ const headers={Cookie:"value_owner="+owner};
+ const first=await worker.fetch(request("/api/me/feed",{headers}),e);
+ const firstBody=await first.json();
+ assert.equal(firstBody.posts.length,30);
+ assert.equal(firstBody.hasMore,true);
+ assert.equal(firstBody.posts[0].id,"feed-31");
+ assert.equal(firstBody.posts[29].id,"feed-02");
+ assert.equal(firstBody.nextCursor,"2026-12-20 10:02:00|feed-02");
+ const second=await worker.fetch(request("/api/me/feed?cursor="+encodeURIComponent(firstBody.nextCursor),{headers}),e);
+ const secondBody=await second.json();
+ assert.deepEqual(secondBody.posts.map(post=>post.id),["feed-01","feed-00"]);
+ assert.equal(secondBody.hasMore,false);
+ assert.equal(secondBody.nextCursor,null);
 });
