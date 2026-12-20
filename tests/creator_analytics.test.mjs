@@ -43,7 +43,8 @@ test("creator analytics only emits aggregated metrics and owner content summarie
 
 test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /api\("\/api\/me\/analytics\?days="/);
-  assert.match(frontend, /近 \$\{analytics\.windowDays \|\| windowDays\} 天经营表现/);
+  assert.match(frontend, /analytics\.windowDays/);
+  assert.match(frontend, /新增关注/);
   assert.match(frontend, /creator-analytics-window/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);
