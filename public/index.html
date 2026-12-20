@@ -985,6 +985,13 @@ function card(post) {
   const coverHtml = typeof post.imageUrl === "string" && post.imageUrl.startsWith("/media/")
     ? `<div class="card-cover"><img src="${esc(post.imageUrl)}" alt="${esc(post.title)}" loading="lazy" decoding="async"></div>`
     : "";
+  const creator = post.creator && typeof post.creator === "object" && typeof post.creator.publicId === "string" ? post.creator : null;
+  const creatorHtml = creator
+    ? '<div class="creator-attribution" style="margin:8px 0"><a href="#creator=' + encodeURIComponent(creator.publicId) + '">' + esc(creator.displayName || "值不值创作者") + ' · 查看主页 ↗</a>' +
+      (creator.canFollow && !creator.isOwn
+        ? '<button class="secondary" type="button" data-follow-creator="' + esc(creator.publicId) + '" aria-pressed="' + (creator.isFollowing ? "true" : "false") + '">' + (creator.isFollowing ? "已关注 · 取消关注" : "＋ 关注创作者") + '</button>'
+        : '') + '</div>'
+    : "";
   const recommendation = post.recommendation && typeof post.recommendation === "object" ? post.recommendation : null;
   const recommendationHtml = recommendation
     ? '<p class="sub recommendation-summary">' + (Number(recommendation.followedCreators || 0) > 0 ? '与你关注的 ' + Number(recommendation.followedCreators) + ' 位创作者的内容类别相关' : '根据社区质量与内容新鲜度推荐') + '</p>'
@@ -996,6 +1003,7 @@ function card(post) {
 
   return `<article class="card">
     ${coverHtml}
+    ${creatorHtml}
     <div class="card-top">
       <span>${esc(post.category)} · ${votes} 人已报价</span>
       <span>${Number(post.views || 0)} 次围观</span>

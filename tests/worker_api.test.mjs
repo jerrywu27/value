@@ -2888,3 +2888,31 @@ test("creator feed keyset pagination returns each followed post once across new 
  assert.equal(secondBody.hasMore,false);
  assert.equal(secondBody.nextCursor,null);
 });
+
+
+test("discovery cards expose only public creator identity and follow state", async () => {
+  const e=env();
+  const owner="123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash=await sha256ForTest(owner);
+  const creatorOwner="323e4567-e89b-42d3-a456-426614174000";
+  const creatorHash=await sha256ForTest(creatorOwner);
+  const creatorId="423e4567-e89b-42d3-a456-426614174000";
+  e.DB.creatorProfiles.set(creatorHash,{owner_hash:creatorHash,public_id:creatorId,display_name:"公开创作者",bio:"",is_public:1});
+  e.DB.posts.set("discover-public",{id:"discover-public",owner_hash:creatorHash,title:"公开内容",category:"闲置好物",status:"active",created_at:"2026-12-20 10:00:00",currency:"CNY",views:3});
+  const anonymous=await worker.fetch(request("/api/discover"),e);
+  assert.equal(anonymous.status,200);
+  const anonymousPost=(await anonymous.json()).posts[0];
+  assert.equal(anonymousPost.creator.publicId,creatorId);
+  assert.equal(anonymousPost.creator.displayName,"公开创作者");
+  assert.equal(anonymousPost.creator.canFollow,false);
+  const authenticated=await worker.fetch(request("/api/discover",{headers:{Cookie:"value_owner="+owner}}),e);
+  const authenticatedPost=(await authenticated.json()).posts[0];
+  assert.equal(authenticatedPost.creator.canFollow,true);
+  assert.equal(authenticatedPost.creator.isFollowing,false);
+  assert.equal(authenticatedPost.creator.isOwn,false);
+  e.DB.creatorFollows.set(ownerHash+":"+creatorId,{follower_hash:ownerHash,creator_public_id:creatorId});
+  const following=await worker.fetch(request("/api/discover",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal((await following.json()).posts[0].creator.isFollowing,true);
+  const own=await worker.fetch(request("/api/discover",{headers:{Cookie:"value_owner="+creatorOwner}}),e);
+  assert.equal((await own.json()).posts[0].creator.isOwn,true);
+});

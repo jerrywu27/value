@@ -1296,6 +1296,9 @@ export default {
           return json({ error: "INVALID_OFFSET" }, 400);
         }
 
+        const viewerId = getCookie(request, "value_owner");
+        const viewerHash = viewerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerId)
+          ? await sha256Hex(viewerId) : "";
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
         const category = url.searchParams.get("category") || "";
         const currency = url.searchParams.get("currency") || "";
@@ -1440,7 +1443,7 @@ export default {
           : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at,
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash,
               COALESCE(v.votes, 0) AS votes
             FROM posts p
             LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
@@ -1476,16 +1479,23 @@ export default {
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
-            p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor
+            p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
+            cp.public_id AS creator_public_id, cp.display_name AS creator_display_name,
+            CASE WHEN ? <> '' AND cp.owner_hash = ? THEN 1 ELSE 0 END AS creator_is_own,
+            CASE WHEN ? <> '' AND EXISTS (
+              SELECT 1 FROM creator_follows cf
+              WHERE cf.follower_hash = ? AND cf.creator_public_id = cp.public_id
+            ) THEN 1 ELSE 0 END AS creator_is_following
             ${trendingSelect}${personalizationSelect}
           FROM filtered_posts p
+          LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN comment_signals cs ON cs.post_id = p.id
           ${trendingJoin}
           ${personalizationJoin}
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
-        `).bind(...filterArgs, ...orderByArgs, ...personalizationArgs, offset).all();
+        `).bind(...filterArgs, ...personalizationArgs, viewerHash, viewerHash, viewerHash, viewerHash, ...orderByArgs, offset).all();
 
         const posts = results.map(post => {
           const votes = Number(post.votes || 0);
@@ -1493,6 +1503,13 @@ export default {
           const postCurrency = post.currency || "CNY";
           return {
             id: post.id, title: post.title, category: post.category,
+            creator: post.creator_public_id ? {
+              publicId: post.creator_public_id,
+              displayName: post.creator_display_name || "值不值创作者",
+              isOwn: Boolean(post.creator_is_own),
+              isFollowing: Boolean(post.creator_is_following),
+              canFollow: Boolean(viewerHash)
+            } : null,
             imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: postCurrency,
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
