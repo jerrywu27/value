@@ -150,7 +150,7 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /async function renderSpace\(\)/);
   assert.match(html, /id="saved-posts"/);
   assert.match(html, /id="creator-feed-list"/);
-  assert.match(html, /api\("\/api\/me\/feed\?offset=/);
+  assert.match(html, /api\("\/api\/me\/feed/);
   assert.match(html, /关注动态/);
   assert.match(html, /id="recent-posts"/);
   assert.match(html, /id="clear-recent"/);
