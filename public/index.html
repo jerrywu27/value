@@ -2127,10 +2127,16 @@ function creatorCardMarkup(item) {
         <div class="section-title"><strong>商品图片图库</strong><span class="muted" data-gallery-count>最多 6 张</span></div>
         <p class="muted">第一张为封面。使用左右调整按钮改变顺序；保存后公开页面会同步更新。</p>
         <div class="gallery-grid" data-gallery-items></div>
+        <section class="gallery-library-picker" data-gallery-library hidden>
+          <div class="section-title"><strong>从图片资产库复用</strong><span class="muted">只显示本设备上传的图片</span></div>
+          <div class="gallery-library-grid" data-gallery-library-items></div>
+          <div class="actions"><button type="button" class="secondary" data-gallery-library-more hidden>加载更多图片</button><button type="button" data-gallery-library-add>添加所选图片</button><button type="button" class="secondary" data-gallery-library-close>关闭</button></div>
+        </section>
         <div class="gallery-toolbar">
           <label class="secondary" style="display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;cursor:pointer">
-            ＋ 添加图片 <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-gallery-upload style="display:none">
+            ＋ 上传新图片 <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-gallery-upload style="display:none">
           </label>
+          <button type="button" class="secondary" data-gallery-library-open>从图片库选择</button>
           <button type="button" data-gallery-save>保存图库</button>
           <button type="button" class="secondary" data-gallery-cancel>取消修改</button>
           <span class="muted" role="status" data-gallery-status></span>
@@ -2175,6 +2181,41 @@ function renderGalleryEditor(panel, keys) {
       </div>
     </div>`).join("") : '<div class="space-empty">还没有图片，添加图片后第一张将成为封面。</div>';
 }
+async function loadGalleryMediaPicker(panel, append = false) {
+  if (!panel || panel.dataset.galleryLibraryLoading === "true") return;
+  const picker = panel.querySelector("[data-gallery-library]");
+  const list = panel.querySelector("[data-gallery-library-items]");
+  const more = panel.querySelector("[data-gallery-library-more]");
+  if (!picker || !list) return;
+  panel.dataset.galleryLibraryLoading = "true";
+  const button = panel.querySelector("[data-gallery-library-open]");
+  if (button) button.disabled = true;
+  if (more) more.disabled = true;
+  try {
+    const query = new URLSearchParams({limit:"100"});
+    if (append && panel.dataset.galleryLibraryCursor) query.set("cursor", panel.dataset.galleryLibraryCursor);
+    const result = await api("/api/me/media?" + query.toString());
+    const currentKeys = new Set(galleryKeysFromPanel(panel));
+    const markup = (result.items || []).map(item => {
+      const key = String(item.key || "");
+      if (!key || currentKeys.has(key)) return "";
+      return `<label class="gallery-library-item"><input type="checkbox" data-gallery-library-key="${esc(key)}"><img src="${esc(item.imageUrl)}" alt="资产图片" loading="lazy"><span>${(Number(item.size || 0)/1024).toFixed(1)} KB</span></label>`;
+    }).join("");
+    if (!append) list.innerHTML = markup || '<p class="muted">暂无可复用图片，先上传一张图片吧。</p>';
+    else if (markup) list.insertAdjacentHTML("beforeend", markup);
+    panel.dataset.galleryLibraryCursor = result.nextCursor || "";
+    picker.hidden = false;
+    if (more) { more.hidden = !panel.dataset.galleryLibraryCursor; more.disabled = false; }
+  } catch (error) {
+    const status = panel.querySelector("[data-gallery-status]");
+    if (status) status.textContent = error.status === 401 ? "创作者身份失效，请恢复身份后重试。" : "图片资产读取失败，请稍后重试。";
+  } finally {
+    panel.dataset.galleryLibraryLoading = "false";
+    if (button) button.disabled = false;
+    if (more) more.disabled = false;
+  }
+}
+
 async function openGalleryEditor(postId) {
   const panel = document.querySelector('[data-gallery-editor="' + CSS.escape(postId) + '"]');
   if (!panel) return;
@@ -2929,6 +2970,37 @@ document.addEventListener("click", async event => {
     const main = gallery?.querySelector("[data-gallery-main]");
     if (main) main.src = galleryPreview.dataset.galleryPreview;
     gallery?.querySelectorAll("[data-gallery-preview]").forEach(button => button.style.borderColor = button === galleryPreview ? "var(--lime)" : "var(--line)");
+    return;
+  }
+  const galleryLibraryOpen = event.target.closest("[data-gallery-library-open]");
+  if (galleryLibraryOpen) {
+    const panel = galleryLibraryOpen.closest("[data-gallery-editor]");
+    await loadGalleryMediaPicker(panel, false);
+    return;
+  }
+  const galleryLibraryMore = event.target.closest("[data-gallery-library-more]");
+  if (galleryLibraryMore) {
+    await loadGalleryMediaPicker(galleryLibraryMore.closest("[data-gallery-editor]"), true);
+    return;
+  }
+  const galleryLibraryClose = event.target.closest("[data-gallery-library-close]");
+  if (galleryLibraryClose) {
+    galleryLibraryClose.closest("[data-gallery-library]").hidden = true;
+    return;
+  }
+  const galleryLibraryAdd = event.target.closest("[data-gallery-library-add]");
+  if (galleryLibraryAdd) {
+    const panel = galleryLibraryAdd.closest("[data-gallery-editor]");
+    const keys = galleryKeysFromPanel(panel);
+    const selected = [...panel.querySelectorAll("[data-gallery-library-key]:checked")].map(input => input.dataset.galleryLibraryKey);
+    const next = [...new Set([...keys, ...selected])];
+    if (next.length > 6) {
+      panel.querySelector("[data-gallery-status]").textContent = "每条内容最多 6 张图片；请减少选择数量。";
+      return;
+    }
+    renderGalleryEditor(panel, next);
+    panel.querySelector("[data-gallery-library]").hidden = true;
+    panel.querySelector("[data-gallery-status]").textContent = selected.length ? "已加入 " + selected.length + " 张资产图片，保存图库后生效。" : "未选择图片。";
     return;
   }
   const galleryOpen = event.target.closest("[data-gallery-open]");
