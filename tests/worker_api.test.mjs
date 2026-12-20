@@ -199,6 +199,16 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("SELECT media_key AS media_key FROM post_media") && sql.includes("UNION")) {
+          const keys = new Set(args.slice(0, args.length / 2));
+          const used = [];
+          for (const key of keys) {
+            if (db.postMedia.has(key) || [...db.posts.values()].some(post => post.image_key === key)) {
+              used.push({ media_key: key });
+            }
+          }
+          return { results: used };
+        }
         if (sql.includes("FROM creator_follows f") && sql.includes("INNER JOIN posts p")) {
           const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
           const rows=[];for(const profile of profiles)for(const post of db.posts.values()){if(post.owner_hash!==profile.owner_hash||post.status!=="active")continue;const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);rows.push({id:post.id,title:post.title,category:post.category,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,created_at:post.created_at||null,creator_public_id:profile.public_id,creator_name:profile.display_name,votes:amounts.length,average_minor:amounts.length?Math.round(amounts.reduce((a,b)=>a+b,0)/amounts.length):null,minimum_minor:amounts.length?amounts[0]:null,maximum_minor:amounts.length?amounts[amounts.length-1]:null,ask_minor:post.ask_minor??null});}
