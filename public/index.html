@@ -1106,9 +1106,10 @@ async function renderDetail(id) {
   try {
     const freshPost = await api(`/api/posts/${encodeURIComponent(id)}`);
     if (freshPost && freshPost.id) {
-      post = freshPost;
       const existingIndex = posts.findIndex(item => item.id === id);
-      if (existingIndex >= 0) posts[existingIndex] = freshPost; else posts.push(freshPost);
+      if (existingIndex >= 0) posts[existingIndex] = freshPost;
+      else { post = freshPost; posts.push(post); }
+      post = freshPost;
     }
   } catch {
     if (!post) {
