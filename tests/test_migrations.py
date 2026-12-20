@@ -50,7 +50,8 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0016_creator_ownership.sql").read_text())
         self.db.executescript((MIGRATIONS / "0017_comment_reactions.sql").read_text())
         self.db.executescript((MIGRATIONS / "0018_comment_reports.sql").read_text())
-        self.db.executescript((MIGRATIONS / "0019_creator_public_profiles.sql").read_text())\n        self.db.executescript((MIGRATIONS / "0020_post_media.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0019_creator_public_profiles.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0020_post_media.sql").read_text())
 
     def tearDown(self):
         self.db.close()
