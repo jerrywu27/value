@@ -260,7 +260,10 @@ test("creator workspace uses anonymous device ownership and privacy-gated aggreg
   assert.match(html, /creator-views/);
   assert.match(html, /creator-estimates/);
   assert.match(html, /本设备发布记录/);
-  assert.match(html, /清除 Cookie、换浏览器或换设备后/);
+  assert.match(html, /跨设备恢复创作者身份/);
+  assert.match(html, /恢复码可在换浏览器、换设备或清除 Cookie 后找回/);
+  assert.match(worker, /\/api\/me\/recovery-code/);
+  assert.match(worker, /\/api\/me\/recover/);
   assert.match(migration, /owner_hash TEXT/);
   assert.match(migration, /idx_posts_owner_created/);
 });
