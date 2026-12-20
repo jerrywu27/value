@@ -256,3 +256,12 @@ test("discovery gives actionable feedback when personalized recommendations lack
   assert.match(html, /当前浏览器身份尚未建立或已失效/);
   assert.match(html, /使用「综合质量推荐」/);
 });
+
+test("creator feed preserves loaded content on pagination errors and safely retries stale requests", () => {
+  assert.match(html, /let creatorFeedRequestId=0/);
+  assert.match(html, /const requestId=reset\?\+\+creatorFeedRequestId:creatorFeedRequestId/);
+  assert.match(html, /requestId!==creatorFeedRequestId/);
+  assert.match(html, /已加载的内容会保留/);
+  assert.match(html, /data-feed-retry/);
+  assert.match(html, /if\(creatorFeedLoading&&!reset\)return/);
+});
