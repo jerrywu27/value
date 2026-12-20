@@ -641,6 +641,14 @@ class FakeD1 {
         const applied = changes === 1 && post ? 1 : 0;
         if (applied) post.views++;
         changes = applied;
+      } else if (q.startsWith("UPDATE posts SET status = ? WHERE owner_hash = ? AND")) {
+        const [nextStatus, ownerHash, postId] = a;
+        const post = this.posts.get(postId);
+        const eligible = q.includes("status = 'deleted'")
+          ? post?.status === "deleted"
+          : ["active", "closed"].includes(post?.status);
+        changes = post && post.owner_hash === ownerHash && eligible ? 1 : 0;
+        if (changes) post.status = nextStatus;
       } else if (q.startsWith("UPDATE posts SET status = 'hidden'")) {
         const post = this.posts.get(a[0]);
         const applied = changes === 1 && post ? 1 : 0;
@@ -3044,7 +3052,15 @@ test("creator bulk restore restores only owned deleted posts into paused state",
   const headers={Cookie:"value_owner="+owner};
   const restored=await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:["restore-a","restore-b","restore-active","restore-other","restore-a"]}}),e);
   assert.equal(restored.status,200);
-  assert.deepEqual(await restored.json(),{ok:true,action:"restore",status:"closed",requested:4,changed:2,skipped:2});
+  assert.deepEqual(await restored.json(),{
+    ok:true,action:"restore",status:"closed",requested:4,changed:2,skipped:2,
+    outcomes:[
+      {id:"restore-a",status:"updated"},
+      {id:"restore-b",status:"updated"},
+      {id:"restore-active",status:"skipped"},
+      {id:"restore-other",status:"skipped"}
+    ]
+  });
   assert.equal(e.DB.posts.get("restore-a").status,"closed");
   assert.equal(e.DB.posts.get("restore-b").status,"closed");
   assert.equal(e.DB.posts.get("restore-active").status,"active");

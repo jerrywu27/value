@@ -144,6 +144,8 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   assert.match(frontend, /data-creator-bulk="reopen"/);
   assert.match(frontend, /data-creator-bulk="delete"/);
   assert.match(frontend, /data-creator-bulk="restore"/);
+  assert.match(frontend, /data-creator-bulk-result/);
+  assert.match(frontend, /result\.outcomes/);
 });
 
 

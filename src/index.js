@@ -1147,15 +1147,20 @@ export default {
         const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : action === "restore" ? "closed" : "deleted";
         const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "status IN ('active', 'closed')";
         const placeholders = ids.map(() => "?").join(", ");
-        const result = await env.DB.prepare(`
+        const statements = ids.map(id => env.DB.prepare(`
           UPDATE posts SET status = ?
-          WHERE owner_hash = ? AND ${eligibleStatuses}
-            AND id IN (${placeholders})
-        `).bind(nextStatus, ownerHash, ...ids).run();
-        const changed = Number(result.meta?.changes || 0);
+          WHERE owner_hash = ? AND ${eligibleStatuses} AND id = ?
+        `).bind(nextStatus, ownerHash, id));
+        const results = await env.DB.batch(statements);
+        const outcomes = ids.map((id, index) => ({
+          id,
+          status: Number(results[index]?.meta?.changes || 0) > 0 ? "updated" : "skipped"
+        }));
+        const changed = outcomes.filter(item => item.status === "updated").length;
         return json({
           ok: true, action, status: nextStatus,
-          requested: ids.length, changed, skipped: ids.length - changed
+          requested: ids.length, changed, skipped: ids.length - changed,
+          outcomes
         });
       }
       const creatorRestoreMatch = url.pathname.match(new RegExp("^/api/me/posts/([^/]+)/restore$"));
