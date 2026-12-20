@@ -372,3 +372,10 @@ test("valuation report explains the current price position against mature peer m
   assert.match(source, /不代表真实成交价/);
   assert.match(source, /peerInsightMarkup/);
 });
+
+
+test("frontend API serializes object request bodies as JSON", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /body = JSON\.stringify\(body\)/);
+  assert.match(html, /body instanceof FormData/);
+});
