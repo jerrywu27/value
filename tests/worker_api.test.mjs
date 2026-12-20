@@ -2356,8 +2356,8 @@ test("valuation peer selection filters for mature samples before applying the re
   assert.equal(report.peerCount,1);
   assert.equal(report.peerMedian,152);
   const query=e.DB.executedSql.find(sql=>sql.includes("valuation-comparables-v1"));
-  assert.match(query,/SELECT COUNT\\(\\*\\) FROM bids eligible_bids/);
-  assert.match(query,/eligible_bids\\.post_id = p\\.id/);
+  assert.ok(query.includes("SELECT COUNT(*) FROM bids eligible_bids"));
+  assert.ok(query.includes("eligible_bids.post_id = p.id"));
 });
 
 test("valuation peer benchmarks include legacy CNY posts with null currency", async () => {
