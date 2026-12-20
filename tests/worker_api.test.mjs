@@ -9,6 +9,7 @@ const worker = (await import(`data:text/javascript;base64,${Buffer.from(source).
 class FakeD1 {
   constructor() {
     this.posts = new Map();
+    this.postMedia = new Map();
     this.creatorProfiles = new Map();
     this.creatorFollows = new Map();
     this.savedPosts = new Map();
@@ -80,7 +81,7 @@ class FakeD1 {
         }
         if (q.includes("AS referenced") && q.includes("FROM post_media")) {
           const key = args[0];
-          const referenced = [...db.posts.values()].some(post => post.image_key === key);
+          const referenced = [...db.posts.values()].some(post => post.image_key === key) || db.postMedia.has(key);
           return {referenced:referenced ? 1 : 0};
         }
         if (q.includes("SELECT 1 AS ok")) {
@@ -2437,8 +2438,8 @@ test("media deletion requires owner identity and never reveals another creator's
   const e = env({MEDIA:{async get(k){return stored.get(k)||null;},async delete(k){stored.delete(k);}}});
   const missing = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE"}),e);
   assert.equal(missing.status,401);
-  const чужой = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:{Cookie:"value_owner="+other}}),e);
-  assert.equal(чужой.status,404);
+  const otherOwnerResponse = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:{Cookie:"value_owner="+other}}),e);
+  assert.equal(otherOwnerResponse.status,404);
   assert.equal(stored.has(key),true);
 });
 
@@ -2454,6 +2455,10 @@ test("media deletion refuses assets still referenced by posts and removes unrefe
   assert.equal(blocked.status,409);
   assert.equal((await blocked.json()).error,"MEDIA_IN_USE");
   e.DB.posts.delete("media-linked");
+  e.DB.postMedia.set(key,{media_key:key,post_id:"gallery-linked"});
+  const galleryBlocked = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
+  assert.equal(galleryBlocked.status,409);
+  e.DB.postMedia.delete(key);
   const removed = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
   assert.equal(removed.status,200);
   assert.equal(stored.has(key),false);
