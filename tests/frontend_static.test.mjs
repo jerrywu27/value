@@ -300,3 +300,11 @@ test("public creator profile supports loaded-content sorting and transparent liv
   assert.match(html, /排序仅作用于已加载内容/);
   assert.match(html, /sort\.addEventListener\("change",applyFilters\)/);
 });
+
+
+test("creator follow state synchronizes every visible control for the same public creator", () => {
+  assert.match(html, /const publicId=followButton\.dataset\.followCreator/);
+  assert.match(html, /const relatedButtons=\[\.\.\.document\.querySelectorAll\("\[data-follow-creator\]"\)\]\.filter\(button=>button\.dataset\.followCreator===publicId\)/);
+  assert.match(html, /relatedButtons\.forEach\(button=>\{button\.setAttribute\("aria-pressed",String\(result\.following\)\)/);
+  assert.match(html, /relatedButtons\.forEach\(button=>\{if\(button\.isConnected\)button\.disabled=false;\}\)/);
+});
