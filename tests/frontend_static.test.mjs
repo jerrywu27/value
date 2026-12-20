@@ -70,3 +70,11 @@ test("creator comment bulk selection enforces the ten-item batch limit before su
   assert.match(html, /已选 " \+ selected\.length \+ " \/ 10 条/);
   assert.match(html, /selected\.length >= 10 && selected\.length < total/);
 });
+
+test("valuation history offers selectable date ranges and aggregation granularity", () => {
+  assert.match(html, /data-history-days/);
+  assert.match(html, /data-history-granularity/);
+  assert.match(html, /valuation-history/);
+  assert.match(html, /averageVotes/);
+  assert.match(html, /data\.item\.bucket|point\.item\.bucket/);
+});

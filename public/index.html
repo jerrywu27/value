@@ -810,7 +810,7 @@ function priceInsight(post) {
   </section>`;
 }
 
-function valuationHistoryMarkup(data, currency) {
+function valuationHistoryMarkup(data, currency, postId) {
   const buckets = Array.isArray(data?.buckets) ? data.buckets.filter(item =>
     typeof item.bucket === "string" && Number.isFinite(Number(item.median)) && Number(item.median) > 0
   ).slice(-52) : [];
@@ -818,26 +818,35 @@ function valuationHistoryMarkup(data, currency) {
   const note = uiLocale === "en"
     ? "Only time buckets with at least five estimates are shown. This is community estimate history, not transaction history."
     : "仅展示单个时间段达到 5 份报价的聚合结果；这是社区估价历史，不代表真实成交记录。";
-  if (!buckets.length) return `<section class="valuation-report"><div class="section-title"><h2>${title}</h2></div><p class="muted">${uiLocale === "en" ? "No time bucket has enough estimates to publish a trend yet." : "目前还没有任何时间段达到公开门槛，继续参与估价后将逐步形成趋势。"}</p><p class="report-note">${note}</p></section>`;
+  const days = [30, 90, 365].includes(Number(data?.days)) ? Number(data.days) : 90;
+  const granularity = data?.granularity === "day" ? "day" : "week";
+  const rangeButtons = [30,90,365].map(value => `<button type="button" class="secondary" data-history-days="${value}" aria-pressed="${days===value}">${value}${uiLocale === "en" ? "d" : "天"}</button>`).join("");
+  const granularityButtons = ["week","day"].map(value => `<button type="button" class="secondary" data-history-granularity="${value}" aria-pressed="${granularity===value}">${value === "week" ? (uiLocale === "en" ? "Weekly" : "按周") : (uiLocale === "en" ? "Daily" : "按日")}</button>`).join("");
+  const controls = `<div class="actions" style="gap:6px;margin:10px 0">${rangeButtons}<span class="muted" style="align-self:center;margin:0 4px">${uiLocale === "en" ? "Group" : "粒度"}</span>${granularityButtons}</div>`;
+  if (!buckets.length) return `<section id="valuation-history" class="valuation-report" data-post-id="${esc(postId || "")}" data-days="${days}" data-granularity="${granularity}"><div class="section-title"><h2>${title}</h2></div>${controls}<p class="muted">${uiLocale === "en" ? "No time bucket has enough estimates to publish a trend yet." : "目前还没有任何时间段达到公开门槛，继续参与估价后将逐步形成趋势。"}</p><p class="report-note">${note}</p></section>`;
   const values = buckets.map(item => Number(item.median));
   const min = Math.min(...values), max = Math.max(...values), range = Math.max(1, max - min);
   const points = values.map((value,index) => {
     const x = 24 + (buckets.length === 1 ? 0 : index * 592 / (buckets.length - 1));
     const y = 132 - ((value - min) / range) * 104;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(" ");
+    return {x,y,value,item:buckets[index]};
+  });
+  const polyline = points.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
   const first = values[0], latest = values[values.length - 1];
   const delta = first > 0 ? (latest - first) / first * 100 : 0;
   const deltaLabel = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`;
-  const period = data.granularity === "day" ? (uiLocale === "en" ? "daily" : "按日") : (uiLocale === "en" ? "weekly" : "按周");
-  return `<section class="valuation-report" aria-label="${title}">
-    <div class="section-title"><div><h2>${title}</h2><p class="muted">${data.days} ${uiLocale === "en" ? "days" : "天"} · ${period}</p></div><span class="report-pill">${uiLocale === "en" ? "Latest" : "最新"} ${money(latest,currency)}</span></div>
+  const period = granularity === "day" ? (uiLocale === "en" ? "daily" : "按日") : (uiLocale === "en" ? "weekly" : "按周");
+  const averageVotes = buckets.reduce((sum,item)=>sum+Number(item.votes||0),0)/buckets.length;
+  const marks = points.map(point => `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="4" fill="var(--accent)"><title>${esc(point.item.bucket)} · ${money(point.value,currency)} · ${Number(point.item.votes)} ${uiLocale === "en" ? "estimates" : "份估价"}</title></circle>`).join("");
+  return `<section id="valuation-history" class="valuation-report" data-post-id="${esc(postId || "")}" data-days="${days}" data-granularity="${granularity}" aria-label="${title}">
+    <div class="section-title"><div><h2>${title}</h2><p class="muted">${days} ${uiLocale === "en" ? "days" : "天"} · ${period}</p></div><span class="report-pill">${uiLocale === "en" ? "Latest" : "最新"} ${money(latest,currency)}</span></div>
+    ${controls}
     <svg viewBox="0 0 640 170" role="img" aria-label="${title}: ${buckets.length} ${uiLocale === "en" ? "published buckets" : "个公开时间段"}" style="width:100%;height:auto;overflow:visible">
       <line x1="24" y1="132" x2="616" y2="132" stroke="currentColor" opacity=".16"/>
-      <polyline points="${points}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      ${points.split(" ").map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)"/>`; }).join("")}
+      <polyline points="${polyline}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${marks}
     </svg>
-    <div class="price-legend"><span>${uiLocale === "en" ? "First" : "起点"}: ${money(first,currency)}</span><span>${uiLocale === "en" ? "Latest change" : "区间变化"}: ${deltaLabel}</span><span>${uiLocale === "en" ? "Buckets" : "时间段"}: ${buckets.length}</span></div>
+    <div class="price-legend"><span>${uiLocale === "en" ? "First" : "起点"}: ${money(first,currency)}</span><span>${uiLocale === "en" ? "Latest change" : "区间变化"}: ${deltaLabel}</span><span>${uiLocale === "en" ? "Range" : "区间"}: ${money(min,currency)} – ${money(max,currency)}</span><span>${uiLocale === "en" ? "Avg. samples" : "平均样本"}: ${averageVotes.toFixed(1)}</span></div>
     <p class="report-note">${note}</p>
   </section>`;
 }
@@ -1193,7 +1202,7 @@ async function renderDetail(id) {
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
     ${valuationReportMarkup(valuationReport)}
-    ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY")}
+    ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
@@ -3093,6 +3102,27 @@ document.addEventListener("click", async event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
+    return;
+  }
+
+  const historyControl = event.target.closest("[data-history-days], [data-history-granularity]");
+  if (historyControl) {
+    const panel = document.querySelector("#valuation-history");
+    if (!panel || !panel.isConnected) return;
+    const postId = panel.dataset.postId;
+    const days = historyControl.dataset.historyDays || panel.dataset.days || "90";
+    const granularity = historyControl.dataset.historyGranularity || panel.dataset.granularity || "week";
+    if (!["30","90","365"].includes(days) || !["day","week"].includes(granularity)) return;
+    panel.querySelectorAll("button").forEach(button => { button.disabled = true; });
+    try {
+      const data = await api(`/api/posts/${encodeURIComponent(postId)}/history?days=${days}&granularity=${granularity}`);
+      if (panel.isConnected && panel.dataset.postId === postId && currentPage === "detail") {
+        panel.outerHTML = valuationHistoryMarkup(data, data.currency || "CNY", postId);
+      }
+    } catch (error) {
+      if (panel.isConnected) panel.querySelectorAll("button").forEach(button => { button.disabled = false; });
+      toast(error.status === 429 ? "请求过于频繁，请稍后再试" : "历史趋势暂时无法加载");
+    }
     return;
   }
 
