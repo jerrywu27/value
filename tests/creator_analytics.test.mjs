@@ -384,7 +384,8 @@ test("creator comment inbox filters unanswered and replied discussions on the se
   assert.match(route, /\["all", "unanswered", "replied"\]\.includes\(reply\)/);
   assert.match(route, /COALESCE\(c\.creator_reply, ''\) = ''/);
   assert.match(route, /COALESCE\(c\.creator_reply, ''\) <> ''/);
-  assert.match(route, /filter \+ replyFilter \+ searchFilter/);
+  assert.equal((route.match(/filter \+ replyFilter \+ searchFilter/g) || []).length, 2);
+  assert.equal((route.match(/\.\.\.replyArgs/g) || []).length, 2);
   assert.match(frontend, /id="creator-comments-reply"/);
   assert.match(frontend, /option value="unanswered">仅未回复/);
   assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
