@@ -471,7 +471,7 @@ export default {
         }
         return json({ suggestions: suggestions.map(row => ({
           publicId: row.public_id, displayName: row.display_name, bio: row.bio || "",
-          activePosts: Number(row.active_posts || 0), topCategory: row.top_category || null
+          activePosts: Number(row.active_posts || 0), topCategory: row.top_category || null, latestPostAt: row.latest_post || null
         })) });
       }
 
