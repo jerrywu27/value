@@ -2267,6 +2267,17 @@ async function loadCreatorFeed(reset=false) {
     if(requestId===creatorFeedRequestId){creatorFeedLoading=false;if(button)button.disabled=false;}
   }
 }
+async function loadCreatorSuggestions() {
+  const panel=document.querySelector("#creator-follow-suggestions");if(!panel)return;
+  try{
+    const result=await api("/api/me/follow-suggestions");
+    if(currentPage!=="space"||!panel.isConnected)return;
+    const items=Array.isArray(result.suggestions)?result.suggestions:[];
+    panel.innerHTML=items.length?'<div class="grid">'+items.map(item=>'<article class="card"><div class="card-top"><span class="pill">'+esc(item.topCategory||"多元分享")+'</span><span class="muted">'+Number(item.activePosts||0)+' 条公开内容</span></div><h3><a href="#creator='+encodeURIComponent(item.publicId)+'">'+esc(item.displayName||"创作者")+'</a></h3><p class="muted">'+esc(item.bio||"这位创作者还没有填写介绍。")+'</p><p class="muted">近期仍有公开内容更新</p><div class="actions"><a href="#creator='+encodeURIComponent(item.publicId)+'">先看看主页 →</a><button type="button" data-follow-creator="'+esc(item.publicId)+'" aria-pressed="false">＋ 关注创作者</button></div></article>').join("")+'</div>':'<div class="empty">暂时没有新的创作者推荐。稍后再来看看，或从逛逛页面发现创作者。</div>';
+  }catch(error){
+    if(panel.isConnected)panel.innerHTML='<div class="space-empty">推荐暂时不可用。你仍可以通过逛逛页面查看公开创作者。</div>';
+  }
+}
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
   try{
@@ -2985,6 +2996,11 @@ async function renderSpace() {
       <div class="actions"><button class="secondary" type="button" id="load-more-feed" hidden>加载更多动态</button></div>
     </section>
     <section class="panel space-section">
+      <div class="section-title"><h2>发现值得关注的创作者</h2><span class="muted">从近期公开分享开始探索</span></div>
+      <p class="muted">优先展示近期仍在发布公开内容的创作者，并兼顾作品数量。推荐依据公开内容活跃度，不代表专业认证或交易信誉。</p>
+      <div id="creator-follow-suggestions"><div class="empty">正在寻找值得关注的创作者…</div></div>
+    </section>
+    <section class="panel space-section">
       <div class="section-title"><h2>我关注的创作者</h2><span class="muted">最多展示 100 位公开创作者</span></div>
       <div id="creator-following-list"><div class="empty">正在读取关注列表…</div></div>
     </section>
@@ -3001,6 +3017,7 @@ async function renderSpace() {
   loadCreatorNotifications(true);
   loadCreatorProfile();
   loadCreatorFollowing();
+  loadCreatorSuggestions();
   loadCreatorFeed(true);
   const creatorContainer = document.querySelector("#creator-posts");
   try {
@@ -3529,7 +3546,8 @@ document.addEventListener("click",async event=>{
       const count=document.querySelector("[data-follower-count]");
       if(count)count.textContent=String(result.followerCount);
       toast(result.following?"已关注创作者":"已取消关注");
-      if(!result.following&&followButton.closest("#creator-following-list")){await loadCreatorFollowing();loadCreatorFeed(true);}
+      if(followButton.closest("#creator-follow-suggestions")){await loadCreatorSuggestions();loadCreatorFollowing();loadCreatorFeed(true);}
+      else if(!result.following&&followButton.closest("#creator-following-list")){await loadCreatorFollowing();loadCreatorFeed(true);}
     }catch(error){toast(error.status===401?"身份暂不可用，请刷新后重试":error.status===409?"不能关注自己的主页":"关注操作失败，请稍后重试");}
     finally{if(followButton.isConnected)followButton.disabled=false;}
     return;

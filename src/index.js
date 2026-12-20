@@ -412,6 +412,39 @@ export default {
         const profile = await env.DB.prepare(`INSERT INTO creator_profiles (owner_hash, public_id, display_name, bio, is_public) VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_hash) DO UPDATE SET display_name = excluded.display_name, bio = excluded.bio, is_public = excluded.is_public, updated_at = CURRENT_TIMESTAMP RETURNING public_id, display_name, bio, is_public, created_at, updated_at`).bind(ownerHash, crypto.randomUUID(), displayName, bio, body.isPublic ? 1 : 0).first();
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } });
       }
+      if (url.pathname === "/api/me/follow-suggestions" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-follow-suggestions-read", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const rows = await env.DB.prepare(`
+          /* follow-suggestions-v1 */
+          SELECT cp.public_id, cp.display_name, cp.bio,
+            COUNT(DISTINCT p.id) AS active_posts,
+            MAX(p.created_at) AS latest_post,
+            (SELECT p2.category FROM posts p2
+              WHERE p2.owner_hash = cp.owner_hash AND p2.status = 'active'
+              GROUP BY p2.category
+              ORDER BY COUNT(*) DESC, MAX(p2.created_at) DESC, p2.category ASC
+              LIMIT 1) AS top_category
+          FROM creator_profiles cp
+          INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+          WHERE cp.is_public = 1 AND cp.owner_hash <> ?
+            AND NOT EXISTS (
+              SELECT 1 FROM creator_follows mine
+              WHERE mine.follower_hash = ? AND mine.creator_public_id = cp.public_id
+            )
+          GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
+          ORDER BY MAX(p.created_at) DESC, COUNT(DISTINCT p.id) DESC, cp.public_id ASC
+          LIMIT 8
+        `).bind(ownerHash, ownerHash).all();
+        return json({ suggestions: (rows.results || []).map(row => ({
+          publicId: row.public_id, displayName: row.display_name, bio: row.bio || "",
+          activePosts: Number(row.active_posts || 0), topCategory: row.top_category || null
+        })) });
+      }
+
       if (url.pathname === "/api/me/feed" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);

@@ -265,3 +265,11 @@ test("creator feed preserves loaded content on pagination errors and safely retr
   assert.match(html, /data-feed-retry/);
   assert.match(html, /if\(creatorFeedLoading&&!reset\)return/);
 });
+
+test("creator follow suggestions explain public activity ranking and are wired into the creator workspace", () => {
+  assert.match(html, /id="creator-follow-suggestions"/);
+  assert.match(html, /loadCreatorSuggestions\(\)/);
+  assert.match(html, /\/api\/me\/follow-suggestions/);
+  assert.match(html, /公开内容活跃度，不代表专业认证或交易信誉/);
+  assert.match(html, /data-follow-creator=/);
+});

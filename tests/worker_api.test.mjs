@@ -3138,3 +3138,25 @@ test("creator bulk comment moderation rejects invalid payloads and oversized bat
   assert.equal((await worker.fetch(request("/api/me/comments/bulk",{method:"POST",headers,body:{action:"delete",ids:["comment-1"]}}),e)).status,400);
   assert.equal((await worker.fetch(request("/api/me/comments/bulk",{method:"POST",headers,body:{action:"hide",ids:Array.from({length:11},(_,i)=>"comment-"+i)}}),e)).status,400);
 });
+
+test("creator follow suggestions require identity, exclude own and followed profiles, and return active public creators", async () => {
+  const e=env(), owner="123e4567-e89b-42d3-a456-426614174000", ownerHash=await sha256ForTest(owner);
+  const followedOwner="223e4567-e89b-42d3-a456-426614174000", followedHash=await sha256ForTest(followedOwner);
+  const suggestedOwner="323e4567-e89b-42d3-a456-426614174000", suggestedHash=await sha256ForTest(suggestedOwner);
+  const ownId="423e4567-e89b-42d3-a456-426614174000", followedId="523e4567-e89b-42d3-a456-426614174000", suggestedId="623e4567-e89b-42d3-a456-426614174000";
+  e.DB.creatorProfiles.set(ownerHash,{owner_hash:ownerHash,public_id:ownId,display_name:"自己",bio:"",is_public:1});
+  e.DB.creatorProfiles.set(followedHash,{owner_hash:followedHash,public_id:followedId,display_name:"已关注",bio:"",is_public:1});
+  e.DB.creatorProfiles.set(suggestedHash,{owner_hash:suggestedHash,public_id:suggestedId,display_name:"新发现",bio:"分享好物",is_public:1});
+  e.DB.creatorFollows.set(ownerHash+":"+followedId,{follower_hash:ownerHash,creator_public_id:followedId});
+  e.DB.posts.set("suggestion-active",{id:"suggestion-active",owner_hash:suggestedHash,status:"active",title:"新分享",category:"闲置好物",views:4,created_at:"2026-12-20 10:00:00"});
+  e.DB.posts.set("suggestion-closed",{id:"suggestion-closed",owner_hash:suggestedHash,status:"closed",title:"旧分享",category:"技能服务",created_at:"2026-12-20 09:00:00"});
+  const unauthorized=await worker.fetch(request("/api/me/follow-suggestions"),e);
+  assert.equal(unauthorized.status,401);
+  const response=await worker.fetch(request("/api/me/follow-suggestions",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.deepEqual(body.suggestions.map(item=>item.publicId),[suggestedId]);
+  assert.equal(body.suggestions[0].activePosts,1);
+  assert.equal(body.suggestions[0].topCategory,"闲置好物");
+  assert.doesNotMatch(JSON.stringify(body),/owner_hash|follower_hash/);
+});
