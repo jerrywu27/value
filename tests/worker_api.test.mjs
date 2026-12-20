@@ -78,6 +78,11 @@ class FakeD1 {
         if (q.includes("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?")) {
           return {total:[...db.savedPosts.values()].filter(row=>row.owner_hash===args[0]).length};
         }
+        if (q.includes("AS referenced") && q.includes("FROM post_media")) {
+          const key = args[0];
+          const referenced = [...db.posts.values()].some(post => post.image_key === key);
+          return {referenced:referenced ? 1 : 0};
+        }
         if (q.includes("SELECT 1 AS ok")) {
           if (db.failHealthCheck) throw new Error("private database diagnostic");
           return { ok: 1 };
@@ -2423,6 +2428,37 @@ test("media upload validates image signatures and records creator ownership meta
  const missing=await worker.fetch(new Request("https://example.com/media/aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111.jpg"),e);
  assert.equal(missing.status,404);
 });
+test("media deletion requires owner identity and never reveals another creator's media", async () => {
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const other = "223e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  const key = ownerHash.slice(0,12) + "/123e4567-e89b-42d3-a456-426614174099.jpg";
+  const stored = new Map([[key,{customMetadata:{ownerHash},httpMetadata:{contentType:"image/jpeg"},body:new Response(new Uint8Array([0xff,0xd8,0xff])).body}]]);
+  const e = env({MEDIA:{async get(k){return stored.get(k)||null;},async delete(k){stored.delete(k);}}});
+  const missing = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE"}),e);
+  assert.equal(missing.status,401);
+  const чужой = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:{Cookie:"value_owner="+other}}),e);
+  assert.equal(чужой.status,404);
+  assert.equal(stored.has(key),true);
+});
+
+test("media deletion refuses assets still referenced by posts and removes unreferenced owner assets", async () => {
+  const owner = "123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  const key = ownerHash.slice(0,12) + "/123e4567-e89b-42d3-a456-426614174099.jpg";
+  const stored = new Map([[key,{customMetadata:{ownerHash},httpMetadata:{contentType:"image/jpeg"},body:new Response(new Uint8Array([0xff,0xd8,0xff])).body}]]);
+  const e = env({MEDIA:{async get(k){return stored.get(k)||null;},async delete(k){stored.delete(k);}}});
+  const cookie = {Cookie:"value_owner="+owner};
+  e.DB.posts.set("media-linked",{id:"media-linked",image_key:key,status:"active"});
+  const blocked = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
+  assert.equal(blocked.status,409);
+  assert.equal((await blocked.json()).error,"MEDIA_IN_USE");
+  e.DB.posts.delete("media-linked");
+  const removed = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
+  assert.equal(removed.status,200);
+  assert.equal(stored.has(key),false);
+});
+
 test("media upload cancels oversized streaming bodies before buffering the full payload", async () => {
   let cancelled = false;
   const body = new ReadableStream({
