@@ -2264,13 +2264,14 @@ async function loadCreatorMediaLibrary(reset = false) {
           <strong>${item.referenced ? "已关联内容" : "尚未使用"}</strong>
           <span class="muted">${(Number(item.size || 0) / 1024).toFixed(1)} KB · ${esc(item.contentType || "图片")}</span>
           <span class="muted">${esc(item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : "上传时间未知")}</span>
-          <div class="actions"><button class="secondary" type="button" data-media-copy="${esc(item.imageUrl)}">复制图片链接</button>${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}</div>
+          <div class="actions"><button class="secondary" type="button" data-media-copy="${esc(item.imageUrl)}">复制图片链接</button>${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<label class="creator-media-select"><input type="checkbox" data-media-select> 选择</label><button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}</div>
         </div>
       </article>`).join("");
     if (reset) panel.innerHTML = markup || '<div class="space-empty">图片库还是空的。发布内容并上传图片后，资产会集中显示在这里。</div>';
     else if (markup) panel.insertAdjacentHTML("beforeend", markup);
     creatorMediaCursor = result.nextCursor || null;
     if (more) { more.hidden = !creatorMediaCursor; more.disabled = false; }
+    updateCreatorMediaBulkControls();
     const count = document.querySelector("#creator-media-count");
     if (count) count.textContent = (reset ? items.length : panel.querySelectorAll("[data-media-key]").length) + " 张图片";
   } catch (error) {
@@ -2303,6 +2304,36 @@ document.addEventListener("click", async event => {
     }
     return;
   }
+  const bulkDelete = event.target.closest("#creator-media-delete-selected");
+  if (bulkDelete) {
+    const panel = document.querySelector("#creator-media-items");
+    const selected = [...(panel?.querySelectorAll("[data-media-select]:checked") || [])];
+    const items = selected.map(input => input.closest("[data-media-key]")).filter(Boolean);
+    if (!items.length || bulkDelete.disabled) return;
+    if (!window.confirm("确定删除选中的 " + items.length + " 张未使用图片？此操作不可撤销。")) return;
+    bulkDelete.disabled = true;
+    let deleted = 0, inUse = 0, failed = 0;
+    for (const item of items) {
+      const key = item.dataset.mediaKey;
+      try {
+        await api("/api/media/" + key, {method:"DELETE"});
+        item.remove();
+        deleted++;
+      } catch (error) {
+        if (error.status === 409) { inUse++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
+        else if (error.status === 404) { item.remove(); deleted++; }
+        else { failed++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
+      }
+    }
+    const count = document.querySelector("#creator-media-count");
+    if (count && panel) count.textContent = panel.querySelectorAll("[data-media-key]").length + " 张图片";
+    const selectPage = document.querySelector("#creator-media-select-page");
+    if (selectPage) selectPage.checked = false;
+    updateCreatorMediaBulkControls();
+    bulkDelete.disabled = false;
+    toast("已删除 " + deleted + " 张" + (inUse ? "，" + inUse + " 张因内容引用而保留" : "") + (failed ? "，" + failed + " 张删除失败" : ""));
+    return;
+  }
   const remove = event.target.closest("[data-media-delete]");
   if (!remove) return;
   const item = remove.closest("[data-media-key]");
@@ -2319,6 +2350,30 @@ document.addEventListener("click", async event => {
   } catch (error) {
     remove.disabled = false;
     toast(error.status === 409 ? "图片已被内容引用，暂时不能删除" : "删除失败，请稍后重试");
+  }
+});
+
+function updateCreatorMediaBulkControls() {
+  const panel = document.querySelector("#creator-media-items");
+  const selected = panel ? [...panel.querySelectorAll("[data-media-select]:checked")].length : 0;
+  const total = panel ? panel.querySelectorAll("[data-media-select]").length : 0;
+  const count = document.querySelector("#creator-media-selected-count");
+  const button = document.querySelector("#creator-media-delete-selected");
+  const selectPage = document.querySelector("#creator-media-select-page");
+  if (count) count.textContent = "已选 " + selected + " 张";
+  if (button) button.disabled = selected === 0;
+  if (selectPage) {
+    selectPage.disabled = total === 0;
+    selectPage.checked = total > 0 && selected === total;
+    selectPage.indeterminate = selected > 0 && selected < total;
+  }
+}
+document.addEventListener("change", event => {
+  if (event.target.matches("#creator-media-select-page")) {
+    document.querySelectorAll("#creator-media-items [data-media-select]").forEach(input => { input.checked = event.target.checked; });
+    updateCreatorMediaBulkControls();
+  } else if (event.target.matches("[data-media-select]")) {
+    updateCreatorMediaBulkControls();
   }
 });
 
@@ -2341,7 +2396,7 @@ async function renderSpace() {
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library">
-        <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div>
+        <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div><div class="creator-media-bulk"><label><input type="checkbox" id="creator-media-select-page"> 选择本页未使用图片</label><span class="muted" id="creator-media-selected-count">已选 0 张</span><button class="secondary" type="button" id="creator-media-delete-selected" disabled>删除所选未使用图片</button></div>
         <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
         <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
       </section>
