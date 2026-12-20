@@ -240,23 +240,39 @@ function writeLocalPostIds(key, ids) {
 }
 
 function savedPostIds() { return readLocalPostIds(SAVED_POSTS_KEY); }
+async function loadSavedState() {
+  const localIds = savedPostIds();
+  try {
+    const remote = await api("/api/me/saved");
+    const merged = [...new Set([...localIds, ...(remote.savedIds || [])])].slice(0, 30);
+    if (merged.some((id, index) => id !== (remote.savedIds || [])[index]) || merged.length !== (remote.savedIds || []).length) {
+      const synced = await api("/api/me/saved", {method:"POST", body:{postIds:merged}});
+      writeLocalPostIds(SAVED_POSTS_KEY, synced.savedIds || []);
+    } else writeLocalPostIds(SAVED_POSTS_KEY, remote.savedIds || []);
+  } catch {
+    // Preserve the previous browser cache when the API is temporarily unavailable.
+  }
+}
 function recentPostIds() { return readLocalPostIds(RECENT_POSTS_KEY); }
 function isPostSaved(id) { return savedPostIds().includes(id); }
 
-function toggleSavedPost(id) {
-  const current = savedPostIds();
-  const exists = current.includes(id);
-  const next = exists ? current.filter(item => item !== id) : [id, ...current];
-  if (!writeLocalPostIds(SAVED_POSTS_KEY, next)) {
-    toast(uiLocale === "en" ? "Browser storage is unavailable." : "浏览器暂不允许保存，请检查存储权限");
-    return;
+async function toggleSavedPost(id) {
+  const exists = savedPostIds().includes(id);
+  const button = document.querySelector('[data-toggle-save="' + CSS.escape(id) + '"]');
+  if (button) button.disabled = true;
+  try {
+    const result = await api("/api/me/saved", {method:"PUT", body:{postId:id, saved:!exists}});
+    writeLocalPostIds(SAVED_POSTS_KEY, result.savedIds || []);
+    toast(exists
+      ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
+      : (uiLocale === "en" ? "Saved to My space · synced" : "已收藏，已同步到云端"));
+    if (currentPage === "space") renderSpace();
+    else if (currentPage === "detail") render("detail", location.hash.startsWith("#item=") ? decodeURIComponent(location.hash.slice(6)) : id);
+    else render(currentPage);
+  } catch (error) {
+    toast(error.code === "SAVED_POST_LIMIT" ? "最多收藏 30 条，请先移除部分收藏" : error.status === 404 ? "这条内容已下架，无法收藏" : "收藏同步失败，请检查网络后重试");
+    if (button) button.disabled = false;
   }
-  toast(exists
-    ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
-    : (uiLocale === "en" ? "Saved to My space" : "已收藏，可在我的空间查看"));
-  if (currentPage === "space") renderSpace();
-  else if (currentPage === "detail") render("detail", location.hash.startsWith("#item=") ? decodeURIComponent(location.hash.slice(6)) : id);
-  else render(currentPage);
 }
 
 function recordRecentPost(id) {
@@ -342,12 +358,12 @@ const APP_EN = new Map(Object.entries({
   "发布者心理价将在群体估价揭晓后公开":"Publisher's expected price will be revealed with community estimates",
   "群体估价区间":"Community estimate range","返回列表":"Back to list",
   "我的空间":"My space","你的内容，":"Your posts,","随时找回来。":"always within reach.",
-  "收藏值得反复比较的内容，继续查看最近浏览过的估价。无需注册账号，数据保存在当前浏览器。":"Save posts worth comparing and revisit recent estimates. No account required; data stays in this browser.",
+  "收藏值得反复比较的内容，继续查看最近浏览过的估价。无需注册账号，收藏会安全同步到云端。":"Save posts worth comparing and revisit recent estimates. No account required; data stays in this browser.",
   "已收藏":"Saved","条内容":" posts","最近浏览":"Recently viewed","我的收藏":"Saved posts",
   "最多保存 30 条":"Up to 30 saved posts","最近看过":"Recently viewed","清空记录":"Clear history",
   "还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。":"Nothing saved yet. Tap “☆ Save” while exploring to keep posts here.",
   "去发现内容":"Explore posts","这里会自动整理你最近打开过的内容。":"Posts you open will appear here automatically.",
-  "隐私说明：收藏和浏览记录仅存于此浏览器，不会上传服务器，也不会跨设备同步。清除浏览器网站数据后，这些记录可能丢失。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
+  "隐私说明：收藏与匿名创作者凭据关联并保存在服务端；保存恢复码可在其他设备恢复收藏。最近浏览记录仍仅保存在当前浏览器。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
   "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
   "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
   "初步样本":"Early sample","样本积累中":"Growing sample","样本较充足":"Larger sample",
@@ -2120,7 +2136,8 @@ async function renderSpace() {
     }
   }
   loadCreatorAnalytics();
-  const savedIds = savedPostIds();
+  let savedIds = savedPostIds();
+  try { const remote = await api("/api/me/saved"); savedIds = remote.savedIds || []; writeLocalPostIds(SAVED_POSTS_KEY, savedIds); } catch { /* keep local cache visible */ }
   const recentIds = recentPostIds();
   document.querySelector("#saved-count").textContent = String(savedIds.length);
   document.querySelector("#recent-count").textContent = String(recentIds.length);
@@ -2716,6 +2733,7 @@ async function startApp() {
 
   try {
     await loadTurnstileConfig();
+    await loadSavedState();
     await loadPosts();
     routeFromHash();
   } catch {
