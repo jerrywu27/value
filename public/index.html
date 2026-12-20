@@ -2013,7 +2013,17 @@ document.addEventListener("change", event => {
     updateCreatorCommentBulkControls();
     return;
   }
-  if (event.target.matches("[data-creator-comment-select]")) { updateCreatorCommentBulkControls(); return; }
+  if (event.target.matches("[data-creator-comment-select]")) {
+    if (event.target.checked) {
+      const checked = document.querySelectorAll("#creator-comments-list [data-creator-comment-select]:checked");
+      if (checked.length > 10) {
+        event.target.checked = false;
+        toast("每次最多选择 10 条评论，请先完成当前批次。");
+      }
+    }
+    updateCreatorCommentBulkControls();
+    return;
+  }
   if (event.target.matches("#creator-comments-status")) { loadCreatorComments(true); return; }
   if (event.target.matches("#creator-analytics-window")) {
     loadCreatorAnalytics(Number(event.target.value));
@@ -2348,7 +2358,7 @@ function updateCreatorCommentBulkControls() {
   const total = panel ? panel.querySelectorAll("[data-creator-comment-select]").length : 0;
   const hide = document.querySelector("#creator-comments-bulk-hide");
   const restore = document.querySelector("#creator-comments-bulk-restore");
-  if (count) count.textContent = "已选 " + selected.length + " 条" + (selected.length > 10 ? "（每次最多处理 10 条）" : "");
+  if (count) count.textContent = "已选 " + selected.length + " / 10 条";
   if (hide) hide.disabled = visible === 0;
   if (restore) restore.disabled = hidden === 0;
   if (selectPage) {

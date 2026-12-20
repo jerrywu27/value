@@ -62,3 +62,11 @@ test("creator comment management supports safe page selection and bounded bulk m
   assert.match(html, /updateCreatorCommentBulkControls/);
   assert.match(html, /COMMENT_STATE_CONFLICT|error\.status === 409/);
 });
+
+
+test("creator comment bulk selection enforces the ten-item batch limit before submission", () => {
+  assert.match(html, /checked\.length > 10/);
+  assert.match(html, /每次最多选择 10 条评论/);
+  assert.match(html, /已选 " \+ selected\.length \+ " \/ 10 条/);
+  assert.match(html, /selected\.length >= 10 && selected\.length < total/);
+});
