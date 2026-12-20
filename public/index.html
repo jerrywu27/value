@@ -1005,8 +1005,8 @@ function renderPublish() {
         <option value="GBP">GBP · 英镑</option>
         <option value="JPY">JPY · 日元</option>
       </select>
-      <label for="postImage">商品图片（可选，JPEG / PNG / WebP / GIF，最大 5MB）</label>
-      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <label for="postImage">商品图片（可选，最多 6 张；JPEG / PNG / WebP / GIF，每张最大 5MB）</label>
+      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
       <div id="postImagePreview" class="muted" aria-live="polite"></div>
       <select id="category" aria-label="内容分类" required>
         <option>闲置好物</option>
@@ -1024,22 +1024,25 @@ function renderPublish() {
   const askInput = document.querySelector("#ask");
   setMoneyInputCurrency(askInput, currencyInput.value);
   currencyInput.addEventListener("change", () => setMoneyInputCurrency(askInput, currencyInput.value));
-  let uploadedImageKey = null;
+  let uploadedImageKeys = [];
   const imageInput = document.querySelector("#postImage");
   imageInput.addEventListener("change", async () => {
-    uploadedImageKey = null;
-    const file = imageInput.files?.[0];
+    uploadedImageKeys = [];
+    const files = [...(imageInput.files || [])];
     const preview = document.querySelector("#postImagePreview");
-    if (!file) { preview.textContent = ""; return; }
-    if (file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { toast("图片格式不支持或超过 5MB"); imageInput.value = ""; return; }
-    preview.textContent = "正在安全上传图片…";
+    if (!files.length) { preview.textContent = ""; return; }
+    if (files.length > 6) { toast("每条内容最多上传 6 张图片"); imageInput.value = ""; return; }
+    if (files.some(file => file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { toast("图片格式不支持或单张超过 5MB"); imageInput.value = ""; return; }
+    preview.textContent = `正在安全上传 ${files.length} 张图片…`;
     try {
-      const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "图片上传失败");
-      uploadedImageKey = result.key;
-      preview.innerHTML = `<img src="${esc(result.imageUrl)}" alt="待发布商品图片" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:12px;margin-top:10px"><span>图片已上传</span>`;
-    } catch (error) { preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE" ? "图片存储尚未配置，请先完成 R2 配置；也可以不上传图片继续发布。" : "图片上传失败，请重试或不上传图片。"; imageInput.value = ""; }
+      for (const file of files) {
+        const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "图片上传失败");
+        uploadedImageKeys.push(result.key);
+      }
+      preview.innerHTML = uploadedImageKeys.map((key, index) => `<div style="display:inline-flex;flex-direction:column;gap:4px;margin:8px 8px 0 0"><img src="/media/${esc(key)}" alt="待发布商品图片 ${index+1}" style="width:112px;height:96px;object-fit:cover;border-radius:10px"><span class="muted">${index === 0 ? "封面图片" : "图片 " + (index+1)}</span></div>`).join("") + `<p class="muted">已上传 ${uploadedImageKeys.length}/6 张；第一张将作为封面。</p>`;
+    } catch (error) { uploadedImageKeys = []; preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE" ? "图片存储尚未配置，请先完成 R2 配置；也可以不上传图片继续发布。" : "图片上传失败，请重新选择或不上传图片。"; imageInput.value = ""; }
   });
 
   document.querySelector("#postForm").addEventListener("submit", async event => {
@@ -1067,7 +1070,7 @@ function renderPublish() {
     try {
       await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKey:uploadedImageKey })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));

@@ -1294,7 +1294,9 @@ export default {
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
 
         const title = typeof body?.title === "string" ? body.title.trim() : "";
-        const imageKey = typeof body?.imageKey === "string" ? body.imageKey : null;
+        const requestedImageKeys = Array.isArray(body?.imageKeys) ? body.imageKeys : (typeof body?.imageKey === "string" && body.imageKey ? [body.imageKey] : []);
+        const imageKeys = requestedImageKeys;
+        const imageKey = imageKeys[0] || null;
         const category = body?.category;
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
         const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
@@ -1311,15 +1313,20 @@ export default {
         const id = crypto.randomUUID();
         const ownerId = getCookie(request, "value_owner") || crypto.randomUUID();
         const ownerHash = await sha256Hex(ownerId);
-        if (imageKey) {
-          if (!env.MEDIA || !/^[0-9a-f]{12}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i.test(imageKey)) return json({ error: "INVALID_MEDIA_KEY" }, 400);
-          const image = await env.MEDIA.get(imageKey);
+        const mediaKeyPattern = /^[0-9a-f]{12}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i;
+        if (!Array.isArray(imageKeys) || imageKeys.length > 6 || imageKeys.some(key => typeof key !== "string" || !mediaKeyPattern.test(key)) || new Set(imageKeys).size !== imageKeys.length) return json({ error: "INVALID_POST_MEDIA", limit: 6 }, 400);
+        if (imageKeys.length && !env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
+        for (const key of imageKeys) {
+          const image = await env.MEDIA.get(key);
           if (!image || image.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
         }
         await env.DB.prepare(`
           INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key)
           VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
         `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey).run();
+        if (imageKeys.length) await env.DB.batch(imageKeys.map((key, position) =>
+          env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
+        ));
 
         return setOwnerCookie(json({
           id,
