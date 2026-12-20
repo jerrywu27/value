@@ -2418,7 +2418,7 @@ function creatorCardMarkup(item) {
           <button type="button" class="secondary" data-gallery-cancel>取消修改</button>
           <span class="muted" role="status" data-gallery-status></span>
         </div>
-      </section>` : item.status === "deleted" ? `<div class="actions"><button class="secondary" type="button" data-creator-restore="${esc(item.id)}">恢复内容（先保持暂停）</button></div><p class="muted">恢复后会回到已暂停状态；确认内容无误后，你可以手动重新公开。</p>` : `<p class="muted">该内容已被平台审核隐藏，无法自行修改。</p>`
+      </section>` : item.status === "deleted" ? `<div class="actions"><button class="secondary" type="button" data-creator-restore="${esc(item.id)}">恢复内容（先保持暂停）</button></div><p class="muted">恢复后会回到已暂停状态；确认内容无误后，你可以手动重新公开。</p>` : `<p class="muted">该内容已被平台审核隐藏，无法自行修改。</p>`}
   </article>`;
 }
 
