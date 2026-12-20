@@ -28,3 +28,8 @@ test("creator media library is mounted and supports refresh, pagination, and saf
   assert.match(html, /api\("\/api\/me\/media\?"/);
   assert.match(html, /data-media-delete/);
 });
+
+test("creator media library exposes a copyable public media URL", () => {
+  assert.match(html, /data-media-copy=/);
+  assert.match(html, /navigator\.clipboard\.writeText\(url\)/);
+});
