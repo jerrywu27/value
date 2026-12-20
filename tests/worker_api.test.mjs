@@ -2414,6 +2414,14 @@ test("media upload validates image signatures and records creator ownership meta
  const object=stored.get(result.key);assert.equal(object.options.httpMetadata.contentType,"image/jpeg");
  const cookie=good.headers.get("set-cookie").match(/value_owner=([^;]+)/)[1];
  assert.equal(object.options.customMetadata.ownerHash,await sha256ForTest(cookie));
+ const served=await worker.fetch(new Request("https://example.com/media/"+result.key),e);
+ assert.equal(served.status,200);
+ assert.equal(served.headers.get("content-type"),"image/jpeg");
+ assert.equal(served.headers.get("x-content-type-options"),"nosniff");
+ assert.match(served.headers.get("cache-control") || "",/immutable/);
+ assert.deepEqual(new Uint8Array(await served.arrayBuffer()),new Uint8Array([0xff,0xd8,0xff,0x00]));
+ const missing=await worker.fetch(new Request("https://example.com/media/aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111.jpg"),e);
+ assert.equal(missing.status,404);
 });
 test("media upload cancels oversized streaming bodies before buffering the full payload", async () => {
   let cancelled = false;
