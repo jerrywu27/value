@@ -123,7 +123,7 @@ test("discussion pagination deduplicates pages, prevents concurrent loads, and p
 
 test("older parent threads do not cause paginated replies to disappear", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const start = html.indexOf("async function renderComments(postId, offset = 0)");
+  const start = html.indexOf("async function renderComments(postId, cursor = null)");
   const end = html.indexOf("\nasync function submitComment", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);

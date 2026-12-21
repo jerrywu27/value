@@ -2451,7 +2451,7 @@ export default {
           const separator = rawCursor.indexOf("|");
           const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
           const commentId = separator > 0 ? rawCursor.slice(separator + 1) : "";
-          if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(createdAt) || !validId(commentId)) {
+          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(commentId)) {
             return json({ error: "INVALID_COMMENT_CURSOR" }, 400);
           }
           cursorParts = { createdAt, commentId };
