@@ -1628,7 +1628,7 @@ export default {
             !["all", "revealed", "waiting"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
-            !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance"].includes(sort)) {
+            !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance", "near-reveal"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
 
@@ -1678,6 +1678,9 @@ export default {
                 p.created_at DESC, p.id DESC`
             : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
+          "near-reveal": `CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN 0 ELSE 1 END,
+            CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN b.votes END DESC,
+            p.created_at DESC, p.id DESC`,
           "for-you": `(MIN(COALESCE(fca.followed_creators, 0), 5) * 8
             + MIN(COALESCE(b.votes, 0), 30) * 0.5
             + MIN(COALESCE(cs.helpful_reactions, 0), 20) * 0.5
