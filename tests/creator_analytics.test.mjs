@@ -324,7 +324,7 @@ test("creator notifications support validated server-side type filters", () => {
   assert.ok(start >= 0 && end > start, "notification list route must exist");
   const route = worker.slice(start, end);
   assert.match(route, /const type = url\.searchParams\.get\("type"\) \|\| "all"/);
-  assert.match(route, /\["all", "new_comment", "new_follower"\]\.includes\(type\)/);
+  assert.match(route, /\["all", "new_comment", "new_follower", "new_reveal"\]\.includes\(type\)/);
   assert.match(route, /const typeFilter = type === "all" \? "" : " AND n\.type = \?"/);
   assert.match(route, /\+ readFilter \+ typeFilter/);
   assert.match(route, /type === "all" \? \[ownerHash, offset\] : \[ownerHash, type, offset\]/);
