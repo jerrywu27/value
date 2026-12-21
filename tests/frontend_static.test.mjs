@@ -408,6 +408,16 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
+test("bid form offers a private optional evidence checklist without blocking estimates", () => {
+  assert.match(html, /id="bidEvidenceChecklist"/);
+  assert.equal((html.match(/data-bid-evidence>/g) || []).length, 4);
+  assert.match(html, /估价依据自检（可选，不影响提交）/);
+  assert.match(html, /不会记录或上传勾选内容/);
+  assert.match(html, /bidEvidenceChecklist\?\.addEventListener\("change"/);
+  assert.match(html, /已核对 \\${checked\\} \/ 4 项/);
+  assert.match(html, /document\.querySelector\("#bidForm"\)\.addEventListener\("submit"/);
+});
+
 test("public creator share actions prevent duplicate taps and recover from cancellation and clipboard fallback", () => {
   assert.match(html, /const activeCreatorShares = new Set\(\)/);
   assert.match(html, /if\(!publicId\|\|activeCreatorShares\.has\(publicId\)\)return/);
