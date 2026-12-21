@@ -529,6 +529,14 @@ class FakeD1 {
           const key=args[0]+":"+args[1];const inserted=!db.creatorFollows.has(key);if(inserted)db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00"});
           return {meta:{changes:inserted?1:0}};
         }
+        if (q.startsWith("INSERT OR IGNORE INTO creator_notifications") && q.includes("'new_reveal'")) {
+          const [id,ownerHash,postId,countedPostId,minimumVotes]=args;
+          const votes=db.bids.filter(bid=>bid.post_id===countedPostId).length;
+          const alreadyExists=[...db.notifications.values()].some(row=>row.type==="new_reveal"&&row.post_id===postId);
+          const inserted=votes>=minimumVotes&&!alreadyExists;
+          if(inserted)db.notifications.set(id,{id,owner_hash:ownerHash,type:"new_reveal",post_id:postId,comment_id:null,message:"你的内容已达到 5 份有效估价，群体估价结果现已揭晓"});
+          return {meta:{changes:inserted?1:0}};
+        }
         if (q.startsWith("INSERT INTO creator_notifications")) {
           const [id,ownerHash,type,postId,commentId,message]=args;
           db.notifications.set(id,{id,owner_hash:ownerHash,type,post_id:postId||null,comment_id:commentId||null,message:message||""});
@@ -1240,6 +1248,38 @@ test("duplicate bids are rejected and group statistics reveal at five bids", asy
   assert.equal(list[0].revealed,true);
   assert.equal(list[0].ask,900);
   assert.equal(list[0].median,750);
+});
+
+test("creator receives exactly one reveal notification when the fifth estimate arrives", async () => {
+  const e=env();
+  const owner="123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash=await sha256ForTest(owner);
+  const created=await worker.fetch(request("/api/posts",{
+    method:"POST",body:{title:"揭晓通知测试",ask:900,category:"闲置好物"},
+    headers:{Cookie:"value_owner="+owner}
+  }),e);
+  assert.equal(created.status,201);
+  const post=await created.json();
+  for(let i=1;i<=4;i++){
+    const response=await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+      method:"POST",body:{amount:600+i*10},headers:{Cookie:`value_voter=reveal-user-${i}`}
+    }),e);
+    assert.equal(response.status,201);
+    assert.equal([...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id).length,0);
+  }
+  const fifth=await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+    method:"POST",body:{amount:650},headers:{Cookie:"value_voter=reveal-user-5"}
+  }),e);
+  assert.equal(fifth.status,201);
+  let revealNotifications=[...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
+  assert.equal(revealNotifications.length,1);
+  assert.equal(revealNotifications[0].owner_hash,ownerHash);
+  const sixth=await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+    method:"POST",body:{amount:660},headers:{Cookie:"value_voter=reveal-user-6"}
+  }),e);
+  assert.equal(sixth.status,201);
+  revealNotifications=[...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
+  assert.equal(revealNotifications.length,1,"later estimates must not duplicate the reveal notification");
 });
 
 test("view counting is idempotent for the same viewer cookie", async () => {
