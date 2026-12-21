@@ -2442,15 +2442,30 @@ export default {
         if (!post) return json({ error: "NOT_FOUND" }, 404);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
-        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
+        if (!/^(0|[1-9]\\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000) {
           return json({ error: "INVALID_OFFSET" }, 400);
+        }
+        const rawCursor = url.searchParams.get("before");
+        let cursorParts = null;
+        if (rawCursor !== null) {
+          const separator = rawCursor.indexOf("|");
+          const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
+          const commentId = separator > 0 ? rawCursor.slice(separator + 1) : "";
+          if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(createdAt) || !validId(commentId)) {
+            return json({ error: "INVALID_COMMENT_CURSOR" }, 400);
+          }
+          cursorParts = { createdAt, commentId };
         }
         const totalRow = await env.DB.prepare(
           "SELECT COUNT(*) AS total FROM post_comments WHERE post_id = ? AND status = 'visible'"
         ).bind(id).first();
         const viewerId = getCookie(request, "value_voter");
         const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
-        const { results = [] } = await env.DB.prepare(`
+        const cursorClause = cursorParts
+          ? " AND (c.created_at < ? OR (c.created_at = ? AND c.id < ?))"
+          : "";
+        const paginationClause = cursorParts ? "LIMIT 51" : "LIMIT 50 OFFSET ?";
+        const query = `
           SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
             c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
             (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
@@ -2461,12 +2476,22 @@ export default {
             CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
           FROM post_comments c
           LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
-          WHERE c.post_id = ? AND c.status = 'visible'
-          ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
-        `).bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
+          WHERE c.post_id = ? AND c.status = 'visible'${cursorClause}
+          ORDER BY c.created_at DESC, c.id DESC ${paginationClause}
+        `;
+        const queryArgs = cursorParts
+          ? [viewerHash, viewerHash, viewerHash, viewerHash, id, cursorParts.createdAt, cursorParts.createdAt, cursorParts.commentId]
+          : [viewerHash, viewerHash, viewerHash, viewerHash, id, offset];
+        const { results = [] } = await env.DB.prepare(query).bind(...queryArgs).all();
+        const pageRows = cursorParts ? results.slice(0, 50) : results;
+        const hasMore = cursorParts ? results.length > 50 : offset + results.length < Number(totalRow?.total || 0);
+        const lastComment = pageRows[pageRows.length - 1];
+        const nextCursor = hasMore && lastComment
+          ? lastComment.created_at + "|" + lastComment.id
+          : null;
         const total = Number(totalRow?.total || 0);
         return json({
-          comments: results.reverse().map(comment => ({
+          comments: pageRows.reverse().map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
             content: comment.content, createdAt: comment.created_at,
@@ -2477,10 +2502,9 @@ export default {
             reactedByMe: Number(comment.reacted_by_me || 0) === 1,
             authoredByMe: Number(comment.authored_by_me || 0) === 1
           })),
-          total, offset, limit: 50, hasMore: offset + results.length < total
+          total, offset, limit: 50, hasMore, nextCursor
         });
       }
-
       if (commentsMatch && method === "POST") {
         const id = commentsMatch[1];
         if (!validId(id)) return json({ error: "NOT_FOUND" }, 404);

@@ -1360,7 +1360,7 @@ async function renderDetail(id) {
   document.querySelector("#commentsList").addEventListener("click", async event => {
     const older = event.target.closest("[data-load-older-comments]");
     if (older) {
-      renderComments(post.id, Number(older.dataset.loadOlderComments));
+      renderComments(post.id, older.dataset.loadOlderComments);
       return;
     }
     const reactionButton = event.target.closest("[data-comment-reaction]");
@@ -1479,12 +1479,12 @@ async function renderDetail(id) {
 const commentPages = new Map();
 const commentLoading = new Set();
 
-async function renderComments(postId, offset = 0) {
+async function renderComments(postId, cursor = null) {
   const list = document.querySelector("#commentsList");
   const count = document.querySelector("#commentCount");
   if (!list || !count || commentLoading.has(postId)) return;
 
-  const olderButton = offset > 0
+  const olderButton = cursor
     ? list.querySelector("[data-load-older-comments]")
     : null;
   commentLoading.add(postId);
@@ -1494,12 +1494,12 @@ async function renderComments(postId, offset = 0) {
   }
 
   try {
-    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments?offset=${offset}`);
+    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments${cursor ? "?before=" + encodeURIComponent(cursor) : ""}`);
     const currentList = document.querySelector("#commentsList");
     if (currentPage !== "detail" || !currentList || currentList !== list || currentList.dataset.postId !== postId) return;
 
     const incoming = Array.isArray(data.comments) ? data.comments : [];
-    const previous = offset > 0 ? (commentPages.get(postId) || []) : [];
+    const previous = cursor ? (commentPages.get(postId) || []) : [];
     const known = new Set(previous.map(item => item.id));
     const comments = [...incoming.filter(item => !known.has(item.id)), ...previous];
     commentPages.set(postId, comments);
@@ -1544,12 +1544,12 @@ async function renderComments(postId, offset = 0) {
       ? `<section aria-label="较早讨论的回复"><p class="muted" style="margin:16px 0 6px">以下回复的原讨论在更早的页面中</p>${orphanReplies.map(reply => renderOne(reply, true)).join("")}</section>`
       : "";
     list.innerHTML = (threadMarkup + orphanMarkup || '<div class="empty">暂时没有可显示的讨论。</div>') +
-      (data.hasMore ? `<button class="secondary" type="button" data-load-older-comments="${comments.length}" style="margin-top:14px">加载更早讨论</button>` : "");
+      (data.hasMore && data.nextCursor ? `<button class="secondary" type="button" data-load-older-comments="${esc(data.nextCursor)}" style="margin-top:14px">加载更早讨论</button>` : "");
   } catch {
     const activeList = document.querySelector("#commentsList");
     if (currentPage !== "detail" || activeList !== list || activeList?.dataset.postId !== postId) return;
     count.textContent = "加载失败";
-    if (offset > 0 && list.querySelector("[data-load-older-comments]")) {
+    if (cursor && list.querySelector("[data-load-older-comments]")) {
       const retry = list.querySelector("[data-load-older-comments]");
       retry.disabled = false;
       retry.textContent = "加载失败，点击重试";
@@ -1561,7 +1561,7 @@ async function renderComments(postId, offset = 0) {
     commentLoading.delete(postId);
     const activeList = document.querySelector("#commentsList");
     const currentButton = activeList === list ? list.querySelector("[data-load-older-comments]") : null;
-    if (currentButton && currentButton.dataset.loadOlderComments === String(offset)) {
+    if (currentButton && currentButton.dataset.loadOlderComments === String(cursor)) {
       currentButton.disabled = false;
       if (currentButton.textContent === "正在加载…") currentButton.textContent = "加载更早讨论";
     }
