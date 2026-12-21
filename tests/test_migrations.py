@@ -61,6 +61,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0026_creator_comment_replies.sql").read_text())
         self.db.executescript((MIGRATIONS / "0027_creator_notifications.sql").read_text())
         self.db.executescript((MIGRATIONS / "0028_comment_thread_indexes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0029_notification_order_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -411,5 +412,7 @@ if __name__ == "__main__":
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list('creator_notifications')")}
         self.assertIn("idx_creator_notifications_owner_created", indexes)
         self.assertIn("idx_creator_notifications_owner_unread", indexes)
+        unread_columns = [row[2] for row in self.db.execute("PRAGMA index_info('idx_creator_notifications_owner_unread')")]
+        self.assertEqual(unread_columns, ["owner_hash", "read_at", "created_at", "id"])
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
         self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())
