@@ -1321,7 +1321,7 @@ function renderPublish() {
     } catch {
       refreshed = false;
     }
-    toast(refreshed ? "发布成功！现在可以分享给朋友，邀请大家独立估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
+    toast(refreshed ? "发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
     go("detail", createdPost.id);
   });
 }
@@ -3691,7 +3691,7 @@ async function submitBid(event, id) {
   }
   form.dataset.submitting = "true";
   button.disabled = true;
-  if (status) status.textContent = "正在安全提交你的独立估价…";
+  if (status) status.textContent = "正在安全提交你的估价…";
   let bidResult;
   try {
     bidResult = await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
