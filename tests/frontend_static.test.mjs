@@ -390,14 +390,14 @@ test("estimate submission explains independent bidding and always recovers its i
 
 test("detail pages turn estimate progress into a prominent one-tap invitation", () => {
   assert.match(html, /function invitePanelMarkup\(post\)/);
-  assert.match(html, /再邀请 \\?\$\\{remaining\\} 位朋友参与/);
-  assert.match(html, /目前已有 \\?\$\\{votes\\} 份独立报价/);
+  assert.match(html, /目前已有 \\?\$\\{votes\\} 份报价，再邀请 \\?\$\\{remaining\\} 位朋友参与/);
+
   assert.match(html, /data-share-post="\\?\$\\{esc\\(post\\.id\\)\\}"/);
   assert.match(html, /\\$\\{invitePanelMarkup\\(post\\)\\}/);
   assert.match(html, /\.invite-panel/);
-  assert.match(html, /每个人独立判断，个人报价不会公开/);
+  assert.match(html, /你的报价不会公开/);
   assert.match(html, /uiLocale === "en" \? "Everyone estimates independently; individual bids stay private\."/);
-  assert.match(html, /There are \\?\$\\{votes\\} independent estimates/);
+  assert.match(html, /There are \\?\$\\{votes\\} estimates/);
   assert.match(html, /Invite \\?\$\\{remaining\\} more people to unlock the community result/);
 });
 
