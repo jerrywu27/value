@@ -488,7 +488,7 @@ export default {
           const separator = rawCursor.indexOf("|");
           const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
           const postId = separator > 0 ? rawCursor.slice(separator + 1) : "";
-          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId)) {
+          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId) || postId.length < 8) {
             return json({ error: "INVALID_FEED_CURSOR" }, 400);
           }
           cursorParts = { createdAt, postId };
@@ -578,7 +578,7 @@ export default {
           const separator = rawCursor.indexOf("|");
           const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
           const postId = separator > 0 ? rawCursor.slice(separator + 1) : "";
-          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId)) return json({ error: "INVALID_CREATOR_CURSOR" }, 400);
+          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(postId) || postId.length < 8) return json({ error: "INVALID_CREATOR_CURSOR" }, 400);
           cursorParts = { createdAt, postId };
         }
         const profile = await env.DB.prepare("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1").bind(publicId).first();
