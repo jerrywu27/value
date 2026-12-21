@@ -767,19 +767,19 @@ function invitePanelMarkup(post) {
   const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
   const unlocked = hasRevealedPrice(post);
   const heading = uiLocale === "en"
-    ? (unlocked ? "Get more people to validate this estimate" : "Invite friends to unlock the community estimate")
-    : (unlocked ? "让更多人验证这份群体判断" : "邀请朋友，解锁群体估价");
+    ? (unlocked ? "Help build a broader reference sample" : "Invite friends to unlock the community estimate")
+    : (unlocked ? "邀请更多人，积累参考样本" : "邀请朋友，解锁群体估价");
   const description = uiLocale === "en"
     ? (unlocked
-      ? `There are ${votes} estimates. Share it to gather a broader reference sample.`
-      : `There are ${votes} estimates. Invite ${remaining} more people to unlock the community result.`)
+      ? `There are ${votes} estimates. Invite more people to contribute their own views; this voluntary sample is not a random market survey.`
+      : `There are ${votes} estimates. Invite ${remaining} more people to unlock the community result. Estimates are voluntary contributions, not a random market survey.`)
     : (unlocked
-      ? `目前已有 ${votes} 份报价。分享给更多人，让结果拥有更广泛的参考样本。`
-      : `目前已有 ${votes} 份报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价结果。`);
-  const privacyNote = uiLocale === "en" ? "Your estimate stays private." : "你的报价不会公开。";
+      ? `目前已有 ${votes} 份报价。邀请更多人提交自己的判断，积累更多参考；这些数据来自主动参与者，并非随机市场抽样。`
+      : `目前已有 ${votes} 份报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价。报价来自主动参与者，并非随机市场抽样。`);
+  const privacyNote = uiLocale === "en" ? "Your individual estimate stays private." : "你的个人报价不会公开。";
   const buttonLabel = uiLocale === "en"
-    ? (unlocked ? "Share the estimate ↗" : "Invite friends to estimate ↗")
-    : (unlocked ? "分享估价结果 ↗" : "邀请朋友估价 ↗");
+    ? (unlocked ? "Share results & invite estimates ↗" : "Invite friends to estimate ↗")
+    : (unlocked ? "分享结果，邀请更多估价 ↗" : "邀请朋友估价 ↗");
   return `<section class="invite-panel" aria-label="邀请朋友参与估价">
     <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} ${privacyNote}</p></div>
     <button type="button" data-share-post="${esc(post.id)}">${buttonLabel}</button>
