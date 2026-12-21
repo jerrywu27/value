@@ -414,7 +414,7 @@ test("bid form offers a private optional evidence checklist without blocking est
   assert.match(html, /估价依据自检（可选，不影响提交）/);
   assert.match(html, /不会记录或上传勾选内容/);
   assert.match(html, /bidEvidenceChecklist\?\.addEventListener\("change"/);
-  assert.match(html, /已核对 \\${checked\\} \/ 4 项/);
+  assert.ok(html.includes("已核对 ${checked} / 4 项"));
   assert.match(html, /document\.querySelector\("#bidForm"\)\.addEventListener\("submit"/);
 });
 
