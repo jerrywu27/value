@@ -456,7 +456,7 @@ test("detail pages turn estimate progress into a prominent one-tap invitation", 
   assert.ok(html.includes("${invitePanelMarkup(post)}"));
   assert.ok(html.includes(".invite-panel"));
   assert.ok(html.includes("你的报价不会公开。"));
-  assert.ok(html.includes('uiLocale === "en" ? "Your estimate stays private."'));
+  assert.ok(html.includes('uiLocale === "en" ? "Your individual estimate stays private."'));
   assert.ok(html.includes("There are ${votes} estimates."));
   assert.ok(html.includes("Invite ${remaining} more people to unlock the community result."));
 });
