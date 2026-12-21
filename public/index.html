@@ -1832,7 +1832,14 @@ function renderDiscover() {
   const params=()=>new URLSearchParams({q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)});
   const draw=()=>{
     resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
-    results.innerHTML=items.length?items.map(card).join(""):`<div class="empty">没有找到符合条件的内容。试试调整关键词或筛选条件。</div>`;
+    if(items.length){
+      results.innerHTML=items.map(card).join("");
+    }else{
+      const hasFilters=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0");
+      results.innerHTML=hasFilters
+        ? `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"No matching posts yet":"暂时没有符合条件的内容"}</h3><p>${uiLocale==="en"?"Try removing a filter or publish the first post in this category.":"可以减少筛选条件，或者发布这个方向的第一条内容。"}</p><div class="actions"><button class="secondary" type="button" data-empty-reset>${uiLocale==="en"?"Clear all filters":"清除全部筛选"}</button><button type="button" data-go="publish">${uiLocale==="en"?"Publish a post":"发布第一条内容"}</button></div></section>`
+        : `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"Be the first to start a valuation":"这里还没有内容，来开启第一份估价"}</h3><p>${uiLocale==="en"?"Post an item, service, or curious question. The community can then contribute estimates and discussion.":"发布一件闲置物品、一项技能服务，或一个有趣的问题，之后大家就能参与估价和讨论。"}</p><button type="button" data-go="publish">${uiLocale==="en"?"Create the first post":"发布第一条内容"}</button></section>`;
+    }
     if(hasMore)results.insertAdjacentHTML("beforeend",`<div class="load-more"><button class="secondary" type="button" data-load-more${busy?" disabled":""}>${busy?(uiLocale==="en"?"Loading…":"正在加载…"):(uiLocale==="en"?"Load more":"加载更多")}</button></div>`);
   };
   const fetchPage=async append=>{
@@ -1890,6 +1897,7 @@ function renderDiscover() {
   });
   results.addEventListener("click",event=>{
     if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
+    if(event.target.closest("[data-empty-reset]")){document.querySelector("#resetDiscover").click();return;}
   });
   document.querySelector("#discover-cold-start").addEventListener("click",event=>{
     const choice=event.target.closest("[data-discover-category]");
