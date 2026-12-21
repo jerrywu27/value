@@ -507,4 +507,6 @@ test("comment report success and duplicate responses leave a clear disabled repo
   assert.match(html, /error\.code === "ALREADY_REPORTED"/);
   assert.match(html, /你已举报过这条评论，平台正在审核/);
   assert.match(html, /你已提交过这条评论的举报/);
+  assert.match(html, /item\.reportedByMe \? "已举报"/);
+  assert.match(html, /disabled aria-label=/);
 });
