@@ -221,6 +221,13 @@ test("following feed supports searchable, category-based filtering across loaded
   assert.match(html, /筛选仅作用于已加载动态/);
 });
 
+test("opening a creator notification marks it read before navigating to its post", () => {
+  assert.match(html, /data-notification-open=/);
+  assert.match(html, /data-notification-unread=/);
+  assert.match(html, /openNotification\.dataset\.notificationUnread === "true"/);
+  assert.match(html, /openNotification\.dataset\.notificationOpen\) \/ "\/read"/);
+});
+
 test("creator inbox lets users mark one notification read without exposing other creators", () => {
   assert.match(html, /data-notification-read-one=/);
   assert.match(html, /\/api\/me\/notifications\/.*\/read/);
