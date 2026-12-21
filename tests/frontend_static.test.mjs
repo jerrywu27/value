@@ -58,8 +58,8 @@ test("market dashboard derives bounded category momentum and volatility from mat
   assert.match(html, /const categorySignals = categories\.map/);
   assert.match(html, /const change = latest !== null && previous !== null/);
   assert.match(html, /const spread = values\.length >= 3/);
-  assert.match(html, /item\\.weekIndex !== segment\\[segment\\.length - 1\\]\\.weekIndex \\+ 1/);
-  assert.match(html, /const polylines = segments\\.filter\\(group => group\\.length >= 2\\)/);
+  assert.match(html, /item\.weekIndex !== segment\[segment\.length - 1\]\.weekIndex \+ 1/);
+  assert.match(html, /const polylines = segments\.filter\(group => group\.length >= 2\)/);
   assert.match(html, /分类趋势信号/);
   assert.match(html, /样本不足时不推断方向或波动等级/);
 });
