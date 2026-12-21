@@ -391,17 +391,35 @@ class FakeD1 {
           rows.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id.localeCompare(a.id));
           return {results:rows.slice(0,5)};
         }
+        if (sql.includes("SELECT id, created_at FROM post_comments")) {
+          const [postId, cursorTime, , cursorId] = args;
+          const rows = [...db.comments.values()]
+            .filter(row => row.post_id === postId && row.status === "visible" && !row.parent_id)
+            .filter(row => String(row.created_at) < cursorTime || (String(row.created_at) === cursorTime && String(row.id) < cursorId))
+            .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
+          return {results:rows.slice(0,51).map(row=>({id:row.id,created_at:row.created_at}))};
+        }
         if (sql.includes("FROM post_comments")) {
           const viewerHash = args[0], authorHash = args[2], postId = args[4];
-          const hasCursor = sql.includes("c.created_at < ?");
-          const cursorTime = hasCursor ? args[5] : null;
-          const cursorId = hasCursor ? args[7] : null;
-          const offset = hasCursor ? 0 : Number(args[5] || 0);
-          let rows = [...db.comments.values()]
-            .filter(row => row.post_id === postId && row.status === "visible")
-            .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
-          if (hasCursor) rows = rows.filter(row => String(row.created_at) < cursorTime || (String(row.created_at) === cursorTime && String(row.id) < cursorId));
-          return { results: rows.slice(offset, offset + (hasCursor ? 51 : 50)).map(row => ({
+          let rows = [...db.comments.values()].filter(row => row.post_id === postId && row.status === "visible");
+          if (sql.includes("c.id IN (")) {
+            const n = (args.length - 5) / 2;
+            const ids = new Set(args.slice(5, 5 + n));
+            rows = rows.filter(row => ids.has(row.id) || ids.has(row.parent_id));
+            const roots = new Map([...db.comments.values()].filter(row => ids.has(row.id)).map(row=>[row.id,row]));
+            rows.sort((a,b) => {
+              const ar=roots.get(a.parent_id || a.id), br=roots.get(b.parent_id || b.id);
+              return String(ar?.created_at||"").localeCompare(String(br?.created_at||"")) ||
+                String(ar?.id||"").localeCompare(String(br?.id||"")) ||
+                (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0) ||
+                String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id);
+            });
+          } else {
+            const offset = Number(args[5] || 0);
+            rows.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
+            rows = rows.slice(offset, offset + 50);
+          }
+          return { results: rows.map(row => ({
             ...row,
             reaction_count:[...db.commentReactions].filter(key => key.startsWith(row.id + ":")).length,
             reacted_by_me:viewerHash && db.commentReactions.has(row.id + ":" + viewerHash) ? 1 : 0,
@@ -2362,6 +2380,25 @@ test("comment list supports stable cursor pagination when new comments arrive", 
   assert.equal((await legacy.json()).comments.length,3);
 });
 
+
+
+test("comment cursor pagination keeps every reply with its root thread", async () => {
+  const e = env();
+  e.DB.posts.set("post-threads", {id:"post-threads",status:"active"});
+  for (let i=0;i<51;i++) {
+    const id = "root-" + String(i).padStart(3,"0");
+    e.DB.comments.set(id,{id,post_id:"post-threads",parent_id:null,author_hash:"a".repeat(64),content:"主评论 "+i,status:"visible",created_at:"2026-12-19 00:00:00"});
+    const replyId = "reply-" + String(i).padStart(3,"0");
+    e.DB.comments.set(replyId,{id:replyId,post_id:"post-threads",parent_id:id,author_hash:"b".repeat(64),content:"回复 "+i,status:"visible",created_at:"2026-12-19 00:00:01"});
+  }
+  const first = await (await worker.fetch(request("/api/posts/post-threads/comments"),e)).json();
+  assert.equal(first.comments.length,100);
+  assert.equal(first.hasMore,true);
+  const second = await (await worker.fetch(request("/api/posts/post-threads/comments?before="+encodeURIComponent(first.nextCursor)),e)).json();
+  assert.equal(second.comments.length,2);
+  assert.deepEqual(second.comments.map(item=>item.id),["root-000","reply-000"]);
+  assert.equal(second.comments[1].parentId,second.comments[0].id);
+});
 
 test("market overview aggregates only mature active same-currency posts and protects small buckets", async () => {
   const e=env();

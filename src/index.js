@@ -2451,7 +2451,7 @@ export default {
           const separator = rawCursor.indexOf("|");
           const createdAt = separator > 0 ? rawCursor.slice(0, separator) : "";
           const commentId = separator > 0 ? rawCursor.slice(separator + 1) : "";
-          if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !validId(commentId)) {
+          if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(createdAt) || !validId(commentId)) {
             return json({ error: "INVALID_COMMENT_CURSOR" }, 400);
           }
           cursorParts = { createdAt, commentId };
@@ -2461,37 +2461,77 @@ export default {
         ).bind(id).first();
         const viewerId = getCookie(request, "value_voter");
         const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
-        const cursorClause = cursorParts
-          ? " AND (c.created_at < ? OR (c.created_at = ? AND c.id < ?))"
-          : "";
-        const paginationClause = cursorParts ? "LIMIT 51" : "LIMIT 50 OFFSET ?";
-        const query = `
-          SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
-            c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
-            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
-            CASE WHEN ? IS NOT NULL AND EXISTS (
-              SELECT 1 FROM comment_reactions mine
-              WHERE mine.comment_id = c.id AND mine.voter_hash = ?
-            ) THEN 1 ELSE 0 END AS reacted_by_me,
-            CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
-          FROM post_comments c
-          LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
-          WHERE c.post_id = ? AND c.status = 'visible'${cursorClause}
-          ORDER BY c.created_at DESC, c.id DESC ${paginationClause}
-        `;
-        const queryArgs = cursorParts
-          ? [viewerHash, viewerHash, viewerHash, viewerHash, id, cursorParts.createdAt, cursorParts.createdAt, cursorParts.commentId]
-          : [viewerHash, viewerHash, viewerHash, viewerHash, id, offset];
-        const { results = [] } = await env.DB.prepare(query).bind(...queryArgs).all();
-        const pageRows = cursorParts ? results.slice(0, 50) : results;
-        const hasMore = cursorParts ? results.length > 50 : offset + results.length < Number(totalRow?.total || 0);
-        const lastComment = pageRows[pageRows.length - 1];
-        const nextCursor = hasMore && lastComment
-          ? lastComment.created_at + "|" + lastComment.id
-          : null;
+        let pageRows = [];
+        let hasMore = false;
+        let nextCursor = null;
+        if (cursorParts) {
+          // Cursor pagination advances by root thread, so replies never drift onto another page.
+          const rootSql = `
+            SELECT id, created_at FROM post_comments
+            WHERE post_id = ? AND status = 'visible' AND parent_id IS NULL
+              AND (created_at < ? OR (created_at = ? AND id < ?))
+            ORDER BY created_at DESC, id DESC LIMIT 51
+          `;
+          const rootResult = await env.DB.prepare(rootSql)
+            .bind(id, cursorParts.createdAt, cursorParts.createdAt, cursorParts.commentId).all();
+          const roots = rootResult.results || [];
+          const pageRoots = roots.slice(0, 50);
+          hasMore = roots.length > 50;
+          const lastRoot = pageRoots[pageRoots.length - 1];
+          nextCursor = hasMore && lastRoot ? lastRoot.created_at + "|" + lastRoot.id : null;
+          if (pageRoots.length) {
+            const rootIds = pageRoots.map(root => root.id);
+            const placeholders = rootIds.map(() => "?").join(",");
+            const threadSql = `
+              SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
+                c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
+                (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
+                CASE WHEN ? IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM comment_reactions mine
+                  WHERE mine.comment_id = c.id AND mine.voter_hash = ?
+                ) THEN 1 ELSE 0 END AS reacted_by_me,
+                CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
+              FROM post_comments c
+              LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
+              WHERE c.post_id = ? AND c.status = 'visible'
+                AND (c.id IN (${placeholders}) OR c.parent_id IN (${placeholders}))
+              ORDER BY c.created_at ASC, c.id ASC
+            `;
+            const threadArgs = [viewerHash, viewerHash, viewerHash, viewerHash, id, ...rootIds, ...rootIds];
+            const threadResult = await env.DB.prepare(threadSql).bind(...threadArgs).all();
+            const rows = threadResult.results || [];
+            const byRoot = new Map(pageRoots.map(root => [root.id, []]));
+            for (const row of rows) {
+              const rootId = row.parent_id || row.id;
+              if (byRoot.has(rootId)) byRoot.get(rootId).push(row);
+            }
+            pageRows = pageRoots.slice().reverse().flatMap(root => byRoot.get(root.id) || []);
+          }
+        } else {
+          const query = `
+            SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
+              c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
+              (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id) AS reaction_count,
+              CASE WHEN ? IS NOT NULL AND EXISTS (
+                SELECT 1 FROM comment_reactions mine
+                WHERE mine.comment_id = c.id AND mine.voter_hash = ?
+              ) THEN 1 ELSE 0 END AS reacted_by_me,
+              CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
+            FROM post_comments c
+            LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
+            WHERE c.post_id = ? AND c.status = 'visible'
+            ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
+          `;
+          const { results = [] } = await env.DB.prepare(query)
+            .bind(viewerHash, viewerHash, viewerHash, viewerHash, id, offset).all();
+          pageRows = results.reverse();
+          hasMore = offset + results.length < Number(totalRow?.total || 0);
+        }
+        const lastComment = pageRows.filter(comment => !comment.parent_id).at(-1);
+        if (!cursorParts && hasMore && lastComment) nextCursor = lastComment.created_at + "|" + lastComment.id;
         const total = Number(totalRow?.total || 0);
         return json({
-          comments: pageRows.reverse().map(comment => ({
+          comments: pageRows.map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
             author: `访客-${String(comment.author_hash || "").slice(0, 6)}`,
             content: comment.content, createdAt: comment.created_at,
