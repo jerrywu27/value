@@ -225,7 +225,7 @@ test("opening a creator notification marks it read before navigating to its post
   assert.match(html, /data-notification-open=/);
   assert.match(html, /data-notification-unread=/);
   assert.match(html, /openNotification\.dataset\.notificationUnread === "true"/);
-  assert.match(html, /encodeURIComponent\\(openNotification\\.dataset\\.notificationOpen\\) \/read/);
+  assert.match(html, /encodeURIComponent\(openNotification\.dataset\.notificationOpen\) \+ "\/read"/);
 });
 
 test("creator inbox lets users mark one notification read without exposing other creators", () => {
