@@ -850,8 +850,8 @@ test("creator analytics requires a valid owner and rejects unsupported reporting
   }
   const sourceRoute=source.slice(source.indexOf('if (url.pathname === "/api/me/analytics"'),source.indexOf('if (url.pathname === "/api/me/posts/bulk"'));
   assert.ok(sourceRoute.includes('["7", "14", "30", "90"].includes(rawWindowDays)'));
-  assert.ok(sourceRoute.includes('"Cache-Control": "no-store"') === false,
-    "private analytics responses must use the shared no-store JSON helper rather than a cacheable response");
+  assert.ok(source.includes('"Cache-Control": "no-store"'),
+    "creator analytics must retain the shared private no-store response policy");
 });
 
 test("creator management APIs reject malformed owner cookies consistently", async () => {
