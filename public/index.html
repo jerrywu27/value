@@ -446,7 +446,10 @@ const APP_EN = new Map(Object.entries({
   "隐私说明：收藏与匿名创作者凭据关联并保存在服务端；保存恢复码可在其他设备恢复收藏。最近浏览记录仍仅保存在当前浏览器。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
   "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
   "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
-  "初步样本":"Early sample","样本积累中":"Growing sample","样本较充足":"Larger sample",
+  "初步样本":"Early sample","样本积累中":"Growing sample","样本量较多":"Larger sample count",
+  "统计信号较一致":"Statistical signals are consistent","统计信号仍在形成":"Statistical signals are still developing","统计信号有限":"Limited statistical signal",
+  "样本说明：报价来自主动参与的用户，并非随机抽样；样本量增加不代表结果必然具有整体市场代表性。请结合成色、版本、地区和交易条件判断。":"Sample note: estimates come from voluntary participants, not a random sample. More estimates do not guarantee that the result represents the whole market. Consider condition, model, region, and transaction terms.",
+  "统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是置信区间、专业鉴定或真实成交价保证。":"Method: median, interquartile range, trimmed mean, and outlier signals. Individual estimates remain private. This community summary is not a confidence interval, professional appraisal, or guarantee of transaction price.",
   "稳健估价中枢":"Robust estimate center","去除两端极端样本后的截尾均值":"Trimmed mean excluding the tails",
   "群体中位数":"Community median","不容易被单个极端报价拉偏":"Less sensitive to a single extreme estimate",
   "中间 50% 报价":"Middle 50% of estimates","四分位区间":"Interquartile range",
@@ -991,15 +994,15 @@ function valuationReportMarkup(report) {
       Number(report.minimum) > Number(report.q1) ||
       Number(report.q3) > Number(report.maximum)) return "";
   const votes = Number(report.votes);
-  const maturity = votes < 10 ? "初步样本" : votes < 30 ? "样本积累中" : "样本较充足";
+  const maturity = votes < 10 ? "初步样本" : votes < 30 ? "样本积累中" : "样本量较多";
   const spread = Number.isFinite(Number(report.spreadRatio)) ? Number(report.spreadRatio) : null;
   const disagreement = spread !== null && spread >= 0.5
     ? "报价分歧明显，建议重点参考中位数和中间 50% 区间。"
     : "报价集中程度相对较高，但仍需结合商品成色、版本和交易条件判断。";
   const outliers = Math.max(0, Math.min(votes, Number(report.outlierCount) || 0));
   const signal = report.signalQuality && typeof report.signalQuality === "object" ? report.signalQuality : null;
-  const signalLabel = signal?.level === "strong" ? "数据质量较强"
-    : signal?.level === "developing" ? "数据仍在积累" : "当前参考需谨慎";
+  const signalLabel = signal?.level === "strong" ? "统计信号较一致"
+    : signal?.level === "developing" ? "统计信号仍在形成" : "统计信号有限";
   const signalDetail = signal
     ? `样本量 ${votes} 份 · 离散程度 ${signal.dispersion === "high" ? "较高" : signal.dispersion === "moderate" ? "中等" : signal.dispersion === "low" ? "较低" : "未知"} · 极端值占比 ${Math.round(Math.max(0, Math.min(1, Number(report.outlierRatio) || 0)) * 100)}%`
     : "";
@@ -1057,7 +1060,8 @@ function valuationReportMarkup(report) {
     ${marketMarkup}
     <div class="valuation-metric" style="margin-top:12px"><span class="muted">同类样本支撑</span><strong>${peerEvidence}</strong><span class="muted">当前找到 ${Math.max(0, Math.min(5, Number(report.peerCount) || 0))} 条达到揭晓门槛的同类内容；同类样本不足时不应过度外推。</span></div>
     <p class="report-note">${disagreement}</p>
-    <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是专业鉴定或真实成交价保证。</p>
+    <p class="report-note">样本说明：报价来自主动参与的用户，并非随机抽样；样本量增加不代表结果必然具有整体市场代表性。请结合成色、版本、地区和交易条件判断。</p>
+    <p class="report-note">统计方法：中位数、四分位距、截尾均值和离群值提示。原始个人报价不会公开；这是一份群体数据摘要，不是置信区间、专业鉴定或真实成交价保证。</p>
     ${peerInsightMarkup}
     ${peerMarkup}
   </section>`;
