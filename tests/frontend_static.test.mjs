@@ -396,7 +396,7 @@ test("detail pages turn estimate progress into a prominent one-tap invitation", 
   assert.match(html, /\\$\\{invitePanelMarkup\\(post\\)\\}/);
   assert.match(html, /\.invite-panel/);
   assert.match(html, /你的报价不会公开/);
-  assert.match(html, /uiLocale === "en" \? "Everyone estimates independently; individual bids stay private\."/);
+  assert.match(html, /uiLocale === "en" \\? "Your estimate stays private\\."/);
   assert.match(html, /There are \\?\$\\{votes\\} estimates/);
   assert.match(html, /Invite \\?\$\\{remaining\\} more people to unlock the community result/);
 });
