@@ -2161,6 +2161,9 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
   assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0), 50) * 3")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0) * 1.0 / NULLIF(p.views, 0), 0.5) * 20")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(p.views, 0) >= 20")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("julianday('now') - julianday(p.created_at)")));
   assert.ok(e.DB.executedSql.some(sql => sql.includes("b.q1_minor IS NOT NULL AND b.q3_minor IS NOT NULL")));
   assert.ok(e.DB.executedSql.some(sql => sql.includes("b.q3_minor - b.q1_minor")));
 });
