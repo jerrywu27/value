@@ -112,6 +112,12 @@
     .reveal-progress-track { height:7px; margin:9px 0 7px; overflow:hidden; border-radius:99px; background:#30332d; }
     .reveal-progress-fill { height:100%; border-radius:inherit; background:var(--lime); transition:width .25s ease; }
     .reveal-progress p { margin:0; color:var(--muted); font-size:12px; }
+    .invite-panel { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:14px 0; padding:16px; border:1px solid #53632c; border-radius:14px; background:linear-gradient(120deg,#20251a,#171a14); }
+    .invite-panel-copy { min-width:220px; flex:1; }
+    .invite-panel h3 { margin:0 0 5px; color:var(--text); font-size:16px; }
+    .invite-panel p { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+    .invite-panel button { flex:0 0 auto; }
+    @media(max-width:520px) { .invite-panel { align-items:stretch; } .invite-panel button { width:100%; } }
     .price-insight { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:#141612; }
     .price-insight-head,.price-legend { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
     .price-insight-head { font-size:13px; color:var(--muted); }
@@ -743,6 +749,21 @@ function revealProgress(post) {
   </div>`;
 }
 
+function invitePanelMarkup(post) {
+  const rawVotes = Number(post.votes || 0);
+  const votes = Number.isFinite(rawVotes) ? Math.max(0, Math.floor(rawVotes)) : 0;
+  const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
+  const unlocked = hasRevealedPrice(post);
+  const heading = unlocked ? "让更多人验证这份群体判断" : "邀请朋友，解锁群体估价";
+  const description = unlocked
+    ? `目前已有 ${votes} 份独立报价。分享给更多人，让结果拥有更广泛的参考样本。`
+    : `目前已有 ${votes} 份独立报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价结果。`;
+  return `<section class="invite-panel" aria-label="邀请朋友参与估价">
+    <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} 每个人独立判断，个人报价不会公开。</p></div>
+    <button type="button" data-share-post="${esc(post.id)}">${unlocked ? "分享估价结果 ↗" : "邀请朋友独立估价 ↗"}</button>
+  </section>`;
+}
+
 function hasRevealedPrice(post) {
   const votes = Number(post.votes);
   return Number.isSafeInteger(votes) && votes >= MIN_REVEAL_VOTES;
@@ -1341,6 +1362,7 @@ async function renderDetail(id) {
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     ${result}
+    ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     <h2 style="margin-top:24px">你觉得值多少？</h2>
