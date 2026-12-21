@@ -3799,12 +3799,12 @@ function shareText(post, locale = "zh-CN") {
     const summary = revealed
       ? `${votes} estimates: median ${money(values[1], post.currency)}, average ${money(values[0], post.currency)}, range ${money(values[2], post.currency)}–${money(values[3], post.currency)}.`
       : `${votes} people have joined. ${Math.max(0, MIN_REVEAL_VOTES - votes)} more estimates unlock the crowd result.`;
-    return `“${post.title}” — ${summary} What do you think it is worth? Share your estimate on Value Check.`;
+    return `“${post.title}” — ${summary} Based on voluntary contributions, not a random market survey. Individual estimates stay private. What do you think it is worth? Share your estimate on Value Check.`;
   }
   const summary = revealed
     ? `已有 ${votes} 份报价：中位数 ${money(values[1], post.currency)}，均值 ${money(values[0], post.currency)}，区间 ${money(values[2], post.currency)}–${money(values[3], post.currency)}。`
     : `已有 ${votes} 人参与，再有 ${Math.max(0, MIN_REVEAL_VOTES - votes)} 人即可揭晓群体估价。`;
-  return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的估价。`;
+  return `「${post.title}」${summary}数据来自主动参与者，并非随机市场抽样；个人报价不会公开。你觉得值多少？来「值不值」提交你的估价。`;
 }
 
 const activeSharePosts = new Set();
