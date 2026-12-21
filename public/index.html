@@ -3863,14 +3863,56 @@ document.addEventListener("click",async event=>{
 });
 
 
+const activeCreatorShares = new Set();
+
 document.addEventListener("click",async event=>{
   const button=event.target.closest("[data-share-public-creator]");
   if(!button)return;
-  const url=location.origin+location.pathname+"#creator="+encodeURIComponent(button.dataset.sharePublicCreator);
+  const publicId=button.dataset.sharePublicCreator;
+  if(!publicId||activeCreatorShares.has(publicId))return;
+  activeCreatorShares.add(publicId);
+  const relatedButtons=[...document.querySelectorAll("[data-share-public-creator]")]
+    .filter(item=>item.dataset.sharePublicCreator===publicId);
+  const labels=relatedButtons.map(item=>item.textContent);
+  relatedButtons.forEach(item=>{
+    item.disabled=true;
+    item.setAttribute("aria-busy","true");
+    item.textContent="正在准备分享…";
+  });
+  const url=location.origin+location.pathname+"#creator="+encodeURIComponent(publicId);
   try{
-    if(navigator.share) await navigator.share({title:"值不值创作者主页",url});
-    else {await navigator.clipboard.writeText(url);toast("主页链接已复制");}
-  }catch(error){if(error?.name!=="AbortError")try{window.prompt("复制创作者主页链接：",url);}catch{}}
+    if(navigator.share){
+      try{
+        await navigator.share({title:"值不值创作者主页",url});
+        toast("创作者主页分享已完成");
+      }catch(error){
+        if(error?.name==="AbortError")return;
+        if(navigator.clipboard&&window.isSecureContext){
+          await navigator.clipboard.writeText(url);
+          toast("创作者主页链接已复制");
+        }else{
+          const copied=window.prompt("复制创作者主页链接：",url);
+          if(copied!==null)toast("请在弹窗中复制主页链接");
+        }
+      }
+    }else if(navigator.clipboard&&window.isSecureContext){
+      await navigator.clipboard.writeText(url);
+      toast("创作者主页链接已复制");
+    }else{
+      const copied=window.prompt("复制创作者主页链接：",url);
+      if(copied!==null)toast("请在弹窗中复制主页链接");
+    }
+  }catch{
+    toast("分享失败，请稍后重试");
+  }finally{
+    activeCreatorShares.delete(publicId);
+    relatedButtons.forEach((item,index)=>{
+      if(!item.isConnected)return;
+      item.disabled=false;
+      item.removeAttribute("aria-busy");
+      item.textContent=labels[index];
+    });
+  }
 });
 
 document.addEventListener("change", async event => {
