@@ -2139,13 +2139,13 @@ export default {
 
         const votes = Number(result?.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
-        if (votes === MIN_REVEAL_VOTES && post.owner_hash) {
-          // The fifth successful estimate unlocks the public aggregate. Notify the
-          // creator without exposing any individual estimate or changing bid success.
+        if (post.owner_hash) {
+          // Every successful bid checks the threshold. A partial unique index makes
+          // this idempotent, including when the fifth and sixth bids race.
           try {
             await env.DB.prepare(
-              "INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) VALUES (?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓')"
-            ).bind(crypto.randomUUID(), post.owner_hash, id).run();
+              "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"
+            ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES).run();
           } catch (error) {
             console.error("Unable to create valuation reveal notification", error);
           }
