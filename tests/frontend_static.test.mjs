@@ -400,3 +400,14 @@ test("report submission validates before locking and always releases its in-flig
   assert.ok(handler.includes("if (button.isConnected) button.disabled = false;"));
   assert.ok(!handler.includes('form.dataset.submitting = "false";\n    return;'));
 });
+
+
+test("creator notification unread count is surfaced in the global navigation without breaking locale labels", () => {
+  assert.match(html, /id="nav-notification-unread" hidden aria-label="未读通知"/);
+  assert.match(html, /button\.querySelector\("\.nav-label"\)/);
+  assert.match(html, /const navUnread = document\.querySelector\("#nav-notification-unread"\)/);
+  assert.match(html, /navUnread\.hidden = unreadCount === 0/);
+  assert.match(html, /unreadCount > 99 \? "99\+" : String\(unreadCount\)/);
+  assert.match(html, /navButton\.setAttribute\("aria-label"/);
+  assert.match(html, /\.nav-unread\[hidden\]\s*\{display:none\}/);
+});
