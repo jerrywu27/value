@@ -2571,6 +2571,12 @@ let creatorAnalyticsSnapshot = null;
 
 function buildCreatorGrowthExperiments(analytics) {
   const comparison = analytics.comparison || {};
+  const currentViews = Number(comparison.currentViews || 0);
+  const previousViews = Number(comparison.previousViews || 0);
+  const previousEstimates = Number(comparison.previousEstimates || 0);
+  // Period deltas are noisy when either period has only a handful of events.
+  const hasReliableTrafficComparison = currentViews >= 20 && previousViews >= 20;
+  const hasReliableEstimateComparison = hasReliableTrafficComparison && previousEstimates >= 3;
   const reliableCategories = (analytics.categoryPerformance || []).filter(item =>
     Number(item.posts || 0) >= 2 && Number(item.views || 0) >= 40 &&
     Number(item.estimates || 0) >= 6 && item.estimatesPer100Views != null
@@ -2589,22 +2595,22 @@ function buildCreatorGrowthExperiments(analytics) {
     evidence: (analytics.opportunities || []).length + " 条公开内容已有 20 次以上浏览，但估价少于 3 份",
     action: "先完善成色、型号/规格、使用年限、瑕疵和交易条件；一次只改一类信息，便于观察变化。"
   });
-  if (comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
+  if (hasReliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
     title: "测试内容曝光",
-    evidence: "本周期浏览量较上一周期 " + Math.abs(comparison.viewsChangePercent) + "%",
+    evidence: "本周期浏览量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%",
     action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期浏览量；不要同时改动太多变量。"
   });
-  if (comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent <= -20) growthExperiments.push({
+  if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent <= -20) growthExperiments.push({
     title: "排查互动效率下降",
     evidence: "每百次浏览估价较上一周期下降 " + Math.abs(comparison.estimatesPer100ViewsChangePercent) + "%",
     action: "先检查近期内容是否缺少价格判断所需的规格、成色、瑕疵或交易条件；浏览量变化与互动效率分开观察。"
   });
-  else if (comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent >= 20) growthExperiments.push({
+  else if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent >= 20) growthExperiments.push({
     title: "复用高效互动结构",
     evidence: "每百次浏览估价较上一周期增长 " + comparison.estimatesPer100ViewsChangePercent + "%",
     action: "对照本期表现较好的内容，提炼标题、图片和关键信息结构，再用一条新内容验证是否可复现。"
   });
-  if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent < 0) growthExperiments.push({
+  if (hasReliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent < 0) growthExperiments.push({
     title: "提升估价参与",
     evidence: "本周期估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%",
     action: "补足可判断价格的关键细节，并在分享时说明希望大家评估的具体问题。"
@@ -2706,10 +2712,12 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       </article>`).join("");
 
       const actions = [];
-      if (comparison.viewsChangePercent != null && comparison.viewsChangePercent <= -20) actions.push("浏览量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%，优先检查标题关键词、封面清晰度和发布后的分享渠道。");
-      else if (comparison.viewsChangePercent != null && comparison.viewsChangePercent >= 20) actions.push("浏览量较上一周期增长 " + comparison.viewsChangePercent + "%，建议复用表现较好的选题和展示方式。");
-      if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent <= -20) actions.push("估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%，检查描述是否包含成色、规格、使用时间和瑕疵。");
-      else if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent >= 20) actions.push("估价量较上一周期增长 " + comparison.estimatesChangePercent + "%，可总结高互动内容的描述结构。");
+      const reliableTrafficComparison = Number(comparison.currentViews || 0) >= 20 && Number(comparison.previousViews || 0) >= 20;
+      const reliableEstimateComparison = reliableTrafficComparison && Number(comparison.previousEstimates || 0) >= 3;
+      if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent <= -20) actions.push("浏览量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%，优先检查标题关键词、封面清晰度和发布后的分享渠道。");
+      else if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent >= 20) actions.push("浏览量较上一周期增长 " + comparison.viewsChangePercent + "%，建议复用表现较好的选题和展示方式。");
+      if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent <= -20) actions.push("估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%，检查描述是否包含成色、规格、使用时间和瑕疵。");
+      else if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent >= 20) actions.push("估价量较上一周期增长 " + comparison.estimatesChangePercent + "%，可总结高互动内容的描述结构。");
       if ((analytics.opportunities || []).length) actions.push("有 " + analytics.opportunities.length + " 条内容达到优化提示门槛，先补充细节与图片，再观察下一周期变化。");
       if (!(daily.some(row => Number(row.views || 0) > 0))) actions.push("所选周期尚无浏览记录，先完善内容标题、分类和图片，再通过社区渠道获取首批浏览。");
       if (!actions.length) actions.push("当前没有明显的异常信号。保持稳定更新，并持续观察浏览、估价与关注趋势。");
