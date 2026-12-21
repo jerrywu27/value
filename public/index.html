@@ -37,6 +37,7 @@
     .logo { font-size:22px; font-weight:900; letter-spacing:-1px; white-space:nowrap; cursor:pointer }
     .logo span { color:var(--lime) }
     nav { display:flex; gap:7px; flex-wrap:wrap }
+    .nav-unread{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:var(--danger,#c43b3b);color:#fff;font-size:11px;font-weight:700;line-height:1;vertical-align:middle}.nav-unread[hidden]{display:none}
     .navbtn { color:var(--muted); background:transparent; padding:8px 11px; border:1px solid transparent }
     .navbtn.active,.navbtn:hover { color:var(--lime); border-color:var(--line); background:var(--panel) }
     .hero { padding:55px 0 30px; max-width:720px }
@@ -257,7 +258,7 @@
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
       <button class="navbtn" data-page="market" data-go="market">市场行情</button>
       <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
-      <button class="navbtn" data-page="space" data-go="space">我的空间</button>
+      <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
     </nav>
   </header>
 
@@ -511,7 +512,7 @@ function applyChromeLocale() {
   const primaryNavigation = document.querySelector("#primary-navigation");
   if (primaryNavigation) primaryNavigation.setAttribute("aria-label", copy.navLabel);
   document.querySelectorAll('nav [data-page]').forEach((button, index) => {
-    if (copy.nav[index]) button.textContent = copy.nav[index];
+    if (copy.nav[index]) { const label = button.querySelector(".nav-label"); if (label) label.textContent = copy.nav[index]; else button.textContent = copy.nav[index]; }
   });
   const skip = document.querySelector("#skip-link");
   if (skip) skip.textContent = copy.skip;
@@ -2736,8 +2737,17 @@ async function loadCreatorNotifications(reset = true) {
     creatorNotificationsOffset = Number.isSafeInteger(Number(result.nextOffset)) ? Number(result.nextOffset) : creatorNotificationsOffset + items.length;
     creatorNotificationsHasMore = Boolean(result.hasMore);
     if (more) { more.hidden = !creatorNotificationsHasMore; more.disabled = false; }
+    const unreadCount = Math.max(0, Number(result.unreadCount) || 0);
     const count = document.querySelector("#creator-notifications-unread");
-    if (count) count.textContent = "未读 " + Number(result.unreadCount || 0) + " 条";
+    if (count) count.textContent = (uiLocale === "en" ? "Unread " : "未读 ") + unreadCount + (uiLocale === "en" ? "" : " 条");
+    const navUnread = document.querySelector("#nav-notification-unread");
+    if (navUnread) {
+      navUnread.hidden = unreadCount === 0;
+      navUnread.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+      navUnread.setAttribute("aria-label", uiLocale === "en" ? unreadCount + " unread notifications" : unreadCount + " 条未读通知");
+      const navButton = navUnread.closest("button");
+      if (navButton) navButton.setAttribute("aria-label", (uiLocale === "en" ? "My space, " : "我的空间，") + unreadCount + (uiLocale === "en" ? " unread notifications" : " 条未读通知"));
+    }
     const readAll = document.querySelector("#creator-notifications-read-all");
     if (readAll) readAll.disabled = Number(result.unreadCount || 0) === 0;
   } catch (error) {
