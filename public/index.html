@@ -1256,8 +1256,8 @@ function renderPublish() {
     input.addEventListener("input", updatePublishPreview);
     input.addEventListener("change", updatePublishPreview);
   });
-  updatePublishPreview();
   let uploadedImageKeys = [];
+  updatePublishPreview();
   let imageUploadSequence = 0;
   let imageUploadPending = false;
   const imageInput = document.querySelector("#postImage");
