@@ -396,6 +396,9 @@ test("detail pages turn estimate progress into a prominent one-tap invitation", 
   assert.match(html, /\\$\\{invitePanelMarkup\\(post\\)\\}/);
   assert.match(html, /\.invite-panel/);
   assert.match(html, /每个人独立判断，个人报价不会公开/);
+  assert.match(html, /uiLocale === "en" \? "Everyone estimates independently; individual bids stay private\."/);
+  assert.match(html, /There are \\?\$\\{votes\\} independent estimates/);
+  assert.match(html, /Invite \\?\$\\{remaining\\} more people to unlock the community result/);
 });
 
 test("detail rendering ignores stale responses after navigation to another item", () => {
