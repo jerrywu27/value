@@ -2194,7 +2194,7 @@ test("discover API validates filter values and pagination offsets", async () => 
   assert.equal(filtered.status,200);
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
   assert.ok(query.includes("p.image_key IS NOT NULL"));
-  assert.ok(query.includes("COALESCE(v.votes, 0) >= ?"));
+  assert.ok(query.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?"));
 });
 
 test("discovery UI delegates search, filtering, sorting, and pagination to the server", async () => {
