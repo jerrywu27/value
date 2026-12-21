@@ -88,6 +88,19 @@ test("valuation report explains voluntary sampling and avoids overstating signal
   assert.ok(html.includes('"统计信号较一致":"Statistical signals are consistent"'));
 });
 
+test("creator analytics CSV neutralizes spreadsheet formulas and preserves CSV escaping", () => {
+  const match = html.match(/function creatorAnalyticsCsvCell\(value\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "expected a dedicated CSV cell encoder");
+  const encode = vm.runInNewContext("(" + match[0] + ")");
+  assert.equal(encode("=HYPERLINK(\"https://evil.example\")"), "\"'=HYPERLINK(\"\"https://evil.example\"\")\"");
+  assert.equal(encode("  +1+1"), "\"'  +1+1\"");
+  assert.equal(encode("\t@SUM(1,2)"), "\"'\\t@SUM(1,2)\"");
+  assert.equal(encode("-10"), "\"'-10\"");
+  assert.equal(encode("safe, \"quoted\" text"), "\"safe, \"\"quoted\"\" text\"");
+  assert.equal(encode(null), "\"\"");
+  assert.match(html, /row\.map\(creatorAnalyticsCsvCell\)/);
+});
+
 test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
   assert.match(html, /const reliableCategories =/);
   assert.match(html, /Number\(item\.posts \|\| 0\) >= 2/);
