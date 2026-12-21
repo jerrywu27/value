@@ -392,11 +392,12 @@ class FakeD1 {
           return {results:rows.slice(0,5)};
         }
         if (sql.includes("SELECT id, created_at FROM post_comments")) {
-          const [postId, cursorTime, , cursorId] = args;
-          const rows = [...db.comments.values()]
-            .filter(row => row.post_id === postId && row.status === "visible" && !row.parent_id)
-            .filter(row => String(row.created_at) < cursorTime || (String(row.created_at) === cursorTime && String(row.id) < cursorId))
-            .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
+          const postId = args[0], hasCursor = args.length === 4;
+          const cursorTime = hasCursor ? args[1] : null, cursorId = hasCursor ? args[3] : null;
+          let rows = [...db.comments.values()]
+            .filter(row => row.post_id === postId && row.status === "visible" && !row.parent_id);
+          if (hasCursor) rows = rows.filter(row => String(row.created_at) < cursorTime || (String(row.created_at) === cursorTime && String(row.id) < cursorId));
+          rows.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
           return {results:rows.slice(0,51).map(row=>({id:row.id,created_at:row.created_at}))};
         }
         if (sql.includes("FROM post_comments")) {

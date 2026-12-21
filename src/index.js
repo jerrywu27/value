@@ -2464,16 +2464,20 @@ export default {
         let pageRows = [];
         let hasMore = false;
         let nextCursor = null;
-        if (cursorParts) {
+        if (cursorParts || offset === 0) {
           // Cursor pagination advances by root thread, so replies never drift onto another page.
+          const rootCursorClause = cursorParts
+            ? " AND (created_at < ? OR (created_at = ? AND id < ?))"
+            : "";
           const rootSql = `
             SELECT id, created_at FROM post_comments
-            WHERE post_id = ? AND status = 'visible' AND parent_id IS NULL
-              AND (created_at < ? OR (created_at = ? AND id < ?))
+            WHERE post_id = ? AND status = 'visible' AND parent_id IS NULL${rootCursorClause}
             ORDER BY created_at DESC, id DESC LIMIT 51
           `;
-          const rootResult = await env.DB.prepare(rootSql)
-            .bind(id, cursorParts.createdAt, cursorParts.createdAt, cursorParts.commentId).all();
+          const rootArgs = cursorParts
+            ? [id, cursorParts.createdAt, cursorParts.createdAt, cursorParts.commentId]
+            : [id];
+          const rootResult = await env.DB.prepare(rootSql).bind(...rootArgs).all();
           const roots = rootResult.results || [];
           const pageRoots = roots.slice(0, 50);
           hasMore = roots.length > 50;
