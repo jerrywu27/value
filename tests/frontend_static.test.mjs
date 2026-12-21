@@ -587,3 +587,12 @@ test("discovery offers a near-reveal ranking to help complete community estimate
   assert.match(html, /"near-reveal"\].includes\(sort\.value\)/);
   assert.match(workerSource, /"near-reveal": `CASE WHEN COALESCE\(b\.votes, 0\) BETWEEN 1 AND \$\{MIN_REVEAL_VOTES - 1\}/);
 });
+
+test("revealed estimate invitations explain voluntary sampling and protect individual bids", () => {
+  assert.match(html, /邀请更多人，积累参考样本/);
+  assert.match(html, /并非随机市场抽样/);
+  assert.match(html, /你的个人报价不会公开/);
+  assert.match(html, /分享结果，邀请更多估价/);
+  assert.match(html, /not a random market survey/);
+  assert.match(html, /Your individual estimate stays private/);
+});
