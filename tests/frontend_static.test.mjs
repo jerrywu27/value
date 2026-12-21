@@ -562,7 +562,7 @@ test("publish form provides a live local preview and non-blocking title quality 
   assert.match(html, /id="publishPreviewImages"/);
   assert.match(html, /id="publishTitleCount"/);
   assert.match(html, /const updatePublishPreview = \(\) =>/);
-  assert.match(html, /titleInput\.addEventListener\("input", updatePublishPreview\)/);
+  assert.match(html, /input\.addEventListener\("input", updatePublishPreview\)/);
   assert.match(html, /money\(askInput\.value, currencyInput\.value\)/);
   assert.match(html, /已添加 \$\{uploadedImageKeys\.length\}\/6 张图片/);
   assert.match(html, /预览不会提前公开/);
