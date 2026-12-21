@@ -2553,6 +2553,17 @@ export default {
         const lastComment = pageRows.filter(comment => !comment.parent_id).at(-1);
         if (!cursorParts && offset > 0 && hasMore && lastComment) nextCursor = lastComment.created_at + "|" + lastComment.id;
         const total = Number(totalRow?.total || 0);
+        const reporterId = getCookie(request, "value_reporter");
+        const reporterHash = reporterId ? await sha256Hex(reporterId) : null;
+        const reportedCommentIds = new Set();
+        if (reporterHash && pageRows.length) {
+          const commentIds = pageRows.map(comment => comment.id);
+          const placeholders = commentIds.map(() => "?").join(",");
+          const reportedRows = await env.DB.prepare(
+            `SELECT comment_id FROM comment_reports WHERE reporter_hash = ? AND comment_id IN (${placeholders})`
+          ).bind(reporterHash, ...commentIds).all();
+          for (const row of reportedRows.results || []) reportedCommentIds.add(row.comment_id);
+        }
         return json({
           comments: pageRows.map(comment => ({
             id: comment.id, parentId: comment.parent_id || null,
@@ -2563,7 +2574,8 @@ export default {
             creatorRepliedAt: comment.creator_replied_at || null,
             reactionCount: Number(comment.reaction_count || 0),
             reactedByMe: Number(comment.reacted_by_me || 0) === 1,
-            authoredByMe: Number(comment.authored_by_me || 0) === 1
+            authoredByMe: Number(comment.authored_by_me || 0) === 1,
+            reportedByMe: reportedCommentIds.has(comment.id)
           })),
           total, offset, limit: 50, hasMore, nextCursor
         });
