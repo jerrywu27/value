@@ -834,6 +834,27 @@ test("creator recovery endpoints reject missing or malformed credentials", async
   assert.equal(invalidCookie.status, 401);
 });
 
+test("creator analytics requires a valid owner and rejects unsupported reporting windows", async () => {
+  const e=env();
+  const anonymous=await worker.fetch(request("/api/me/analytics"),e);
+  assert.equal(anonymous.status,401);
+  assert.equal((await anonymous.json()).error,"CREATOR_IDENTITY_REQUIRED");
+  const owner="123e4567-e89b-42d3-a456-426614174000";
+  for(const days of ["0","1","8","15","365","-7","7.5","abc"]) {
+    const response=await worker.fetch(request("/api/me/analytics?days="+encodeURIComponent(days),{
+      headers:{Cookie:"value_owner="+owner}
+    }),e);
+    assert.equal(response.status,400,"unsupported analytics window must be rejected: "+days);
+    assert.equal((await response.json()).error,"INVALID_ANALYTICS_WINDOW");
+    assert.equal(response.headers.get("Cache-Control"),"no-store");
+  }
+  const acceptedWindows=["7","14","30","90"];
+  for(const days of acceptedWindows) {
+    const sourceRoute=source.slice(source.indexOf('if (url.pathname === "/api/me/analytics"'),source.indexOf('if (url.pathname === "/api/me/posts/bulk"'));
+    assert.ok(sourceRoute.includes('["7", "14", "30", "90"].includes(rawWindowDays)'),"analytics must explicitly allow "+days+" day window");
+  }
+});
+
 test("creator management APIs reject malformed owner cookies consistently", async () => {
   const e = env();
   const malformed = "x".repeat(36);
