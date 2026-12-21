@@ -1924,6 +1924,9 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.doesNotMatch(html, /<script>alert\("x"\)<\/script>/);
   assert.doesNotMatch(html, /99999/);
   assert.match(html, /#item=share-post-1/);
+  assert.match(html, /<h1[^>]*>相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;<\/h1>/);
+  assert.match(html, /闲置好物/);
+  assert.match(html, /查看内容并提交估价/);
 
   const englishResponse = await worker.fetch(request("/share/share-post-1?lang=en"), e);
   assert.equal(englishResponse.status,200);
@@ -1933,6 +1936,8 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.match(englishHtml, /<link rel="canonical" href="https:\/\/value\.test\/share\/share-post-1\?lang=en">/);
   assert.match(englishHtml, /See what “相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;” is worth on Value Check/);
   assert.match(englishHtml, /Value Check/);
+  assert.match(englishHtml, /View and submit an estimate/);
+  assert.match(englishHtml, /Community valuation/);
   assert.match(englishHtml, /\/share\/share-post-1\?lang=en/);
   assert.doesNotMatch(englishHtml, /99999/);
 
