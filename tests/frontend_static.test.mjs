@@ -542,3 +542,13 @@ test("comment report success and duplicate responses leave a clear disabled repo
   assert.match(html, /item\.reportedByMe \? "已举报"/);
   assert.match(html, /disabled aria-label=/);
 });
+
+test("estimate amount input explains currency precision and validates feedback as the user types", () => {
+  assert.match(html, /id="bidInputHint" class="muted" role="status" aria-live="polite"/);
+  assert.match(html, /日元估价必须为整数/);
+  assert.match(html, /估价最多支持两位小数/);
+  assert.match(html, /bidAmountInput\.addEventListener\("input"/);
+  assert.match(html, /validMoneyInput\(value, currency\)/);
+  assert.match(html, /请输入 1–10,000,000 之间的日元整数/);
+  assert.match(html, /请输入 0\.01–10,000,000 之间的金额，最多两位小数/);
+});
