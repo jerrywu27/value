@@ -1811,7 +1811,7 @@ test("successful publish and bid writes are not reported as failures when list r
   assert.match(publishFlow, /发布成功；列表暂未刷新/);
 
   const bidStart = html.indexOf('await api(`/api/posts/${encodeURIComponent(id)}/bids`');
-  const bidEnd = html.indexOf('toast(refreshed ? "估价已提交"', bidStart);
+  const bidEnd = html.indexOf("toast(refreshed ? progressMessage", bidStart);
   assert.ok(bidStart >= 0 && bidEnd > bidStart);
   const bidFlow = html.slice(bidStart, bidEnd);
   assert.match(bidFlow, /catch \(error\)[\s\S]*?return;/);
