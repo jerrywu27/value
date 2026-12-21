@@ -1393,6 +1393,17 @@ async function renderDetail(id) {
       <label for="bidAmount">你的独立判断（${esc(post.currency || "CNY")}）</label>
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
       <p class="muted">请独立判断，不必迎合发布者心理价。个人报价不会公开；达到 5 份有效报价后才展示群体统计。</p>
+      <details class="muted" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px">
+        <summary style="cursor:pointer;color:var(--text);font-weight:600">估价依据自检（可选，不影响提交）</summary>
+        <p style="margin:8px 0">提交前快速核对：信息越可比，群体结果越有参考价值。</p>
+        <div id="bidEvidenceChecklist" style="display:grid;gap:7px">
+          <label><input type="checkbox" data-bid-evidence> 型号、版本或关键规格已考虑</label>
+          <label><input type="checkbox" data-bid-evidence> 成色、使用时间与功能状态已考虑</label>
+          <label><input type="checkbox" data-bid-evidence> 瑕疵、维修或配件差异已考虑</label>
+          <label><input type="checkbox" data-bid-evidence> 地区、交易方式与当前市场行情已考虑</label>
+        </div>
+        <p id="bidEvidenceProgress" role="status" aria-live="polite" style="margin:8px 0 0">已核对 0 / 4 项。清单仅帮助你独立思考，不会记录或上传勾选内容。</p>
+      </details>
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
       <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
@@ -1428,6 +1439,12 @@ async function renderDetail(id) {
   </section>`;
 
   mountTurnstile("bidTurnstile", "create_bid");
+  const bidEvidenceChecklist = document.querySelector("#bidEvidenceChecklist");
+  const bidEvidenceProgress = document.querySelector("#bidEvidenceProgress");
+  bidEvidenceChecklist?.addEventListener("change", () => {
+    const checked = bidEvidenceChecklist.querySelectorAll("[data-bid-evidence]:checked").length;
+    if (bidEvidenceProgress) bidEvidenceProgress.textContent = `已核对 ${checked} / 4 项。清单仅帮助你独立思考，不会记录或上传勾选内容。`;
+  });
   mountTurnstile("reportTurnstile", "report_post");
   mountTurnstile("commentTurnstile", "create_comment");
   renderComments(post.id);
