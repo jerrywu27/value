@@ -207,6 +207,8 @@ test("creator notification inbox paginates without replacing earlier notificatio
   assert.match(html, /loadCreatorNotifications\(false\)/);
   assert.match(html, /panel\.insertAdjacentHTML\("beforeend", markup\)/);
   assert.match(html, /data-notification-type/);
+  assert.match(html, /value="new_reveal">估价已揭晓/);
+  assert.match(html, /群体估价已揭晓/);
   assert.match(html, /more\.hidden = !creatorNotificationsHasMore/);
 });
 
