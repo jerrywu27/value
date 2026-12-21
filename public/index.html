@@ -3032,10 +3032,14 @@ document.addEventListener("click", async event => {
     const selected = [...(panel?.querySelectorAll("[data-media-select]:checked") || [])];
     const items = selected.map(input => input.closest("[data-media-key]")).filter(Boolean);
     if (!items.length || bulkDelete.disabled) return;
-    if (!window.confirm("确定删除选中的 " + items.length + " 张未使用图片？此操作不可撤销。")) return;
+    const batch = items.slice(0, 20);
+    const deferred = items.length - batch.length;
+    const confirmText = "确定删除本次选中的 " + batch.length + " 张未使用图片？" +
+      (deferred ? "另有 " + deferred + " 张会保留选择，之后再处理。" : "") + "此操作不可撤销。";
+    if (!window.confirm(confirmText)) return;
     bulkDelete.disabled = true;
-    let deleted = 0, inUse = 0, failed = 0;
-    for (const item of items) {
+    let deleted = 0, inUse = 0, failed = 0, rateLimited = false;
+    for (const item of batch) {
       const key = item.dataset.mediaKey;
       try {
         await api("/api/media/" + key, {method:"DELETE"});
@@ -3044,16 +3048,19 @@ document.addEventListener("click", async event => {
       } catch (error) {
         if (error.status === 409) { inUse++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
         else if (error.status === 404) { item.remove(); deleted++; }
+        else if (error.status === 429) { rateLimited = true; break; }
         else { failed++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
       }
     }
     const count = document.querySelector("#creator-media-count");
     if (count && panel) count.textContent = panel.querySelectorAll("[data-media-key]").length + " 张图片";
-    const selectPage = document.querySelector("#creator-media-select-page");
-    if (selectPage) selectPage.checked = false;
     updateCreatorMediaBulkControls();
     bulkDelete.disabled = false;
-    toast("已删除 " + deleted + " 张" + (inUse ? "，" + inUse + " 张因内容引用而保留" : "") + (failed ? "，" + failed + " 张删除失败" : ""));
+    toast("已删除 " + deleted + " 张" +
+      (inUse ? "，" + inUse + " 张因内容引用而保留" : "") +
+      (failed ? "，" + failed + " 张删除失败" : "") +
+      (rateLimited ? "；已达到每小时删除次数限制，剩余图片仍保留选择，请稍后重试" :
+        deferred ? "；其余 " + deferred + " 张仍保留选择，服务端每小时最多删除 20 张" : ""));
     return;
   }
   const remove = event.target.closest("[data-media-delete]");
@@ -3083,7 +3090,7 @@ function updateCreatorMediaBulkControls() {
   const count = document.querySelector("#creator-media-selected-count");
   const button = document.querySelector("#creator-media-delete-selected");
   const selectPage = document.querySelector("#creator-media-select-page");
-  if (count) count.textContent = "已选 " + selected + " 张";
+  if (count) count.textContent = "已选 " + selected + " 张（单次最多处理 20 张）";
   if (button) button.disabled = selected === 0;
   if (selectPage) {
     selectPage.disabled = total === 0;
