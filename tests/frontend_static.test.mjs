@@ -596,3 +596,10 @@ test("revealed estimate invitations explain voluntary sampling and protect indiv
   assert.match(html, /not a random market survey/);
   assert.match(html, /Your individual estimate stays private/);
 });
+
+test("shared estimate copy discloses voluntary sampling and individual bid privacy", () => {
+  assert.match(html, /数据来自主动参与者，并非随机市场抽样/);
+  assert.match(html, /个人报价不会公开/);
+  assert.match(html, /Based on voluntary contributions, not a random market survey/);
+  assert.match(html, /Individual estimates stay private/);
+});
