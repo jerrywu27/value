@@ -892,7 +892,7 @@ export default {
         const status = url.searchParams.get("status") || "all";
         const type = url.searchParams.get("type") || "all";
         if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
-            !["all", "unread", "read"].includes(status) || !["all", "new_comment", "new_follower"].includes(type)) {
+            !["all", "unread", "read"].includes(status) || !["all", "new_comment", "new_follower", "new_reveal"].includes(type)) {
           return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
         }
         const rate = await enforceRateLimit(env, request, "creator-notifications-read", 60, 15 * 60);
