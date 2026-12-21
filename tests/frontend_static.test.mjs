@@ -445,3 +445,13 @@ test("creator notification unread count is surfaced in the global navigation wit
   assert.match(html, /navButton\.setAttribute\(["']aria-label["']/);
   assert.match(html, /\.nav-unread\[hidden\]\s*\{display:none\}/);
 });;
+
+test("successful publishing opens the new post so creators can immediately invite independent estimates", () => {
+  const start = html.indexOf('document.querySelector("#postForm").addEventListener("submit"');
+  const end = html.indexOf("\n}\n\nfunction isCurrentDetail", start);
+  const handler = html.slice(start, end);
+  assert.match(handler, /const createdPost = await api\("\/api\/posts"/);
+  assert.match(handler, /现在可以分享给朋友，邀请大家独立估价/);
+  assert.match(handler, /go\("detail", createdPost\.id\)/);
+  assert.doesNotMatch(handler, /go\("discover"\)/);
+});
