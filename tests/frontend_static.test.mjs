@@ -388,6 +388,16 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /估价已接收，正在更新群体进度/);
 });
 
+test("detail pages turn estimate progress into a prominent one-tap invitation", () => {
+  assert.match(html, /function invitePanelMarkup\(post\)/);
+  assert.match(html, /再邀请 \\?\$\\{remaining\\} 位朋友参与/);
+  assert.match(html, /目前已有 \\?\$\\{votes\\} 份独立报价/);
+  assert.match(html, /data-share-post="\\?\$\\{esc\\(post\\.id\\)\\}"/);
+  assert.match(html, /\\$\\{invitePanelMarkup\\(post\\)\\}/);
+  assert.match(html, /\.invite-panel/);
+  assert.match(html, /每个人独立判断，个人报价不会公开/);
+});
+
 test("detail rendering ignores stale responses after navigation to another item", () => {
   assert.match(html, /function isCurrentDetail\(id\)/);
   assert.match(html, /location\.hash === "#item=" \+ encodeURIComponent\(id\)/);
