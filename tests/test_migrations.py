@@ -62,6 +62,8 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0027_creator_notifications.sql").read_text())
         self.db.executescript((MIGRATIONS / "0028_comment_thread_indexes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0029_notification_order_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0030_creator_valuation_reveals.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0031_unique_reveal_notifications.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -412,6 +414,12 @@ if __name__ == "__main__":
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list('creator_notifications')")}
         self.assertIn("idx_creator_notifications_owner_created", indexes)
         self.assertIn("idx_creator_notifications_owner_unread", indexes)
+        self.assertIn("idx_creator_notifications_reveal_once", indexes)
+        reveal_indexes = self.db.execute("PRAGMA index_list('creator_notifications')").fetchall()
+        self.assertTrue(any(row[1] == "idx_creator_notifications_reveal_once" and row[2] == 1 for row in reveal_indexes))
+        self.db.execute("INSERT INTO creator_notifications (id, owner_hash, type, post_id, message) VALUES (?, ?, 'new_reveal', ?, ?)", ("notice-reveal", owner, "post-1", "估价已揭晓"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO creator_notifications (id, owner_hash, type, post_id, message) VALUES (?, ?, 'new_reveal', ?, ?)", ("notice-reveal-duplicate", owner, "post-1", "重复通知"))
         unread_columns = [row[2] for row in self.db.execute("PRAGMA index_info('idx_creator_notifications_owner_unread')")]
         self.assertEqual(unread_columns, ["owner_hash", "read_at", "created_at", "id"])
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
