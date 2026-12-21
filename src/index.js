@@ -2955,6 +2955,7 @@ export default {
         const locale = url.searchParams.get("lang") === "en" ? "en" : "zh-CN";
         const isEnglish = locale === "en";
         const title = escapeHtml(post.title);
+        const category = escapeHtml(post.category || (isEnglish ? "Community valuation" : "社区估价"));
         const descriptionText = isEnglish
           ? `See what “${post.title}” is worth on Value Check. Submit an estimate and reveal the crowd estimate when enough people participate.`
           : `来「值不值」看看“${post.title}”值多少。提交估价，达到人数门槛后揭晓群体价格。`;
@@ -2988,7 +2989,7 @@ export default {
 <title>${pageTitle}</title>
 <script>location.replace("${appUrl}")<\\/script>
 </head>
-<body><p>${isEnglish ? "Opening Value Check…" : "正在打开「值不值」…"}</p><p><a href="${appUrl}">${isEnglish ? "If you are not redirected, continue here." : "如果没有自动跳转，请点击这里继续"}</a></p></body>
+<body style="margin:0;background:#10110f;color:#f5f6ef;font:16px/1.6 system-ui,-apple-system,sans-serif"><main style="max-width:720px;margin:10vh auto;padding:24px"><p style="color:#ccff5d;font-size:13px;font-weight:700">${category}</p><h1 style="font-size:clamp(30px,7vw,52px);line-height:1.12;overflow-wrap:anywhere">${title}</h1><p style="color:#a5a99f">${isEnglish ? "A community valuation is waiting for your independent estimate." : "这里正在收集真实判断，等你提交一份独立估价。"}</p><p><a href="${appUrl}" style="display:inline-block;padding:13px 19px;border-radius:10px;background:#ccff5d;color:#15170f;text-decoration:none;font-weight:800">${isEnglish ? "View and submit an estimate" : "查看内容并提交估价"} →</a></p><p style="color:#a5a99f;font-size:13px">${isEnglish ? "Opening Value Check…" : "正在打开「值不值」…"} ${isEnglish ? "If you are not redirected, use the button above." : "如果没有自动跳转，请点击上方按钮继续。"}</p></main></body>
 </html>`;
         return new Response(html, {
           headers:{
