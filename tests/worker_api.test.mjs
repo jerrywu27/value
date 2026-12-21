@@ -689,6 +689,10 @@ class FakeD1 {
       } else if (q.startsWith("INSERT INTO creator_notifications")) {
         if (q.includes("SELECT ?") && q.includes("WHERE changes() = 1") && changes !== 1) {
           changes = 0;
+        } else if (q.includes("SELECT ?") && q.includes("WHERE changes() = 1")) {
+          const [id,owner_hash] = a;
+          this.notifications.set(id,{id,owner_hash,type:"new_follower",post_id:null,comment_id:null,message:"有新用户关注了你的创作者主页"});
+          changes = 1;
         } else {
           const [id,owner_hash,type,post_id,comment_id,message] = a;
           this.notifications.set(id,{id,owner_hash,type,post_id:post_id||null,comment_id:comment_id||null,message:message||""});
@@ -2664,6 +2668,9 @@ test("creator follows are private per anonymous owner, idempotent, and only targ
  const follow=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
  assert.equal(follow.status,200);assert.equal((await follow.json()).followerCount,1);
  assert.equal(e.DB.notifications.size,1,"a newly created follow emits exactly one notification");
+ const notice=[...e.DB.notifications.values()][0];
+ assert.equal(notice.owner_hash,targetHash,"the notification belongs to the followed creator");
+ assert.equal(notice.type,"new_follower");
  await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
  assert.equal(e.DB.notifications.size,1,"repeated follow is idempotent and must not duplicate notifications");
  const list=await worker.fetch(request("/api/me/following",{headers:{Cookie:"value_owner="+owner}}),e);
