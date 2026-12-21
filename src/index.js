@@ -2966,6 +2966,15 @@ export default {
         const appUrl = `/?lang=${locale}#item=${encodeURIComponent(id)}`;
         const siteName = isEnglish ? "Value Check" : "值不值";
         const pageTitle = isEnglish ? `${title} | Value Check` : `${title}｜值不值`;
+        const structuredData = JSON.stringify({
+          "@context":"https://schema.org",
+          "@type":"WebPage",
+          name:post.title,
+          description:descriptionText,
+          url:shareUrl,
+          inLanguage:locale,
+          isPartOf:{"@type":"WebSite","name":siteName,"url":url.origin}
+        }).replace(/</g, "\\u003c");
         const html = `<!doctype html>
 <html lang="${locale}">
 <head>
