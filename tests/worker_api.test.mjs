@@ -848,11 +848,10 @@ test("creator analytics requires a valid owner and rejects unsupported reporting
     assert.equal((await response.json()).error,"INVALID_ANALYTICS_WINDOW");
     assert.equal(response.headers.get("Cache-Control"),"no-store");
   }
-  const acceptedWindows=["7","14","30","90"];
-  for(const days of acceptedWindows) {
-    const sourceRoute=source.slice(source.indexOf('if (url.pathname === "/api/me/analytics"'),source.indexOf('if (url.pathname === "/api/me/posts/bulk"'));
-    assert.ok(sourceRoute.includes('["7", "14", "30", "90"].includes(rawWindowDays)'),"analytics must explicitly allow "+days+" day window");
-  }
+  const sourceRoute=source.slice(source.indexOf('if (url.pathname === "/api/me/analytics"'),source.indexOf('if (url.pathname === "/api/me/posts/bulk"'));
+  assert.ok(sourceRoute.includes('["7", "14", "30", "90"].includes(rawWindowDays)'));
+  assert.ok(sourceRoute.includes('"Cache-Control": "no-store"') === false,
+    "private analytics responses must use the shared no-store JSON helper rather than a cacheable response");
 });
 
 test("creator management APIs reject malformed owner cookies consistently", async () => {
