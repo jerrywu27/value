@@ -3728,9 +3728,21 @@ function shareText(post, locale = "zh-CN") {
   return `「${post.title}」${summary}你觉得值多少？来「值不值」提交你的估价。`;
 }
 
+const activeSharePosts = new Set();
+
 async function sharePost(id) {
   const post = posts.find(item => item.id === id);
-  if (!post) return;
+  if (!post || activeSharePosts.has(id)) return;
+
+  activeSharePosts.add(id);
+  const shareButtons = [...document.querySelectorAll("[data-share-post]")]
+    .filter(button => button.dataset.sharePost === id);
+  const originalLabels = shareButtons.map(button => button.textContent);
+  for (const button of shareButtons) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = uiLocale === "en" ? "Preparing share…" : "正在准备分享…";
+  }
 
   const localeParam = uiLocale === "en" ? "?lang=en" : "";
   const url = `${location.origin}/share/${encodeURIComponent(id)}${localeParam}`;
@@ -3745,6 +3757,7 @@ async function sharePost(id) {
     if (navigator.share) {
       try {
         await navigator.share(data);
+        toast(uiLocale === "en" ? "Share completed" : "分享已完成");
         return;
       } catch (error) {
         // A user-cancelled native share is intentional; other failures may use copy fallback.
@@ -3754,15 +3767,23 @@ async function sharePost(id) {
 
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(payload);
-      toast("分享文案和链接已复制");
+      toast(uiLocale === "en" ? "Share text and link copied" : "分享文案和链接已复制");
     } else {
-      window.prompt(
+      const copied = window.prompt(
         uiLocale === "en" ? "Copy the share text and link below:" : "复制下面的分享内容：",
         payload
       );
+      if (copied !== null) toast(uiLocale === "en" ? "Copy the share text from the dialog" : "请在弹窗中复制分享内容");
     }
   } catch {
-    toast("分享失败，请稍后重试");
+    toast(uiLocale === "en" ? "Sharing failed. Please try again." : "分享失败，请稍后重试");
+  } finally {
+    activeSharePosts.delete(id);
+    shareButtons.forEach((button, index) => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.textContent = originalLabels[index];
+    });
   }
 }
 
