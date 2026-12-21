@@ -125,6 +125,10 @@ function getCookie(request, name) {
   return null;
 }
 
+function isValidOwnerId(value) {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function setVoterCookie(response, voterId) {
   response.headers.append(
     "Set-Cookie",
@@ -336,7 +340,7 @@ export default {
 
       if (url.pathname === "/api/me/recovery-code" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rate = await enforceRateLimit(env, request, "creator-recovery-code", 3, 60 * 60);
@@ -397,7 +401,7 @@ export default {
 
       if (url.pathname === "/api/me/profile" && (method === "GET" || method === "PUT")) {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         if (method === "GET") {
           const profile = await env.DB.prepare("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?").bind(ownerHash).first();
@@ -414,7 +418,7 @@ export default {
       }
       if (url.pathname === "/api/me/follow-suggestions" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-follow-suggestions-read", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -477,7 +481,7 @@ export default {
 
       if (url.pathname === "/api/me/feed" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
@@ -539,7 +543,7 @@ export default {
 
       if (url.pathname === "/api/me/following" && (method === "GET" || method === "PUT")) {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         if (method === "GET") {
           const rate = await enforceRateLimit(env, request, "creator-following-read", 60, 15 * 60);
@@ -597,7 +601,7 @@ export default {
           env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(views), 0) AS views FROM posts WHERE owner_hash = ? AND status = 'active'").bind(profile.owner_hash).first()
         ]);
         const ownerId = getCookie(request, "value_owner");
-        const viewerHash = ownerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId) ? await sha256Hex(ownerId) : "";
+        const viewerHash = ownerId && isValidOwnerId(ownerId) ? await sha256Hex(ownerId) : "";
         const isOwn = Boolean(viewerHash && viewerHash === profile.owner_hash);
         const followed = viewerHash && !isOwn ? await env.DB.prepare("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(viewerHash, publicId).first() : null;
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: Number(totals?.total ?? items.length), views: Number(totals?.views ?? items.reduce((sum, item) => sum + item.views, 0)), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items, hasMore, nextCursor });
@@ -605,7 +609,7 @@ export default {
 
       if (url.pathname === "/api/me/media" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
@@ -664,7 +668,7 @@ export default {
       if (mediaDeleteMatch && method === "DELETE") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -731,7 +735,7 @@ export default {
 
       if (url.pathname === "/api/me/export" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -800,7 +804,7 @@ export default {
 
       if (url.pathname === "/api/me/posts" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rawLimit = url.searchParams.get("limit") || "100";
@@ -872,7 +876,7 @@ export default {
 
       if (url.pathname === "/api/me/notifications/unread-count" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-count", 120, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
@@ -882,7 +886,7 @@ export default {
 
       if (url.pathname === "/api/me/notifications" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         const status = url.searchParams.get("status") || "all";
@@ -912,7 +916,7 @@ export default {
 
       if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 10, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
@@ -923,7 +927,7 @@ export default {
       const notificationReadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/read$/);
       if (notificationReadMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         let notificationId;
@@ -948,7 +952,7 @@ export default {
 
       if (url.pathname === "/api/me/comments" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const status = url.searchParams.get("status") || "visible";
@@ -987,7 +991,7 @@ export default {
 
       if (url.pathname === "/api/me/comments/bulk" && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rate = await enforceRateLimit(env, request, "creator-comment-moderation-bulk", 10, 15 * 60);
@@ -1023,7 +1027,7 @@ export default {
       const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);
       if (creatorCommentReplyMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const commentId = creatorCommentReplyMatch[1];
@@ -1049,7 +1053,7 @@ export default {
       const creatorCommentActionMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)$/);
       if (creatorCommentActionMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+        if (!ownerId || !isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const commentId = creatorCommentActionMatch[1];
@@ -1075,7 +1079,7 @@ export default {
 
       if (url.pathname === "/api/me/analytics" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rawWindowDays = url.searchParams.get("days") || "14";
@@ -1303,7 +1307,7 @@ export default {
 
       if (url.pathname === "/api/me/posts/bulk" && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -1345,7 +1349,7 @@ export default {
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-post-restore", 10, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -1361,7 +1365,7 @@ export default {
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -1384,7 +1388,7 @@ export default {
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -1412,7 +1416,7 @@ export default {
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
         const post = await env.DB.prepare("SELECT id, image_key FROM posts WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')").bind(postId, ownerHash).first();
         if (!post) return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
@@ -1447,7 +1451,7 @@ export default {
         const postId = decodeURIComponent(creatorStatusMatch[1]);
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
         const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || ownerId.length < 20 || ownerId.length > 100) {
+        if (!isValidOwnerId(ownerId)) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const ownerHash = await sha256Hex(ownerId);
@@ -1614,7 +1618,7 @@ export default {
         let personalizationHash = "";
         if (sort === "for-you") {
           const ownerId = getCookie(request, "value_owner");
-          if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+          if (!ownerId || !isValidOwnerId(ownerId)) {
             return json({ error: "PERSONALIZATION_REQUIRES_IDENTITY" }, 401);
           }
           personalizationHash = await sha256Hex(ownerId);
