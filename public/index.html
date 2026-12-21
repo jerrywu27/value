@@ -1537,13 +1537,30 @@ async function renderDetail(id) {
       await api(`/api/comments/${encodeURIComponent(form.dataset.commentId)}/reports`, {
         method:"POST", body:JSON.stringify({reason,details,turnstileToken})
       });
+      const reportButton = form.closest(".comment")?.querySelector("[data-report-comment]");
       form.remove();
+      if (reportButton) {
+        reportButton.disabled = true;
+        reportButton.textContent = "已举报";
+        reportButton.setAttribute("aria-label", "你已提交过这条评论的举报");
+      }
       toast("评论举报已提交，平台会进行审核");
       resetTurnstile("reportTurnstile");
     } catch (error) {
-      form.dataset.submitting = "false";
-      form.querySelectorAll("button,select,textarea").forEach(control => { control.disabled = false; });
-      toast(errorMessage(error, "举报失败，请稍后重试"));
+      if (error.code === "ALREADY_REPORTED") {
+        const reportButton = form.closest(".comment")?.querySelector("[data-report-comment]");
+        form.remove();
+        if (reportButton) {
+          reportButton.disabled = true;
+          reportButton.textContent = "已举报";
+          reportButton.setAttribute("aria-label", "你已提交过这条评论的举报");
+        }
+        toast("你已举报过这条评论，平台正在审核");
+      } else {
+        form.dataset.submitting = "false";
+        form.querySelectorAll("button,select,textarea").forEach(control => { control.disabled = false; });
+        toast(errorMessage(error, "举报失败，请稍后重试"));
+      }
       resetTurnstile("reportTurnstile");
     }
   });
