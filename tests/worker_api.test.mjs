@@ -110,8 +110,8 @@ class FakeD1 {
           if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
           if (sql.includes("p.category = ?")) category = args[cursor++] || "";
           if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
-          const reveal = sql.includes("COALESCE(v.votes, 0) >= 5") ? "revealed" :
-            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";
+          const reveal = sql.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= 5") ? "revealed" :
+            sql.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < 5") ? "waiting" : "all";
           const matches = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
@@ -463,8 +463,8 @@ class FakeD1 {
           if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
           if (sql.includes("p.category = ?")) category = args[cursor++] || "";
           if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
-          const reveal = sql.includes("COALESCE(v.votes, 0) >= 5") ? "revealed" :
-            sql.includes("COALESCE(v.votes, 0) < 5") ? "waiting" : "all";          // The final bound value is the page offset; keep it independent of
+          const reveal = sql.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= 5") ? "revealed" :
+            sql.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < 5") ? "waiting" : "all";          // The final bound value is the page offset; keep it independent of
           // optional search/order placeholders so mock pagination mirrors D1.
           const offset = Number(args[args.length - 1] || 0);
           let rows = [...db.posts.values()].filter(p => {
@@ -2159,9 +2159,12 @@ test("ordinary discovery skips discussion aggregation and vote aggregation in it
   assert.ok(discoveryQuery);
   assert.doesNotMatch(discoveryQuery, /comment_signals AS/);
   assert.doesNotMatch(discoveryQuery, /comment_reactions cr/);
+  assert.doesNotMatch(discoveryQuery, /LEFT JOIN \(SELECT post_id, COUNT\(\*\) AS votes FROM bids GROUP BY post_id\)/);
+  assert.match(discoveryQuery, /INNER JOIN filtered_posts p ON p\.id = b\.post_id/);
   const countQuery = e.DB.executedSql.find(sql => sql.includes("COUNT(*) AS total"));
   assert.ok(countQuery);
   assert.doesNotMatch(countQuery, /LEFT JOIN \(SELECT post_id, COUNT\(\*\) AS votes FROM bids GROUP BY post_id\)/);
+  assert.doesNotMatch(countQuery, /GROUP BY post_id/);
 });
 
 test("community quality ranking incorporates helpful feedback and visible discussion signals", async () => {
