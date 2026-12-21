@@ -2151,6 +2151,19 @@ test("discovery trending ranking uses capped seven-day activity signals", async 
   assert.ok(query.includes("COALESCE(ts.recent_comments, 0) AS recent_comments"));
 });
 
+test("ordinary discovery skips discussion aggregation and vote aggregation in its count query", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/discover"), e);
+  assert.equal(response.status, 200);
+  const discoveryQuery = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(discoveryQuery);
+  assert.doesNotMatch(discoveryQuery, /comment_signals AS/);
+  assert.doesNotMatch(discoveryQuery, /comment_reactions cr/);
+  const countQuery = e.DB.executedSql.find(sql => sql.includes("COUNT(*) AS total"));
+  assert.ok(countQuery);
+  assert.doesNotMatch(countQuery, /LEFT JOIN \(SELECT post_id, COUNT\(\*\) AS votes FROM bids GROUP BY post_id\)/);
+});
+
 test("community quality ranking incorporates helpful feedback and visible discussion signals", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/discover?sort=quality"), e);

@@ -1647,11 +1647,11 @@ export default {
           filterArgs.push(personalizationHash);
         }
         const filterSql = filterClauses.join(" AND ");
+        const needsVoteCount = reveal !== "all" || minVotes > 0;
         const totalRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total
           FROM posts p
-          LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
-            ON v.post_id = p.id
+          ${needsVoteCount ? "LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v ON v.post_id = p.id" : ""}
           WHERE ${filterSql}
         `).bind(...filterArgs).first();
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
@@ -1733,6 +1733,18 @@ export default {
         const trendingSelect = sort === "trending"
           ? ", COALESCE(ts.recent_views, 0) AS recent_views, COALESCE(ts.recent_bids, 0) AS recent_bids, COALESCE(ts.recent_comments, 0) AS recent_comments"
           : "";
+        const needsCommentSignals = sort === "for-you" || sort === "quality";
+        const commentSignalsCte = needsCommentSignals ? `
+          comment_signals AS (
+            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
+              COUNT(cr.comment_id) AS helpful_reactions
+            FROM post_comments c
+            INNER JOIN filtered_posts fp ON fp.id = c.post_id
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
+            WHERE c.status = 'visible'
+            GROUP BY c.post_id
+          )` : "";
+        const commentSignalsJoin = needsCommentSignals ? "LEFT JOIN comment_signals cs ON cs.post_id = p.id" : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
             SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash,
@@ -1742,15 +1754,7 @@ export default {
               ON v.post_id = p.id
             WHERE ${filterSql}
           ),
-          comment_signals AS (
-            SELECT c.post_id, COUNT(DISTINCT c.id) AS visible_comments,
-              COUNT(cr.comment_id) AS helpful_reactions
-            FROM post_comments c
-            INNER JOIN filtered_posts fp ON fp.id = c.post_id
-            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
-            WHERE c.status = 'visible'
-            GROUP BY c.post_id
-          ),
+          ${commentSignalsCte}${commentSignalsCte ? "," : ""}
           ${personalizationCtes}${personalizationCtes ? "," : ""}
           ${trendingCtes}${trendingCtes ? "," : ""}
           ranked_bids AS (
@@ -1782,7 +1786,7 @@ export default {
           FROM filtered_posts p
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
           LEFT JOIN bid_stats b ON b.post_id = p.id
-          LEFT JOIN comment_signals cs ON cs.post_id = p.id
+          ${commentSignalsJoin}
           ${trendingJoin}
           ${personalizationJoin}
           ORDER BY ${orderBy}
