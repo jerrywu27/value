@@ -1692,8 +1692,12 @@ export default {
           quality: `CASE WHEN COALESCE(b.votes, 0) >= ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
             (MIN(COALESCE(b.votes, 0), 50) * 3
               + MIN(COALESCE(p.views, 0), 1000) / 100.0
+              + CASE WHEN COALESCE(p.views, 0) >= 20
+                THEN MIN(COALESCE(b.votes, 0) * 1.0 / NULLIF(p.views, 0), 0.5) * 20
+                ELSE 0 END
               + MIN(COALESCE(cs.helpful_reactions, 0), 50) * 0.5
               + MIN(COALESCE(cs.visible_comments, 0), 20) * 0.1
+              + MIN(MAX(14 - (julianday('now') - julianday(p.created_at)), 0), 14) * 0.15
               - CASE WHEN b.median_minor > 0 AND b.q1_minor IS NOT NULL AND b.q3_minor IS NOT NULL
                 THEN MIN(MAX((b.q3_minor - b.q1_minor) * 1.0 / b.median_minor, 0), 2) * 2
                 ELSE 0 END) DESC,
