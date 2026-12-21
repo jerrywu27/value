@@ -2395,7 +2395,9 @@ test("comment cursor pagination keeps every reply with its root thread", async (
   const first = await (await worker.fetch(request("/api/posts/post-threads/comments"),e)).json();
   assert.equal(first.comments.length,100);
   assert.equal(first.hasMore,true);
-  const second = await (await worker.fetch(request("/api/posts/post-threads/comments?before="+encodeURIComponent(first.nextCursor)),e)).json();
+  const secondResponse = await worker.fetch(request("/api/posts/post-threads/comments?before="+encodeURIComponent(first.nextCursor)),e);
+  const second = await secondResponse.json();
+  assert.equal(secondResponse.status,200,JSON.stringify(second));
   assert.equal(second.comments.length,2);
   assert.deepEqual(second.comments.map(item=>item.id),["root-000","reply-000"]);
   assert.equal(second.comments[1].parentId,second.comments[0].id);

@@ -2532,7 +2532,7 @@ export default {
           hasMore = offset + results.length < Number(totalRow?.total || 0);
         }
         const lastComment = pageRows.filter(comment => !comment.parent_id).at(-1);
-        if (!cursorParts && hasMore && lastComment) nextCursor = lastComment.created_at + "|" + lastComment.id;
+        if (!cursorParts && offset > 0 && hasMore && lastComment) nextCursor = lastComment.created_at + "|" + lastComment.id;
         const total = Number(totalRow?.total || 0);
         return json({
           comments: pageRows.map(comment => ({
