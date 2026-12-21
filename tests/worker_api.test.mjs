@@ -392,11 +392,16 @@ class FakeD1 {
           return {results:rows.slice(0,5)};
         }
         if (sql.includes("FROM post_comments")) {
-          const viewerHash = args[0], authorHash = args[2], postId = args[4], offset = Number(args[5] || 0);
-          const rows = [...db.comments.values()]
+          const viewerHash = args[0], authorHash = args[2], postId = args[4];
+          const hasCursor = sql.includes("c.created_at < ?");
+          const cursorTime = hasCursor ? args[5] : null;
+          const cursorId = hasCursor ? args[7] : null;
+          const offset = hasCursor ? 0 : Number(args[5] || 0);
+          let rows = [...db.comments.values()]
             .filter(row => row.post_id === postId && row.status === "visible")
             .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
-          return { results: rows.slice(offset, offset + 50).map(row => ({
+          if (hasCursor) rows = rows.filter(row => String(row.created_at) < cursorTime || (String(row.created_at) === cursorTime && String(row.id) < cursorId));
+          return { results: rows.slice(offset, offset + (hasCursor ? 51 : 50)).map(row => ({
             ...row,
             reaction_count:[...db.commentReactions].filter(key => key.startsWith(row.id + ":")).length,
             reacted_by_me:viewerHash && db.commentReactions.has(row.id + ":" + viewerHash) ? 1 : 0,
@@ -2333,7 +2338,7 @@ test("comment writes enforce both global and per-post network limits", async () 
 });
 
 
-test("comment list is bounded to 50 rows and supports stable older-page offsets", async () => {
+test("comment list supports stable cursor pagination when new comments arrive", async () => {
   const e = env();
   e.DB.posts.set("post-page", {id:"post-page",status:"active"});
   for (let i=0;i<52;i++) {
@@ -2345,12 +2350,16 @@ test("comment list is bounded to 50 rows and supports stable older-page offsets"
   assert.equal(firstData.total,52);
   assert.equal(firstData.comments.length,50);
   assert.equal(firstData.hasMore,true);
-  const second = await worker.fetch(request("/api/posts/post-page/comments?offset=50"),e);
+  assert.equal(firstData.nextCursor,"2026-12-19 00:00:00|comment-002");
+  e.DB.comments.set("comment-999",{id:"comment-999",post_id:"post-page",parent_id:null,author_hash:"b".repeat(64),content:"新评论",status:"visible",created_at:"2026-12-20 00:00:00"});
+  const second = await worker.fetch(request("/api/posts/post-page/comments?before="+encodeURIComponent(firstData.nextCursor)),e);
   const secondData = await second.json();
-  assert.equal(secondData.comments.length,2);
+  assert.deepEqual(secondData.comments.map(item=>item.id),["comment-000","comment-001"]);
   assert.equal(secondData.hasMore,false);
-  const invalid = await worker.fetch(request("/api/posts/post-page/comments?offset=-1"),e);
+  const invalid = await worker.fetch(request("/api/posts/post-page/comments?before=not-a-cursor"),e);
   assert.equal(invalid.status,400);
+  const legacy = await worker.fetch(request("/api/posts/post-page/comments?offset=50"),e);
+  assert.equal((await legacy.json()).comments.length,3);
 });
 
 
