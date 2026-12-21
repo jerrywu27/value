@@ -1185,9 +1185,14 @@ function renderPublish() {
   let imageUploadSequence = 0;
   let imageUploadPending = false;
   const imageInput = document.querySelector("#postImage");
+  const discardUploadedImages = async keys => {
+    await Promise.allSettled(keys.map(key => fetch("/api/media/" + encodeURIComponent(key), { method:"DELETE" })));
+  };
   imageInput.addEventListener("change", async () => {
     const uploadSequence = ++imageUploadSequence;
+    const previouslyUploadedKeys = uploadedImageKeys;
     uploadedImageKeys = [];
+    if (previouslyUploadedKeys.length) discardUploadedImages(previouslyUploadedKeys);
     imageUploadPending = false;
     const files = [...(imageInput.files || [])];
     const preview = document.querySelector("#postImagePreview");
@@ -1195,19 +1200,29 @@ function renderPublish() {
     if (files.length > 6) { toast("每条内容最多上传 6 张图片"); imageInput.value = ""; return; }
     if (files.some(file => file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { toast("图片格式不支持或单张超过 5MB"); imageInput.value = ""; return; }
     imageUploadPending = true;
+    const selectionKeys = [];
     preview.textContent = `正在安全上传 ${files.length} 张图片…`;
     try {
       for (const file of files) {
         const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});
         const result = await response.json().catch(() => ({}));
-        if (uploadSequence !== imageUploadSequence) return;
         if (!response.ok) throw new Error(result.error || "图片上传失败");
-        uploadedImageKeys.push(result.key);
+        if (typeof result.key === "string") selectionKeys.push(result.key);
+        if (uploadSequence !== imageUploadSequence) {
+          await discardUploadedImages(selectionKeys);
+          return;
+        }
+        if (!result.key) throw new Error("图片上传失败");
+        uploadedImageKeys = [...selectionKeys];
       }
-      if (uploadSequence !== imageUploadSequence) return;
+      if (uploadSequence !== imageUploadSequence) {
+        await discardUploadedImages(selectionKeys);
+        return;
+      }
       imageUploadPending = false;
       preview.innerHTML = uploadedImageKeys.map((key, index) => `<div style="display:inline-flex;flex-direction:column;gap:4px;margin:8px 8px 0 0"><img src="/media/${esc(key)}" alt="待发布商品图片 ${index+1}" style="width:112px;height:96px;object-fit:cover;border-radius:10px"><span class="muted">${index === 0 ? "封面图片" : "图片 " + (index+1)}</span></div>`).join("") + `<p class="muted">已上传 ${uploadedImageKeys.length}/6 张；第一张将作为封面。</p>`;
     } catch (error) {
+      if (selectionKeys.length) await discardUploadedImages(selectionKeys);
       if (uploadSequence !== imageUploadSequence) return;
       imageUploadPending = false;
       uploadedImageKeys = [];
