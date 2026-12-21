@@ -2701,6 +2701,8 @@ test("creator feed requires identity and validates pagination",async()=>{
  const e=env();assert.equal((await worker.fetch(request("/api/me/feed"),e)).status,401);
  const owner="123e4567-e89b-42d3-a456-426614174000";
  assert.equal((await worker.fetch(request("/api/me/feed?offset=-1",{headers:{Cookie:"value_owner="+owner}}),e)).status,400);
+ assert.equal((await worker.fetch(request("/api/me/feed?cursor=not-a-valid-cursor",{headers:{Cookie:"value_owner="+owner}}),e)).status,400);
+ assert.equal((await worker.fetch(request("/api/me/feed?cursor=2026-12-20%2010%3A00%3A00%7Cbad",{headers:{Cookie:"value_owner="+owner}}),e)).status,400);
 });
 
 test("creator following requires a valid anonymous owner and validates payload",async()=>{
