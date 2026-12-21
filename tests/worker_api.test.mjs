@@ -1039,6 +1039,44 @@ test("uploaded media can only be attached by its creator and appears on the post
   assert.equal(rejected.status,403);
 });
 
+test("media deletion is owner-scoped and refuses images still referenced by posts", async () => {
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const otherOwner = "22222222-2222-4222-8222-222222222222";
+  const ownerHash = await sha256ForTest(owner);
+  const otherHash = await sha256ForTest(otherOwner);
+  const orphanKey = ownerHash.slice(0, 12) + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg";
+  const attachedKey = ownerHash.slice(0, 12) + "/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg";
+  const foreignKey = otherHash.slice(0, 12) + "/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg";
+  const stored = new Map([
+    [orphanKey, {customMetadata:{ownerHash}}],
+    [attachedKey, {customMetadata:{ownerHash}}],
+    [foreignKey, {customMetadata:{ownerHash:otherHash}}]
+  ]);
+  const deleted = [];
+  const e = env({MEDIA:{
+    async get(key) { return stored.get(key) || null; },
+    async delete(key) { deleted.push(key); stored.delete(key); }
+  }});
+  e.DB.posts.set("attached-post", {id:"attached-post", image_key:attachedKey});
+  const remove = (key, cookie = owner) => worker.fetch(new Request("https://value.test/api/media/" + key, {
+    method:"DELETE", headers:{Cookie:"value_owner=" + cookie, "CF-Connecting-IP":"203.0.113.88"}
+  }), e);
+
+  const blocked = await remove(attachedKey);
+  assert.equal(blocked.status, 409, "an image referenced by a post must not be deleted");
+  assert.equal((await blocked.json()).error, "MEDIA_IN_USE");
+
+  const hidden = await remove(foreignKey);
+  assert.equal(hidden.status, 404, "another creator's media must not be discoverable or deletable");
+
+  const removed = await remove(orphanKey);
+  assert.equal(removed.status, 200);
+  assert.equal((await removed.json()).deleted, true);
+  assert.deepEqual(deleted, [orphanKey]);
+  assert.equal(stored.has(attachedKey), true);
+  assert.equal(stored.has(foreignKey), true);
+});
+
 test("fractional prices are stored and aggregated as exact minor units", async () => {
   const e = env();
   const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"美元小数价格",ask:123.45,currency:"USD",category:"闲置好物"}}), e);
