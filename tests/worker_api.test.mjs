@@ -1928,7 +1928,7 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.doesNotMatch(html, /<script>alert\("x"\)<\/script>/);
   assert.doesNotMatch(html, /99999/);
   assert.match(html, /#item=share-post-1/);
-  assert.match(html, /<meta http-equiv="refresh" content="0;url=\\/\\?lang=zh-CN#item=share-post-1">/);
+  assert.ok(html.includes('<meta http-equiv="refresh" content="0;url=/?lang=zh-CN#item=share-post-1">'));
   assert.doesNotMatch(html, /<script>location\\.replace/);
   assert.match(html, /<h1[^>]*>相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;<\/h1>/);
   assert.match(html, /闲置好物/);
