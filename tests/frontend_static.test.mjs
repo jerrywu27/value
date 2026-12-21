@@ -115,6 +115,34 @@ test("creator analytics turns category and funnel evidence into bounded growth e
   assert.match(html, /buildCreatorGrowthExperiments\(analytics\)/);
 });
 
+test("creator growth comparisons suppress tiny samples and describe meaningful declines clearly", () => {
+  const start = html.indexOf("function buildCreatorGrowthExperiments(analytics) {");
+  const end = html.indexOf("\nfunction creatorAnalyticsCsvCell", start);
+  assert.ok(start >= 0 && end > start, "expected growth experiment helper");
+  const helper = html.slice(start, end);
+  const build = vm.runInNewContext("(" + helper + ")");
+  const noisy = build({
+    comparison: {
+      currentViews: 5, previousViews: 4, currentEstimates: 0, previousEstimates: 1,
+      viewsChangePercent: 25, estimatesChangePercent: -100,
+      estimatesPer100ViewsChangePercent: -100
+    }
+  });
+  assert.equal(noisy.length, 1);
+  assert.match(noisy[0].evidence, /数据尚不足/);
+  const meaningful = build({
+    comparison: {
+      currentViews: 50, previousViews: 100, currentEstimates: 4, previousEstimates: 10,
+      viewsChangePercent: -50, estimatesChangePercent: -60,
+      estimatesPer100ViewsChangePercent: -20
+    }
+  });
+  assert.ok(meaningful.some(item => item.evidence.includes("浏览量较上一周期下降 50%")));
+  assert.ok(meaningful.some(item => item.evidence.includes("每百次浏览估价较上一周期下降 20%")));
+  assert.match(html, /currentViews \\|\\| 0\\) >= 20 && Number\\(comparison\\.previousViews \\|\\| 0\\) >= 20/);
+  assert.match(html, /Number\\(comparison\\.previousEstimates \\|\\| 0\\) >= 3/);
+});
+
 test("creator comment management supports safe page selection and bounded bulk moderation", () => {
   assert.match(html, /creator-comments-select-page/);
   assert.match(html, /creator-comments-bulk-hide/);
