@@ -78,6 +78,16 @@ test("valuation report compares an item with a time-bounded category market benc
   assert.match(html, /不代表成交价/);
 });
 
+test("valuation report explains voluntary sampling and avoids overstating signal quality", () => {
+  assert.ok(html.includes('const maturity = votes < 10 ? "初步样本" : votes < 30 ? "样本积累中" : "样本量较多";'));
+  assert.ok(html.includes('const signalLabel = signal?.level === "strong" ? "统计信号较一致"'));
+  assert.ok(html.includes("报价来自主动参与的用户，并非随机抽样"));
+  assert.ok(html.includes("样本量增加不代表结果必然具有整体市场代表性"));
+  assert.ok(html.includes("不是置信区间、专业鉴定或真实成交价保证"));
+  assert.ok(html.includes('"样本说明：报价来自主动参与的用户，并非随机抽样'));
+  assert.ok(html.includes('"统计信号较一致":"Statistical signals are consistent"'));
+});
+
 test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
   assert.match(html, /const reliableCategories =/);
   assert.match(html, /至少 20 次浏览、3 份估价/);
