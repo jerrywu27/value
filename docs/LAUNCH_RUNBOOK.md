@@ -1,0 +1,149 @@
+# Worther 上线运行手册
+
+> 目标：把开发分支安全地变成可公开运营的产品。本文是执行清单，不代表任何步骤已经完成。
+
+## 当前发布基线
+
+- 仓库：`jerrywu27/value`
+- 开发分支：`dev/architecture-foundation`
+- 当前发布 PR：[#1](https://github.com/jerrywu27/value/pull/1)
+- 当前部署形态：Cloudflare Workers + Static Assets + D1
+- Worker 配置：`wrangler.jsonc`
+- Worker 入口：`src/index.js`
+- 静态站点：`public/`
+- 数据库迁移：`migrations/`，当前共 29 个迁移文件（0001–0029）
+
+## 发布前必须完成（阻断项）
+
+### 1. 固定发布候选版本
+
+- [ ] 确认 PR 的 head SHA 与最终准备发布的提交完全一致。
+- [ ] 确认该 SHA 的 GitHub Actions CI 全部成功；不能用旧提交的绿灯替代。
+- [ ] 确认 Cloudflare Preview 对应同一 SHA，记录 Preview URL 和部署时间。
+- [ ] 完成真实浏览器验收：桌面、窄屏手机、中文、英文、键盘操作。
+- [ ] 检查浏览器 Console、Network、Worker 日志；记录所有失败请求。
+
+### 2. 核对 Cloudflare 资源与环境变量
+
+在 Cloudflare Dashboard 核实目标 Worker、D1 数据库和绑定，不要仅凭配置文件中的名称推定资源一定正确。
+
+- [ ] 确认 `DB` 绑定指向预期的 D1 数据库。
+- [ ] 确认静态 Assets 绑定为 `ASSETS`。
+- [ ] 配置至少 32 字符的 `ADMIN_TOKEN` Worker Secret，并安全保存。
+- [ ] 创建 Turnstile Widget，将 Preview/正式域名加入允许主机名。
+- [ ] 配置 `TURNSTILE_SITE_KEY`（公开变量）和 `TURNSTILE_SECRET_KEY`（Worker Secret）。
+- [ ] 配置 `TURNSTILE_REQUIRED=true`；确认服务端验证失败时发布、报价、举报均被拒绝。
+- [ ] 如启用主机名校验，设置与实际域名一致的 `TURNSTILE_HOSTNAME`。
+- [ ] 确认没有把任何 Secret 写入 Git、前端 HTML、日志或公开 API 响应。
+
+### 3. D1 迁移——必须先 Preview，禁止盲目执行生产迁移
+
+当前迁移文件为：
+
+```text
+0001_initial.sql
+0002_prevent_duplicate_bids.sql
+0003_unique_post_views.sql
+0004_normalize_identity_columns.sql
+0005_api_rate_limits.sql
+0006_post_reports.sql
+0007_admin_audit_log.sql
+0008_bid_statistics_index.sql
+0009_post_currency.sql
+0010_exact_money_minor_units.sql
+0011_stable_discovery_pagination.sql
+0012_discovery_filter_indexes.sql
+0013_post_comments.sql
+0014_valuation_history_index.sql
+0015_market_intelligence_indexes.sql
+0016_creator_ownership.sql
+0017_comment_reactions.sql
+0018_comment_reports.sql
+0019_creator_public_profiles.sql
+0020_post_media.sql
+0021_saved_posts.sql
+0022_creator_follows.sql
+0023_post_media_gallery.sql
+0024_creator_analytics_time_index.sql
+0025_creator_feed_index.sql
+0026_creator_comment_replies.sql
+0027_creator_notifications.sql
+0028_comment_thread_indexes.sql
+0029_notification_order_index.sql
+```
+
+执行规则：
+
+1. 先确认 Preview D1 是独立测试数据库，且没有生产用户数据。
+2. 对照数据库当前已应用迁移记录，确定真正缺失的迁移；不要对已执行迁移重复执行。
+3. 按编号顺序逐个或按经过验证的批次执行 Preview 迁移。
+4. 每个迁移批次后运行数据库迁移测试，并验证关键表、索引、约束和数据回填。
+5. 在 Preview 完整走通发布、报价、评论、举报、关注、通知、创作者资料、媒体、收藏、分析和管理员审核。
+6. 生产迁移前备份/确认恢复策略、维护窗口和回滚边界；对不可逆的数据变更先做演练。
+7. 只有 Preview 验证通过且确认生产目标数据库无误后，才安排生产迁移。不要把 CI 中的 SQLite 测试当成 Cloudflare D1 已迁移的证据。
+
+## Preview 端到端验收
+
+- [ ] `GET /api/health` 返回健康状态；D1 不可用时应明确失败而不是假健康。
+- [ ] 首次访问可加载首页、静态资源与配置接口。
+- [ ] 新用户可以发布内容；缺少/伪造 Turnstile token 时写入被拒绝。
+- [ ] 用户可以提交报价；重复报价被数据库约束阻止。
+- [ ] 未达 5 份有效报价时，不泄露价格统计或发布者心理价。
+- [ ] 达到揭晓门槛后，统计、深度报告、历史趋势与分享内容一致。
+- [ ] 搜索、分类、币种、排序、分页和分享链接可用。
+- [ ] 评论、回复、有帮助、举报的权限和限流符合预期。
+- [ ] 创作者资料、关注、动态、通知未读数和恢复码流程可用。
+- [ ] 图片上传/读取、相册、收藏、数据导出和经营分析可用。
+- [ ] 管理员接口无凭据时拒绝访问；有效凭据可查看审核队列和审计记录。
+- [ ] 检查跨用户隔离：A 用户不能读取或修改 B 用户的私有创作者数据。
+- [ ] 检查隐藏、暂停、删除内容不会通过详情、分享页、站点地图或搜索接口重新公开。
+- [ ] 检查页面无未处理 JS 错误、明显布局溢出、无效链接和错误语言残留。
+
+## 中国大陆可达性与合规验收
+
+Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均可访问。
+
+- [ ] 用中国大陆不同运营商的真实网络测试 DNS、TLS、首页、静态资源、API、图片和 Turnstile。
+- [ ] 分别测试微信内置浏览器、常见 Android 浏览器和 iOS Safari。
+- [ ] 检查分享卡片在微信等平台的抓取效果；不能假设所有平台都支持同一种元数据。
+- [ ] 在决定国内服务器、域名备案或 CDN 迁移前，先核对业务主体、数据存储、隐私政策、用户生成内容治理和适用监管要求。
+- [ ] 如迁移国内基础设施，制定数据迁移、DNS 切换、回滚和停机窗口方案；不可直接切换生产流量。
+
+## 正式发布与回滚
+
+- [ ] 选定通过全部验收的不可变提交 SHA。
+- [ ] 再次确认该 SHA 的 CI 与 Preview 部署成功。
+- [ ] 生产 D1 迁移按已演练方案执行，并记录每个迁移编号。
+- [ ] 配置正式域名、HTTPS、Secrets、Turnstile 主机名和 Worker 路由。
+- [ ] 部署 Worker 与静态资源，验证 `/api/health`、首页、发布、报价和分享。
+- [ ] 发布后持续观察错误率、延迟、限流命中、D1 错误和 Turnstile 失败率。
+- [ ] 保留上一个可用 Worker 版本与静态资源版本；明确数据库迁移不可简单随 Worker 回滚。
+- [ ] 若出现数据一致性或权限问题，优先关闭相关写入/功能并保全日志，不要用未经验证的逆向 SQL 强行回滚。
+
+## 上线后的增长与商业验证
+
+首发阶段先验证一个清晰闭环，而不是同时铺开所有功能：
+
+1. 用户通过分享链接进入一条具体内容。
+2. 用户能在几秒内理解“独立估价、人数达标后揭晓”的玩法。
+3. 用户完成一次估价，并看到可信、可解释的群体结果。
+4. 用户愿意把结果分享给新的参与者。
+5. 平台能观测访问 → 参与 → 揭晓 → 分享的漏斗。
+
+每周至少复盘：有效发布数、每条内容的报价参与数、达到揭晓门槛的比例、分享访问占比、次周回访、举报率、挑战失败率。区分真实数据和估算值，不用虚构用户数或成交额。
+
+商业化先从可验证的商家合作需求开始；在没有真实合作方、明确报价、支付和履约流程前，不显示“已开通支付”“已获得收益”或虚构广告/佣金承诺。任何商业合作入口都应明确说明数据用途、联系渠道和隐私处理方式。
+
+## 发布状态记录
+
+| 项目 | 状态 |
+|---|---|
+| 最新开发提交 CI | 以 GitHub 对应 SHA 的最新结果为准 |
+| Cloudflare Preview | 已有 PR Preview；需按最终 SHA 重新核对 |
+| 真实浏览器 E2E | 尚待执行并记录 |
+| Preview D1 全量迁移 | 尚待执行并记录 |
+| 生产 D1 迁移 | 尚未确认执行 |
+| Turnstile 正式配置 | 尚待 Dashboard 核实 |
+| 生产部署 | 尚未确认 |
+| 中国大陆多运营商测试 | 尚待执行 |
+| 商业收款/结算 | 尚未接通，不可对外宣称已支持 |
