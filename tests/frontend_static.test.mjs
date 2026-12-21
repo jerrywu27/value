@@ -134,7 +134,7 @@ test("valuation history offers selectable date ranges and aggregation granularit
 test("discovery exposes a shareable seven-day trending sort", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /value="trending">近 7 天热度/);
-  assert.match(html, /"newest","for-you","trending","views"/);
+  assert.match(html, /"newest","near-reveal","for-you","trending","views"/);
   assert.match(html, /sort:sort\.value/);
 });
 
@@ -300,7 +300,7 @@ test("creator follow suggestions explain public activity ranking and are wired i
 
 test("personalized, trending, and quality discovery rotate prolific creators without discarding ranked posts", () => {
   assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
-  assert.match(html, /const displayIncoming=\["for-you","trending","quality"\]\.includes\(sort\.value\)/);
+  assert.match(html, /const displayIncoming=\["for-you","trending","quality","near-reveal"\]\.includes\(sort\.value\)/);
   assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
   assert.match(html, /const combined=items\.concat\(incoming\.filter/);
   assert.match(html, /diversifyDiscoveryCreators\(combined,2\)/);
@@ -345,7 +345,7 @@ test("creator follow state synchronizes every visible control for the same publi
 
 test("creator diversification is reapplied across the complete loaded discovery list after pagination", () => {
   assert.match(html, /const combined=items\.concat\(incoming\.filter\(post=>!known\.has\(post\.id\)\)\)/);
-  assert.match(html, /items=\["for-you","trending","quality"\]\.includes\(sort\.value\)\?diversifyDiscoveryCreators\(combined,2\):combined/);
+  assert.match(html, /items=\["for-you","trending","quality","near-reveal"\]\.includes\(sort\.value\)\?diversifyDiscoveryCreators\(combined,2\):combined/);
 });
 
 
