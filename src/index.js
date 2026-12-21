@@ -870,6 +870,16 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/me/notifications/unread-count" && method === "GET") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-count", 120, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first();
+        return json({ unreadCount: Math.max(0, Number(unread?.total || 0)) });
+      }
+
       if (url.pathname === "/api/me/notifications" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
