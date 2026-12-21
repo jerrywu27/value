@@ -94,7 +94,7 @@ test("creator analytics CSV neutralizes spreadsheet formulas and preserves CSV e
   const encode = vm.runInNewContext("(" + match[0] + ")");
   assert.equal(encode("=HYPERLINK(\"https://evil.example\")"), "\"'=HYPERLINK(\"\"https://evil.example\"\")\"");
   assert.equal(encode("  +1+1"), "\"'  +1+1\"");
-  assert.equal(encode("\t@SUM(1,2)"), "\"'\\t@SUM(1,2)\"");
+  assert.equal(encode("\t@SUM(1,2)"), "\"'\t@SUM(1,2)\"");
   assert.equal(encode("-10"), "\"'-10\"");
   assert.equal(encode("safe, \"quoted\" text"), "\"safe, \"\"quoted\"\" text\"");
   assert.equal(encode(null), "\"\"");
