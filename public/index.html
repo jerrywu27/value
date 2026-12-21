@@ -1630,7 +1630,7 @@ async function renderComments(postId, cursor = null) {
             ${uiLocale === "en" ? "Helpful" : item.reactedByMe ? "已觉得有帮助" : "有帮助"} · ${Number(item.reactionCount || 0)}
           </button>
           ${!isReply ? `<button class="secondary" type="button" data-reply-comment="${esc(item.id)}" data-reply-author="${esc(item.author || "访客")}">回复</button>` : ""}
-          <button class="secondary" type="button" data-report-comment="${esc(item.id)}">举报</button>
+          <button class="secondary" type="button" data-report-comment="${esc(item.id)}" ${item.reportedByMe ? 'disabled aria-label="你已提交过这条评论的举报"' : ""}>${item.reportedByMe ? "已举报" : uiLocale === "en" ? "Report" : "举报"}</button>
           ${item.authoredByMe ? `<button class="secondary" type="button" data-delete-comment="${esc(item.id)}">删除我的评论</button>` : ""}
         </div>
       </article>`;
