@@ -400,6 +400,12 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /form\.dataset\.submitting = "false"/);
   assert.match(html, /正在安全提交你的独立估价/);
   assert.match(html, /估价已接收，正在更新群体进度/);
+  assert.match(html, /let bidResult/);
+  assert.match(html, /bidResult = await api/);
+  assert.match(html, /const voteCount = Number\.isSafeInteger/);
+  assert.match(html, /const remaining = Math\.max\(0, MIN_REVEAL_VOTES - voteCount\)/);
+  assert.match(html, /群体结果已达到揭晓门槛/);
+  assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
 test("detail pages turn estimate progress into a prominent one-tap invitation", () => {
