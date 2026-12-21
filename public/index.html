@@ -3317,7 +3317,7 @@ async function loadMarketData() {
         const weekIndex = weeks.indexOf(item.week);
         const x = 38 + (weeks.length <= 1 ? 0 : weekIndex * 684 / (weeks.length - 1));
         const y = 156 - ((Number(item.median) - min) / range) * 126;
-        return {weekIndex, point:`${x.toFixed(1)},${y.toFixed(1)}`};
+        return {weekIndex, week:item.week, median:Number(item.median), point:`${x.toFixed(1)},${y.toFixed(1)}`};
       });
       // A missing qualified week is missing evidence; never draw a line across it.
       const segments = [];
@@ -3334,7 +3334,7 @@ async function loadMarketData() {
         .map(group => `<polyline points="${group.map(item => item.point).join(" ")}" fill="none" stroke="${palette[index % palette.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
       const dots = points.map(item => {
         const [x,y] = item.point.split(",");
-        return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"/>`;
+        return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"><title>${esc(item.week)} · ${scale(item.median)}</title></circle>`;
       }).join("");
       return polylines + dots;
     }).join("");
@@ -3348,7 +3348,7 @@ async function loadMarketData() {
       </div>
       <section class="valuation-report">
         <div class="section-title"><div><h2>市场价格趋势</h2><p class="muted">按周汇总 · 每个商品周至少 5 份报价 · 每个公开时间段至少 3 件商品</p></div><span class="report-pill">近 ${data.days} 天</span></div>
-        ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
+        ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><title>市场价格趋势</title><desc>每个数据点代表一个达到公开样本门槛的周度中位数。缺少达标周时折线会断开，不跨越样本不足的时间段。将鼠标悬停在数据点上可查看该周和中位数。</desc><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
       </section>
       <section class="valuation-report">
         <div class="section-title"><div><h2>分类趋势信号</h2><p class="muted">用最近两个达标周观察方向，用至少三个达标周观察区间波动</p></div><span class="report-pill">${categorySignals.length} 个分类</span></div>
