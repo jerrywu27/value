@@ -398,7 +398,7 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /if \(turnstileConfig\.enabled && !turnstileToken\) \{[\s\S]*?return;[\s\S]*?\}/);
   assert.match(html, /if \(status\) status\.textContent = "完成人机验证后即可提交。"/);
   assert.match(html, /form\.dataset\.submitting = "false"/);
-  assert.match(html, /正在安全提交你的独立估价/);
+  assert.match(html, /正在安全提交你的估价/);
   assert.match(html, /估价已接收，正在更新群体进度/);
   assert.match(html, /let bidResult/);
   assert.match(html, /bidResult = await api/);
@@ -513,12 +513,12 @@ test("creator notification unread count is surfaced in the global navigation wit
   assert.match(html, /\.nav-unread\[hidden\]\s*\{display:none\}/);
 });;
 
-test("successful publishing opens the new post so creators can immediately invite independent estimates", () => {
+test("successful publishing opens the new post so creators can immediately invite more people to submit their own estimates", () => {
   const start = html.indexOf('document.querySelector("#postForm").addEventListener("submit"');
   const end = html.indexOf("\n}\n\nfunction isCurrentDetail", start);
   const handler = html.slice(start, end);
   assert.match(handler, /const createdPost = await api\("\/api\/posts"/);
-  assert.match(handler, /现在可以分享给朋友，邀请大家独立估价/);
+  assert.match(handler, /现在可以分享给朋友，邀请更多人提交自己的估价/);
   assert.match(handler, /go\("detail", createdPost\.id\)/);
   assert.doesNotMatch(handler, /go\("discover"\)/);
 });
