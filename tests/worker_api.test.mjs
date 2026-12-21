@@ -2901,7 +2901,7 @@ test("creator workspace refuses requests without the anonymous device credential
 
 test("creator can pause and reopen only their own active or closed posts", async () => {
   const e = env();
-  const owner = "creator-device-token-1234567890";
+  const owner = "123e4567-e89b-42d3-a456-426614174001";
   const ownerHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner));
   const hash = [...new Uint8Array(ownerHash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   e.DB.posts.set("owned-post", {id:"owned-post",owner_hash:hash,status:"active",title:"我的内容",views:0});
@@ -2929,7 +2929,7 @@ test("creator status changes require a valid anonymous owner credential", async 
 
 test("creator workspace lists only owned posts and withholds small-sample medians", async () => {
   const e = env();
-  const owner = "creator-workspace-device-token-123456";
+  const owner = "123e4567-e89b-42d3-a456-426614174002";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(owner));
   const ownerHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   e.DB.posts.set("owned-five", {id:"owned-five",owner_hash:ownerHash,title:"五份报价",category:"闲置好物",currency:"CNY",status:"active",views:12,created_at:"2026-12-18"});
@@ -3234,7 +3234,7 @@ test("public creator portfolio keyset pagination returns stable non-overlapping 
 
 test("creator can restore only their own soft-deleted posts into a paused state", async () => {
   const e = env();
-  const owner = "creator-restore-device-token-123456";
+  const owner = "123e4567-e89b-42d3-a456-426614174003";
   const ownerHash = await sha256ForTest(owner);
   e.DB.posts.set("deleted-mine", {id:"deleted-mine",owner_hash:ownerHash,status:"deleted",title:"可恢复内容"});
   e.DB.posts.set("deleted-other", {id:"deleted-other",owner_hash:"f".repeat(64),status:"deleted",title:"他人的内容"});
@@ -3254,7 +3254,7 @@ test("creator can restore only their own soft-deleted posts into a paused state"
 
 test("creator bulk restore restores only owned deleted posts into paused state", async () => {
   const e = env();
-  const owner = "creator-bulk-restore-device-token-123456";
+  const owner = "123e4567-e89b-42d3-a456-426614174004";
   const ownerHash = await sha256ForTest(owner);
   e.DB.posts.set("restore-a",{id:"restore-a",owner_hash:ownerHash,status:"deleted"});
   e.DB.posts.set("restore-b",{id:"restore-b",owner_hash:ownerHash,status:"deleted"});
@@ -3279,7 +3279,7 @@ test("creator bulk restore restores only owned deleted posts into paused state",
 });
 
 test("creator bulk restore validates action, identity, and selection limits", async () => {
-  const e=env(), owner="creator-bulk-restore-validation-123456", headers={Cookie:"value_owner="+owner};
+  const e=env(), owner="123e4567-e89b-42d3-a456-426614174005", headers={Cookie:"value_owner="+owner};
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",body:{action:"restore",ids:["deleted-a"]}}),e)).status,401);
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:[]}}),e)).status,400);
   assert.equal((await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers,body:{action:"restore",ids:Array.from({length:51},(_,i)=>"deleted-"+i)}}),e)).status,400);
