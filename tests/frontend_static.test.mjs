@@ -408,6 +408,18 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
+test("public creator share actions prevent duplicate taps and recover from cancellation and clipboard fallback", () => {
+  assert.match(html, /const activeCreatorShares = new Set\(\)/);
+  assert.match(html, /if\(!publicId\|\|activeCreatorShares\.has\(publicId\)\)return/);
+  assert.match(html, /data-share-public-creator/);
+  assert.match(html, /item\.setAttribute\("aria-busy","true"\)/);
+  assert.match(html, /if\(error\?\.name==="AbortError"\)return/);
+  assert.match(html, /navigator\.clipboard&&window\.isSecureContext/);
+  assert.match(html, /activeCreatorShares\.delete\(publicId\)/);
+  assert.match(html, /item\.removeAttribute\("aria-busy"\)/);
+  assert.match(html, /创作者主页分享已完成/);
+});
+
 test("share actions prevent duplicate taps and restore every entry point after completion or cancellation", () => {
   assert.match(html, /const activeSharePosts = new Set\(\)/);
   assert.match(html, /if \(!post \|\| activeSharePosts\.has\(id\)\) return/);
