@@ -1916,7 +1916,7 @@ function renderDiscover() {
         <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option>
       </select>
       <select id="sort" aria-label="排序方式">
-        <option value="newest">最新发布</option><option value="for-you">为你推荐</option><option value="trending">近 7 天热度</option><option value="relevance">搜索匹配度</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
+        <option value="newest">最新发布</option><option value="near-reveal">即将揭晓（优先补齐报价）</option><option value="for-you">为你推荐</option><option value="trending">近 7 天热度</option><option value="relevance">搜索匹配度</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
         <option value="price-low">中位估价从低到高</option><option value="price-high">中位估价从高到低</option><option value="disagreement">报价分歧最大</option><option value="quality">综合质量推荐</option>
       </select>
     </div>
@@ -1943,6 +1943,7 @@ function renderDiscover() {
   const sortHint=document.querySelector("#qualitySortHint");
   const sortHints={
     "newest":"按发布时间排序，适合查看刚刚发布的内容。",
+    "near-reveal":"优先展示已有 1–4 份报价、距离 5 人揭晓门槛最近的内容；同一进度下较接近揭晓的内容优先。适合帮助社区补齐样本，不代表估价质量或真实性。",
     "for-you":"参考你关注的公开创作者近期发布的内容类别，并结合社区参与、讨论反馈与新鲜度；不会展示你自己的作品。尚无关注偏好时，会退回质量与新鲜度排序。这不是个人兴趣画像或真实性认证。",
     "trending":"依据近 7 天的浏览、报价和讨论活动排序；热度不等于估价准确度，也不代表真实成交。",
     "quality":"优先展示达到揭晓门槛的内容，并综合报价参与、有效浏览后的估价互动效率、讨论反馈、近期新鲜度和价格分布；互动效率仅在至少 20 次浏览后计入，排序不代表真实性或成交保证。",
@@ -1955,7 +1956,7 @@ function renderDiscover() {
   };
   const syncSortHint=()=>{if(sortHint)sortHint.textContent=sortHints[sort.value]||sortHints.newest;};
   const queryParams=new URLSearchParams(location.search);
-  const allowedSorts=new Set(["newest","for-you","trending","views","votes","price-low","price-high","disagreement","quality","relevance"]);
+  const allowedSorts=new Set(["newest","near-reveal","for-you","trending","views","votes","price-low","price-high","disagreement","quality","relevance"]);
   const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
   const allowedReveal=new Set(["all","revealed","waiting"]);
   const allowedMedia=new Set(["all","with-image"]);
@@ -2018,7 +2019,7 @@ function renderDiscover() {
       const data=await api(`/api/discover?${params().toString()}`);
       if(requestId!==sequence)return;
       const incoming=Array.isArray(data.posts)?data.posts:[];
-      const displayIncoming=["for-you","trending","quality"].includes(sort.value)
+      const displayIncoming=["for-you","trending","quality","near-reveal"].includes(sort.value)
         ? diversifyDiscoveryCreators(incoming,2) : incoming;
       if(append){
         const known=new Set(items.map(post=>post.id));
