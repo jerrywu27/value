@@ -804,6 +804,23 @@ test("creator recovery endpoints reject missing or malformed credentials", async
   assert.equal(invalidCookie.status, 401);
 });
 
+test("creator management APIs reject malformed owner cookies consistently", async () => {
+  const e = env();
+  const malformed = "x".repeat(36);
+  const analytics = await worker.fetch(request("/api/me/analytics", {
+    headers:{Cookie:"value_owner=" + malformed}
+  }), e);
+  assert.equal(analytics.status, 401);
+  const posts = await worker.fetch(request("/api/me/posts", {
+    headers:{Cookie:"value_owner=" + malformed}
+  }), e);
+  assert.equal(posts.status, 401);
+  const bulk = await worker.fetch(request("/api/me/posts/bulk", {
+    method:"POST", headers:{Cookie:"value_owner=" + malformed}, body:{action:"pause",ids:["post-1"]}
+  }), e);
+  assert.equal(bulk.status, 401);
+});
+
 test("creator CSV export uses real UTF-8 BOM and CRLF row separators", () => {
   assert.ok(source.includes(String.raw`.join("\r\n");`), "CSV rows must use actual CRLF separators");
   assert.ok(source.includes(String.raw`new Response("\uFEFF" + csv`), "CSV must begin with a UTF-8 BOM");
