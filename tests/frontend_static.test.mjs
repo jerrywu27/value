@@ -408,6 +408,16 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
+test("share actions prevent duplicate taps and restore every entry point after completion or cancellation", () => {
+  assert.match(html, /const activeSharePosts = new Set\(\)/);
+  assert.match(html, /if \(!post \|\| activeSharePosts\.has\(id\)\) return/);
+  assert.match(html, /button\.setAttribute\("aria-busy", "true"\)/);
+  assert.match(html, /if \(error\.name === "AbortError"\) return/);
+  assert.match(html, /activeSharePosts\.delete\(id\)/);
+  assert.match(html, /button\.removeAttribute\("aria-busy"\)/);
+  assert.match(html, /分享已完成/);
+});
+
 test("detail pages turn estimate progress into a prominent one-tap invitation", () => {
   assert.ok(html.includes("function invitePanelMarkup(post)"));
   assert.ok(html.includes("目前已有 ${votes} 份报价，再邀请 ${remaining} 位朋友参与"));
