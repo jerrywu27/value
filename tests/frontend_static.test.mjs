@@ -44,11 +44,15 @@ test("creator gallery can reuse owner-scoped media library assets", () => {
   assert.match(html, /每条内容最多 6 张图片/);
 });
 
-test("creator media library supports selecting and safely deleting unused assets in batches", () => {
+test("creator media bulk deletion respects per-request and hourly limits without cascading rate-limit failures", () => {
   assert.match(html, /creator-media-select-page/);
   assert.match(html, /data-media-select/);
   assert.match(html, /creator-media-delete-selected/);
-  assert.match(html, /window\.confirm\("确定删除选中的 "/);
+  assert.match(html, /const batch = items\.slice\(0, 20\)/);
+  assert.match(html, /每小时最多删除 20 张/);
+  assert.match(html, /error\.status === 429/);
+  assert.match(html, /rateLimited = true; break/);
+  assert.match(html, /剩余图片仍保留选择，请稍后重试/);
   assert.match(html, /updateCreatorMediaBulkControls/);
   assert.match(html, /error\.status === 409/);
 });
