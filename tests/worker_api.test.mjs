@@ -1942,7 +1942,7 @@ test("post share landing page provides escaped crawler metadata without exposing
   assert.match(englishHtml, /See what “相机 &lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;” is worth on Value Check/);
   assert.match(englishHtml, /Value Check/);
   assert.match(englishHtml, /View and submit an estimate/);
-  assert.match(englishHtml, /Community valuation/);
+  assert.match(englishHtml, /A community valuation is waiting for your independent estimate/);
   assert.match(englishHtml, /\/share\/share-post-1\?lang=en/);
   assert.doesNotMatch(englishHtml, /99999/);
 
