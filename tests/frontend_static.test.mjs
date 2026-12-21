@@ -389,18 +389,16 @@ test("estimate submission explains independent bidding and always recovers its i
 });
 
 test("detail pages turn estimate progress into a prominent one-tap invitation", () => {
-  assert.match(html, /function invitePanelMarkup\(post\)/);
-  assert.match(html, /目前已有 \\?\$\\{votes\\} 份报价，再邀请 \\?\$\\{remaining\\} 位朋友参与/);
-
-  assert.match(html, /data-share-post="\\?\$\\{esc\\(post\\.id\\)\\}"/);
-  assert.match(html, /\\$\\{invitePanelMarkup\\(post\\)\\}/);
-  assert.match(html, /\.invite-panel/);
-  assert.match(html, /你的报价不会公开/);
-  assert.match(html, /uiLocale === "en" \? "Your estimate stays private\."/);
-  assert.match(html, /There are \\?\$\\{votes\\} estimates/);
-  assert.match(html, /Invite \\?\$\\{remaining\\} more people to unlock the community result/);
+  assert.ok(html.includes("function invitePanelMarkup(post)"));
+  assert.ok(html.includes("目前已有 ${votes} 份报价，再邀请 ${remaining} 位朋友参与"));
+  assert.ok(html.includes('data-share-post="${esc(post.id)}"'));
+  assert.ok(html.includes("${invitePanelMarkup(post)}"));
+  assert.ok(html.includes(".invite-panel"));
+  assert.ok(html.includes("你的报价不会公开。"));
+  assert.ok(html.includes('uiLocale === "en" ? "Your estimate stays private."'));
+  assert.ok(html.includes("There are ${votes} estimates."));
+  assert.ok(html.includes("Invite ${remaining} more people to unlock the community result."));
 });
-
 test("detail rendering ignores stale responses after navigation to another item", () => {
   assert.match(html, /function isCurrentDetail\(id\)/);
   assert.match(html, /location\.hash === "#item=" \+ encodeURIComponent\(id\)/);
