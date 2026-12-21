@@ -215,7 +215,9 @@ test("creator analytics uses indexable time ranges for its 14-day trend scans", 
 test("creator analytics exports the same evidence-based growth experiments shown in the workspace", () => {
   assert.match(frontend, /function buildCreatorGrowthExperiments\(analytics\)/);
   assert.ok(frontend.includes('for (const item of buildCreatorGrowthExperiments(analytics)) rows.push(["增长实验建议"'));
-  assert.match(frontend, /至少 20 次浏览、3 份估价/);
+  assert.match(frontend, /至少 2 件内容、40 次浏览、6 份估价/);
+  assert.match(frontend, /排查互动效率下降/);
+  assert.match(frontend, /复用高效互动结构/);
   assert.match(frontend, /建立可比较的增长实验/);
   assert.match(frontend, /一次只改一类信息/);
 });
