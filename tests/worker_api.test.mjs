@@ -1747,13 +1747,13 @@ test("startup network failure offers an in-app retry action", async () => {
 
 test("successful publish and bid writes are not reported as failures when list refresh fails", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const publishStart = html.indexOf('await api("/api/posts", {');
-  const publishEnd = html.indexOf('go("discover");', publishStart);
+  const publishStart = html.indexOf('const createdPost = await api("/api/posts", {');
+  const publishEnd = html.indexOf('go("detail", createdPost.id);', publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const publishFlow = html.slice(publishStart, publishEnd);
   assert.match(publishFlow, /catch \(error\)[\s\S]*?return;/);
   assert.match(publishFlow, /let refreshed = true;[\s\S]*?await loadPosts\(\);[\s\S]*?refreshed = false;/);
-  assert.match(publishFlow, /发布成功，但列表刷新失败/);
+  assert.match(publishFlow, /发布成功；列表暂未刷新/);
 
   const bidStart = html.indexOf('await api(`/api/posts/${encodeURIComponent(id)}/bids`');
   const bidEnd = html.indexOf('toast(refreshed ? "估价已提交"', bidStart);
