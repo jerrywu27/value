@@ -763,13 +763,23 @@ function invitePanelMarkup(post) {
   const votes = Number.isFinite(rawVotes) ? Math.max(0, Math.floor(rawVotes)) : 0;
   const remaining = Math.max(0, MIN_REVEAL_VOTES - votes);
   const unlocked = hasRevealedPrice(post);
-  const heading = unlocked ? "让更多人验证这份群体判断" : "邀请朋友，解锁群体估价";
-  const description = unlocked
-    ? `目前已有 ${votes} 份独立报价。分享给更多人，让结果拥有更广泛的参考样本。`
-    : `目前已有 ${votes} 份独立报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价结果。`;
+  const heading = uiLocale === "en"
+    ? (unlocked ? "Get more people to validate this estimate" : "Invite friends to unlock the community estimate")
+    : (unlocked ? "让更多人验证这份群体判断" : "邀请朋友，解锁群体估价");
+  const description = uiLocale === "en"
+    ? (unlocked
+      ? `There are ${votes} independent estimates. Share it to gather a broader reference sample.`
+      : `There are ${votes} independent estimates. Invite ${remaining} more people to unlock the community result.`)
+    : (unlocked
+      ? `目前已有 ${votes} 份独立报价。分享给更多人，让结果拥有更广泛的参考样本。`
+      : `目前已有 ${votes} 份独立报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价结果。`);
+  const privacyNote = uiLocale === "en" ? "Everyone estimates independently; individual bids stay private." : "每个人独立判断，个人报价不会公开。";
+  const buttonLabel = uiLocale === "en"
+    ? (unlocked ? "Share the estimate ↗" : "Invite friends to estimate ↗")
+    : (unlocked ? "分享估价结果 ↗" : "邀请朋友独立估价 ↗");
   return `<section class="invite-panel" aria-label="邀请朋友参与估价">
-    <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} 每个人独立判断，个人报价不会公开。</p></div>
-    <button type="button" data-share-post="${esc(post.id)}">${unlocked ? "分享估价结果 ↗" : "邀请朋友独立估价 ↗"}</button>
+    <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} ${privacyNote}</p></div>
+    <button type="button" data-share-post="${esc(post.id)}">${buttonLabel}</button>
   </section>`;
 }
 
