@@ -402,6 +402,14 @@ test("report submission validates before locking and always releases its in-flig
 });
 
 
+test("global unread badge refreshes on startup and when the tab becomes active", () => {
+  assert.match(html, /api\(\x27\/api\/me\/notifications\/unread-count\x27\)/);
+  assert.match(html, /window\.addEventListener\(\x27focus\x27/);
+  assert.match(html, /document\.addEventListener\(\x27visibilitychange\x27/);
+  assert.match(html, /Date\.now\(\) - globalNotificationCountCheckedAt < 60000/);
+  assert.match(html, /refreshGlobalNotificationCount\(true\)/);
+  assert.match(html, /applyGlobalNotificationCount\(unreadCount\)/);
+});
 test("creator notification unread count is surfaced in the global navigation without breaking locale labels", () => {
   assert.match(html, /id="nav-notification-unread" hidden aria-label="未读通知"/);
   assert.match(html, /button\.querySelector\("\.nav-label"\)/);
