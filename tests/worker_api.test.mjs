@@ -3176,7 +3176,9 @@ test("creator notification endpoints enforce creator ownership, bounded paginati
   assert.match(source, /creator_notifications \(id, owner_hash, type, post_id, comment_id, message\)/);
   assert.match(source, /new_follower/);
   assert.match(source, /new_reveal/);
-  assert.match(source, /votes === MIN_REVEAL_VOTES/);
+  assert.match(source, /INSERT OR IGNORE INTO creator_notifications/);
+  assert.match(source, /SELECT COUNT\(\*\) FROM bids WHERE post_id = \\?/);
+  assert.match(source, /MIN_REVEAL_VOTES\)\.run\(\)/);
   assert.match(source, /你的内容已达到 5 份有效估价/);
   assert.match(source, /Unable to create valuation reveal notification/);
 });
