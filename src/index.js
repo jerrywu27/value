@@ -1745,8 +1745,7 @@ export default {
         const commentSignalsJoin = needsCommentSignals ? "LEFT JOIN comment_signals cs ON cs.post_id = p.id" : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash,
-              p.owner_hash
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash
             FROM posts p
             WHERE ${filterSql}
           ),
