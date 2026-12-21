@@ -2106,7 +2106,7 @@ export default {
         const challenge = await verifyTurnstile(request, env, body?.turnstileToken, "create_bid");
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
         const post = await env.DB.prepare(
-          "SELECT id, status, currency, category FROM posts WHERE id = ?"
+          "SELECT id, status, currency, category, owner_hash FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
         const currency = post.currency || "CNY";
@@ -2139,6 +2139,17 @@ export default {
 
         const votes = Number(result?.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
+        if (votes === MIN_REVEAL_VOTES && post.owner_hash) {
+          // The fifth successful estimate unlocks the public aggregate. Notify the
+          // creator without exposing any individual estimate or changing bid success.
+          try {
+            await env.DB.prepare(
+              "INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) VALUES (?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓')"
+            ).bind(crypto.randomUUID(), post.owner_hash, id).run();
+          } catch (error) {
+            console.error("Unable to create valuation reveal notification", error);
+          }
+        }
 
         return setVoterCookie(
           json({
