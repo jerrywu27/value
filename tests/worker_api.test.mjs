@@ -194,9 +194,9 @@ class FakeD1 {
           const post = db.posts.get(args[0]);
           return post ? { id:post.id, status:post.status, currency:post.currency || "CNY", category:post.category } : null;
         }
-        if (q.includes("SELECT id, status, currency, category FROM posts")) {
+        if (q.includes("SELECT id, status, currency, category, owner_hash FROM posts") || q.includes("SELECT id, status, currency, category FROM posts")) {
           const post = db.posts.get(args[0]);
-          return post ? { id: post.id, status: post.status, currency:post.currency || "CNY", category:post.category } : null;
+          return post ? { id: post.id, status: post.status, currency:post.currency || "CNY", category:post.category, owner_hash:post.owner_hash || null } : null;
         }
         if (q.includes("SELECT id, status FROM posts")) {
           const post = db.posts.get(args[0]);
