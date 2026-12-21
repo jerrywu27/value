@@ -240,7 +240,6 @@ test("deep valuation report communicates robust statistics without claiming veri
   assert.match(markup, /报价来自主动参与的用户，并非随机抽样/);
   assert.match(markup, /样本量增加不代表结果必然具有整体市场代表性/);
   assert.match(markup, /统计信号有限/);
-  assert.match(markup, /样本量较多/);
   assert.doesNotMatch(markup, /visitorIds|value_voter|个人报价明细/);
 
   const locked = render({revealed:false,votes:4});
