@@ -367,12 +367,12 @@ const UI_COPY = {
   "zh-CN": {
     nav:["首页","逛逛","排行榜","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
-    admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
+    admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
     nav:["Home","Explore","Rankings","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
-    admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit an independent valuation and see the results when enough people participate.", toggle:"中文"
+    admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
 };
 const APP_EN = new Map(Object.entries({
@@ -383,12 +383,12 @@ const APP_EN = new Map(Object.entries({
   "邀请朋友，解锁群体估价":"Invite friends to unlock the community estimate",
   "让更多人验证这份群体判断":"Get more people to validate this community estimate",
   "目前已有 ":"So far, ",
-  " 份独立报价。分享给更多人，让结果拥有更广泛的参考样本。":" independent estimates. Share it to gather a broader reference sample.",
-  " 份独立报价，再邀请 ":" independent estimates. Invite ",
+  " 份报价。分享给更多人，让结果拥有更广泛的参考样本。":" estimates. Share it to gather a broader reference sample.",
+  " 份报价，再邀请 ":" estimates. Invite ",
   " 位朋友参与，就能解锁群体估价结果。":" more people to unlock the community result.",
-  " 每个人独立判断，个人报价不会公开。":" Everyone estimates independently; individual bids stay private.",
+  " 你的报价不会公开。":" Your estimate stays private.",
   "分享估价结果 ↗":"Share the estimate ↗",
-  "邀请朋友独立估价 ↗":"Invite friends to estimate ↗",
+  "邀请朋友估价 ↗":"Invite friends to estimate ↗",
   "发布，让大家来估价 ↗":"Publish for community estimates ↗","请勿填写手机号、住址等个人信息。":"Do not include phone numbers, addresses, or other personal information.",
   "发现":"Explore","大家在估什么。":"What is everyone estimating?","搜索你关心的东西，筛选揭晓状态，比较群体估价。":"Search for what matters to you, filter by reveal status, and compare community estimates.",
   "第一次来？从感兴趣的方向开始":"New here? Start with a category","选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。":"Choose a category to explore related posts. This only filters the current view and does not create an interest profile.",
@@ -773,10 +773,10 @@ function invitePanelMarkup(post) {
     : (unlocked
       ? `目前已有 ${votes} 份独立报价。分享给更多人，让结果拥有更广泛的参考样本。`
       : `目前已有 ${votes} 份独立报价，再邀请 ${remaining} 位朋友参与，就能解锁群体估价结果。`);
-  const privacyNote = uiLocale === "en" ? "Everyone estimates independently; individual bids stay private." : "每个人独立判断，个人报价不会公开。";
+  const privacyNote = uiLocale === "en" ? "Your estimate stays private." : "每个人独立判断，个人报价不会公开。";
   const buttonLabel = uiLocale === "en"
     ? (unlocked ? "Share the estimate ↗" : "Invite friends to estimate ↗")
-    : (unlocked ? "分享估价结果 ↗" : "邀请朋友独立估价 ↗");
+    : (unlocked ? "分享估价结果 ↗" : "邀请朋友估价 ↗");
   return `<section class="invite-panel" aria-label="邀请朋友参与估价">
     <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} ${privacyNote}</p></div>
     <button type="button" data-share-post="${esc(post.id)}">${buttonLabel}</button>
