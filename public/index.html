@@ -1392,6 +1392,7 @@ async function renderDetail(id) {
     <form class="bidbox" id="bidForm">
       <label for="bidAmount">你的独立判断（${esc(post.currency || "CNY")}）</label>
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
+      <p id="bidInputHint" class="muted" role="status" aria-live="polite">输入范围：${post.currency === "JPY" ? "必须为整数" : "最多两位小数"}，最高 10,000,000 ${esc(post.currency || "CNY")}。</p>
       <p class="muted">请独立判断，不必迎合发布者心理价。个人报价不会公开；达到 5 份有效报价后才展示群体统计。</p>
       <details class="muted" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px">
         <summary style="cursor:pointer;color:var(--text);font-weight:600">估价依据自检（可选，不影响提交）</summary>
@@ -1585,6 +1586,23 @@ async function renderDetail(id) {
     document.querySelector("#commentParentId").value = "";
     document.querySelector("#replyingTo").textContent = "";
     document.querySelector("#cancelReply").hidden = true;
+  });
+  const bidAmountInput = document.querySelector("#bidAmount");
+  const bidInputHint = document.querySelector("#bidInputHint");
+  bidAmountInput.addEventListener("input", () => {
+    const value = bidAmountInput.value.trim();
+    const currency = post.currency || "CNY";
+    if (!value) {
+      bidInputHint.textContent = currency === "JPY"
+        ? "日元估价必须为整数，最高 10,000,000 JPY。"
+        : "估价最多支持两位小数，最高 10,000,000 " + currency + "。";
+      return;
+    }
+    bidInputHint.textContent = validMoneyInput(value, currency)
+      ? "金额格式有效，可以提交。"
+      : currency === "JPY"
+        ? "请输入 1–10,000,000 之间的日元整数。"
+        : "请输入 0.01–10,000,000 之间的金额，最多两位小数。";
   });
   document.querySelector("#bidForm").addEventListener("submit", event => submitBid(event, post.id));
   document.querySelector("#reportForm").addEventListener("submit", event => submitReport(event, post.id));
