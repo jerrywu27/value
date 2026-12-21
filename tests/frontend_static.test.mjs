@@ -603,3 +603,28 @@ test("shared estimate copy discloses voluntary sampling and individual bid priva
   assert.match(html, /Based on voluntary contributions, not a random market survey/);
   assert.match(html, /Individual estimates stay private/);
 });
+
+test("share text includes only revealed aggregates and always explains voluntary sampling", async () => {
+  const start=html.indexOf("function shareText(post, locale =");
+  const end=html.indexOf("\\nconst activeSharePosts",start);
+  assert.ok(start>=0&&end>start,"expected shareText helper");
+  const helper=html.slice(start,end);
+  const money=(amount,currency)=>`${currency} ${amount}`;
+  const validPriceStats=post=>post.votes>=5&&
+    [post.average,post.median,post.minimum,post.maximum].every(value=>Number.isFinite(Number(value))&&Number(value)>0);
+  const shareText=new Function("money","validPriceStats","MIN_REVEAL_VOTES",helper+"; return shareText;")(money,validPriceStats,5);
+  const revealed=shareText({title:"相机",votes:6,currency:"CNY",average:275,median:250,minimum:100,maximum:500},"zh-CN");
+  assert.match(revealed,/中位数 CNY 250/);
+  assert.match(revealed,/均值 CNY 275/);
+  assert.match(revealed,/区间 CNY 100–CNY 500/);
+  assert.match(revealed,/主动参与者，并非随机市场抽样/);
+  assert.match(revealed,/个人报价不会公开/);
+  const unrevealed=shareText({title:"相机",votes:3,currency:"CNY",ask:900},"zh-CN");
+  assert.match(unrevealed,/再有 2 人即可揭晓/);
+  assert.doesNotMatch(unrevealed,/中位数|均值|区间|900/);
+  assert.match(unrevealed,/个人报价不会公开/);
+  const english=shareText({title:"Camera",votes:5,currency:"USD",average:275,median:250,minimum:100,maximum:500},"en");
+  assert.match(english,/median USD 250/);
+  assert.match(english,/not a random market survey/);
+  assert.match(english,/Individual estimates stay private/);
+});
