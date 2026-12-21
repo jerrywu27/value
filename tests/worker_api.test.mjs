@@ -82,6 +82,10 @@ class FakeD1 {
           const post = db.posts.get(args[0]);
           return post && post.status === "active" ? {id:post.id} : null;
         }
+        if (q.includes("SELECT id, read_at FROM creator_notifications WHERE id = ? AND owner_hash = ?")) {
+          const row=db.notifications.get(args[0]);
+          return row&&row.owner_hash===args[1]?{id:args[0],read_at:row.read_at||null}:null;
+        }
         if (q.includes("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL")) {
           return {total:[...db.notifications.values()].filter(row=>row.owner_hash===args[0]&&row.read_at===null).length};
         }
@@ -536,6 +540,17 @@ class FakeD1 {
           const inserted=votes>=minimumVotes&&!alreadyExists;
           if(inserted)db.notifications.set(id,{id,owner_hash:ownerHash,type:"new_reveal",post_id:postId,comment_id:null,message:"你的内容已达到 5 份有效估价，群体估价结果现已揭晓"});
           return {meta:{changes:inserted?1:0}};
+        }
+        if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND read_at IS NULL")) {
+          let changes=0;
+          for(const row of db.notifications.values())if(row.owner_hash===args[0]&&row.read_at==null){row.read_at="2026-12-21 12:00:00";changes++;}
+          return {meta:{changes}};
+        }
+        if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE id = ? AND owner_hash = ? AND read_at IS NULL")) {
+          const row=db.notifications.get(args[0]);
+          const changed=Boolean(row&&row.owner_hash===args[1]&&row.read_at==null);
+          if(changed)row.read_at="2026-12-21 12:00:00";
+          return {meta:{changes:changed?1:0}};
         }
         if (q.startsWith("INSERT INTO creator_notifications")) {
           const [id,ownerHash,type,postId,commentId,message]=args;
@@ -3247,6 +3262,30 @@ test("global unread notification count is authenticated, private per owner, and 
   const responseB=await worker.fetch(request("/api/me/notifications/unread-count",{headers:{Cookie:"value_owner="+ownerB}}),e);
   assert.equal(responseB.status,200);
   assert.deepEqual(await responseB.json(),{unreadCount:1});
+});
+
+test("creator notification read writes are owner-scoped, idempotent, and update unread counts", async () => {
+  const e=env();
+  const ownerA="11111111-1111-4111-8111-111111111111";
+  const ownerB="22222222-2222-4222-8222-222222222222";
+  const hashA=await sha256ForTest(ownerA),hashB=await sha256ForTest(ownerB);
+  e.DB.notifications.set("a-1",{id:"a-1",owner_hash:hashA,read_at:null,message:"private A"});
+  e.DB.notifications.set("a-2",{id:"a-2",owner_hash:hashA,read_at:null,message:"private A2"});
+  e.DB.notifications.set("b-1",{id:"b-1",owner_hash:hashB,read_at:null,message:"private B"});
+  const forbidden=await worker.fetch(request("/api/me/notifications/b-1/read",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(forbidden.status,404,"a creator must not mark another creator's notification as read");
+  assert.equal(e.DB.notifications.get("b-1").read_at,null);
+  const first=await worker.fetch(request("/api/me/notifications/a-1/read",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(first.status,200);
+  assert.equal((await first.json()).unreadCount,1);
+  const repeat=await worker.fetch(request("/api/me/notifications/a-1/read",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(repeat.status,200);
+  assert.equal((await repeat.json()).alreadyRead,true);
+  const readAll=await worker.fetch(request("/api/me/notifications/read-all",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(readAll.status,200);
+  assert.equal((await readAll.json()).markedRead,1);
+  assert.equal([...e.DB.notifications.values()].filter(row=>row.owner_hash===hashA&&row.read_at==null).length,0);
+  assert.equal(e.DB.notifications.get("b-1").read_at,null,"read-all must not affect other creators");
 });
 
 test("creator notifications support owner-scoped single-item read updates", () => {
