@@ -552,3 +552,20 @@ test("estimate amount input explains currency precision and validates feedback a
   assert.match(html, /请输入 1–10,000,000 之间的日元整数/);
   assert.match(html, /请输入 0\.01–10,000,000 之间的金额，最多两位小数/);
 });
+
+
+test("publish form provides a live local preview and non-blocking title quality guidance", () => {
+  assert.match(html, /aria-label="发布内容实时预览"/);
+  assert.match(html, /id="publishPreviewTitle"/);
+  assert.match(html, /id="publishPreviewCategory"/);
+  assert.match(html, /id="publishPreviewPrice"/);
+  assert.match(html, /id="publishPreviewImages"/);
+  assert.match(html, /id="publishTitleCount"/);
+  assert.match(html, /const updatePublishPreview = \(\) =>/);
+  assert.match(html, /titleInput\.addEventListener\("input", updatePublishPreview\)/);
+  assert.match(html, /money\(askInput\.value, currencyInput\.value\)/);
+  assert.match(html, /已添加 \$\{uploadedImageKeys\.length\}\/6 张图片/);
+  assert.match(html, /预览不会提前公开/);
+  assert.match(html, /建议补充品牌、型号、成色或服务范围/);
+  assert.match(html, /updatePublishPreview\(\);/);
+});
