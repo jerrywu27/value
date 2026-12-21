@@ -3085,6 +3085,12 @@ test("creator notification endpoints enforce creator ownership, bounded paginati
   assert.match(source, /new_follower/);
 });
 
+test("global unread notification count is a lightweight owner-scoped endpoint", () => {
+  assert.match(source, /url\.pathname === "\/api\/me\/notifications\/unread-count"/);
+  assert.match(source, /creator-notifications-count/);
+  assert.match(source, /SELECT COUNT\(\*\) AS total FROM creator_notifications WHERE owner_hash = \? AND read_at IS NULL/);
+  assert.match(source, /unreadCount: Math\.max\(0, Number\(unread\?\.total \|\| 0\)\)/);
+});
 test("creator notifications support owner-scoped single-item read updates", () => {
   assert.match(source, /notificationReadMatch = url\.pathname\.match/);
   assert.match(source, /creator-notifications-write/);
