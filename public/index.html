@@ -3314,12 +3314,29 @@ async function loadMarketData() {
     const lines = categoryNames.map((name,index) => {
       const rows = trends.filter(item => item.category === name).sort((a,b) => a.week.localeCompare(b.week));
       const points = rows.map(item => {
-        const x = 38 + (weeks.length <= 1 ? 0 : weeks.indexOf(item.week) * 684 / (weeks.length - 1));
+        const weekIndex = weeks.indexOf(item.week);
+        const x = 38 + (weeks.length <= 1 ? 0 : weekIndex * 684 / (weeks.length - 1));
         const y = 156 - ((Number(item.median) - min) / range) * 126;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+        return {weekIndex, point:`${x.toFixed(1)},${y.toFixed(1)}`};
       });
-      return `<polyline points="${points.join(" ")}" fill="none" stroke="${palette[index % palette.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
-        points.map(point => { const [x,y] = point.split(","); return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"/>`; }).join("");
+      // A missing qualified week is missing evidence; never draw a line across it.
+      const segments = [];
+      let segment = [];
+      for (const item of points) {
+        if (segment.length && item.weekIndex !== segment[segment.length - 1].weekIndex + 1) {
+          segments.push(segment);
+          segment = [];
+        }
+        segment.push(item);
+      }
+      if (segment.length) segments.push(segment);
+      const polylines = segments.filter(group => group.length >= 2)
+        .map(group => `<polyline points="${group.map(item => item.point).join(" ")}" fill="none" stroke="${palette[index % palette.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+      const dots = points.map(item => {
+        const [x,y] = item.point.split(",");
+        return `<circle cx="${x}" cy="${y}" r="3.5" fill="${palette[index % palette.length]}"/>`;
+      }).join("");
+      return polylines + dots;
     }).join("");
     const legends = categoryNames.map((name,index) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${palette[index % palette.length]};margin-right:6px"></i>${esc(name)}</span>`).join("");
     content.innerHTML = `
