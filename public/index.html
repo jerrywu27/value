@@ -3658,8 +3658,9 @@ async function submitBid(event, id) {
   form.dataset.submitting = "true";
   button.disabled = true;
   if (status) status.textContent = "正在安全提交你的独立估价…";
+  let bidResult;
   try {
-    await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
+    bidResult = await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
       body:JSON.stringify({ amount, turnstileToken })
     });
@@ -3681,7 +3682,16 @@ async function submitBid(event, id) {
     refreshed = false;
   }
   render("detail", id);
-  toast(refreshed ? "估价已提交" : "估价已提交，但统计刷新失败，请稍后刷新页面");
+  const refreshedPost = posts.find(post => post.id === id);
+  const voteCount = Number.isSafeInteger(Number(refreshedPost?.votes))
+    ? Number(refreshedPost.votes)
+    : Number(bidResult?.votes || 0);
+  const revealed = Boolean(refreshedPost?.revealed || bidResult?.revealed);
+  const remaining = Math.max(0, MIN_REVEAL_VOTES - voteCount);
+  const progressMessage = revealed
+    ? `估价已提交！群体结果已达到揭晓门槛（${voteCount} 份报价）。`
+    : `估价已提交！目前已有 ${voteCount} 份报价，再有 ${remaining} 份即可揭晓；可以分享邀请更多人参与。`;
+  toast(refreshed ? progressMessage : "估价已提交，但统计刷新失败，请稍后刷新页面");
 }
 
 function shareText(post, locale = "zh-CN") {
