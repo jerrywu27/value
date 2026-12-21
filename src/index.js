@@ -2995,6 +2995,7 @@ export default {
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${pageTitle}">
 <meta name="twitter:description" content="${description}">
+<script type="application/ld+json">${structuredData}</script>
 <title>${pageTitle}</title>
 <script>location.replace("${appUrl}")<\\/script>
 </head>
