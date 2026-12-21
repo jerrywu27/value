@@ -2708,6 +2708,38 @@ async function openGalleryEditor(postId) {
   } finally { if (button) button.disabled = false; }
 }
 
+let globalNotificationCountCheckedAt = 0;
+let globalNotificationCountRequest = null;
+function applyGlobalNotificationCount(value) {
+  const unreadCount = Math.max(0, Number(value) || 0);
+  const navUnread = document.querySelector('#nav-notification-unread');
+  if (!navUnread) return;
+  navUnread.hidden = unreadCount === 0;
+  navUnread.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+  navUnread.setAttribute('aria-label', uiLocale === 'en' ? unreadCount + ' unread notifications' : unreadCount + ' 条未读通知');
+  const navButton = navUnread.closest('button');
+  if (navButton) navButton.setAttribute('aria-label', (uiLocale === 'en' ? 'My space, ' : '我的空间，') + unreadCount + (uiLocale === 'en' ? ' unread notifications' : ' 条未读通知'));
+}
+async function refreshGlobalNotificationCount(force = false) {
+  if (!force && Date.now() - globalNotificationCountCheckedAt < 60000) return;
+  if (globalNotificationCountRequest) return globalNotificationCountRequest;
+  globalNotificationCountRequest = (async () => {
+    try {
+      const result = await api('/api/me/notifications/unread-count');
+      globalNotificationCountCheckedAt = Date.now();
+      applyGlobalNotificationCount(result.unreadCount);
+    } catch (error) {
+      if (error.status === 401) applyGlobalNotificationCount(0);
+    } finally {
+      globalNotificationCountRequest = null;
+    }
+  })();
+  return globalNotificationCountRequest;
+}
+window.addEventListener('focus', () => refreshGlobalNotificationCount());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshGlobalNotificationCount();
+});
 let creatorNotificationsOffset = 0;
 let creatorNotificationsRequest = 0;
 let creatorNotificationsLoading = false;
@@ -2740,14 +2772,7 @@ async function loadCreatorNotifications(reset = true) {
     const unreadCount = Math.max(0, Number(result.unreadCount) || 0);
     const count = document.querySelector("#creator-notifications-unread");
     if (count) count.textContent = (uiLocale === "en" ? "Unread " : "未读 ") + unreadCount + (uiLocale === "en" ? "" : " 条");
-    const navUnread = document.querySelector("#nav-notification-unread");
-    if (navUnread) {
-      navUnread.hidden = unreadCount === 0;
-      navUnread.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
-      navUnread.setAttribute("aria-label", uiLocale === "en" ? unreadCount + " unread notifications" : unreadCount + " 条未读通知");
-      const navButton = navUnread.closest("button");
-      if (navButton) navButton.setAttribute("aria-label", (uiLocale === "en" ? "My space, " : "我的空间，") + unreadCount + (uiLocale === "en" ? " unread notifications" : " 条未读通知"));
-    }
+    applyGlobalNotificationCount(unreadCount);
     const readAll = document.querySelector("#creator-notifications-read-all");
     if (readAll) readAll.disabled = Number(result.unreadCount || 0) === 0;
   } catch (error) {
@@ -4114,6 +4139,7 @@ async function startApp() {
     await loadSavedState();
     await loadPosts();
     routeFromHash();
+    refreshGlobalNotificationCount(true);
   } catch {
     app.innerHTML = `<div class="empty">
       内容暂时加载失败，请检查网络后重试。
