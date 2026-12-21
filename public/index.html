@@ -1244,7 +1244,7 @@ function renderPublish() {
     button.disabled = true;
 
     try {
-      await api("/api/posts", {
+      const createdPost = await api("/api/posts", {
         method:"POST",
         body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys })
       });
@@ -1262,8 +1262,8 @@ function renderPublish() {
     } catch {
       refreshed = false;
     }
-    toast(refreshed ? "发布成功" : "发布成功，但列表刷新失败，请稍后重试");
-    go("discover");
+    toast(refreshed ? "发布成功！现在可以分享给朋友，邀请大家独立估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
+    go("detail", createdPost.id);
   });
 }
 
