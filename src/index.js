@@ -1633,13 +1633,13 @@ export default {
           filterArgs.push(currency);
         }
         if (reveal === "revealed") {
-          filterClauses.push(`COALESCE(v.votes, 0) >= ${MIN_REVEAL_VOTES}`);
+          filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ${MIN_REVEAL_VOTES}`);
         } else if (reveal === "waiting") {
-          filterClauses.push(`COALESCE(v.votes, 0) < ${MIN_REVEAL_VOTES}`);
+          filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < ${MIN_REVEAL_VOTES}`);
         }
         if (media === "with-image") filterClauses.push("(p.image_key IS NOT NULL AND p.image_key <> '')");
         if (minVotes > 0) {
-          filterClauses.push("COALESCE(v.votes, 0) >= ?");
+          filterClauses.push("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?");
           filterArgs.push(minVotes);
         }
         if (sort === "for-you") {
@@ -1647,11 +1647,9 @@ export default {
           filterArgs.push(personalizationHash);
         }
         const filterSql = filterClauses.join(" AND ");
-        const needsVoteCount = reveal !== "all" || minVotes > 0;
         const totalRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total
           FROM posts p
-          ${needsVoteCount ? "LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v ON v.post_id = p.id" : ""}
           WHERE ${filterSql}
         `).bind(...filterArgs).first();
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
@@ -1748,10 +1746,8 @@ export default {
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
             SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash,
-              COALESCE(v.votes, 0) AS votes
+              p.owner_hash
             FROM posts p
-            LEFT JOIN (SELECT post_id, COUNT(*) AS votes FROM bids GROUP BY post_id) v
-              ON v.post_id = p.id
             WHERE ${filterSql}
           ),
           ${commentSignalsCte}${commentSignalsCte ? "," : ""}
@@ -1775,7 +1771,7 @@ export default {
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
-            p.votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
+            COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_display_name,
             CASE WHEN ? <> '' AND cp.owner_hash = ? THEN 1 ELSE 0 END AS creator_is_own,
             CASE WHEN ? <> '' AND EXISTS (
