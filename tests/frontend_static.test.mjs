@@ -140,7 +140,7 @@ test("creator growth comparisons suppress tiny samples and describe meaningful d
   assert.ok(meaningful.some(item => item.evidence.includes("浏览量较上一周期下降 50%")));
   assert.ok(meaningful.some(item => item.evidence.includes("每百次浏览估价较上一周期下降 20%")));
   assert.ok(html.includes("Number(comparison.currentViews || 0) >= 20 && Number(comparison.previousViews || 0) >= 20"));
-  assert.match(html, /Number\\(comparison\\.previousEstimates \\|\\| 0\\) >= 3/);
+  assert.ok(html.includes("Number(comparison.previousEstimates || 0) >= 3"));
 });
 
 test("creator comment management supports safe page selection and bounded bulk moderation", () => {
