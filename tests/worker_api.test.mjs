@@ -681,10 +681,19 @@ class FakeD1 {
         const [id,post_id,parent_id,author_hash,content] = a;
         this.comments.set(id,{id,post_id,parent_id,author_hash,content,status:"visible",created_at:"2026-12-19 00:00:00"});
         changes = 1;
+      } else if (q.startsWith("INSERT OR IGNORE INTO creator_follows")) {
+        const [followerHash, publicId] = a;
+        const key = followerHash + ":" + publicId;
+        changes = this.creatorFollows.has(key) ? 0 : 1;
+        if (changes) this.creatorFollows.set(key, {follower_hash:followerHash,creator_public_id:publicId});
       } else if (q.startsWith("INSERT INTO creator_notifications")) {
-        const [id,owner_hash,type,post_id,comment_id,message] = a;
-        this.notifications.set(id,{id,owner_hash,type,post_id:post_id||null,comment_id:comment_id||null,message:message||""});
-        changes = 1;
+        if (q.includes("SELECT ?") && q.includes("WHERE changes() = 1") && changes !== 1) {
+          changes = 0;
+        } else {
+          const [id,owner_hash,type,post_id,comment_id,message] = a;
+          this.notifications.set(id,{id,owner_hash,type,post_id:post_id||null,comment_id:comment_id||null,message:message||""});
+          changes = 1;
+        }
       } else if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
         const [post_id,viewer_id] = a;
         const key = post_id + ":" + viewer_id;
@@ -2654,7 +2663,9 @@ test("creator follows are private per anonymous owner, idempotent, and only targ
  assert.equal(self.status,409);
  const follow=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
  assert.equal(follow.status,200);assert.equal((await follow.json()).followerCount,1);
+ assert.equal(e.DB.notifications.size,1,"a newly created follow emits exactly one notification");
  await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
+ assert.equal(e.DB.notifications.size,1,"repeated follow is idempotent and must not duplicate notifications");
  const list=await worker.fetch(request("/api/me/following",{headers:{Cookie:"value_owner="+owner}}),e);
  assert.equal((await list.json()).following.length,1);
  const isolated=await worker.fetch(request("/api/me/following",{headers:{Cookie:"value_owner="+follower}}),e);
