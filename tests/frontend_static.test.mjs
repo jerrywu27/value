@@ -342,6 +342,17 @@ test("discovery offers explicit cold-start category entry points without silentl
 });
 
 
+test("discovery empty states guide new visitors toward publishing or recovering from over-filtering", () => {
+  assert.match(html, /id="discover-empty-title"/);
+  assert.match(html, /这里还没有内容，来开启第一份估价/);
+  assert.match(html, /发布一件闲置物品、一项技能服务/);
+  assert.match(html, /data-go="publish"/);
+  assert.match(html, /data-empty-reset/);
+  assert.match(html, /document\.querySelector\("#resetDiscover"\)\.click\(\)/);
+  assert.match(html, /No matching posts yet/);
+  assert.match(html, /Be the first to start a valuation/);
+});
+
 test("discovery cold-start entry points are localized in English mode", () => {
   assert.match(html, /"第一次来？从感兴趣的方向开始":"New here\? Start with a category"/);
   assert.match(html, /"选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。":"Choose a category to explore related posts\./);
