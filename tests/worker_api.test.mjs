@@ -3175,6 +3175,10 @@ test("creator notification endpoints enforce creator ownership, bounded paginati
   assert.match(source, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = \? AND read_at IS NULL/);
   assert.match(source, /creator_notifications \(id, owner_hash, type, post_id, comment_id, message\)/);
   assert.match(source, /new_follower/);
+  assert.match(source, /new_reveal/);
+  assert.match(source, /votes === MIN_REVEAL_VOTES/);
+  assert.match(source, /你的内容已达到 5 份有效估价/);
+  assert.match(source, /Unable to create valuation reveal notification/);
 });
 
 test("global unread notification count is a lightweight owner-scoped endpoint", () => {
