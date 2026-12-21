@@ -606,7 +606,7 @@ test("shared estimate copy discloses voluntary sampling and individual bid priva
 
 test("share text includes only revealed aggregates and always explains voluntary sampling", async () => {
   const start=html.indexOf("function shareText(post, locale =");
-  const end=html.indexOf("\\nconst activeSharePosts",start);
+  const end=html.indexOf("\nconst activeSharePosts",start);
   assert.ok(start>=0&&end>start,"expected shareText helper");
   const helper=html.slice(start,end);
   const money=(amount,currency)=>`${currency} ${amount}`;
