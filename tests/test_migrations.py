@@ -60,6 +60,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0025_creator_feed_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0026_creator_comment_replies.sql").read_text())
         self.db.executescript((MIGRATIONS / "0027_creator_notifications.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0028_comment_thread_indexes.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -304,6 +305,41 @@ if __name__ == "__main__":
         self.assertEqual(self.db.execute("SELECT status FROM post_comments WHERE id = ?", ("comment-root",)).fetchone(), ("hidden",))
         self.db.execute("DELETE FROM posts WHERE id = ?", ("post-1",))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_comments").fetchone(), (0,))
+
+    def test_comment_thread_indexes_match_root_cursor_and_reply_lookups(self):
+        indexes = {
+            row[1]: [column[2] for column in self.db.execute(f"PRAGMA index_info('{row[1]}')")]
+            for row in self.db.execute("PRAGMA index_list('post_comments')")
+        }
+        self.assertEqual(
+            indexes.get("idx_post_comments_root_cursor"),
+            ["post_id", "status", "parent_id", "created_at", "id"],
+        )
+        self.assertEqual(
+            indexes.get("idx_post_comments_thread_lookup"),
+            ["post_id", "parent_id", "status", "created_at", "id"],
+        )
+
+        root_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id, created_at FROM post_comments
+            WHERE post_id = ? AND status = 'visible' AND parent_id IS NULL
+            ORDER BY created_at DESC, id DESC LIMIT 51
+        """, ("post-1",)).fetchall()
+        self.assertTrue(
+            any("idx_post_comments_root_cursor" in row[3] for row in root_plan),
+            root_plan,
+        )
+
+        reply_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id FROM post_comments
+            WHERE post_id = ? AND parent_id IN (?, ?) AND status = 'visible'
+        """, ("post-1", "root-a", "root-b")).fetchall()
+        self.assertTrue(
+            any("idx_post_comments_thread_lookup" in row[3] for row in reply_plan),
+            reply_plan,
+        )
 
     def test_post_comments_reject_empty_or_oversized_content(self):
         with self.assertRaises(sqlite3.IntegrityError):
