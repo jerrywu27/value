@@ -82,6 +82,9 @@ class FakeD1 {
           const post = db.posts.get(args[0]);
           return post && post.status === "active" ? {id:post.id} : null;
         }
+        if (q.includes("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL")) {
+          return {total:[...db.notifications.values()].filter(row=>row.owner_hash===args[0]&&row.read_at===null).length};
+        }
         if (q.includes("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?")) {
           return {total:[...db.savedPosts.values()].filter(row=>row.owner_hash===args[0]).length};
         }
@@ -3091,6 +3094,26 @@ test("global unread notification count is a lightweight owner-scoped endpoint", 
   assert.match(source, /SELECT COUNT\(\*\) AS total FROM creator_notifications WHERE owner_hash = \? AND read_at IS NULL/);
   assert.match(source, /unreadCount: Math\.max\(0, Number\(unread\?\.total \|\| 0\)\)/);
 });
+test("global unread notification count is authenticated, private per owner, and exposes no notification content", async () => {
+  const e=env();
+  const ownerA="11111111-1111-4111-8111-111111111111";
+  const ownerB="22222222-2222-4222-8222-222222222222";
+  const hashA=await sha256ForTest(ownerA), hashB=await sha256ForTest(ownerB);
+  e.DB.notifications.set("a-unread-1",{owner_hash:hashA,read_at:null,message:"private A1"});
+  e.DB.notifications.set("a-unread-2",{owner_hash:hashA,read_at:null,message:"private A2"});
+  e.DB.notifications.set("a-read",{owner_hash:hashA,read_at:"2026-12-20 10:00:00",message:"already read"});
+  e.DB.notifications.set("b-unread",{owner_hash:hashB,read_at:null,message:"private B"});
+  const anonymous=await worker.fetch(request("/api/me/notifications/unread-count"),e);
+  assert.equal(anonymous.status,401);
+  const responseA=await worker.fetch(request("/api/me/notifications/unread-count",{headers:{Cookie:"value_owner="+ownerA}}),e);
+  assert.equal(responseA.status,200);
+  const bodyA=await responseA.json();
+  assert.deepEqual(bodyA,{unreadCount:2});
+  const responseB=await worker.fetch(request("/api/me/notifications/unread-count",{headers:{Cookie:"value_owner="+ownerB}}),e);
+  assert.equal(responseB.status,200);
+  assert.deepEqual(await responseB.json(),{unreadCount:1});
+});
+
 test("creator notifications support owner-scoped single-item read updates", () => {
   assert.match(source, /notificationReadMatch = url\.pathname\.match/);
   assert.match(source, /creator-notifications-write/);
