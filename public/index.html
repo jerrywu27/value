@@ -2476,7 +2476,8 @@ let creatorAnalyticsSnapshot = null;
 function buildCreatorGrowthExperiments(analytics) {
   const comparison = analytics.comparison || {};
   const reliableCategories = (analytics.categoryPerformance || []).filter(item =>
-    Number(item.views || 0) >= 20 && Number(item.estimates || 0) >= 3 && item.estimatesPer100Views != null
+    Number(item.posts || 0) >= 2 && Number(item.views || 0) >= 40 &&
+    Number(item.estimates || 0) >= 6 && item.estimatesPer100Views != null
   );
   const strongestCategory = [...reliableCategories].sort((a, b) =>
     Number(b.estimatesPer100Views) - Number(a.estimatesPer100Views)
@@ -2484,7 +2485,7 @@ function buildCreatorGrowthExperiments(analytics) {
   const growthExperiments = [];
   if (strongestCategory) growthExperiments.push({
     title: "复用高互动分类",
-    evidence: strongestCategory.category + "：每百次浏览约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 20 次浏览、3 份估价）",
+    evidence: strongestCategory.category + "：每百次浏览约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 2 件内容、40 次浏览、6 份估价）",
     action: "围绕这个分类再发布 1–2 条信息完整、图片清晰的内容，观察相同周期内的浏览与估价变化。"
   });
   if ((analytics.opportunities || []).length) growthExperiments.push({
@@ -2496,6 +2497,16 @@ function buildCreatorGrowthExperiments(analytics) {
     title: "测试内容曝光",
     evidence: "本周期浏览量较上一周期 " + Math.abs(comparison.viewsChangePercent) + "%",
     action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期浏览量；不要同时改动太多变量。"
+  });
+  if (comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent <= -20) growthExperiments.push({
+    title: "排查互动效率下降",
+    evidence: "每百次浏览估价较上一周期下降 " + Math.abs(comparison.estimatesPer100ViewsChangePercent) + "%",
+    action: "先检查近期内容是否缺少价格判断所需的规格、成色、瑕疵或交易条件；浏览量变化与互动效率分开观察。"
+  });
+  else if (comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent >= 20) growthExperiments.push({
+    title: "复用高效互动结构",
+    evidence: "每百次浏览估价较上一周期增长 " + comparison.estimatesPer100ViewsChangePercent + "%",
+    action: "对照本期表现较好的内容，提炼标题、图片和关键信息结构，再用一条新内容验证是否可复现。"
   });
   if (comparison.estimatesChangePercent != null && comparison.estimatesChangePercent < 0) growthExperiments.push({
     title: "提升估价参与",
