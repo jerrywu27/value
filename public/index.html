@@ -1186,7 +1186,7 @@ function renderPublish() {
   let imageUploadPending = false;
   const imageInput = document.querySelector("#postImage");
   const discardUploadedImages = async keys => {
-    await Promise.allSettled(keys.map(key => fetch("/api/media/" + encodeURIComponent(key), { method:"DELETE" })));
+    await Promise.allSettled(keys.map(key => fetch("/api/media/" + key, { method:"DELETE" })));
   };
   imageInput.addEventListener("change", async () => {
     const uploadSequence = ++imageUploadSequence;
