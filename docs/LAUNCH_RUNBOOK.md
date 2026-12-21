@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 29 个迁移文件（0001–0029）
+- 数据库迁移：`migrations/`，当前共 31 个迁移文件（0001–0031）
 
 ## 发布前必须完成（阻断项）
 
@@ -25,7 +25,7 @@
 
 ### 2. 核对 Cloudflare 资源与环境变量
 
-在 Cloudflare Dashboard 核实目标 Worker、D1 数据库和绑定，不要仅凭配置文件中的名称推定资源一定正确。
+在 Cloudflare Dashboard 核实目标 Worker、D1 数据库和绑定，不要仅凭配置文件中的名称推定资源一定正确。当前 `wrangler.jsonc` 中 D1 绑定仅声明了 `database_name` / `database_id`，没有声明独立的 Preview D1 ID；在确认 Cloudflare PR Preview 实际绑定目标前，禁止对 Preview 执行写入型验收或迁移，也绝不能把 Preview 名称当作独立数据库的证据。
 
 - [ ] 确认 `DB` 绑定指向预期的 D1 数据库。
 - [ ] 确认静态 Assets 绑定为 `ASSETS`。
@@ -70,6 +70,8 @@
 0027_creator_notifications.sql
 0028_comment_thread_indexes.sql
 0029_notification_order_index.sql
+0030_creator_valuation_reveals.sql
+0031_unique_reveal_notifications.sql
 ```
 
 执行规则：
@@ -80,7 +82,7 @@
 4. 每个迁移批次后运行数据库迁移测试，并验证关键表、索引、约束和数据回填。
 5. 在 Preview 完整走通发布、报价、评论、举报、关注、通知、创作者资料、媒体、收藏、分析和管理员审核。
 6. 生产迁移前备份/确认恢复策略、维护窗口和回滚边界；对不可逆的数据变更先做演练。
-7. 只有 Preview 验证通过且确认生产目标数据库无误后，才安排生产迁移。不要把 CI 中的 SQLite 测试当成 Cloudflare D1 已迁移的证据。
+7. 只有 Preview 验证通过且确认生产目标数据库无误后，才安排生产迁移。不要把 CI 中的 SQLite 测试当成 Cloudflare D1 已迁移的证据。迁移 0030/0031 尤其影响创作者揭晓通知，必须核对实际 D1 的 `d1_migrations` 记录和索引状态。
 
 ## Preview 端到端验收
 
