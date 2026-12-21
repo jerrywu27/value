@@ -90,7 +90,11 @@ test("valuation report explains voluntary sampling and avoids overstating signal
 
 test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
   assert.match(html, /const reliableCategories =/);
-  assert.match(html, /至少 20 次浏览、3 份估价/);
+  assert.match(html, /Number\(item\.posts \|\| 0\) >= 2/);
+  assert.match(html, /至少 2 件内容、40 次浏览、6 份估价/);
+  assert.match(html, /estimatesPer100ViewsChangePercent != null && comparison\.estimatesPer100ViewsChangePercent <= -20/);
+  assert.match(html, /排查互动效率下降/);
+  assert.match(html, /复用高效互动结构/);
   assert.match(html, /下一步增长实验/);
   assert.match(html, /不代表因果结论或增长保证/);
   assert.match(html, /一次只改一类信息/);
