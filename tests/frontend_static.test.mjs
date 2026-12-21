@@ -499,3 +499,12 @@ test("abandoned publish image uploads are deleted when a selection changes or a 
   assert.match(html, /if \(selectionKeys\.length\) await discardUploadedImages\(selectionKeys\)/);
   assert.match(html, /if \(previouslyUploadedKeys\.length\) discardUploadedImages\(previouslyUploadedKeys\)/);
 });
+
+
+test("comment report success and duplicate responses leave a clear disabled reported state", () => {
+  assert.match(html, /const reportButton = form\.closest\("\.comment"\)\?\.querySelector\("\[data-report-comment\]"\)/);
+  assert.match(html, /reportButton\.textContent = "已举报"/);
+  assert.match(html, /error\.code === "ALREADY_REPORTED"/);
+  assert.match(html, /你已举报过这条评论，平台正在审核/);
+  assert.match(html, /你已提交过这条评论的举报/);
+});
