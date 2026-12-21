@@ -556,10 +556,12 @@ export default {
         if (!profile) return json({ error: "CREATOR_NOT_FOUND" }, 404);
         if (profile.owner_hash === ownerHash) return json({ error: "CANNOT_FOLLOW_SELF" }, 409);
         if (body.following) {
-          const followed = await env.DB.prepare("INSERT OR IGNORE INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)").bind(ownerHash, publicId).run();
-          if (Number(followed?.meta?.changes || 0) > 0) {
-            await env.DB.prepare("INSERT INTO creator_notifications (id, owner_hash, type, message) VALUES (?, ?, 'new_follower', '有新用户关注了你的创作者主页')").bind(crypto.randomUUID(), profile.owner_hash).run();
-          }
+          // Keep the follow edge and its notification atomic. The second statement
+          // runs only when INSERT OR IGNORE actually created a new relationship.
+          await env.DB.batch([
+            env.DB.prepare("INSERT OR IGNORE INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)").bind(ownerHash, publicId),
+            env.DB.prepare("INSERT INTO creator_notifications (id, owner_hash, type, message) SELECT ?, ?, 'new_follower', '有新用户关注了你的创作者主页' WHERE changes() = 1").bind(crypto.randomUUID(), profile.owner_hash)
+          ]);
         } else {
           await env.DB.prepare("DELETE FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(ownerHash, publicId).run();
         }
