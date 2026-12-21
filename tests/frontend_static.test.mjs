@@ -342,7 +342,7 @@ test("discovery offers explicit cold-start category entry points without silentl
 });
 
 
-test("discovery empty states guide new visitors toward publishing or recovering from over-filtering", () => {
+test("publish image uploads reject stale selections and block submission while uploads are pending", () => {\n  assert.match(html, /let imageUploadSequence = 0;/);\n  assert.match(html, /let imageUploadPending = false;/);\n  assert.match(html, /const uploadSequence = \+\+imageUploadSequence/);\n  assert.match(html, /if \(uploadSequence !== imageUploadSequence\) return;/);\n  assert.match(html, /imageUploadPending = true/);\n  assert.match(html, /imageUploadPending = false/);\n  assert.match(html, /if \(imageUploadPending\) \{[\s\S]*?图片仍在上传，请等待完成后再发布/);\n});\n\ntest("discovery empty states guide new visitors toward publishing or recovering from over-filtering", () => {
   assert.match(html, /id="discover-empty-title"/);
   assert.match(html, /这里还没有内容，来开启第一份估价/);
   assert.match(html, /发布一件闲置物品、一项技能服务/);
