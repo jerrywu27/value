@@ -2024,7 +2024,7 @@ function renderDiscover() {
       if(append){
         const known=new Set(items.map(post=>post.id));
         const combined=items.concat(incoming.filter(post=>!known.has(post.id)));
-        items=["for-you","trending","quality"].includes(sort.value)?diversifyDiscoveryCreators(combined,2):combined;
+        items=["for-you","trending","quality","near-reveal"].includes(sort.value)?diversifyDiscoveryCreators(combined,2):combined;
       }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
       // Keep every server-discovered result reachable there, not only the first 100 home posts.
