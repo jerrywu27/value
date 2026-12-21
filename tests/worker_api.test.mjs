@@ -232,6 +232,13 @@ class FakeD1 {
         throw new Error("Unexpected first SQL: " + q);
       },
       async all() {
+        if (sql.includes("SELECT comment_id FROM comment_reports WHERE reporter_hash = ? AND comment_id IN (")) {
+          const reporterHash = args[0];
+          const ids = new Set(args.slice(1));
+          return {results:[...db.commentReportRows.values()]
+            .filter(row => row.reporter_hash === reporterHash && ids.has(row.comment_id))
+            .map(row => ({comment_id:row.comment_id}))};
+        }
         if (sql.includes("SELECT media_key AS media_key FROM post_media") && sql.includes("UNION")) {
           const keys = new Set(args.slice(0, args.length / 2));
           const used = [];
@@ -3004,6 +3011,14 @@ test("comment reports are private, deduplicated, reviewable and can hide only th
   assert.equal(report.status,201);
   const cookie = report.headers.get("Set-Cookie");
   assert.match(cookie,/value_reporter=/);
+  const commentList = await worker.fetch(request("/api/posts/post-comment-report/comments",{
+    headers:{Cookie:cookie.split(";")[0]}
+  }),e);
+  assert.equal(commentList.status,200);
+  const commentListBody = await commentList.json();
+  assert.equal(commentListBody.comments.find(item=>item.id==="reported-comment").reportedByMe,true);
+  const anonymousList = await worker.fetch(request("/api/posts/post-comment-report/comments"),e);
+  assert.equal((await anonymousList.json()).comments.find(item=>item.id==="reported-comment").reportedByMe,false);
   const duplicate = await worker.fetch(request("/api/comments/reported-comment/reports",{
     method:"POST",body:{reason:"骚扰辱骂"},headers:{Cookie:cookie.split(";")[0]}
   }),e);
