@@ -2598,12 +2598,12 @@ function buildCreatorGrowthExperiments(analytics) {
   if (hasReliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
     title: "测试内容曝光",
     evidence: "本周期内容触达量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%",
-    action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期浏览量；不要同时改动太多变量。"
+    action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期内容触达量；不要同时改动太多变量。"
   });
   if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent <= -20) growthExperiments.push({
     title: "排查互动效率下降",
     evidence: "每百次内容触达估价较上一周期下降 " + Math.abs(comparison.estimatesPer100ViewsChangePercent) + "%",
-    action: "先检查近期内容是否缺少价格判断所需的规格、成色、瑕疵或交易条件；浏览量变化与互动效率分开观察。"
+    action: "先检查近期内容是否缺少价格判断所需的规格、成色、瑕疵或交易条件；内容触达量变化与互动效率分开观察。"
   });
   else if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent >= 20) growthExperiments.push({
     title: "复用高效互动结构",
@@ -2642,7 +2642,7 @@ function exportCreatorAnalyticsCsv() {
   rows.push(["账号累计", "", "全部内容", Number(summary.views || 0), "", Number(summary.estimates || 0), "", `内容 ${Number(summary.posts || 0)} 件；公开中 ${Number(summary.active || 0)} 件；已暂停 ${Number(summary.paused || 0)} 件；当前粉丝 ${Number(summary.followers || 0)}；已揭晓 ${Number(summary.revealed || 0)} 件；每百次内容触达估价 ${summary.estimatesPer100Views == null ? "暂无" : summary.estimatesPer100Views}`]);
   const funnel = analytics.funnel || {};
   rows.push(["内容参与漏斗", "", "全部内容", Number(funnel.viewedPosts || 0), "", Number(funnel.participatedPosts || 0), "", `内容总数 ${Number(funnel.totalPosts || 0)}；有浏览覆盖 ${funnel.viewCoveragePercent == null ? "暂无" : funnel.viewCoveragePercent + "%"}；浏览内容估价参与率 ${funnel.estimateParticipationPercent == null ? "暂无" : funnel.estimateParticipationPercent + "%"}；参与内容揭晓率 ${funnel.revealAmongParticipatingPercent == null ? "暂无" : funnel.revealAmongParticipatingPercent + "%"}；达到揭晓门槛 ${Number(funnel.revealedPosts || 0)} 件`]);
-  rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousVisitors || 0), Number(comparison.previousEstimates || 0), "", `浏览变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；独立访客变化：${comparison.visitorsChangePercent == null ? "暂无可比较数据" : comparison.visitorsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}；每百次内容触达估价：本期 ${comparison.currentEstimatesPer100Views == null ? "暂无" : comparison.currentEstimatesPer100Views}，上期 ${comparison.previousEstimatesPer100Views == null ? "暂无" : comparison.previousEstimatesPer100Views}；效率变化：${comparison.estimatesPer100ViewsChangePercent == null ? "暂无可比较数据" : comparison.estimatesPer100ViewsChangePercent + "%"}`]);
+  rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousVisitors || 0), Number(comparison.previousEstimates || 0), "", `内容触达变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；内容触达访客变化：${comparison.visitorsChangePercent == null ? "暂无可比较数据" : comparison.visitorsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}；每百次内容触达估价：本期 ${comparison.currentEstimatesPer100Views == null ? "暂无" : comparison.currentEstimatesPer100Views}，上期 ${comparison.previousEstimatesPer100Views == null ? "暂无" : comparison.previousEstimatesPer100Views}；效率变化：${comparison.estimatesPer100ViewsChangePercent == null ? "暂无可比较数据" : comparison.estimatesPer100ViewsChangePercent + "%"}`]);
   for (const item of analytics.daily || []) rows.push(["每日趋势", item.day || "", "", Number(item.views || 0), Number(item.visitors || 0), Number(item.estimates || 0), Number(item.newFollowers || 0), ""]);
   for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；状态：${item.status || ""}`]);
   for (const item of analytics.conversionLeaders || []) rows.push(["互动效率领先", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；每百次内容触达估价：${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
