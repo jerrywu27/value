@@ -3064,6 +3064,33 @@ const viewerId = getCookie(request, "value_owner");
         return json({ ok: true, status: action, postHidden: hidePost });
       }
 
+      const creatorShareMatch = url.pathname.match(/^\/creator\/([0-9a-f-]{36})$/i);
+      if (creatorShareMatch && method === "GET") {
+        const publicId = creatorShareMatch[1].toLowerCase();
+        const profile = await env.DB.prepare("SELECT public_id, owner_hash, display_name, bio FROM creator_profiles WHERE public_id = ? AND is_public = 1").bind(publicId).first();
+        if (!profile) return new Response("Not found", {status:404,headers:{"Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff"}});
+        const [postCount, followerCount] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE owner_hash = ? AND status = 'active'").bind(profile.owner_hash).first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first()
+        ]);
+        const locale = url.searchParams.get("lang") === "en" ? "en" : "zh-CN";
+        const isEnglish = locale === "en";
+        const nameText = String(profile.display_name || (isEnglish ? "Value Check creator" : "值不值创作者"));
+        const bioText = String(profile.bio || "");
+        const titleText = isEnglish ? nameText + " | Value Check creator" : nameText + "｜值不值创作者主页";
+        const descriptionText = isEnglish ? (bioText ? bioText + " · " : "") + Number(postCount?.total || 0) + " public posts on Value Check." : (bioText ? bioText + " · " : "") + "已公开 " + Number(postCount?.total || 0) + " 件内容，欢迎查看创作者主页。";
+        const title = escapeHtml(titleText);
+        const description = escapeHtml(descriptionText);
+        const zhUrl = url.origin + "/creator/" + encodeURIComponent(publicId);
+        const enUrl = zhUrl + "?lang=en";
+        const canonicalUrl = isEnglish ? enUrl : zhUrl;
+        const appUrl = "/?lang=" + locale + "#creator=" + encodeURIComponent(publicId);
+        const siteName = isEnglish ? "Value Check" : "值不值";
+        const structuredData = JSON.stringify({"@context":"https://schema.org","@type":"ProfilePage",name:nameText,description:descriptionText,url:canonicalUrl,mainEntity:{"@type":"Person",name:nameText,description:bioText},isPartOf:{"@type":"WebSite",name:siteName,url:url.origin}}).replace(/</g, "\\u003c");
+        const html = "<!doctype html><html lang=\"" + locale + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"index,follow\"><meta name=\"description\" content=\"" + description + "\"><link rel=\"canonical\" href=\"" + escapeHtml(canonicalUrl) + "\"><link rel=\"alternate\" hreflang=\"zh-CN\" href=\"" + escapeHtml(zhUrl) + "\"><link rel=\"alternate\" hreflang=\"en\" href=\"" + escapeHtml(enUrl) + "\"><meta property=\"og:type\" content=\"profile\"><meta property=\"og:site_name\" content=\"" + siteName + "\"><meta property=\"og:title\" content=\"" + title + "\"><meta property=\"og:description\" content=\"" + description + "\"><meta property=\"og:url\" content=\"" + escapeHtml(canonicalUrl) + "\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"twitter:title\" content=\"" + title + "\"><meta name=\"twitter:description\" content=\"" + description + "\"><script type=\"application/ld+json\">" + structuredData + "</script><title>" + title + "</title><meta http-equiv=\"refresh\" content=\"0;url=" + escapeHtml(appUrl) + "\"></head><body><main><h1>" + title + "</h1><p>" + description + "</p><a href=\"" + escapeHtml(appUrl) + "\">" + (isEnglish ? "View creator profile" : "查看创作者主页") + "</a><p>" + (isEnglish ? "Followers: " : "关注者：") + Number(followerCount?.total || 0) + "</p></main></body></html>";
+        return new Response(html, {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=60, s-maxage=300","X-Content-Type-Options":"nosniff"}});
+      }
+
       const shareMatch = url.pathname.match(/^\/share\/([^/]+)$/);
       if (shareMatch && method === "GET") {
         const id = shareMatch[1];
