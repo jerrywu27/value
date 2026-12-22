@@ -263,6 +263,7 @@
       <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
       <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
       <button class="navbtn" data-page="market" data-go="market">市场行情</button>
+      <button class="navbtn" data-page="compare" data-go="compare">横向对比 <span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
       <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
       <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
     </nav>
@@ -3393,6 +3394,57 @@ document.addEventListener("change", event => {
   }
 });
 
+function syncCompareNavigation() {
+  const count = document.querySelector("#nav-compare-count");
+  if (!count) return;
+  const total = readComparePostIds().length;
+  count.hidden = total === 0;
+  count.textContent = String(total);
+}
+
+async function renderCompareWorkspace() {
+  const ids = readComparePostIds();
+  syncCompareNavigation();
+  app.innerHTML = `<section class="hero">
+    <h1>把选择放在一起，<br><em>看清价格差异。</em></h1>
+    <p>集中管理最多 4 条内容，查看同类、同币种且达到揭晓门槛的群体估价对比。清单只保存在当前设备。</p>
+    <div class="hero-actions"><button data-go="discover">继续发现内容</button><button class="secondary" type="button" data-compare-build ${ids.length < 2 ? "disabled" : ""}>生成横向对比报告</button></div>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h2>我的对比清单</h2><div class="actions"><span class="muted" id="compare-workspace-count">${ids.length}/4 条</span><button class="secondary" type="button" data-compare-clear ${ids.length ? "" : "disabled"}>清空清单</button></div></div>
+    <p class="muted">加入清单不代表一定可比较。服务端会重新检查分类、币种和每条内容至少 5 份估价的条件。</p>
+    <div id="compare-workspace-items"><div class="empty">${ids.length ? "正在读取清单内容…" : "清单还是空的。先去逛逛，打开内容后点击「加入对比」。"}</div></div>
+    <div id="comparePanel" aria-live="polite"></div>
+  </section>`;
+  if (!ids.length) return;
+  const list = document.querySelector("#compare-workspace-items");
+  const results = await Promise.allSettled(ids.map(id => api(`/api/posts/${encodeURIComponent(id)}`)));
+  if (!list?.isConnected || currentPage !== "compare") return;
+  const rows = results.map((result,index) => {
+    if (result.status !== "fulfilled" || !result.value?.id) {
+      return `<article class="card"><div class="card-top"><strong>无法读取的内容</strong><span class="muted">可能已隐藏或删除</span></div><p class="muted">ID：${esc(ids[index])}</p><button class="secondary" type="button" data-compare-remove="${esc(ids[index])}">从清单移除</button></article>`;
+    }
+    const post = result.value;
+    const currency = post.currency || "CNY";
+    const votes = Number(post.votes || 0);
+    const revealed = hasRevealedPrice(post);
+    const price = revealed && validPriceStats(post) ? money(Number(post.median),currency) : "尚未揭晓";
+    return `<article class="card"><div class="card-top"><span>${esc(post.category || "未分类")} · ${esc(currency)}</span><span>${votes} 份估价</span></div><h3>${esc(post.title)}</h3><div class="price">${price}</div><p class="muted">${revealed ? "已达到揭晓门槛；最终仍以对比接口校验为准。" : "至少需要 5 份估价才能参与对比。"}</p><div class="actions"><button class="secondary" type="button" data-open-post="${esc(post.id)}">查看内容</button><button class="secondary" type="button" data-compare-remove="${esc(post.id)}">移除</button></div></article>`;
+  }).join("");
+  list.innerHTML = rows;
+  const build = document.querySelector("[data-compare-build]");
+  if (build) build.disabled = ids.length < 2;
+}
+
+function removeComparePost(id) {
+  const next = readComparePostIds().filter(value => value !== id);
+  try {
+    localStorage.setItem("value_compare_posts_v1", JSON.stringify(next));
+    syncCompareNavigation();
+    renderCompareWorkspace();
+  } catch { toast("浏览器存储不可用，无法更新对比清单"); }
+}
+
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
     <div class="space-intro">
@@ -3788,6 +3840,7 @@ function render(page = currentPage, id) {
   currentPage = page;
   updateNavigation(page);
 
+  if (page === "compare") return renderCompareWorkspace();
   if (page === "publish") return renderPublish();
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
@@ -4019,7 +4072,7 @@ function routeFromHash() {
     render("detail", id);
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "rank", "market", "publish", "admin", "space"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -4210,6 +4263,22 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const compareRemoveButton = event.target.closest("[data-compare-remove]");
+  if (compareRemoveButton) { removeComparePost(compareRemoveButton.dataset.compareRemove); return; }
+  const compareClearButton = event.target.closest("[data-compare-clear]");
+  if (compareClearButton) {
+    if (confirm("确定清空本设备的全部对比清单？")) {
+      try { localStorage.removeItem("value_compare_posts_v1"); syncCompareNavigation(); renderCompareWorkspace(); toast("对比清单已清空"); }
+      catch { toast("浏览器存储不可用，无法清空清单"); }
+    }
+    return;
+  }
+  const compareBuildButton = event.target.closest("[data-compare-build]");
+  if (compareBuildButton) {
+    const panel = document.querySelector("#comparePanel");
+    if (panel) { panel.scrollIntoView({behavior:"smooth",block:"start"}); runCompareReport(); }
+    return;
+  }
   const compareShareButton = event.target.closest("[data-share-compare]");
   if (compareShareButton) {
     compareShareButton.disabled = true;
@@ -4220,6 +4289,7 @@ document.addEventListener("click", async event => {
   const compareAddButton = event.target.closest("[data-add-compare]");
   if (compareAddButton) {
     addComparePost(compareAddButton.dataset.addCompare);
+    syncCompareNavigation();
     return;
   }
 
@@ -4577,6 +4647,7 @@ async function startApp() {
 
   try {
     importCompareIdsFromUrl();
+    syncCompareNavigation();
     await loadTurnstileConfig();
     await loadSavedState();
     await loadPosts();
