@@ -727,6 +727,15 @@ test("creator notification inbox uses stable keyset cursors instead of mutable o
 });
 
 
+test("creator profile sharing uses crawler-readable canonical profile URLs", () => {
+  assert.match(html, /location\.origin\+"\\/creator\\/"+encodeURIComponent\(button\.dataset\.copyCreatorLink\)/);
+  assert.match(html, /location\.origin\+"\\/creator\\/"+encodeURIComponent\(publicId\)/);
+  assert.match(html, /uiLocale==="en"\?"\?lang=en":""/);
+  assert.match(workerSource, /creatorShareMatch = url\.pathname\.match\(\/\^\\\/creator\\\/\(\[0-9a-f-\]\{36\}\)\$\/i\)/);
+  assert.match(workerSource, /"@type":"ProfilePage"/);
+  assert.match(workerSource, /creator_profiles WHERE public_id = \? AND is_public = 1/);
+});
+
 test("creator analytics optimization cards can copy privacy-safe public share links", () => {
   assert.match(html, /async function copyCreatorShareLink\(postId\)/);
   assert.ok(html.includes('new URL("/share/" + encodeURIComponent(id) + locale, location.origin)'));
