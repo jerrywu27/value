@@ -722,6 +722,6 @@ test("creator notification inbox uses stable keyset cursors instead of mutable o
   assert.match(workerSource, /n\.id < \?/);
   assert.match(workerSource, /ORDER BY n\.created_at DESC, n\.id DESC LIMIT 51/);
   assert.match(workerSource, /nextCursor/);
-  assert.doesNotMatch(source, /creatorNotificationsOffset/);
+  assert.doesNotMatch(workerSource, /creatorNotificationsOffset/);
   assert.match(workerSource, /encodeURIComponent\(creatorNotificationsCursor\)/);
 });
