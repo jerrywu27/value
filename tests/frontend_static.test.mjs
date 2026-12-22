@@ -767,3 +767,10 @@ test("notification comment deep links automatically traverse older root-thread p
   assert.match(html, /void renderComments\(postId, locateNextCursor\)/);
   assert.match(html, /未找到这条评论，可能已被删除或隐藏/);
 });
+
+test("creator notification center can safely clear read items without touching unread items", () => {
+  assert.match(html, /id="creator-notifications-clear-read"/);
+  assert.match(html, /\/api\/me\/notifications\/clear-read/);
+  assert.match(html, /只删除已读通知，未读通知会保留/);
+  assert.match(html, /已清理 .* 条已读通知/);
+});
