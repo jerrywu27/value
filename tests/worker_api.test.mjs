@@ -113,9 +113,10 @@ class FakeD1 {
           const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>b.amount_minor).sort((a,b)=>a-b);
           const n=amounts.length, median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
           const profile=[...db.creatorProfiles.values()].find(p=>p.owner_hash===post.owner_hash&&p.is_public===1);
+          const viewerHasEstimated=Boolean(args[1]&&db.bids.some(bid=>bid.post_id===post.id&&bid.voter_id===args[1]));
           return {id:post.id,title:post.title,category:post.category,ask_minor:post.ask_minor??null,currency:post.currency||"CNY",views:post.views||0,votes:n,
             average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null,
-            creator_public_id:profile?.public_id||null,creator_name:profile?.display_name||null};
+            creator_public_id:profile?.public_id||null,creator_name:profile?.display_name||null,viewer_has_estimated:viewerHasEstimated?1:0};
         }
 
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
@@ -2481,6 +2482,19 @@ test("server-discovered cards stay in the shared cache and use the discover pagi
   assert.match(page, /if \(currentPage !== "discover"\) loadMorePosts\(\)/);
   assert.match(page, /if \(result\.counted && cached\) cached\.views = Number\(cached\.views \|\| 0\) \+ 1/);
   assert.doesNotMatch(page.slice(page.indexOf("async function openPost"), page.indexOf("function renderPublish")), /\.then\(loadPosts\)/);
+});
+
+test("post detail identifies only the current voter’s previous estimate", async () => {
+  const e=env();
+  e.DB.posts.set("viewer-estimate-post",{id:"viewer-estimate-post",title:"参与状态",category:"闲置好物",currency:"CNY",status:"active",ask_minor:10000});
+  e.DB.bids.push({id:"existing-estimate",post_id:"viewer-estimate-post",voter_id:"returning-voter",amount_minor:9000});
+  const returning=await worker.fetch(request("/api/posts/viewer-estimate-post",{headers:{Cookie:"value_voter=returning-voter"}}),e);
+  assert.equal(returning.status,200);
+  assert.equal((await returning.json()).viewerHasEstimated,true);
+  const newVisitor=await worker.fetch(request("/api/posts/viewer-estimate-post",{headers:{Cookie:"value_voter=another-voter"}}),e);
+  assert.equal((await newVisitor.json()).viewerHasEstimated,false);
+  const anonymous=await worker.fetch(request("/api/posts/viewer-estimate-post"),e);
+  assert.equal((await anonymous.json()).viewerHasEstimated,false);
 });
 
 test("single-post API supports direct links beyond the first page and hides unrevealed prices", async () => {
