@@ -477,6 +477,12 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
+test("detail page replaces the estimate form after the current voter has already estimated", () => {
+  assert.match(html, /post\.viewerHasEstimated/);
+  assert.match(html, /你已经提交过这条内容的估价/);
+  assert.match(html, /个人报价不会公开/);
+});
+
 test("bid form offers a private optional evidence checklist without blocking estimates", () => {
   assert.match(html, /id="bidEvidenceChecklist"/);
   assert.equal((html.match(/data-bid-evidence>/g) || []).length, 4);
