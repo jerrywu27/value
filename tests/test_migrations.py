@@ -459,6 +459,42 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
         self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())
 
+    def test_creator_notification_inbox_indexes_support_stable_cursor_scans(self):
+        owner = "a" * 64
+        all_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id, created_at FROM creator_notifications
+            WHERE owner_hash = ?
+              AND (created_at < '2026-12-22 12:00:00'
+                OR (created_at = '2026-12-22 12:00:00' AND id < 'notice-cursor'))
+            ORDER BY created_at DESC, id DESC
+            LIMIT 51
+        """, (owner,)).fetchall()
+        self.assertTrue(
+            any("idx_creator_notifications_owner_created" in row[3] for row in all_plan),
+            all_plan,
+        )
+        self.assertFalse(
+            any("USE TEMP B-TREE FOR ORDER BY" in row[3] for row in all_plan),
+            all_plan,
+        )
+
+        unread_plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT id, created_at FROM creator_notifications
+            WHERE owner_hash = ? AND read_at IS NULL
+            ORDER BY created_at DESC, id DESC
+            LIMIT 51
+        """, (owner,)).fetchall()
+        self.assertTrue(
+            any("idx_creator_notifications_owner_unread" in row[3] for row in unread_plan),
+            unread_plan,
+        )
+        self.assertFalse(
+            any("USE TEMP B-TREE FOR ORDER BY" in row[3] for row in unread_plan),
+            unread_plan,
+        )
+
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
