@@ -67,6 +67,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0032_active_creator_count_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0033_creator_follow_mutes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0034_restore_notification_order_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0035_creator_public_discovery_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -485,6 +486,28 @@ class MigrationTests(unittest.TestCase):
         )
         self.assertTrue(
             any("idx_posts_owner_status_created_id" in detail for detail in details),
+            details,
+        )
+
+    def test_public_creator_discovery_starts_from_public_profiles_and_uses_active_post_index(self):
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT cp.public_id, COUNT(*) AS active_posts, MAX(p.created_at) AS latest_post
+            FROM creator_profiles cp
+            CROSS JOIN posts p
+            WHERE cp.is_public = 1
+              AND cp.owner_hash <> ?
+              AND p.owner_hash = cp.owner_hash
+              AND p.status = 'active'
+            GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
+        """, ("a" * 64,)).fetchall()
+        details = [row[3] for row in plan]
+        self.assertTrue(
+            any("SCAN cp USING INDEX idx_creator_profiles_public_owner" in detail for detail in details),
+            details,
+        )
+        self.assertTrue(
+            any("SEARCH p USING INDEX idx_posts_active_owner_hash" in detail for detail in details),
             details,
         )
 
