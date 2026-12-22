@@ -2273,7 +2273,8 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   assert.ok(e.DB.executedSql.some(sql => sql.includes("THEN b.votes END DESC")));
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
-  assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0), 50) * 3")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0), 10) * 3 + MIN(MAX(COALESCE(b.votes, 0) - 10, 0), 40) * 1")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(MAX(COALESCE(b.votes, 0) - 10, 0), 40) * 1")), "vote evidence should have diminishing returns after the first 10 samples");
   assert.ok(e.DB.executedSql.some(sql => sql.includes("MIN(COALESCE(b.votes, 0) * 1.0 / NULLIF(p.views, 0), 0.5) * 20")));
   assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(p.views, 0) >= 20")));
   assert.ok(e.DB.executedSql.some(sql => sql.includes("julianday('now') - julianday(p.created_at)")));
