@@ -104,7 +104,7 @@ test("creator analytics CSV neutralizes spreadsheet formulas and preserves CSV e
 test("creator analytics turns category and funnel evidence into bounded growth experiments", () => {
   assert.match(html, /const reliableCategories =/);
   assert.match(html, /Number\(item\.posts \|\| 0\) >= 2/);
-  assert.match(html, /至少 2 件内容、40 次浏览、6 份估价/);
+  assert.match(html, /至少 2 件内容、40 次内容触达、6 份估价/);
   assert.match(html, /estimatesPer100ViewsChangePercent != null && comparison\.estimatesPer100ViewsChangePercent <= -20/);
   assert.match(html, /排查互动效率下降/);
   assert.match(html, /复用高效互动结构/);
