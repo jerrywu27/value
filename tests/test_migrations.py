@@ -502,12 +502,24 @@ class MigrationTests(unittest.TestCase):
             GROUP BY cp.public_id, cp.owner_hash, cp.display_name, cp.bio
         """, ("a" * 64,)).fetchall()
         details = [row[3] for row in plan]
+        profile_indexes = {
+            row[1]: row[4] for row in self.db.execute("PRAGMA index_list('creator_profiles')")
+        }
+        self.assertIn("idx_creator_profiles_public_owner", profile_indexes)
+        self.assertEqual(profile_indexes["idx_creator_profiles_public_owner"], 1)
+        # SQLite may choose the unique owner_hash autoindex over the new partial
+        # index when the table is tiny. Guard the intended join order and indexed
+        # lookup, not a planner-specific choice between equivalent profile indexes.
         self.assertTrue(
-            any("SCAN cp USING INDEX idx_creator_profiles_public_owner" in detail for detail in details),
+            any(detail.startswith("SCAN cp USING INDEX") for detail in details),
             details,
         )
         self.assertTrue(
-            any("SEARCH p USING INDEX idx_posts_active_owner_hash" in detail for detail in details),
+            any(
+                detail.startswith("SEARCH p USING") and "owner_hash=?" in detail
+                and "status=?" in detail
+                for detail in details
+            ),
             details,
         )
 
@@ -552,7 +564,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 34)
+        self.assertEqual(len(migration_files), 35)
 
 
 if __name__ == "__main__":
