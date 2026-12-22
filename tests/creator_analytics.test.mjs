@@ -410,3 +410,14 @@ test("creator comment inbox filters unanswered and replied discussions on the se
   assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
 });
+
+
+test("creator workspace exports a privacy-bounded JSON analytics snapshot", () => {
+  assert.match(frontend, /function exportCreatorAnalyticsJson\(\)/);
+  assert.match(frontend, /exportType: "creator-analytics"/);
+  assert.match(frontend, /JSON\.stringify\(payload, null, 2\)/);
+  assert.match(frontend, /data-creator-analytics-export="json"/);
+  assert.match(frontend, /dataset\.creatorAnalyticsExport === "json"/);
+  assert.match(frontend, /不包含报价者或访客身份及个人报价明细/);
+  assert.match(frontend, /value-analytics-\$\{Number\(analytics\.windowDays \|\| 14\)\}d\.json/);
+});
