@@ -1604,7 +1604,29 @@ export default {
           return json({ error: "INVALID_OFFSET" }, 400);
         }
 
-        const viewerId = getCookie(request, "value_owner");
+        // Keep newly-created posts out of later pages in the same discovery session.
+// Ranking signals remain live; this fence specifically prevents new inserts
+// from shifting the offset window while a visitor is paging through results.
+const rawSnapshot = url.searchParams.get("snapshot");
+let snapshotCreatedAt = "";
+let snapshotId = "";
+if (rawSnapshot !== null) {
+  const separator = rawSnapshot.indexOf("|");
+  snapshotCreatedAt = separator > 0 ? rawSnapshot.slice(0, separator) : "";
+  snapshotId = separator > 0 ? rawSnapshot.slice(separator + 1) : "";
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(snapshotCreatedAt) ||
+      !/^[A-Za-z0-9_-]{4,128}$/.test(snapshotId)) {
+    return json({ error: "INVALID_DISCOVERY_SNAPSHOT" }, 400);
+  }
+} else {
+  const latestPost = await env.DB.prepare(
+    "SELECT created_at, id FROM posts WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 1"
+  ).first();
+  snapshotCreatedAt = latestPost?.created_at || "";
+  snapshotId = latestPost?.id || "";
+}
+
+const viewerId = getCookie(request, "value_owner");
         const viewerHash = viewerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerId)
           ? await sha256Hex(viewerId) : "";
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
@@ -1634,6 +1656,10 @@ export default {
 
         const filterClauses = ["p.status = 'active'"];
         const filterArgs = [];
+        if (snapshotCreatedAt && snapshotId) {
+          filterClauses.push("(p.created_at < ? OR (p.created_at = ? AND p.id <= ?))");
+          filterArgs.push(snapshotCreatedAt, snapshotCreatedAt, snapshotId);
+        }
         if (query) {
           filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
             OR instr(lower(p.category), lower(?)) > 0
@@ -1872,7 +1898,11 @@ export default {
           };
         });
         const total = Number(totalRow?.total || 0);
-        return json({ posts, total, offset, limit: 100, hasMore: offset + posts.length < total });
+        return json({
+          posts, total, offset, limit: 100,
+          hasMore: offset + posts.length < total,
+          snapshot: snapshotCreatedAt && snapshotId ? snapshotCreatedAt + "|" + snapshotId : null
+        });
       }
 
       if (url.pathname === "/api/posts" && method === "GET") {
