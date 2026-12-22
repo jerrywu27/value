@@ -3657,3 +3657,36 @@ test("creator follow suggestions require identity, exclude own and followed prof
   assert.ok(Math.max(...counts.values())<=3);
 });
 
+test("anonymous estimate submissions issue a durable voter cookie and preserve duplicate protection", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts", {
+    method: "POST",
+    body: { title: "匿名身份连续性", ask: 1200, category: "闲置好物" }
+  }), e);
+  assert.equal(created.status, 201);
+  const post = await created.json();
+
+  const first = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method: "POST",
+    body: { amount: 880 }
+  }), e);
+  assert.equal(first.status, 201);
+  const firstCookie = first.headers.get("set-cookie") || "";
+  assert.match(firstCookie, /value_voter=[^;]+/);
+  assert.match(firstCookie, /Max-Age=31536000/);
+  assert.match(firstCookie, /HttpOnly/);
+  assert.match(firstCookie, /Secure/);
+  assert.match(firstCookie, /SameSite=Lax/);
+  const voterId = firstCookie.match(/value_voter=([^;]+)/)?.[1];
+  assert.ok(voterId, "the server must issue an identity cookie to a first-time anonymous voter");
+
+  const duplicate = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method: "POST",
+    body: { amount: 990 },
+    headers: { Cookie: `value_voter=${voterId}` }
+  }), e);
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).error, "ALREADY_BID");
+  assert.match(duplicate.headers.get("set-cookie") || "", /value_voter=/);
+  assert.equal(e.DB.bids.filter(bid => bid.post_id === post.id).length, 1);
+});
