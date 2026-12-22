@@ -745,3 +745,14 @@ test("creator analytics optimization cards can copy privacy-safe public share li
   assert.match(html, /navigator\.clipboard && window\.isSecureContext/);
   assert.match(html, /document\.execCommand\("copy"\)/);
 });
+
+
+test("creator comment notifications deep-link to the related post and focus the matching comment", () => {
+  assert.match(html, /item\.commentId \? '&comment=' \+ encodeURIComponent\(item\.commentId\)/);
+  assert.match(html, /item\.commentId \? "查看评论" : "查看内容"/);
+  assert.match(html, /data-comment-id="\$\{esc\(item\.id\)\}"/);
+  assert.match(html, /const targetCommentId = routeParams\.get\("comment"\)/);
+  assert.match(html, /targetComment\.scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
+  assert.match(html, /const routeParams = new URLSearchParams\(hash\)/);
+  assert.match(html, /routeParams\.has\("item"\)/);
+});
