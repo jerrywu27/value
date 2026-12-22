@@ -1285,6 +1285,32 @@ test("duplicate bids are rejected and group statistics reveal at five bids", asy
   assert.equal(list[0].median,750);
 });
 
+test("creators cannot estimate their own posts but other identities can", async () => {
+  const e=env();
+  const owner="123e4567-e89b-42d3-a456-426614174000";
+  const other="223e4567-e89b-42d3-a456-426614174000";
+  const created=await worker.fetch(request("/api/posts",{
+    method:"POST",body:{title:"自我估价防护",ask:900,category:"闲置好物"},
+    headers:{Cookie:"value_owner="+owner}
+  }),e);
+  assert.equal(created.status,201);
+  const post=await created.json();
+  const selfEstimate=await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+    method:"POST",body:{amount:700},
+    headers:{Cookie:"value_owner="+owner+"; value_voter=self-voter"}
+  }),e);
+  assert.equal(selfEstimate.status,403);
+  assert.deepEqual(await selfEstimate.json(),{error:"OWN_ESTIMATE_NOT_ALLOWED"});
+  assert.equal(e.DB.bids.length,0,"a creator's own estimate must never enter the crowd result");
+
+  const independentEstimate=await worker.fetch(request(`/api/posts/${post.id}/bids`,{
+    method:"POST",body:{amount:700},
+    headers:{Cookie:"value_owner="+other+"; value_voter=independent-voter"}
+  }),e);
+  assert.equal(independentEstimate.status,201);
+  assert.equal(e.DB.bids.length,1);
+});
+
 test("creator receives exactly one reveal notification when the fifth estimate arrives", async () => {
   const e=env();
   const owner="123e4567-e89b-42d3-a456-426614174000";
