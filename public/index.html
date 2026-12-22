@@ -3674,6 +3674,71 @@ function syncMarketUrl(currency, days, category) {
   history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
 }
 
+const MARKET_PRESETS_KEY = "value_market_presets_v1";
+const MARKET_PRESET_LIMIT = 8;
+
+function readMarketPresets() {
+  try {
+    const value = JSON.parse(localStorage.getItem(MARKET_PRESETS_KEY) || "[]");
+    if (!Array.isArray(value)) return [];
+    return value.filter(item => item && typeof item === "object" &&
+      ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(item.currency) &&
+      ["30","90","365"].includes(String(item.days)) &&
+      ["","闲置好物","技能服务","奇怪需求"].includes(item.category || "") &&
+      Number.isFinite(Number(item.savedAt))).slice(0, MARKET_PRESET_LIMIT);
+  } catch { return []; }
+}
+
+function renderMarketPresets() {
+  const host = document.querySelector("#marketSavedViews");
+  if (!host) return;
+  const presets = readMarketPresets();
+  host.innerHTML = presets.length ? presets.map((item,index) => {
+    const label = [item.currency, item.category || "全部分类", "近 " + item.days + " 天"].join(" · ");
+    return `<span class="market-preset"><button type="button" class="secondary" data-market-preset-use="${index}">${esc(label)}</button><button type="button" class="icon-button" aria-label="删除已保存的市场筛选" data-market-preset-delete="${index}">×</button></span>`;
+  }).join("") : '<span class="muted">还没有保存的筛选方案。保存后可快速切换常用市场视角。</span>';
+}
+
+function saveMarketPreset() {
+  const currency = document.querySelector("#marketCurrency")?.value || "CNY";
+  const days = document.querySelector("#marketDays")?.value || "90";
+  const category = document.querySelector("#marketCategory")?.value || "";
+  if (!["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(currency) ||
+      !["30","90","365"].includes(days) ||
+      !["","闲置好物","技能服务","奇怪需求"].includes(category)) {
+    toast("当前筛选条件无效，无法保存"); return;
+  }
+  const presets = readMarketPresets();
+  const existing = presets.findIndex(item => item.currency === currency && String(item.days) === days && item.category === category);
+  const preset = {currency, days, category, savedAt: Date.now()};
+  if (existing >= 0) presets.splice(existing, 1);
+  presets.unshift(preset);
+  try {
+    localStorage.setItem(MARKET_PRESETS_KEY, JSON.stringify(presets.slice(0, MARKET_PRESET_LIMIT)));
+    renderMarketPresets();
+    toast("市场筛选方案已保存在本设备");
+  } catch { toast("浏览器存储空间不可用，未能保存筛选方案"); }
+}
+
+function applyMarketPreset(index) {
+  const preset = readMarketPresets()[Number(index)];
+  if (!preset) { toast("这条筛选方案已不存在"); renderMarketPresets(); return; }
+  document.querySelector("#marketCurrency").value = preset.currency;
+  document.querySelector("#marketDays").value = String(preset.days);
+  document.querySelector("#marketCategory").value = preset.category || "";
+  loadMarketData();
+}
+
+function deleteMarketPreset(index) {
+  const presets = readMarketPresets();
+  if (!Number.isInteger(Number(index)) || Number(index) < 0 || Number(index) >= presets.length) return;
+  presets.splice(Number(index), 1);
+  try { localStorage.setItem(MARKET_PRESETS_KEY, JSON.stringify(presets)); }
+  catch { toast("无法更新本地筛选方案"); return; }
+  renderMarketPresets();
+  toast("已删除保存的筛选方案");
+}
+
 function exportMarketCsv() {
   const data = marketDataSnapshot;
   if (!data) { toast("请等待市场数据加载完成"); return; }
@@ -3835,7 +3900,7 @@ function renderMarket() {
       </div>
       <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button><button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button><button id="share-market-view" type="button" class="secondary">分享筛选链接</button></div>
     </section>
-    <div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+    <section class="panel market-saved-panel"><div class="section-title"><div><h2>我的市场视图</h2><p class="muted">把常用币种、分类和周期组合保存在当前设备，最多 8 组。</p></div><button id="save-market-preset" type="button" class="secondary">保存当前筛选</button></div><div id="marketSavedViews" class="market-preset-list"></div></section><div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
   const incoming = new URLSearchParams(location.search);
   const allowedCurrencies = new Set(["CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
   const requestedCurrency = incoming.get("market_currency");
