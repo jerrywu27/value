@@ -1284,15 +1284,15 @@ export default {
           opportunities: (opportunities.results || []).map(row => ({
             id: row.id, title: row.title, category: row.category,
             views: Number(row.views || 0), estimates: Number(row.estimates || 0),
-            suggestion: "内容已有一定浏览，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
+            suggestion: "内容已有一定触达，但估价参与偏少；可补充成色、规格、使用时间和期望交易条件。"
           })),
           staleListings: (staleListings.results || []).map(row => ({
             id: row.id, title: row.title, category: row.category,
             views: Number(row.views || 0), estimates: Number(row.estimates || 0),
             ageDays: Math.max(7, Number(row.age_days || 0)),
             suggestion: Number(row.views || 0) < 20
-              ? "已公开至少 7 天但浏览不足 20 次：先检查标题可搜索性、封面与分享渠道。"
-              : "已有一定浏览但估价不足 3 份：补充规格、成色、使用时间、瑕疵和交易条件。"
+              ? "已公开至少 7 天但内容触达不足 20 次：先检查标题可搜索性、封面与分享渠道。"
+              : "已有一定内容触达但估价不足 3 份：补充规格、成色、使用时间、瑕疵和交易条件。"
           })),
           categoryPerformance: (categoryPerformance.results || []).map(row => {
             const views = Number(row.views || 0), estimates = Number(row.estimates || 0);
