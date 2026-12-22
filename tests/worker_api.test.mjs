@@ -3048,6 +3048,7 @@ test("creator follow mute is private, reversible, and removes only muted creator
  const target="423e4567-e89b-42d3-a456-426614174000";
  e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:target,display_name:"关注对象",bio:"",is_public:1});
  e.DB.creatorFollows.set(followerHash+":"+target,{follower_hash:followerHash,creator_public_id:target,created_at:"2026-12-20 00:00:00",muted_at:null});
+ e.DB.posts.set("muted-feed-item",{id:"muted-feed-item",owner_hash:targetHash,title:"关注动态",category:"闲置好物",status:"active",created_at:"2026-12-21 10:00:00",currency:"CNY",views:1});
  const headers={Cookie:"value_owner="+owner};
  const mute=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:true}}),e);
  assert.equal(mute.status,200);assert.equal((await mute.json()).muted,true);
@@ -3055,11 +3056,12 @@ test("creator follow mute is private, reversible, and removes only muted creator
  const list=await worker.fetch(request("/api/me/following",{headers}),e);
  assert.equal((await list.json()).following[0].isMuted,true);
  const feed=await worker.fetch(request("/api/me/feed", {headers}),e);
- assert.equal(feed.status,200);
+ assert.equal(feed.status,200);assert.equal((await feed.json()).posts.length,0,"muted creator content is excluded from the feed");
  assert.ok(e.DB.executedSql.some(sql=>sql.includes("f.muted_at IS NULL")));
  const unmute=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:false}}),e);
  assert.equal(unmute.status,200);assert.equal((await unmute.json()).muted,false);
  assert.equal(e.DB.creatorFollows.get(followerHash+":"+target).muted_at,null);
+ const restoredFeed=await worker.fetch(request("/api/me/feed",{headers}),e);assert.equal((await restoredFeed.json()).posts.length,1,"unmuting restores creator content to the feed");
  const invalid=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:"yes"}}),e);
  assert.equal(invalid.status,400);
  const other=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers:{Cookie:"value_owner=223e4567-e89b-42d3-a456-426614174000"},body:{muted:true}}),e);
