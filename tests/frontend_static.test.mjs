@@ -495,7 +495,7 @@ test("bid form offers a private optional evidence checklist without blocking est
   assert.match(html, /不会记录或上传勾选内容/);
   assert.match(html, /bidEvidenceChecklist\?\.addEventListener\("change"/);
   assert.ok(html.includes("已核对 ${checked} / 4 项"));
-  assert.match(html, /document\.querySelector\("#bidForm"\)\.addEventListener\("submit"/);
+  assert.match(html, /bidForm\.addEventListener\("submit"/);
 });
 
 test("public creator share actions prevent duplicate taps and recover from cancellation and clipboard fallback", () => {
