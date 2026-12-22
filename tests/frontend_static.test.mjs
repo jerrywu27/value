@@ -412,7 +412,7 @@ test("creator follow state synchronizes every visible control for the same publi
 
 test("creator diversification is reapplied across the complete loaded discovery list after pagination", () => {
   assert.match(html, /const combined=items\.concat\(incoming\.filter\(post=>!known\.has\(post\.id\)\)\)/);
-  assert.match(html, /items=sort\.value==="near-reveal"\?diversifyDiscoveryCreators\(combined,2\):combined/);
+  assert.match(html, /items=sort\.value==="near-reveal"\?diversifyNearRevealCreators\(combined\):combined/);
 });
 
 
