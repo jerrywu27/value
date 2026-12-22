@@ -315,20 +315,32 @@ export default {
       }
 
       if (url.pathname === "/sitemap.xml" && method === "GET") {
-        const { results = [] } = await env.DB.prepare(`
-          SELECT id
-          FROM posts
-          WHERE status = 'active'
-          ORDER BY created_at DESC, id DESC
-          LIMIT 50000
-        `).all();
+        const [postsResult, creatorsResult] = await Promise.all([
+          env.DB.prepare(`
+            SELECT id
+            FROM posts
+            WHERE status = 'active'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 50000
+          `).all(),
+          env.DB.prepare(`
+            SELECT public_id
+            FROM creator_profiles
+            WHERE is_public = 1
+            ORDER BY updated_at DESC, public_id DESC
+            LIMIT 50000
+          `).all()
+        ]);
         const locations = [
           `<loc>${escapeXml(url.origin)}/</loc>`,
-          ...results.map(post =>
+          ...(postsResult.results || []).map(post =>
             `<loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc>`
+          ),
+          ...(creatorsResult.results || []).map(profile =>
+            `<loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc>`
           )
         ];
-        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => `  <url>${location}</url>`).join("\n")}\n</urlset>`;
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n${locations.map(location => `  <url>${location}</url>`).join("\\n")}\\n</urlset>`;
         return new Response(body, {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
