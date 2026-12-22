@@ -2202,7 +2202,8 @@ export default {
           )
           SELECT q.*,
             (SELECT ROUND(AVG(amount_minor)) FROM ranked_bids
-              WHERE position > total * 0.1 AND position <= total * 0.9) AS trimmed_mean_minor,
+              WHERE position > CAST(total * 0.1 AS INTEGER)
+                AND position <= total - CAST(total * 0.1 AS INTEGER)) AS trimmed_mean_minor,
             (SELECT COUNT(*) FROM ranked_bids
               WHERE amount_minor < q.q1_minor - 1.5 * (q.q3_minor - q.q1_minor)
                  OR amount_minor > q.q3_minor + 1.5 * (q.q3_minor - q.q1_minor)) AS outlier_count
