@@ -340,7 +340,7 @@ export default {
             `<loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc>`
           )
         ];
-        const body = `<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n${locations.map(location => `  <url>${location}</url>`).join("\\n")}\\n</urlset>`;
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => `  <url>${location}</url>`).join("\n")}\n</urlset>`;
         return new Response(body, {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
