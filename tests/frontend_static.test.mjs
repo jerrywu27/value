@@ -728,12 +728,12 @@ test("creator notification inbox uses stable keyset cursors instead of mutable o
 
 
 test("creator profile sharing uses crawler-readable canonical profile URLs", () => {
-  assert.match(html, /location\.origin\+"\\/creator\\/"+encodeURIComponent\(button\.dataset\.copyCreatorLink\)/);
-  assert.match(html, /location\.origin\+"\\/creator\\/"+encodeURIComponent\(publicId\)/);
-  assert.match(html, /uiLocale==="en"\?"\?lang=en":""/);
-  assert.match(workerSource, /creatorShareMatch = url\.pathname\.match\(\/\^\\\/creator\\\/\(\[0-9a-f-\]\{36\}\)\$\/i\)/);
-  assert.match(workerSource, /"@type":"ProfilePage"/);
-  assert.match(workerSource, /creator_profiles WHERE public_id = \? AND is_public = 1/);
+  assert.ok(html.includes('location.origin+"/creator/"+encodeURIComponent(button.dataset.copyCreatorLink)'));
+  assert.ok(html.includes('location.origin+"/creator/"+encodeURIComponent(publicId)'));
+  assert.ok(html.includes('uiLocale==="en"?"?lang=en":""'));
+  assert.ok(workerSource.includes('const creatorShareMatch = url.pathname.match(/^\\/creator\\/([0-9a-f-]{36})$/i);'));
+  assert.ok(workerSource.includes('"@type":"ProfilePage"'));
+  assert.ok(workerSource.includes('creator_profiles WHERE public_id = ? AND is_public = 1'));
 });
 
 test("creator analytics optimization cards can copy privacy-safe public share links", () => {
