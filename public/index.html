@@ -2574,6 +2574,21 @@ document.addEventListener("click", async event => {
       toast("通知已全部标为已读");
     } catch { toast("更新通知状态失败，请稍后重试"); readAll.disabled = false; }
   }
+  const clearRead = event.target.closest("#creator-notifications-clear-read");
+  if (clearRead) {
+    if (!confirm("只删除已读通知，未读通知会保留。此操作无法撤销，确定继续吗？")) return;
+    clearRead.disabled = true;
+    try {
+      const result = await api("/api/me/notifications/clear-read", { method: "POST", body: {} });
+      await loadCreatorNotifications(true);
+      toast("已清理 " + Number(result.deleted || 0) + " 条已读通知");
+    } catch (error) {
+      toast(error.status === 429 ? "操作过于频繁，请稍后重试" : "清理失败，请稍后重试");
+      clearRead.disabled = false;
+    }
+    return;
+  }
+
 });
 
 document.addEventListener("change", event => {
@@ -3513,7 +3528,7 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-notifications">
-        <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button></div></div>
+        <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button><button class="secondary" type="button" id="creator-notifications-clear-read">清理已读</button></div></div>
         <p class="muted">及时了解新评论、主页关注和群体估价揭晓。通知只对对应创作者本人可见。</p>
         <div id="creator-notifications-list"><div class="empty">正在读取消息…</div></div>
         <div class="actions" style="justify-content:center"><button class="secondary" type="button" id="creator-notifications-more" hidden>加载更多通知</button></div>
