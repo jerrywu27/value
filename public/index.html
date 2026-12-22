@@ -2568,7 +2568,7 @@ document.addEventListener("click", async event => {
     const card = insertReplyTemplate.closest("[data-creator-comment]");
     const select = card?.querySelector("[data-creator-reply-template]");
     const textarea = card?.querySelector("[data-creator-comment-reply]");
-    const index = Number(select?.value);
+    const index = select?.value === "" || !select ? -1 : Number(select.value);
     const template = readCreatorReplyTemplates()[index];
     if (!textarea || !template) { toast("请先选择一条常用回复"); return; }
     const start = textarea.selectionStart ?? textarea.value.length;
