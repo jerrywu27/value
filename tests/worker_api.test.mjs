@@ -570,6 +570,11 @@ class FakeD1 {
           if(inserted)db.notifications.set(id,{id,owner_hash:ownerHash,type:"new_reveal",post_id:postId,comment_id:null,message:"你的内容已达到 5 份有效估价，群体估价结果现已揭晓"});
           return {meta:{changes:inserted?1:0}};
         }
+        if (q.startsWith("DELETE FROM creator_notifications WHERE owner_hash = ? AND read_at IS NOT NULL")) {
+          let changes=0;
+          for(const [id,row] of db.notifications.entries())if(row.owner_hash===args[0]&&row.read_at!=null){db.notifications.delete(id);changes++;}
+          return {meta:{changes}};
+        }
         if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND read_at IS NULL")) {
           let changes=0;
           for(const row of db.notifications.values())if(row.owner_hash===args[0]&&row.read_at==null){row.read_at="2026-12-21 12:00:00";changes++;}
@@ -3559,6 +3564,24 @@ test("creator notification read writes are owner-scoped, idempotent, and update 
   assert.equal((await readAll.json()).markedRead,1);
   assert.equal([...e.DB.notifications.values()].filter(row=>row.owner_hash===hashA&&row.read_at==null).length,0);
   assert.equal(e.DB.notifications.get("b-1").read_at,null,"read-all must not affect other creators");
+});
+
+test("creators can clear only their own read notifications while unread notifications remain", async () => {
+  const e=env();
+  const ownerA="11111111-1111-4111-8111-111111111111";
+  const ownerB="22222222-2222-4222-8222-222222222222";
+  const hashA=await sha256ForTest(ownerA),hashB=await sha256ForTest(ownerB);
+  e.DB.notifications.set("a-read",{id:"a-read",owner_hash:hashA,read_at:"2026-12-20 10:00:00"});
+  e.DB.notifications.set("a-unread",{id:"a-unread",owner_hash:hashA,read_at:null});
+  e.DB.notifications.set("b-read",{id:"b-read",owner_hash:hashB,read_at:"2026-12-20 10:00:00"});
+  const anonymous=await worker.fetch(request("/api/me/notifications/clear-read",{method:"POST",body:{}}),e);
+  assert.equal(anonymous.status,401);
+  const response=await worker.fetch(request("/api/me/notifications/clear-read",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,deleted:1});
+  assert.equal(e.DB.notifications.has("a-read"),false);
+  assert.equal(e.DB.notifications.has("a-unread"),true,"unread notifications must be retained");
+  assert.equal(e.DB.notifications.has("b-read"),true,"another creator's notifications must be retained");
 });
 
 test("creator notifications support owner-scoped single-item read updates", () => {
