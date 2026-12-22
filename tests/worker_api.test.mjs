@@ -2270,6 +2270,32 @@ test("sitemap lists the homepage and active share pages but excludes hidden post
   assert.doesNotMatch(body, /hidden-1/);
 });
 
+test("public creator share URLs expose safe profile metadata and redirect into the app", async () => {
+  const e = env();
+  const publicId = "123e4567-e89b-42d3-a456-426614174000";
+  e.DB.creatorProfiles.set("owner-hash-private", {
+    owner_hash:"owner-hash-private", public_id:publicId, display_name:"<script>alert(1)</script> Creator",
+    bio:"收藏与数码分享", is_public:1
+  });
+  const response = await worker.fetch(request("/creator/"+publicId+"?lang=en"), e);
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("Content-Type"),/text\\/html/);
+  const html = await response.text();
+  assert.match(html,/property="og:type" content="profile"/);
+  assert.match(html,/ProfilePage/);
+  assert.match(html,/hreflang="zh-CN"/);
+  assert.match(html,/hreflang="en"/);
+  assert.match(html,/lang="en"/);
+  assert.match(html,/creator%3D123e4567-e89b-42d3-a456-426614174000/);
+  assert.match(html,/&lt;script&gt;alert\\(1\\)&lt;\\/script&gt;/);
+  assert.doesNotMatch(html,/owner-hash-private/);
+  assert.doesNotMatch(html,/<script>alert\\(1\\)<\\/script>/);
+
+  e.DB.creatorProfiles.get("owner-hash-private").is_public=0;
+  const hidden = await worker.fetch(request("/creator/"+publicId), e);
+  assert.equal(hidden.status,404);
+});
+ 
 test("discover API filters across the full dataset, sorts on the server, and reports total pages", async () => {
   const e=env();
   const add=(id,title,category,currency,views)=>e.DB.posts.set(id,{id,title,category,currency,views,status:"active",created_at:"2026-12-19 10:00:00",ask_minor:10000});
