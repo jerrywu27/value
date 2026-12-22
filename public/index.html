@@ -1421,7 +1421,9 @@ async function renderDetail(id) {
     ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
-    <h2 style="margin-top:24px">你觉得值多少？</h2>
+    ${post.viewerHasEstimated
+      ? `<div class="notice" role="status"><strong>感谢你的参与，你已经提交过这条内容的估价。</strong><p>你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。</p></div>`
+      : `    <h2 style="margin-top:24px">你觉得值多少？</h2>
     <form class="bidbox" id="bidForm">
       <label for="bidAmount">你的独立判断（${esc(post.currency || "CNY")}）</label>
       <input id="bidAmount" type="number" inputmode="decimal" min="${post.currency === "JPY" ? "1" : "0.01"}" max="10000000" step="${post.currency === "JPY" ? "1" : "0.01"}" autocomplete="off" aria-label="输入你的估价，币种 ${esc(post.currency || "CNY")}" placeholder="输入你的估价（${esc(post.currency || "CNY")}）" required>
@@ -1441,7 +1443,7 @@ async function renderDetail(id) {
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
       <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
-    </form>
+    </form>`}
     <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
     <div id="comparePanel" aria-live="polite"></div>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
