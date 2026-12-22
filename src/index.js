@@ -993,7 +993,7 @@ export default {
         return json({ ok: true, deleted: Number(result?.meta?.changes || 0) });
       }
 
-      const notificationUnreadMatch = url.pathname.match(/^\\/api\\/me\\/notifications\\/([^/]+)\\/unread$/);
+      const notificationUnreadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/unread$/);
       if (notificationUnreadMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
