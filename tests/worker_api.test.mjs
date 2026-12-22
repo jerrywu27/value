@@ -2437,6 +2437,9 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
   assert.ok(discover.includes("minVotes:minVotes.value"));
   assert.match(discover, /requestId!==sequence/);
   assert.doesNotMatch(discover, /filterDiscoverPosts\(sorted/);
+  assert.match(discover, /const displayIncoming=sort\.value===\"near-reveal\"/,
+    "only near-reveal keeps client-side diversity because the other recommendation feeds are interleaved on the server");
+  assert.match(discover, /items=sort\.value===\"near-reveal\"\?diversifyDiscoveryCreators\(combined,2\):combined/);
 });
 
 test("server-discovered cards stay in the shared cache and use the discover pagination handler", async () => {
