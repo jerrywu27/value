@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const frontend = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+
+test("comparison report adds relative median and middle-range observations without overstating value", () => {
+  const start = frontend.indexOf("async function runCompareReport()");
+  const end = frontend.indexOf("function valuationReportMarkup", start);
+  assert.ok(start >= 0 && end > start, "comparison report must exist");
+  const report = frontend.slice(start, end);
+  assert.match(report, /const lowestMedian = \[\.\.\.numericItems\]/);
+  assert.match(report, /const tightestSpread = \[\.\.\.numericItems\]/);
+  assert.match(report, /medianGapPercent: \(item\.median - lowestMedian\.median\)/);
+  assert.match(report, /middleSpreadPercent: \(item\.q3 - item\.q1\) \/ item\.median/);
+  assert.match(report, /较最低中位数/);
+  assert.match(report, /中间跨度 \/ 中位数/);
+  assert.match(report, /不代表商品质量更好或交易风险更低/);
+  assert.match(readme, /商品横向对比的相对价格观察/);
+  assert.match(readme, /较窄的中间区间只代表当前报价更集中/);
+});
