@@ -188,6 +188,17 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.ok(html.includes("function exportMarketJson()"));
   assert.ok(html.includes("function shareMarketView()"));
   assert.ok(html.includes("function syncMarketUrl(currency, days, category)"));
+  assert.ok(html.includes("function readMarketPresets()"));
+  assert.ok(html.includes("function saveMarketPreset()"));
+  assert.ok(html.includes("function applyMarketPreset(index)"));
+  assert.ok(html.includes("function deleteMarketPreset(index)"));
+  assert.match(html, /MARKET_PRESET_LIMIT = 8/);
+  assert.match(html, /id="save-market-preset"/);
+  assert.match(html, /id="marketSavedViews"/);
+  assert.match(html, /data-market-preset-use/);
+  assert.match(html, /data-market-preset-delete/);
+  assert.match(html, /localStorage\.setItem\(MARKET_PRESETS_KEY/);
+
   assert.match(html, /market_currency/);
   assert.match(html, /market_days/);
   assert.match(html, /market_category/);
