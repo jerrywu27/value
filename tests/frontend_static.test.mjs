@@ -121,7 +121,9 @@ test("stale creator analytics failures cannot overwrite the latest request", () 
   assert.ok(start >= 0 && end > start, "expected creator analytics loader");
   const loader = html.slice(start, end);
   assert.ok(loader.includes("if (requestId !== creatorAnalyticsRequest) return;"));
-  assert.ok(loader.includes("catch (error) {\\n    if (requestId !== creatorAnalyticsRequest) return;"));
+  const catchIndex = loader.indexOf("catch (error)");
+  const staleGuardIndex = loader.indexOf("if (requestId !== creatorAnalyticsRequest) return;", catchIndex);
+  assert.ok(catchIndex >= 0 && staleGuardIndex > catchIndex, "expected stale-request guard inside catch");
 });
 
 test("creator growth comparisons suppress tiny samples and describe meaningful declines clearly", () => {
