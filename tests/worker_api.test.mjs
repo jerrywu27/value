@@ -580,6 +580,12 @@ class FakeD1 {
           for(const row of db.notifications.values())if(row.owner_hash===args[0]&&row.read_at==null){row.read_at="2026-12-21 12:00:00";changes++;}
           return {meta:{changes}};
         }
+        if (q.startsWith("UPDATE creator_notifications SET read_at = NULL WHERE id = ? AND owner_hash = ? AND read_at IS NOT NULL")) {
+          const row=db.notifications.get(args[0]);
+          const changed=Boolean(row&&row.owner_hash===args[1]&&row.read_at!=null);
+          if(changed)row.read_at=null;
+          return {meta:{changes:changed?1:0}};
+        }
         if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE id = ? AND owner_hash = ? AND read_at IS NULL")) {
           const row=db.notifications.get(args[0]);
           const changed=Boolean(row&&row.owner_hash===args[1]&&row.read_at==null);
@@ -3564,6 +3570,27 @@ test("creator notification read writes are owner-scoped, idempotent, and update 
   assert.equal((await readAll.json()).markedRead,1);
   assert.equal([...e.DB.notifications.values()].filter(row=>row.owner_hash===hashA&&row.read_at==null).length,0);
   assert.equal(e.DB.notifications.get("b-1").read_at,null,"read-all must not affect other creators");
+});
+
+test("creators can restore only their own notification to unread", async () => {
+  const e=env();
+  const ownerA="11111111-1111-4111-8111-111111111111";
+  const ownerB="22222222-2222-4222-8222-222222222222";
+  const hashA=await sha256ForTest(ownerA),hashB=await sha256ForTest(ownerB);
+  e.DB.notifications.set("a-read",{id:"a-read",owner_hash:hashA,read_at:"2026-12-20 10:00:00"});
+  e.DB.notifications.set("b-read",{id:"b-read",owner_hash:hashB,read_at:"2026-12-20 10:00:00"});
+  const anonymous=await worker.fetch(request("/api/me/notifications/a-read/unread",{method:"POST",body:{}}),e);
+  assert.equal(anonymous.status,401);
+  const response=await worker.fetch(request("/api/me/notifications/a-read/unread",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,alreadyUnread:false,unreadCount:1});
+  assert.equal(e.DB.notifications.get("a-read").read_at,null);
+  assert.notEqual(e.DB.notifications.get("b-read").read_at,null,"another creator's notification must remain read");
+  const repeated=await worker.fetch(request("/api/me/notifications/a-read/unread",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(repeated.status,200);
+  assert.equal((await repeated.json()).alreadyUnread,true);
+  const forbidden=await worker.fetch(request("/api/me/notifications/b-read/unread",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{}}),e);
+  assert.equal(forbidden.status,404);
 });
 
 test("creators can clear only their own read notifications while unread notifications remain", async () => {
