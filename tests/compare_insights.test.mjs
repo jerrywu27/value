@@ -55,8 +55,8 @@ test("comparison workspace is reachable from navigation and supports list manage
   assert.match(frontend, /data-compare-build/);
   assert.match(frontend, /data-compare-remove/);
   assert.match(frontend, /data-compare-clear/);
-  assert.match(frontend, /GET \/api\/compare/);
-  assert.match(frontend, /"横向对比"/);
+  assert.match(frontend, /\/api\/compare\?ids=/);
+  assert.match(frontend, /横向对比/);
   assert.match(readme, /独立商品横向对比工作区/);
   assert.match(readme, /分享链接导入的清单也可直接在工作区查看和生成报告/);
 });
