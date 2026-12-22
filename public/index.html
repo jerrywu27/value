@@ -1994,6 +1994,19 @@ function renderDiscover() {
     }
     return result;
   };
+  // Rotate creators only within the same reveal-priority band. Mixing bands
+  // before rotation could let a zero-vote post jump ahead of another creator's
+  // 1–4-vote post, contradicting the server's near-reveal ranking.
+  const diversifyNearRevealCreators=source=>{
+    const bands=[[],[],[]];
+    for(const post of source){
+      const rawVotes=Number(post.votes||0);
+      const votes=Number.isFinite(rawVotes)?Math.max(0,Math.floor(rawVotes)):0;
+      const band=votes>=MIN_REVEAL_VOTES?2:votes>0?0:1;
+      bands[band].push(post);
+    }
+    return bands.flatMap(band=>diversifyDiscoveryCreators(band,1));
+  };
   const params=()=>new URLSearchParams({q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)});
   const draw=()=>{
     resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
@@ -2020,11 +2033,11 @@ function renderDiscover() {
       if(requestId!==sequence)return;
       const incoming=Array.isArray(data.posts)?data.posts:[];
       const displayIncoming=sort.value==="near-reveal"
-        ? diversifyDiscoveryCreators(incoming,2) : incoming;
+        ? diversifyNearRevealCreators(incoming) : incoming;
       if(append){
         const known=new Set(items.map(post=>post.id));
         const combined=items.concat(incoming.filter(post=>!known.has(post.id)));
-        items=sort.value==="near-reveal"?diversifyDiscoveryCreators(combined,2):combined;
+        items=sort.value==="near-reveal"?diversifyNearRevealCreators(combined):combined;
       }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
       // Keep every server-discovered result reachable there, not only the first 100 home posts.
