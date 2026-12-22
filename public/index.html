@@ -2067,7 +2067,7 @@ function renderDiscover() {
       // posts, this overlap plus ID deduplication recovers cards that drifted
       // across the boundary. Adapt the advance when duplicates are detected.
       const minimumAdvance=Math.max(1,incoming.length-discoveryPageOverlap);
-      const advanceBy=Math.min(minimumAdvance,uniqueIncoming.length);
+      const advanceBy=Math.max(1,Math.min(minimumAdvance,uniqueIncoming.length));
       offset=pageOffset+advanceBy;
       total=Number(data.total||0);hasMore=Boolean(data.hasMore);
       draw();
