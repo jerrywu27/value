@@ -2011,7 +2011,8 @@ const viewerId = getCookie(request, "value_owner");
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_name,
-            COALESCE((SELECT 1 FROM bids viewer_bid WHERE viewer_bid.post_id = p.id AND viewer_bid.voter_id = ? LIMIT 1), 0) AS viewer_has_estimated
+            COALESCE((SELECT 1 FROM bids viewer_bid WHERE viewer_bid.post_id = p.id AND viewer_bid.voter_id = ? LIMIT 1), 0) AS viewer_has_estimated,
+            p.owner_hash
           FROM posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
@@ -2021,11 +2022,15 @@ const viewerId = getCookie(request, "value_owner");
         const votes = Number(post.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
         const postCurrency = post.currency || "CNY";
+        const viewerOwnerId = getCookie(request, "value_owner");
+        const viewerIsCreator = Boolean(viewerOwnerId && isValidOwnerId(viewerOwnerId) && post.owner_hash &&
+          await sha256Hex(viewerOwnerId) === post.owner_hash);
         return json({
           id: post.id, title: post.title, category: post.category, imageUrl: post.image_key ? "/media/" + post.image_key : null,
           imageUrls: (post.gallery_keys || post.image_key || "").split("|").filter(Boolean).map(key => "/media/" + key), currency: postCurrency,
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
           viewerHasEstimated: Boolean(post.viewer_has_estimated),
+          viewerCanEstimate: !viewerIsCreator,
           ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
           views: Number(post.views || 0), votes, revealed,
           average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
