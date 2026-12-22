@@ -1711,7 +1711,9 @@ export default {
             SELECT followed_posts.category, COUNT(DISTINCT f.creator_public_id) AS followed_creators
             FROM creator_follows f
             INNER JOIN creator_profiles cp ON cp.public_id = f.creator_public_id AND cp.is_public = 1
-            INNER JOIN posts followed_posts ON followed_posts.owner_hash = cp.owner_hash AND followed_posts.status = 'active'
+            INNER JOIN posts followed_posts ON followed_posts.owner_hash = cp.owner_hash
+              AND followed_posts.status = 'active'
+              AND followed_posts.created_at >= datetime('now', '-90 days')
             WHERE f.follower_hash = ?
             GROUP BY followed_posts.category
           )` : "";
