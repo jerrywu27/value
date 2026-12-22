@@ -2660,7 +2660,15 @@ export default {
         if (post.owner_hash) {
           await env.DB.batch([
             commentInsert,
-            env.DB.prepare("INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) VALUES (?, ?, 'new_comment', ?, ?, '你的内容收到一条新评论')").bind(crypto.randomUUID(), post.owner_hash, id, commentId)
+            env.DB.prepare(`
+              INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message)
+              SELECT ?, ?, 'new_comment', ?, ?, '你的内容收到新评论'
+              WHERE NOT EXISTS (
+                SELECT 1 FROM creator_notifications
+                WHERE owner_hash = ? AND type = 'new_comment' AND post_id = ?
+                  AND read_at IS NULL AND created_at >= datetime('now', '-24 hours')
+              )
+            `).bind(crypto.randomUUID(), post.owner_hash, id, commentId, post.owner_hash, id)
           ]);
         } else {
           await commentInsert.run();
