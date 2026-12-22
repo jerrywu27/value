@@ -983,6 +983,16 @@ export default {
         return json({ ok: true, markedRead: Number(result?.meta?.changes || 0) });
       }
 
+      if (url.pathname === "/api/me/notifications/clear-read" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-write", 5, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const result = await env.DB.prepare("DELETE FROM creator_notifications WHERE owner_hash = ? AND read_at IS NOT NULL").bind(ownerHash).run();
+        return json({ ok: true, deleted: Number(result?.meta?.changes || 0) });
+      }
+
       const notificationReadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/read$/);
       if (notificationReadMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
