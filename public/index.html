@@ -259,12 +259,12 @@
     <div class="logo" data-go="home">值不值<span>®</span></div>
     <nav id="primary-navigation" aria-label="主导航">
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
-      <button class="navbtn" data-page="home" data-go="home">首页</button>
-      <button class="navbtn" data-page="discover" data-go="discover">逛逛</button>
-      <button class="navbtn" data-page="rank" data-go="rank">排行榜</button>
-      <button class="navbtn" data-page="market" data-go="market">市场行情</button>
-      <button class="navbtn" data-page="compare" data-go="compare">横向对比 <span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
-      <button class="navbtn" data-page="publish" data-go="publish">＋ 发布</button>
+      <button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button>
+      <button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
+      <button class="navbtn" data-page="rank" data-go="rank"><span class="nav-label">排行榜</span></button>
+      <button class="navbtn" data-page="market" data-go="market"><span class="nav-label">市场行情</span></button>
+      <button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
+      <button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button>
       <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
     </nav>
   </header>
@@ -366,12 +366,12 @@ const app = document.querySelector("#app");
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Rankings","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
