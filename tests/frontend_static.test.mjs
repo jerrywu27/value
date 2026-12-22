@@ -115,6 +115,15 @@ test("creator analytics turns category and funnel evidence into bounded growth e
   assert.match(html, /buildCreatorGrowthExperiments\(analytics\)/);
 });
 
+test("stale creator analytics failures cannot overwrite the latest request", () => {
+  const start = html.indexOf("async function loadCreatorAnalytics(");
+  const end = html.indexOf("\nfunction creatorCardMarkup", start);
+  assert.ok(start >= 0 && end > start, "expected creator analytics loader");
+  const loader = html.slice(start, end);
+  assert.ok(loader.includes("if (requestId !== creatorAnalyticsRequest) return;"));
+  assert.ok(loader.includes("catch (error) {\\n    if (requestId !== creatorAnalyticsRequest) return;"));
+});
+
 test("creator growth comparisons suppress tiny samples and describe meaningful declines clearly", () => {
   const start = html.indexOf("function buildCreatorGrowthExperiments(analytics) {");
   const end = html.indexOf("\nfunction creatorAnalyticsCsvCell", start);
