@@ -2466,6 +2466,9 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
   assert.match(discover, /const displayIncoming=sort\.value===\"near-reveal\"/,
     "only near-reveal keeps client-side diversity because the other recommendation feeds are interleaved on the server");
   assert.match(discover, /items=items\.concat\(uniqueIncoming\)/);
+  assert.match(source, /INVALID_DISCOVERY_SNAPSHOT/);
+  assert.match(source, /p\.created_at < \? OR \(p\.created_at = \? AND p\.id <= \?\)/);
+  assert.match(source, /snapshot: snapshotCreatedAt && snapshotId/);
 });
 
 test("server-discovered cards stay in the shared cache and use the discover pagination handler", async () => {
@@ -2758,10 +2761,7 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   e.DB.posts.set("insight-post", {
     id:"insight-post", title:"估价报告测试", category:"闲置好物",
     currency:"CNY", status:"active"
-    assert.match(source, /INVALID_DISCOVERY_SNAPSHOT/);
-   assert.match(source, /p\.created_at < \? OR \(p\.created_at = \? AND p\.id <= \?\)/);
-   assert.match(source, /snapshot: snapshotCreatedAt && snapshotId/);
- });
+  });
   const add = values => values.forEach((amount, i) => e.DB.bids.push({
     id:"insight-bid-"+i, post_id:"insight-post", amount_minor:amount
   }));
