@@ -2504,6 +2504,17 @@ function updateCreatorSelectionCount() {
   if (count) count.textContent = "已选 " + selected + " 条";
 }
 
+document.addEventListener("input", event => {
+  const editor = event.target.closest("[data-creator-comment-reply]");
+  if (!editor) return;
+  const card = editor.closest("[data-creator-comment]");
+  const commentId = card?.dataset.creatorComment;
+  if (!commentId) return;
+  const saved = saveCreatorCommentDraft(commentId, editor.value);
+  const status = card.querySelector("[data-comment-draft-status]");
+  if (status) status.textContent = saved ? (editor.value.trim() ? "草稿已保存在本浏览器，尚未公开" : "草稿已清空") : "本地保存失败，请复制保留回复内容";
+});
+
 document.addEventListener("change", event => {
   if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
 });
@@ -3252,6 +3263,29 @@ function saveCreatorReplyTemplates(items) {
   try { localStorage.setItem(CREATOR_REPLY_TEMPLATES_KEY, JSON.stringify(items.slice(0, 10))); return true; }
   catch { toast("浏览器无法保存常用回复，请检查本地存储空间或权限"); return false; }
 }
+const CREATOR_COMMENT_DRAFTS_KEY = "value_creator_comment_drafts_v1";
+function readCreatorCommentDrafts() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CREATOR_COMMENT_DRAFTS_KEY) || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return Object.fromEntries(Object.entries(parsed).filter(([id, item]) => typeof id === "string" && id.length <= 100 && item && typeof item.content === "string" && item.content.length <= 500 && Number(item.updatedAt) >= cutoff).sort((a, b) => Number(b[1].updatedAt) - Number(a[1].updatedAt)).slice(0, 100));
+  } catch { return {}; }
+}
+function saveCreatorCommentDraft(commentId, content) {
+  try {
+    const drafts = readCreatorCommentDrafts();
+    if (!content.trim()) delete drafts[commentId];
+    else drafts[commentId] = {content: content.slice(0, 500), updatedAt: Date.now()};
+    const entries = Object.entries(drafts).sort((a, b) => Number(b[1].updatedAt) - Number(a[1].updatedAt)).slice(0, 100);
+    localStorage.setItem(CREATOR_COMMENT_DRAFTS_KEY, JSON.stringify(Object.fromEntries(entries)));
+    return true;
+  } catch { return false; }
+}
+function clearCreatorCommentDraft(commentId) {
+  try { const drafts = readCreatorCommentDrafts(); delete drafts[commentId]; localStorage.setItem(CREATOR_COMMENT_DRAFTS_KEY, JSON.stringify(drafts)); } catch {}
+}
+
 function renderCreatorReplyTemplateOptions() {
   return '<option value="">选择常用回复…</option>' + readCreatorReplyTemplates().map((value, index) => '<option value="' + index + '">' + esc(value.length > 42 ? value.slice(0, 42) + "…" : value) + '</option>').join("");
 }
@@ -3291,7 +3325,7 @@ async function loadCreatorComments(reset = false) {
         '<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-creator-comment-select aria-label="选择这条评论"><strong>' + esc(item.postTitle || "已删除内容") + '</strong></label><span class="muted">' + (item.status === "visible" ? "展示中" : "已隐藏") + ' · ' + (item.creatorReply ? "已回复" : "待回复") + '</span></div>' +
         '<p style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(item.content) + '</p>' +
         (item.creatorReply ? '<div class="creator-comment-reply" style="margin:10px 0;padding:10px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 9px 9px 0"><strong>已公开的作者回复</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">' + esc(item.creatorReply) + '</p><span class="muted">' + esc(item.creatorRepliedAt || "") + '</span></div>' : '') +
-        (item.status === "visible" ? '<label class="muted" style="display:block;margin:10px 0 5px">作者公开回复（最多 500 字）</label><textarea data-creator-comment-reply maxlength="500" rows="2" style="width:100%" placeholder="回应问题、补充商品信息或说明估价依据">' + esc(item.creatorReply || '') + '</textarea><div class="actions"><select data-creator-reply-template aria-label="选择常用回复">' + renderCreatorReplyTemplateOptions() + '</select><button class="secondary" type="button" data-insert-creator-reply-template>插入模板</button><button class="secondary" type="button" data-save-creator-comment-reply="' + esc(item.id) + '">' + (item.creatorReply ? '更新作者回复' : '发布作者回复') + '</button></div>' : '') +
+        (item.status === "visible" ? '<label class="muted" style="display:block;margin:10px 0 5px">作者公开回复（最多 500 字）</label><textarea data-creator-comment-reply maxlength="500" rows="2" style="width:100%" placeholder="回应问题、补充商品信息或说明估价依据">' + esc((readCreatorCommentDrafts()[item.id]?.content) ?? item.creatorReply ?? '') + '</textarea><div class="muted" data-comment-draft-status="' + esc(item.id) + '">' + (readCreatorCommentDrafts()[item.id] ? "本地草稿已恢复，尚未公开" : "输入内容会自动保存在本浏览器") + '</div><div class="actions"><select data-creator-reply-template aria-label="选择常用回复">' + renderCreatorReplyTemplateOptions() + '</select><button class="secondary" type="button" data-insert-creator-reply-template>插入模板</button><button class="secondary" type="button" data-save-creator-comment-reply="' + esc(item.id) + '">' + (item.creatorReply ? '更新作者回复' : '发布作者回复') + '</button></div>' : '') +
         '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="muted">' + esc(item.createdAt || "时间未知") + ' · ' + Number(item.reactionCount || 0) + ' 个有帮助</span>' +
         '<button class="secondary" type="button" data-creator-comment-action="' + (item.status === "visible" ? "hide" : "restore") + '" data-comment-id="' + esc(item.id) + '">' + (item.status === "visible" ? "隐藏评论" : "恢复展示") + '</button></div></article>'
     ).join("");
@@ -3423,6 +3457,7 @@ document.addEventListener("click", async event => {
     saveCreatorReply.disabled = true;
     try {
       await api("/api/me/comments/" + encodeURIComponent(saveCreatorReply.dataset.saveCreatorCommentReply) + "/reply", {method:"POST", body:{content}});
+      clearCreatorCommentDraft(saveCreatorReply.dataset.saveCreatorCommentReply);
       toast("作者回复已公开");
       await loadCreatorComments(true);
     } catch (error) {
