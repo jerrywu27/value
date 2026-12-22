@@ -359,16 +359,20 @@ test("creator follow suggestions explain public activity ranking and are wired i
 });
 
 
-test("recommendation discovery uses server interleaving while near-reveal keeps client-side rotation", () => {
-  assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
-  assert.match(html, /const displayIncoming=sort\.value==="near-reveal"/);
-  assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
-  assert.match(html, /const combined=items\.concat\(incoming\.filter/);
-  assert.match(html, /items=sort\.value==="near-reveal"\?diversifyDiscoveryCreators\(combined,2\):combined/);
-  assert.match(html, /if\(append\)\{[\s\S]*const combined=items\.concat/);
-  assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
-  assert.match(workerSource, /const needsCreatorDiversity = \["for-you", "trending", "quality"\]\.includes\(sort\)/);
-  assert.match(workerSource, /ORDER BY \$\{needsCreatorDiversity \? "creator_post_rank ASC, " : ""\}\$\{orderBy\}/);
+test("recommendation discovery uses server interleaving while near-reveal preserves priority bands during creator rotation", () => {
+  assert.match(html, /const diversifyDiscoveryCreators=\\(source,perCreator=2\\)=>/);
+  assert.match(html, /const diversifyNearRevealCreators=source=>/);
+  assert.match(html, /const bands=\\[\\[\\],\\[\\],\\[\\]\\]/);
+  assert.match(html, /const band=votes>=MIN_REVEAL_VOTES\\?2:votes>0\\?0:1/);
+  assert.match(html, /bands\\.flatMap\\(band=>diversifyDiscoveryCreators\\(band,1\\)\\)/);
+  assert.match(html, /const displayIncoming=sort\\.value==="near-reveal"/);
+  assert.match(html, /diversifyNearRevealCreators\\(incoming\\)/);
+  assert.match(html, /const combined=items\\.concat\\(incoming\\.filter/);
+  assert.match(html, /items=sort\\.value==="near-reveal"\\?diversifyNearRevealCreators\\(combined\\):combined/);
+  assert.match(html, /if\\(append\\)\\{[\\s\\S]*const combined=items\\.concat/);
+  assert.match(html, /for\\(let count=0;count<perCreator&&queue\\.length;count\\+\\+\\)result\\.push\\(queue\\.shift\\(\\)\\)/);
+  assert.match(workerSource, /const needsCreatorDiversity = \\["for-you", "trending", "quality"\\]\\.includes\\(sort\\)/);
+  assert.match(workerSource, /ORDER BY \\$\\{needsCreatorDiversity \\? "creator_post_rank ASC, " : ""\\}\\$\\{orderBy\\}/);
 });
 
 
