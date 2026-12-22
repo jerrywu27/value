@@ -459,6 +459,32 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
         self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())
 
+    def test_creator_feed_query_uses_follow_and_active_post_indexes(self):
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT p.id
+            FROM creator_follows f
+            CROSS JOIN creator_profiles cp
+            CROSS JOIN posts p
+            WHERE f.follower_hash = ?
+              AND cp.public_id = f.creator_public_id
+              AND cp.is_public = 1
+              AND f.muted_at IS NULL
+              AND p.owner_hash = cp.owner_hash
+              AND p.status = 'active'
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT 31
+        """, ("a" * 64,)).fetchall()
+        details = [row[3] for row in plan]
+        self.assertTrue(
+            any("idx_creator_follows_follower_created" in detail for detail in details),
+            details,
+        )
+        self.assertTrue(
+            any("idx_posts_owner_status_created_id" in detail for detail in details),
+            details,
+        )
+
     def test_creator_notification_inbox_indexes_support_stable_cursor_scans(self):
         owner = "a" * 64
         all_plan = self.db.execute("""
