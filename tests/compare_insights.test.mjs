@@ -20,3 +20,14 @@ test("comparison report adds relative median and middle-range observations witho
   assert.match(readme, /商品横向对比的相对价格观察/);
   assert.match(readme, /较窄的中间区间只代表当前报价更集中/);
 });
+
+test("comparison reports can be shared without embedding private estimates", () => {
+  assert.ok(frontend.includes("function importCompareIdsFromUrl()"));
+  assert.ok(frontend.includes('url.searchParams.get("compare")'));
+  assert.ok(frontend.includes('url.searchParams.set("compare", ids.join(","))'));
+  assert.ok(frontend.includes("function shareCompareReport()"));
+  assert.ok(frontend.includes("data-share-compare"));
+  assert.ok(frontend.includes("importCompareIdsFromUrl();"));
+  assert.ok(readme.includes("可分享的商品横向对比"));
+  assert.ok(readme.includes("不包含个人报价、创作者身份、访客标识或浏览器凭据"));
+});
