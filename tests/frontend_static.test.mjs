@@ -774,3 +774,9 @@ test("creator notification center can safely clear read items without touching u
   assert.match(html, /只删除已读通知，未读通知会保留/);
   assert.match(html, /已清理 .* 条已读通知/);
 });
+
+test("creator notification center can restore a read notification to unread", () => {
+  assert.match(html, /data-notification-unread-one/);
+  assert.match(html, /\/api\/me\/notifications\/.*\/unread/);
+  assert.match(html, /已重新放入未读提醒/);
+});
