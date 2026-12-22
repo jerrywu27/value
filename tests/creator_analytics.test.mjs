@@ -314,8 +314,9 @@ test("creator analytics surfaces aging active listings with stage-specific recom
   assert.match(route, /julianday\(p\.created_at\) <= julianday\('now', '-7 days'\)/);
   assert.match(route, /age_days/);
   assert.match(route, /staleListings: \(staleListings\.results \|\| \[\]\)\.map/);
-  assert.match(route, /已公开至少 7 天但浏览不足 20 次/);
+  assert.match(route, /已公开至少 7 天但内容触达不足 20 次/);
   assert.match(frontend, /长期待优化内容 · 已公开至少 7 天/);
+  assert.match(frontend, /内容触达不足 20 次/);
   assert.match(frontend, /analytics\.staleListings/);
   assert.match(frontend, /长期待优化内容/);
   assert.match(frontend, /长期待优化内容/);
