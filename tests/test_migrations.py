@@ -315,9 +315,6 @@ class MigrationTests(unittest.TestCase):
         """).fetchall()
         self.assertTrue(any("idx_post_views_viewed_at_post_id" in row[3] for row in plan), plan)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_post_comments_support_threads_visibility_and_cascade_cleanup(self):
         self.db.execute(
@@ -452,3 +449,14 @@ if __name__ == "__main__":
         self.assertEqual(unread_columns, ["owner_hash", "read_at", "created_at", "id"])
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
         self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())
+
+    def test_launch_runbook_lists_every_database_migration(self):
+        migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
+        runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
+        missing = [name for name in migration_files if f"`{name}`" not in runbook]
+        self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
+        self.assertEqual(len(migration_files), 33)
+
+
+if __name__ == "__main__":
+    unittest.main()
