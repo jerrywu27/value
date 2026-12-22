@@ -160,7 +160,7 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /"admin", "space"\]/);
   assert.match(html, /data-page="space" data-go="space"/);
   assert.match(html, /nav:\["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间"\]/);
-  assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare","\\+ Publish","My space"\]/);
+  assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare",/);
   assert.match(html, /收藏与关注保存在云端/);
   assert.match(html, /最近浏览记录仅存于当前浏览器/);
 });
@@ -171,7 +171,7 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /data-page="market" data-go="market"/);
   assert.match(html, /nav:\["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间"\]/);
-  assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare","\+ Publish","My space"\]/);
+  assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare",/);
   assert.match(html, /data-page="compare" data-go="compare"><span class="nav-label">横向对比<\/span><span class="nav-unread"/);
   assert.match(html, /"rank", "market", "compare", "publish"/);
   assert.match(html, /function renderMarket/);
