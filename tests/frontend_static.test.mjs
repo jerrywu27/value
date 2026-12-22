@@ -725,3 +725,14 @@ test("creator notification inbox uses stable keyset cursors instead of mutable o
   assert.doesNotMatch(workerSource, /creatorNotificationsOffset/);
   assert.match(html, /encodeURIComponent\(creatorNotificationsCursor\)/);
 });
+
+
+test("creator analytics optimization cards can copy privacy-safe public share links", () => {
+  assert.match(html, /async function copyCreatorShareLink\(postId\)/);
+  assert.match(html, /new URL\("\\/share\\/" \+ encodeURIComponent\(id\) \+ locale, location\.origin\)/);
+  assert.match(html, /data-copy-creator-share="\$\{esc\(item\.id\)\}"/);
+  assert.match(html, /event\.target\.closest\("\[data-copy-creator-share\]"\)/);
+  assert.match(html, /复制分享链接/);
+  assert.match(html, /navigator\.clipboard && window\.isSecureContext/);
+  assert.match(html, /document\.execCommand\("copy"\)/);
+});
