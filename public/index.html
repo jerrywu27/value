@@ -1775,6 +1775,16 @@ async function renderComments(postId, cursor = null) {
       : "";
     list.innerHTML = (threadMarkup + orphanMarkup || '<div class="empty">暂时没有可显示的讨论。</div>') +
       (data.hasMore && data.nextCursor ? `<button class="secondary" type="button" data-load-older-comments="${esc(data.nextCursor)}" style="margin-top:14px">加载更早讨论</button>` : "");
+    const routeParams = new URLSearchParams(location.hash.slice(1));
+    const targetCommentId = routeParams.get("comment");
+    if (targetCommentId && routeParams.get("item") === postId) {
+      const targetComment = list.querySelector('[data-comment-id="' + CSS.escape(targetCommentId) + '"]');
+      if (targetComment) {
+        targetComment.setAttribute("tabindex", "-1");
+        targetComment.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetComment.focus({ preventScroll: true });
+      }
+    }
   } catch {
     const activeList = document.querySelector("#commentsList");
     if (currentPage !== "detail" || activeList !== list || activeList?.dataset.postId !== postId) return;
@@ -4261,8 +4271,9 @@ function routeFromHash() {
     hash = location.hash.slice(1);
   }
 
-  if (hash.startsWith("item=")) {
-    const id = hash.slice(5);
+  const routeParams = new URLSearchParams(hash);
+  if (routeParams.has("item")) {
+    const id = routeParams.get("item") || "";
     currentPage = "detail";
     render("detail", id);
   } else if (hash.startsWith("creator=")) {
