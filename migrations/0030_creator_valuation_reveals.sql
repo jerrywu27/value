@@ -28,4 +28,4 @@ CREATE INDEX idx_creator_notifications_owner_created
   ON creator_notifications(owner_hash, created_at DESC, id DESC);
 
 CREATE INDEX idx_creator_notifications_owner_unread
-  ON creator_notifications(owner_hash, read_at, created_at DESC);
+  ON creator_notifications(owner_hash, read_at, created_at DESC, id DESC);
