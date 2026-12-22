@@ -2350,6 +2350,11 @@ test("recommendation ranking gives bounded exploration exposure to smaller activ
     assert.match(query, /LEFT JOIN creator_activity ca ON ca\.owner_hash = p\.owner_hash/);
     assert.match(query, /cp\.public_id IS NOT NULL AND COALESCE\(ca\.active_posts, 0\) <= 3 THEN 4/);
     assert.match(query, /cp\.public_id IS NOT NULL AND COALESCE\(ca\.active_posts, 0\) <= 10 THEN 1\.5/);
+    assert.ok(query.includes("ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(p.owner_hash, ''), 'post:' || p.id) ORDER BY"),
+      "each creator’s posts should be ranked within their own feed group");
+    assert.ok(query.includes("AS creator_post_rank"));
+    assert.ok(query.includes("ORDER BY creator_post_rank ASC,"),
+      "the first discovery page should interleave creators before showing repeat posts");
   }
 });
 
