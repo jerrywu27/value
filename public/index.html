@@ -2669,6 +2669,28 @@ function creatorAnalyticsCsvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
+function exportCreatorAnalyticsJson() {
+  const analytics = creatorAnalyticsSnapshot;
+  if (!analytics) { toast("请等待经营分析加载完成"); return; }
+  // Export only the already owner-scoped aggregate snapshot; never include
+  // cookies, voter identities, visitor identifiers, or individual bid values.
+  const payload = {
+    product: "值不值",
+    exportType: "creator-analytics",
+    exportedAt: new Date().toISOString(),
+    windowDays: Number(analytics.windowDays || 14),
+    privacy: "仅包含当前匿名设备拥有内容的汇总经营指标，不包含报价者或访客身份及个人报价明细。",
+    metrics: analytics
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `value-analytics-${Number(analytics.windowDays || 14)}d.json`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  toast("经营分析 JSON 已导出");
+}
+
 function exportCreatorAnalyticsCsv() {
   const analytics = creatorAnalyticsSnapshot;
   if (!analytics) { toast("请等待经营分析加载完成"); return; }
@@ -3334,7 +3356,7 @@ async function renderSpace() {
         <div class="actions" style="justify-content:center"><button class="secondary" type="button" id="creator-notifications-more" hidden>加载更多通知</button></div>
       </section>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
-        <div class="section-title"><h3>经营表现</h3><div class="actions"><button class="secondary" type="button" data-creator-analytics-export>导出本周期 CSV</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div></div>
+        <div class="section-title"><h3>经营表现</h3><div class="actions"><button class="secondary" type="button" data-creator-analytics-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-analytics-export="json">导出 JSON</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div></div>
         <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
       </section>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
@@ -4214,7 +4236,11 @@ document.addEventListener("click", async event => {
     return;
   }
   const analyticsExportButton = event.target.closest("[data-creator-analytics-export]");
-  if (analyticsExportButton) { exportCreatorAnalyticsCsv(); return; }
+  if (analyticsExportButton) {
+    if (analyticsExportButton.dataset.creatorAnalyticsExport === "json") exportCreatorAnalyticsJson();
+    else exportCreatorAnalyticsCsv();
+    return;
+  }
   const creatorExportButton = event.target.closest("[data-creator-export]");
   if (creatorExportButton) {
     await exportCreatorData(creatorExportButton.dataset.creatorExport);
