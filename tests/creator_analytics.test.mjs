@@ -59,6 +59,10 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.match(frontend, /内容首次触达访客 · 较上一周期/);
   assert.match(frontend, /内容触达量 · 较上一周期/);
   assert.match(frontend, /内容触达次数（访客×内容去重）/);
+  assert.match(frontend, /累计 \$\{Number\(item\.views\)\} 次内容触达/);
+  assert.match(frontend, /累计内容触达/);
+  assert.match(frontend, /累计内容触达；分类：/);
+
   assert.match(frontend, /估价 \/ 100 次内容触达/);
   assert.match(frontend, /次内容触达，\$\{row\.estimates\} 份估价/);
   assert.match(frontend, /内容触达不足优先改善曝光/);
