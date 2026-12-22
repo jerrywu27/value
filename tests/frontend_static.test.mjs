@@ -717,11 +717,11 @@ test("share text includes only revealed aggregates and always explains voluntary
   assert.match(english,/Individual estimates stay private/);
 });
 test("creator notification inbox uses stable keyset cursors instead of mutable offsets", () => {
-  assert.match(source, /cursorCreatedAt/);
-  assert.match(source, /n\.created_at < \?/);
-  assert.match(source, /n\.id < \?/);
-  assert.match(source, /ORDER BY n\.created_at DESC, n\.id DESC LIMIT 51/);
-  assert.match(source, /nextCursor/);
+  assert.match(workerSource, /cursorCreatedAt/);
+  assert.match(workerSource, /n\.created_at < \?/);
+  assert.match(workerSource, /n\.id < \?/);
+  assert.match(workerSource, /ORDER BY n\.created_at DESC, n\.id DESC LIMIT 51/);
+  assert.match(workerSource, /nextCursor/);
   assert.doesNotMatch(source, /creatorNotificationsOffset/);
-  assert.match(source, /encodeURIComponent\(creatorNotificationsCursor\)/);
+  assert.match(workerSource, /encodeURIComponent\(creatorNotificationsCursor\)/);
 });
