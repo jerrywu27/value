@@ -3092,6 +3092,33 @@ test("creator feed contains only followed public creators active posts and withh
  const body=await response.json();assert.equal(body.posts.length,1);assert.equal(body.posts[0].id,"feed-active");
  assert.equal(body.posts[0].creatorName,"关注对象");assert.equal(body.posts[0].revealed,false);assert.equal(body.posts[0].ask,null);assert.equal(body.posts[0].average,null);
 });
+test("creator feed cursor pagination is stable when many posts share the same timestamp",async()=>{
+ const e=env(),owner="123e4567-e89b-42d3-a456-426614174000",followerHash=await sha256ForTest(owner);
+ const targetHash=await sha256ForTest("323e4567-e89b-42d3-a456-426614174000");
+ const targetId="423e4567-e89b-42d3-a456-426614174000";
+ e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:targetId,display_name:"高频创作者",bio:"",is_public:1});
+ e.DB.creatorFollows.set(followerHash+":"+targetId,{follower_hash:followerHash,creator_public_id:targetId,created_at:"2026-12-20 00:00:00",muted_at:null});
+ for(let index=0;index<32;index++){
+  const id="feed-page-"+String(index).padStart(2,"0");
+  e.DB.posts.set(id,{id,owner_hash:targetHash,title:"分页内容 "+index,category:"闲置好物",status:"active",created_at:"2026-12-21 10:00:00",currency:"CNY",views:index});
+ }
+ const headers={Cookie:"value_owner="+owner};
+ const first=await worker.fetch(request("/api/me/feed", {headers}),e);
+ assert.equal(first.status,200);
+ const firstPage=await first.json();
+ assert.equal(firstPage.posts.length,30);
+ assert.equal(firstPage.hasMore,true);
+ assert.ok(firstPage.nextCursor);
+ const second=await worker.fetch(request("/api/me/feed?cursor="+encodeURIComponent(firstPage.nextCursor),{headers}),e);
+ assert.equal(second.status,200);
+ const secondPage=await second.json();
+ assert.equal(secondPage.posts.length,2);
+ assert.equal(secondPage.hasMore,false);
+ assert.equal(secondPage.nextCursor,null);
+ const combined=[...firstPage.posts,...secondPage.posts].map(post=>post.id);
+ assert.equal(new Set(combined).size,32,"cursor pages must not repeat posts");
+ assert.deepEqual(combined,Array.from({length:32},(_,index)=>"feed-page-"+String(31-index).padStart(2,"0")));
+});
 test("creator feed requires identity and validates pagination",async()=>{
  const e=env();assert.equal((await worker.fetch(request("/api/me/feed"),e)).status,401);
  const owner="123e4567-e89b-42d3-a456-426614174000";
