@@ -314,40 +314,47 @@ export default {
         });
       }
 
+      const sitemapHeaders = {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff"
+      };
       if (url.pathname === "/sitemap.xml" && method === "GET") {
-        const [postsResult, creatorsResult] = await Promise.all([
-          env.DB.prepare(`
-            SELECT id
-            FROM posts
-            WHERE status = 'active'
-            ORDER BY created_at DESC, id DESC
-            LIMIT 50000
-          `).all(),
-          env.DB.prepare(`
-            SELECT public_id
-            FROM creator_profiles
-            WHERE is_public = 1
-            ORDER BY updated_at DESC, public_id DESC
-            LIMIT 50000
-          `).all()
-        ]);
-        const locations = [
-          `<loc>${escapeXml(url.origin)}/</loc>`,
-          ...(postsResult.results || []).map(post =>
-            `<loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc>`
-          ),
-          ...(creatorsResult.results || []).map(profile =>
-            `<loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc>`
-          )
-        ];
-        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => `  <url>${location}</url>`).join("\n")}\n</urlset>`;
-        return new Response(body, {
-          headers: {
-            "Content-Type": "application/xml; charset=utf-8",
-            "Cache-Control": "public, max-age=300",
-            "X-Content-Type-Options": "nosniff"
-          }
-        });
+        const sitemapUrls = ["/sitemap-static.xml", "/sitemap-posts.xml", "/sitemap-creators.xml"];
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.map(path => `  <sitemap><loc>${escapeXml(url.origin + path)}</loc></sitemap>`).join("\n")}\n</sitemapindex>`;
+        return new Response(body, {headers:sitemapHeaders});
+      }
+      if (url.pathname === "/sitemap-static.xml" && method === "GET") {
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeXml(url.origin)}/</loc></url>\n</urlset>`;
+        return new Response(body, {headers:sitemapHeaders});
+      }
+      if (url.pathname === "/sitemap-posts.xml" && method === "GET") {
+        const postsResult = await env.DB.prepare(`
+          SELECT id
+          FROM posts
+          WHERE status = 'active'
+          ORDER BY created_at DESC, id DESC
+          LIMIT 50000
+        `).all();
+        const locations = (postsResult.results || []).map(post =>
+          `<url><loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc></url>`
+        );
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => "  " + location).join("\n")}\n</urlset>`;
+        return new Response(body, {headers:sitemapHeaders});
+      }
+      if (url.pathname === "/sitemap-creators.xml" && method === "GET") {
+        const creatorsResult = await env.DB.prepare(`
+          SELECT public_id
+          FROM creator_profiles
+          WHERE is_public = 1
+          ORDER BY updated_at DESC, public_id DESC
+          LIMIT 50000
+        `).all();
+        const locations = (creatorsResult.results || []).map(profile =>
+          `<url><loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc></url>`
+        );
+        const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => "  " + location).join("\n")}\n</urlset>`;
+        return new Response(body, {headers:sitemapHeaders});
       }
 
       if (url.pathname === "/api/me/recovery-code" && method === "GET") {
