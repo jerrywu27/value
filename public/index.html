@@ -2036,8 +2036,10 @@ function renderDiscover() {
         ? diversifyNearRevealCreators(incoming) : incoming;
       if(append){
         const known=new Set(items.map(post=>post.id));
-        const combined=items.concat(incoming.filter(post=>!known.has(post.id)));
-        items=sort.value==="near-reveal"?diversifyNearRevealCreators(combined):combined;
+        // Keep already-rendered cards in place. Re-diversifying the full list
+        // after every page can move cards the visitor has already seen.
+        const uniqueIncoming=displayIncoming.filter(post=>!known.has(post.id));
+        items=items.concat(uniqueIncoming);
       }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
       // Keep every server-discovered result reachable there, not only the first 100 home posts.
