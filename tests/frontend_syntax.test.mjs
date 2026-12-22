@@ -160,7 +160,7 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /"admin", "space"\]/);
   assert.match(html, /data-page="space" data-go="space"/);
   assert.match(html, /nav:\["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间"\]/);
-  assert.match(html, /nav:\["Home","Explore","Rankings","\+ Publish","My space"\]/);
+  assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare","\\+ Publish","My space"\]/);
   assert.match(html, /收藏与关注保存在云端/);
   assert.match(html, /最近浏览记录仅存于当前浏览器/);
 });
@@ -174,8 +174,8 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare","\+ Publish","My space"\]/);
   assert.match(html, /data-page="compare" data-go="compare"><span class="nav-label">横向对比<\/span><span class="nav-unread"/);
   assert.match(html, /"rank", "market", "compare", "publish"/);
-  assert.match(html, /function renderMarket\(\)/);
-  assert.match(html, /function loadMarketData\(\)/);
+  assert.match(html, /function renderMarket/);
+  assert.match(html, /function loadMarketData/);
   assert.match(html, /市场价格趋势/);
   assert.match(html, /分类市场概览/);
   assert.match(html, /商品等权计算/);
@@ -184,17 +184,17 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.match(worker, /market-summary-v1/);
   assert.match(worker, /market-trends-v1/);
   assert.match(worker, /HAVING COUNT\(\*\) >= 5/);
-
-  assert.match(html, /function exportMarketJson\\(\\)/);
-  assert.match(html, /function shareMarketView\\(\\)/);
-  assert.match(html, /function syncMarketUrl\\(currency, days, category\\)/);
+  assert.match(worker, /HAVING COUNT\(\*\) >= 3/);
+  assert.ok(html.includes("function exportMarketJson()"));
+  assert.ok(html.includes("function shareMarketView()"));
+  assert.ok(html.includes("function syncMarketUrl(currency, days, category)"));
   assert.match(html, /market_currency/);
   assert.match(html, /market_days/);
   assert.match(html, /market_category/);
   assert.match(html, /id="export-market-json"/);
   assert.match(html, /id="share-market-view"/);
   assert.match(html, /minimumQuotesPerPost: 5/);
-  assert.match(html, /不含帖子作者、报价者身份、个人报价明细/);  assert.match(worker, /HAVING COUNT\(\*\) >= 3/);
+  assert.match(html, /不含帖子作者、报价者身份、个人报价明细/);
 });
 test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
