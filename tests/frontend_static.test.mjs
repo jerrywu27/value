@@ -148,7 +148,7 @@ test("creator growth comparisons suppress tiny samples and describe meaningful d
       estimatesPer100ViewsChangePercent: -20
     }
   });
-  assert.ok(meaningful.some(item => item.evidence.includes("浏览量较上一周期下降 50%")));
+  assert.ok(meaningful.some(item => item.evidence.includes("内容触达量较上一周期下降 50%")));
   assert.ok(meaningful.some(item => item.evidence.includes("每百次内容触达估价较上一周期下降 20%")));
   assert.ok(html.includes("Number(comparison.currentViews || 0) >= 20 && Number(comparison.previousViews || 0) >= 20"));
   assert.ok(html.includes("Number(comparison.previousEstimates || 0) >= 3"));
