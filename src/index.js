@@ -540,6 +540,7 @@ export default {
           CROSS JOIN posts p
           WHERE f.follower_hash = ?
             AND cp.public_id = f.creator_public_id AND cp.is_public = 1
+            AND f.muted_at IS NULL
             AND p.owner_hash = cp.owner_hash AND p.status = 'active'
             ${cursorClause}
           ORDER BY p.created_at DESC, p.id DESC
@@ -573,8 +574,8 @@ export default {
         if (method === "GET") {
           const rate = await enforceRateLimit(env, request, "creator-following-read", 60, 15 * 60);
           if (!rate.allowed) return rateLimited(rate.retryAfter);
-          const rows = await env.DB.prepare("SELECT f.creator_public_id AS public_id, p.display_name, p.bio FROM creator_follows f INNER JOIN creator_profiles p ON p.public_id = f.creator_public_id WHERE f.follower_hash = ? AND p.is_public = 1 ORDER BY f.created_at DESC, f.creator_public_id DESC LIMIT 100").bind(ownerHash).all();
-          return json({ following: (rows.results || []).map(row => ({ publicId: row.public_id, displayName: row.display_name, bio: row.bio || "" })) });
+          const rows = await env.DB.prepare("SELECT f.creator_public_id AS public_id, p.display_name, p.bio, f.muted_at FROM creator_follows f INNER JOIN creator_profiles p ON p.public_id = f.creator_public_id WHERE f.follower_hash = ? AND p.is_public = 1 ORDER BY f.created_at DESC, f.creator_public_id DESC LIMIT 100").bind(ownerHash).all();
+          return json({ following: (rows.results || []).map(row => ({ publicId: row.public_id, displayName: row.display_name, bio: row.bio || "", isMuted: Boolean(row.muted_at) })) });
         }
         const rate = await enforceRateLimit(env, request, "creator-following-write", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -596,6 +597,26 @@ export default {
         }
         const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first();
         return json({ following: body.following, followerCount: Number(count?.total || 0) });
+      }
+
+      const followingMuteMatch = url.pathname.match(/^\/api\/me\/following\/([0-9a-f-]{36})\/mute$/i);
+      if (followingMuteMatch && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = await sha256Hex(ownerId);
+        const rate = await enforceRateLimit(env, request, "creator-following-mute", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const publicId = followingMuteMatch[1].toLowerCase();
+        const body = await readJson(request);
+        if (typeof body?.muted !== "boolean") return json({ error: "INVALID_MUTE_SETTING" }, 400);
+        const result = await env.DB.prepare(`
+          UPDATE creator_follows
+          SET muted_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END
+          WHERE follower_hash = ? AND creator_public_id = ?
+            AND EXISTS (SELECT 1 FROM creator_profiles WHERE public_id = ? AND is_public = 1)
+        `).bind(body.muted ? 1 : 0, ownerHash, publicId, publicId).run();
+        if (!Number(result?.meta?.changes || 0)) return json({ error: "FOLLOW_NOT_FOUND" }, 404);
+        return json({ publicId, muted: body.muted });
       }
 
       const creatorPublicMatch = url.pathname.match(/^\/api\/creators\/([0-9a-f-]{36})$/i);
