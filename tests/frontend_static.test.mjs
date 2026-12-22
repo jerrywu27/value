@@ -411,6 +411,15 @@ test("creator follow state synchronizes every visible control for the same publi
 });
 
 
+test("discovery pagination overlaps dynamic ranking boundaries and adapts its offset to duplicates", () => {
+  assert.match(html, /const discoveryPageOverlap=20/);
+  assert.match(html, /const pageOffset=offset/);
+  assert.match(html, /const minimumAdvance=Math\.max\(1,incoming\.length-discoveryPageOverlap\)/);
+  assert.match(html, /const advanceBy=Math\.max\(1,Math\.min\(minimumAdvance,uniqueIncoming\.length\)\)/);
+  assert.match(html, /offset=pageOffset\+advanceBy/);
+  assert.match(html, /Re-read the tail of the previous page/);
+});
+
 test("discovery pagination preserves already-rendered card order and deduplicates only incoming posts", () => {
   assert.match(html, /const uniqueIncoming=displayIncoming\.filter\(post=>!known\.has\(post\.id\)\)/);
   assert.match(html, /items=items\.concat\(uniqueIncoming\)/);
