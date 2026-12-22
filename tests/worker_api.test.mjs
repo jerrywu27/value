@@ -38,6 +38,8 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q === "SELECT COUNT(*) AS total FROM posts WHERE status = 'active'") return {total:[...db.posts.values()].filter(post=>post.status==="active").length};
+        if (q === "SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1") return {total:[...db.creatorProfiles.values()].filter(profile=>profile.is_public===1).length};
         if (q.includes("SELECT created_at, id FROM posts WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 1")) {
           const latest=[...db.posts.values()].filter(post=>post.status==="active")
             .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)))[0];
@@ -479,19 +481,17 @@ class FakeD1 {
             .sort((a,b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id)));
           return { results: rows.slice(offset, offset + limit).map(r => ({...r})) };
         }
-        if (/^\s*SELECT public_id\s+FROM creator_profiles\s+WHERE is_public = 1/.test(sql)) {
-          return {results:[...db.creatorProfiles.values()]
-            .filter(profile=>profile.is_public===1)
-            .sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))||String(b.public_id).localeCompare(String(a.public_id)))
-            .slice(0,50000)
-            .map(profile=>({public_id:profile.public_id}))};
+        if (/^\s*SELECT id FROM posts WHERE status = 'active'/.test(sql)) {
+          const offset=Number(args[0]||0);
+          return {results:[...db.posts.values()].filter(post=>post.status==="active")
+            .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)))
+            .slice(offset,offset+50000).map(post=>({id:post.id}))};
         }
-        if (/^\s*SELECT id\s+FROM posts\s+WHERE status = 'active'/.test(sql)) {
-          return { results: [...db.posts.values()]
-            .filter(post => post.status === "active")
-            .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(b.id).localeCompare(String(a.id)))
-            .slice(0,50000)
-            .map(post => ({id:post.id})) };
+        if (/^\s*SELECT public_id FROM creator_profiles WHERE is_public = 1/.test(sql)) {
+          const offset=Number(args[0]||0);
+          return {results:[...db.creatorProfiles.values()].filter(profile=>profile.is_public===1)
+            .sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))||String(b.public_id).localeCompare(String(a.public_id)))
+            .slice(offset,offset+50000).map(profile=>({public_id:profile.public_id}))};
         }
         if (sql.includes("WITH filtered_posts AS")) {
           let cursor = 0, query = "", category = "", currency = "", snapshotCreatedAt = "", snapshotId = "";
@@ -2276,22 +2276,22 @@ test("sitemap index separates static, active post, and public creator URL sets",
   const index = await indexResponse.text();
   assert.match(index, /<sitemapindex/);
   assert.ok(index.includes("https://value.test/sitemap-static.xml"));
-  assert.ok(index.includes("https://value.test/sitemap-posts.xml"));
-  assert.ok(index.includes("https://value.test/sitemap-creators.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-posts-1.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-creators-1.xml"));
 
   const staticResponse = await worker.fetch(request("/sitemap-static.xml"), e);
   const staticXml = await staticResponse.text();
   assert.match(staticXml, /<urlset/);
   assert.ok(staticXml.includes("<loc>https://value.test/</loc>"));
 
-  const postsResponse = await worker.fetch(request("/sitemap-posts.xml"), e);
+  const postsResponse = await worker.fetch(request("/sitemap-posts-1.xml"), e);
   const postsXml = await postsResponse.text();
   assert.equal(postsResponse.status, 200);
   assert.ok(postsXml.includes("https://value.test/share/active-1"));
   assert.ok(postsXml.includes("https://value.test/share/active%262"));
   assert.ok(!postsXml.includes("hidden-1"));
 
-  const creatorsResponse = await worker.fetch(request("/sitemap-creators.xml"), e);
+  const creatorsResponse = await worker.fetch(request("/sitemap-creators-1.xml"), e);
   const creatorsXml = await creatorsResponse.text();
   assert.equal(creatorsResponse.status, 200);
   assert.ok(creatorsXml.includes("https://value.test/creator/123e4567-e89b-42d3-a456-426614174000"));
