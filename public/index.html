@@ -2776,6 +2776,28 @@ function exportCreatorAnalyticsCsv() {
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
   toast("经营分析 CSV 已导出");
 }
+async function copyCreatorShareLink(postId) {
+  const id = String(postId || "");
+  if (!id || id.length > 100) { toast("内容编号无效，无法生成分享链接"); return; }
+  const locale = uiLocale === "en" ? "?lang=en" : "";
+  const link = new URL("/share/" + encodeURIComponent(id) + locale, location.origin).toString();
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(link);
+    } else {
+      const field = document.createElement("textarea");
+      field.value = link; field.setAttribute("readonly", "");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      const copied = document.execCommand("copy"); field.remove();
+      if (!copied) throw new Error("clipboard unavailable");
+    }
+    toast("内容分享链接已复制，可以发给潜在参与者");
+  } catch {
+    window.prompt("复制内容分享链接：", link);
+  }
+}
+
 async function loadCreatorAnalytics(windowDays = Number(document.querySelector("#creator-analytics-window")?.value || 14)) {
   const requestId = ++creatorAnalyticsRequest;
   try {
@@ -2808,6 +2830,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       const opportunities = (analytics.opportunities || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
         <div class="card-top"><strong>${postLink(item)}</strong><span>累计 ${Number(item.views)} 次内容触达 · ${Number(item.estimates)} 份估价</span></div>
         <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
+        <div class="actions"><button type="button" class="secondary" data-copy-creator-share="${esc(item.id)}">复制分享链接</button></div>
       </article>`).join("");
       const categoryRows = (analytics.categoryPerformance || []).map(item => {
         const efficiency = item.estimatesPer100Views == null ? "暂无数据" : `${item.estimatesPer100Views} 份 / 100 次内容触达`;
@@ -2893,6 +2916,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           ${(analytics.staleListings || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
             <div class="card-top"><strong>${postLink(item)}</strong><span>公开 ${Number(item.ageDays || 0)} 天 · 累计 ${Number(item.views || 0)} 次内容触达 · ${Number(item.estimates || 0)} 份估价</span></div>
             <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
+            <div class="actions"><button type="button" class="secondary" data-copy-creator-share="${esc(item.id)}">复制分享链接</button></div>
           </article>`).join("") || '<p class="muted">目前没有达到 7 天且估价少于 3 份的公开内容。</p>'}
         </section>
         <h4 style="margin:18px 0 8px">分类经营表现</h4>
@@ -4759,6 +4783,14 @@ document.addEventListener("click", async event => {
   const adminButton = event.target.closest("[data-admin-action]");
   if (adminButton) {
     moderateReport(adminButton);
+    return;
+  }
+
+  const creatorShareButton = event.target.closest("[data-copy-creator-share]");
+  if (creatorShareButton) {
+    creatorShareButton.disabled = true;
+    try { await copyCreatorShareLink(creatorShareButton.dataset.copyCreatorShare); }
+    finally { creatorShareButton.disabled = false; }
     return;
   }
 
