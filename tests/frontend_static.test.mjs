@@ -790,3 +790,14 @@ test("creator comment replies support private local reusable templates", () => {
   assert.match(html, /slice\(0, 10\)/);
   assert.match(html, /仅保存在本浏览器/);
 });
+
+test("creator comment reply drafts autosave locally and clear after successful publish", () => {
+  assert.match(html, /value_creator_comment_drafts_v1/);
+  assert.match(html, /function readCreatorCommentDrafts/);
+  assert.match(html, /function saveCreatorCommentDraft/);
+  assert.match(html, /data-comment-draft-status/);
+  assert.match(html, /草稿已保存在本浏览器，尚未公开/);
+  assert.match(html, /clearCreatorCommentDraft\(saveCreatorReply\.dataset\.saveCreatorCommentReply\)/);
+  assert.match(html, /slice\(0, 100\)/);
+  assert.match(html, /30 \* 24 \* 60 \* 60 \* 1000/);
+});
