@@ -2588,7 +2588,7 @@ function buildCreatorGrowthExperiments(analytics) {
   if (strongestCategory) growthExperiments.push({
     title: "复用高互动分类",
     evidence: strongestCategory.category + "：每百次内容触达约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 2 件内容、40 次内容触达、6 份估价）",
-    action: "围绕这个分类再发布 1–2 条信息完整、图片清晰的内容，观察相同周期内的浏览与估价变化。"
+    action: "围绕这个分类再发布 1–2 条信息完整、图片清晰的内容，观察相同周期内的内容触达与估价变化。"
   });
   if ((analytics.opportunities || []).length) growthExperiments.push({
     title: "修复浏览到估价的断点",
@@ -2618,7 +2618,7 @@ function buildCreatorGrowthExperiments(analytics) {
   if (!growthExperiments.length) growthExperiments.push({
     title: "建立可比较的增长实验",
     evidence: "当前数据尚不足以识别稳定的分类优势或明显瓶颈",
-    action: "选择一个分类连续发布两条结构相近的内容，记录 7–14 天浏览和估价变化，积累可比较样本。"
+    action: "选择一个分类连续发布两条结构相近的内容，记录 7–14 天内容触达和估价变化，积累可比较样本。"
   });
   return growthExperiments.slice(0, 4);
 }
@@ -2641,7 +2641,7 @@ function exportCreatorAnalyticsCsv() {
   rows.push(["周期汇总", "", "当前周期", Number(comparison.currentViews || 0), Number(comparison.currentVisitors || 0), Number(comparison.currentEstimates || 0), (analytics.daily || []).reduce((sum, item) => sum + Number(item.newFollowers || 0), 0), `统计周期：近 ${Number(analytics.windowDays || 14)} 天`]);
   rows.push(["账号累计", "", "全部内容", Number(summary.views || 0), "", Number(summary.estimates || 0), "", `内容 ${Number(summary.posts || 0)} 件；公开中 ${Number(summary.active || 0)} 件；已暂停 ${Number(summary.paused || 0)} 件；当前粉丝 ${Number(summary.followers || 0)}；已揭晓 ${Number(summary.revealed || 0)} 件；每百次内容触达估价 ${summary.estimatesPer100Views == null ? "暂无" : summary.estimatesPer100Views}`]);
   const funnel = analytics.funnel || {};
-  rows.push(["内容参与漏斗", "", "全部内容", Number(funnel.viewedPosts || 0), "", Number(funnel.participatedPosts || 0), "", `内容总数 ${Number(funnel.totalPosts || 0)}；有浏览覆盖 ${funnel.viewCoveragePercent == null ? "暂无" : funnel.viewCoveragePercent + "%"}；浏览内容估价参与率 ${funnel.estimateParticipationPercent == null ? "暂无" : funnel.estimateParticipationPercent + "%"}；参与内容揭晓率 ${funnel.revealAmongParticipatingPercent == null ? "暂无" : funnel.revealAmongParticipatingPercent + "%"}；达到揭晓门槛 ${Number(funnel.revealedPosts || 0)} 件`]);
+  rows.push(["内容参与漏斗", "", "全部内容", Number(funnel.viewedPosts || 0), "", Number(funnel.participatedPosts || 0), "", `内容总数 ${Number(funnel.totalPosts || 0)}；有内容触达覆盖 ${funnel.viewCoveragePercent == null ? "暂无" : funnel.viewCoveragePercent + "%"}；内容触达后估价参与率 ${funnel.estimateParticipationPercent == null ? "暂无" : funnel.estimateParticipationPercent + "%"}；参与内容揭晓率 ${funnel.revealAmongParticipatingPercent == null ? "暂无" : funnel.revealAmongParticipatingPercent + "%"}；达到揭晓门槛 ${Number(funnel.revealedPosts || 0)} 件`]);
   rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousVisitors || 0), Number(comparison.previousEstimates || 0), "", `内容触达变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；内容触达访客变化：${comparison.visitorsChangePercent == null ? "暂无可比较数据" : comparison.visitorsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}；每百次内容触达估价：本期 ${comparison.currentEstimatesPer100Views == null ? "暂无" : comparison.currentEstimatesPer100Views}，上期 ${comparison.previousEstimatesPer100Views == null ? "暂无" : comparison.previousEstimatesPer100Views}；效率变化：${comparison.estimatesPer100ViewsChangePercent == null ? "暂无可比较数据" : comparison.estimatesPer100ViewsChangePercent + "%"}`]);
   for (const item of analytics.daily || []) rows.push(["每日趋势", item.day || "", "", Number(item.views || 0), Number(item.visitors || 0), Number(item.estimates || 0), Number(item.newFollowers || 0), ""]);
   for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；状态：${item.status || ""}`]);
@@ -2674,7 +2674,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       const comparison = analytics.comparison || {};
       const changeLabel = value => value == null ? "暂无可比较的上期数据" : `${value > 0 ? "+" : ""}${value}%`;
       const metric = (label, value, note) => `<div class="space-stat"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${note}</span></div>`;
-      const bars = daily.map(row => `<div style="flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;height:112px" title="${esc(row.day)}：${row.views} 次浏览，${row.estimates} 份估价">
+      const bars = daily.map(row => `<div style="flex:1;min-width:8px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;height:112px" title="${esc(row.day)}：${row.views} 次内容触达，${row.estimates} 份估价">
         <div style="height:${Math.max(2, Number(row.estimates || 0) / maxBids * 54)}px;background:var(--lime);border-radius:3px 3px 0 0"></div>
         <div style="height:${Math.max(2, Number(row.views || 0) / maxViews * 54)}px;background:#78b9ff;border-radius:3px 3px 0 0"></div>
         <div style="height:${Number(row.newFollowers || 0) ? Math.max(2, Number(row.newFollowers || 0) / maxFollowers * 24) : 0}px;background:#b69cff;border-radius:3px 3px 0 0"></div>
@@ -2682,22 +2682,22 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
       const leaders = (analytics.leaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
         <span>${index+1}. ${postLink(item)}</span>
-        <span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span>
+        <span>${Number(item.views)} 次内容触达 · ${Number(item.estimates)} 份估价</span>
       </div>`).join("");
       const conversionLeaders = (analytics.conversionLeaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
         <span>${index+1}. ${postLink(item)}</span>
-        <span>${Number(item.estimatesPer100Views).toFixed(2)} 份 / 100 浏览</span>
+        <span>${Number(item.estimatesPer100Views).toFixed(2)} 份 / 100 次内容触达</span>
       </div>`).join("");
       const opportunities = (analytics.opportunities || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
         <div class="card-top"><strong>${postLink(item)}</strong><span>${Number(item.views)} 浏览 · ${Number(item.estimates)} 份估价</span></div>
         <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
       </article>`).join("");
       const categoryRows = (analytics.categoryPerformance || []).map(item => {
-        const efficiency = item.estimatesPer100Views == null ? "暂无数据" : `${item.estimatesPer100Views} 份 / 100 浏览`;
+        const efficiency = item.estimatesPer100Views == null ? "暂无数据" : `${item.estimatesPer100Views} 份 / 100 次内容触达`;
         return `<article class="card" style="padding:12px">
           <div class="card-top"><strong>${esc(item.category)}</strong><span>${Number(item.posts)} 件内容</span></div>
           <div class="space-intro" style="margin:8px 0 0">
-            <div class="space-stat"><span class="muted">浏览</span><strong>${Number(item.views)}</strong></div>
+            <div class="space-stat"><span class="muted">内容触达</span><strong>${Number(item.views)}</strong></div>
             <div class="space-stat"><span class="muted">估价</span><strong>${Number(item.estimates)}</strong></div>
             <div class="space-stat"><span class="muted">公开中</span><strong>${Number(item.active)}</strong></div>
           </div>
@@ -2719,8 +2719,8 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent <= -20) actions.push("估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%，检查描述是否包含成色、规格、使用时间和瑕疵。");
       else if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent >= 20) actions.push("估价量较上一周期增长 " + comparison.estimatesChangePercent + "%，可总结高互动内容的描述结构。");
       if ((analytics.opportunities || []).length) actions.push("有 " + analytics.opportunities.length + " 条内容达到优化提示门槛，先补充细节与图片，再观察下一周期变化。");
-      if (!(daily.some(row => Number(row.views || 0) > 0))) actions.push("所选周期尚无浏览记录，先完善内容标题、分类和图片，再通过社区渠道获取首批浏览。");
-      if (!actions.length) actions.push("当前没有明显的异常信号。保持稳定更新，并持续观察浏览、估价与关注趋势。");
+      if (!(daily.some(row => Number(row.views || 0) > 0))) actions.push("所选周期尚无内容触达记录，先完善内容标题、分类和图片，再通过社区渠道获取首批访客。");
+      if (!actions.length) actions.push("当前没有明显的异常信号。保持稳定更新，并持续观察内容触达、估价与关注趋势。");
       const actionMarkup = actions.map((item, index) => '<p class="muted" style="margin:6px 0">' + esc((index + 1) + ". " + item) + '</p>').join("");
       document.querySelector("#creator-analytics").innerHTML = `
         <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
@@ -2742,7 +2742,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           ${metric("公开中",s.active,"件")}
           ${metric("已暂停",s.paused,"件")}
           ${metric("估价揭晓",s.revealed,"件")}
-          ${metric("估价 / 100 次浏览",s.estimatesPer100Views == null ? "—" : s.estimatesPer100Views,"互动强度参考")}
+          ${metric("估价 / 100 次内容触达",s.estimatesPer100Views == null ? "—" : s.estimatesPer100Views,"互动强度参考")}
         </div>
         <div class="space-intro" style="margin:0 0 10px">
           <div class="space-stat"><span class="muted">内容触达量 · 较上一周期</span><strong>${changeLabel(comparison.viewsChangePercent)}</strong><span class="muted">${Number(comparison.currentViews || 0)} 对比 ${Number(comparison.previousViews || 0)}</span></div>
@@ -2751,16 +2751,16 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div class="space-stat"><span class="muted">每百次内容触达估价 · 效率变化</span><strong>${comparison.currentEstimatesPer100Views == null ? "—" : comparison.currentEstimatesPer100Views}</strong><span class="muted">上期 ${comparison.previousEstimatesPer100Views == null ? "—" : comparison.previousEstimatesPer100Views} · ${changeLabel(comparison.estimatesPer100ViewsChangePercent)}</span></div>
         </div>
         <p class="muted" style="margin:8px 0">内容触达次数按“访客 × 内容”去重：同一访客重复打开同一内容不会再次计数，因此不是原始页面曝光次数。访客数则是在所选周期内，对创作者全部内容的触达访客去重；匿名标识可能因清理 Cookie 或更换设备而变化，不等同于实名用户或严格的全站 UV。</p><div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 内容触达</span><span style="color:var(--lime)">■ 估价</span><span style="color:#b69cff">■ 新增关注</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
-        <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
+        <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天内容触达与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
         <section style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px" aria-label="经营行动建议"><h4 style="margin:0 0 8px">运营行动建议</h4>${actionMarkup}</section>
         <section style="margin:14px 0" aria-label="增长实验计划"><h4 style="margin:0 0 8px">下一步增长实验</h4><p class="muted">这些建议由当前可见数据触发，用于提出可验证的尝试，不代表因果结论或增长保证。</p><div class="grid">${growthExperimentMarkup}</div></section>
         <section style="margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:12px" aria-label="内容参与漏斗">
           <h4 style="margin:0 0 6px">内容参与漏斗 · 全部内容累计</h4>
-          <p class="muted" style="margin:0 0 10px">从发布内容到浏览、收到估价、达到 5 份揭晓门槛。这里统计内容件数，不是用户级转化路径。</p>
+          <p class="muted" style="margin:0 0 10px">从发布内容到内容触达、收到估价、达到 5 份揭晓门槛。这里统计内容件数，不是用户级转化路径。</p>
           <div class="space-intro">
             <div class="space-stat"><span class="muted">全部内容</span><strong>${Number((analytics.funnel || {}).totalPosts || 0)}</strong><span class="muted">件</span></div>
-            <div class="space-stat"><span class="muted">有浏览内容</span><strong>${Number((analytics.funnel || {}).viewedPosts || 0)}</strong><span class="muted">${(analytics.funnel || {}).viewCoveragePercent == null ? "暂无基数" : analytics.funnel.viewCoveragePercent + "% 覆盖"}</span></div>
-            <div class="space-stat"><span class="muted">收到估价内容</span><strong>${Number((analytics.funnel || {}).participatedPosts || 0)}</strong><span class="muted">${(analytics.funnel || {}).estimateParticipationPercent == null ? "暂无基数" : (analytics.funnel || {}).estimateParticipationPercent + "% · 浏览内容"}</span></div>
+            <div class="space-stat"><span class="muted">有内容触达内容</span><strong>${Number((analytics.funnel || {}).viewedPosts || 0)}</strong><span class="muted">${(analytics.funnel || {}).viewCoveragePercent == null ? "暂无基数" : analytics.funnel.viewCoveragePercent + "% 覆盖"}</span></div>
+            <div class="space-stat"><span class="muted">收到估价内容</span><strong>${Number((analytics.funnel || {}).participatedPosts || 0)}</strong><span class="muted">${(analytics.funnel || {}).estimateParticipationPercent == null ? "暂无基数" : (analytics.funnel || {}).estimateParticipationPercent + "% · 内容触达内容"}</span></div>
             <div class="space-stat"><span class="muted">达到揭晓门槛</span><strong>${Number((analytics.funnel || {}).revealedPosts || 0)}</strong><span class="muted">${(analytics.funnel || {}).revealAmongParticipatingPercent == null ? "暂无基数" : (analytics.funnel || {}).revealAmongParticipatingPercent + "% · 参与内容"}</span></div>
           </div>
         </section>
@@ -2772,14 +2772,14 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         ${opportunities || '<div class="muted">目前没有达到提示条件的内容。内容触达达到 20 次但估价少于 3 份的公开内容会出现在这里。</div>'}
         <section style="margin:16px 0" aria-label="长期待优化内容">
           <h4 style="margin:0 0 6px">长期待优化内容 · 已公开至少 7 天</h4>
-          <p class="muted">找出长期公开、估价参与仍偏少的内容。浏览不足优先改善曝光；已有浏览则重点补足交易信息。</p>
+          <p class="muted">找出长期公开、估价参与仍偏少的内容。内容触达不足优先改善曝光；已有内容触达则重点补足交易信息。</p>
           ${(analytics.staleListings || []).map(item => `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
-            <div class="card-top"><strong>${postLink(item)}</strong><span>公开 ${Number(item.ageDays || 0)} 天 · ${Number(item.views || 0)} 浏览 · ${Number(item.estimates || 0)} 份估价</span></div>
+            <div class="card-top"><strong>${postLink(item)}</strong><span>公开 ${Number(item.ageDays || 0)} 天 · ${Number(item.views || 0)} 次内容触达 · ${Number(item.estimates || 0)} 份估价</span></div>
             <p class="muted" style="margin:5px 0 0">${esc(item.suggestion)}</p>
           </article>`).join("") || '<p class="muted">目前没有达到 7 天且估价少于 3 份的公开内容。</p>'}
         </section>
         <h4 style="margin:18px 0 8px">分类经营表现</h4>
-        <p class="muted">比较不同分类的内容规模、浏览、估价与互动效率，帮助判断下一阶段应该重点投入哪个方向。</p>
+        <p class="muted">比较不同分类的内容规模、内容触达、估价与互动效率，帮助判断下一阶段应该重点投入哪个方向。</p>
         <div class="grid">${categoryRows || '<div class="muted">发布不同分类的内容后，这里会形成分类对比。</div>'}</div>
         <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 内容触达次数 × 100。效率榜要求至少 20 次内容触达和 3 份估价；优化提示针对至少 20 次内容触达、少于 3 份估价的公开内容。分类汇总包含当前身份下全部内容，内容触达与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
     }
@@ -2792,7 +2792,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
 
 function creatorCardMarkup(item) {
   return `<article class="card" data-creator-card data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
-    <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed", "deleted"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次浏览</span></div>
+    <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed", "deleted"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>${Number(item.views || 0)} 次内容触达</span></div>
     <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
     <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
     <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
