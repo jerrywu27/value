@@ -334,7 +334,7 @@ export default {
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeXml(url.origin)}/</loc></url>\n</urlset>`;
         return new Response(body, {headers:sitemapHeaders});
       }
-      const postSitemapMatch = url.pathname.match(/^\/sitemap-posts-(\\d+)\\.xml$/);
+      const postSitemapMatch = url.pathname.match(/^\/sitemap-posts-(\d+)\.xml$/);
       if (postSitemapMatch && method === "GET") {
         const page = Number(postSitemapMatch[1]);
         if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return new Response("Not found", {status:404});
@@ -348,7 +348,7 @@ export default {
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => "  " + location).join("\n")}\n</urlset>`;
         return new Response(body, {headers:sitemapHeaders});
       }
-      const creatorSitemapMatch = url.pathname.match(/^\/sitemap-creators-(\\d+)\\.xml$/);
+      const creatorSitemapMatch = url.pathname.match(/^\/sitemap-creators-(\d+)\.xml$/);
       if (creatorSitemapMatch && method === "GET") {
         const page = Number(creatorSitemapMatch[1]);
         if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return new Response("Not found", {status:404});
