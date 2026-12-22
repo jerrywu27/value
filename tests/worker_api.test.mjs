@@ -307,7 +307,7 @@ class FakeD1 {
           return {results:suggestions.slice(0,40)};
         }
         if (sql.includes("FROM creator_follows f") && sql.includes("CROSS JOIN posts p")) {
-          const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
+          const profiles=[...db.creatorFollows.values()].filter(x=>x.follower_hash===args[0]&&!x.muted_at).map(x=>[...db.creatorProfiles.values()].find(p=>p.public_id===x.creator_public_id&&p.is_public===1)).filter(Boolean);
           const rows=[];for(const profile of profiles)for(const post of db.posts.values()){if(post.owner_hash!==profile.owner_hash||post.status!=="active")continue;const amounts=db.bids.filter(b=>b.post_id===post.id).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);rows.push({id:post.id,title:post.title,category:post.category,currency:post.currency||"CNY",views:post.views||0,image_key:post.image_key||null,created_at:post.created_at||null,creator_public_id:profile.public_id,creator_name:profile.display_name,votes:amounts.length,average_minor:amounts.length?Math.round(amounts.reduce((a,b)=>a+b,0)/amounts.length):null,minimum_minor:amounts.length?amounts[0]:null,maximum_minor:amounts.length?amounts[amounts.length-1]:null,ask_minor:post.ask_minor??null});}
           rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)));
           const hasCursor=args.length===5, cursorTime=hasCursor?args[1]:null, cursorId=hasCursor?args[3]:null, offset=hasCursor?Number(args[4]||0):Number(args[1]||0);
@@ -315,7 +315,7 @@ class FakeD1 {
           return {results:filtered.slice(offset,offset+31)};
         }
         if (sql.includes("FROM creator_follows f INNER JOIN creator_profiles p")) {
-          return {results:[...db.creatorFollows.values()].filter(row=>row.follower_hash===args[0]).map(row=>[...db.creatorProfiles.values()].find(p=>p.public_id===row.creator_public_id&&p.is_public===1)).filter(Boolean).map(p=>({public_id:p.public_id,display_name:p.display_name,bio:p.bio||""}))};
+          return {results:[...db.creatorFollows.values()].filter(row=>row.follower_hash===args[0]).map(row=>[...db.creatorProfiles.values()].find(p=>p.public_id===row.creator_public_id&&p.is_public===1)).filter(Boolean).map(p=>{const follow=db.creatorFollows.get(args[0]+":"+p.public_id);return {public_id:p.public_id,display_name:p.display_name,bio:p.bio||"",muted_at:follow?.muted_at||null};})};
         }
         if (sql.includes("FROM saved_posts s INNER JOIN posts p")) {
           const ownerHash = args[0];
@@ -559,7 +559,7 @@ class FakeD1 {
       async run() {
         const q = sql.replace(/\s+/g, " ").trim();
         if (q.startsWith("INSERT OR IGNORE INTO creator_follows")) {
-          const key=args[0]+":"+args[1];const inserted=!db.creatorFollows.has(key);if(inserted)db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00"});
+          const key=args[0]+":"+args[1];const inserted=!db.creatorFollows.has(key);if(inserted)db.creatorFollows.set(key,{follower_hash:args[0],creator_public_id:args[1],created_at:"2026-12-20 00:00:00",muted_at:null});
           return {meta:{changes:inserted?1:0}};
         }
         if (q.startsWith("INSERT OR IGNORE INTO creator_notifications") && q.includes("'new_reveal'")) {
@@ -586,6 +586,7 @@ class FakeD1 {
           db.notifications.set(id,{id,owner_hash:ownerHash,type,post_id:postId||null,comment_id:commentId||null,message:message||""});
           return {meta:{changes:1}};
         }
+        if (q.startsWith("UPDATE creator_follows SET muted_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END")) { const row=db.creatorFollows.get(args[1]+":"+args[2]); if(!row)return {meta:{changes:0}}; row.muted_at=Number(args[0])===1?"2026-12-22 12:00:00":null; return {meta:{changes:1}}; }
         if (q.startsWith("DELETE FROM creator_follows")) {
           const changed=db.creatorFollows.delete(args[0]+":"+args[1]);return {meta:{changes:changed?1:0}};
         }
@@ -3040,6 +3041,29 @@ test("creator follows are private per anonymous owner, idempotent, and only targ
  e.DB.creatorProfiles.get(targetHash).is_public=0;
  const hidden=await worker.fetch(request("/api/me/following",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{publicId:target,following:true}}),e);
  assert.equal(hidden.status,404);
+});
+test("creator follow mute is private, reversible, and removes only muted creators from feed",async()=>{
+ const e=env(),owner="123e4567-e89b-42d3-a456-426614174000",followerHash=await sha256ForTest(owner);
+ const targetHash=await sha256ForTest("323e4567-e89b-42d3-a456-426614174000");
+ const target="423e4567-e89b-42d3-a456-426614174000";
+ e.DB.creatorProfiles.set(targetHash,{owner_hash:targetHash,public_id:target,display_name:"关注对象",bio:"",is_public:1});
+ e.DB.creatorFollows.set(followerHash+":"+target,{follower_hash:followerHash,creator_public_id:target,created_at:"2026-12-20 00:00:00",muted_at:null});
+ const headers={Cookie:"value_owner="+owner};
+ const mute=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:true}}),e);
+ assert.equal(mute.status,200);assert.equal((await mute.json()).muted,true);
+ assert.ok(e.DB.creatorFollows.get(followerHash+":"+target).muted_at);
+ const list=await worker.fetch(request("/api/me/following",{headers}),e);
+ assert.equal((await list.json()).following[0].isMuted,true);
+ const feed=await worker.fetch(request("/api/me/feed", {headers}),e);
+ assert.equal(feed.status,200);
+ assert.ok(e.DB.executedSql.some(sql=>sql.includes("f.muted_at IS NULL")));
+ const unmute=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:false}}),e);
+ assert.equal(unmute.status,200);assert.equal((await unmute.json()).muted,false);
+ assert.equal(e.DB.creatorFollows.get(followerHash+":"+target).muted_at,null);
+ const invalid=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers,body:{muted:"yes"}}),e);
+ assert.equal(invalid.status,400);
+ const other=await worker.fetch(request("/api/me/following/"+target+"/mute",{method:"POST",headers:{Cookie:"value_owner=223e4567-e89b-42d3-a456-426614174000"},body:{muted:true}}),e);
+ assert.equal(other.status,404);
 });
 test("creator feed contains only followed public creators active posts and withholds small samples",async()=>{
  const e=env(),owner="123e4567-e89b-42d3-a456-426614174000",followerHash=await sha256ForTest(owner);
