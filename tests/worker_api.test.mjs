@@ -2335,6 +2335,24 @@ test("personalized discovery requires identity and ranks followed creator catego
   assert.match(query, /MIN\(COALESCE\(fca\.followed_creators, 0\), 5\) \* 8/);
 });
 
+test("recommendation ranking gives bounded exploration exposure to smaller active creators", async () => {
+  for (const sort of ["for-you", "trending", "quality"]) {
+    const e = env();
+    const headers = sort === "for-you"
+      ? { Cookie: "value_owner=123e4567-e89b-42d3-a456-426614174000" }
+      : {};
+    const response = await worker.fetch(request(`/api/discover?sort=${sort}`, { headers }), e);
+    assert.equal(response.status, 200, sort);
+    const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+    assert.ok(query, `missing discovery query for ${sort}`);
+    assert.match(query, /creator_activity AS/);
+    assert.match(query, /COUNT\(\*\) AS active_posts/);
+    assert.match(query, /LEFT JOIN creator_activity ca ON ca\.owner_hash = p\.owner_hash/);
+    assert.match(query, /COALESCE\(ca\.active_posts, 0\) <= 3 THEN 4/);
+    assert.match(query, /COALESCE\(ca\.active_posts, 0\) <= 10 THEN 1\.5/);
+  }
+});
+
 test("discovery trending ranking uses capped seven-day activity signals", async () => {
   const e = env();
   const response = await worker.fetch(request("/api/discover?sort=trending"), e);
