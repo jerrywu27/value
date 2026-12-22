@@ -1976,6 +1976,9 @@ function renderDiscover() {
   if(allowedMinVotes.has(queryParams.get("minVotes")))minVotes.value=queryParams.get("minVotes");
   if(allowedSorts.has(queryParams.get("sort")))sort.value=queryParams.get("sort");
   let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle, snapshot="";
+  // Dynamic ranking signals can move posts across an offset boundary between requests.
+  // Re-scan a small overlap and advance by the unique rows found to reduce missed cards.
+  const discoveryPageOverlap=20;
   const syncUrl=()=>{
     const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,sort:sort.value==="newest"?"":sort.value};
     for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
@@ -2037,6 +2040,7 @@ function renderDiscover() {
     if(append && busy)return;
     busy=true;
     if(!append){offset=0;items=[];snapshot="";}
+    const pageOffset=offset;
     const requestId=++sequence;
     results.innerHTML='<p class="muted">正在加载…</p>';
     try{
@@ -2046,11 +2050,12 @@ function renderDiscover() {
       if(typeof data.snapshot==="string")snapshot=data.snapshot;
       const displayIncoming=sort.value==="near-reveal"
         ? diversifyNearRevealCreators(incoming) : incoming;
+      let uniqueIncoming=displayIncoming;
       if(append){
         const known=new Set(items.map(post=>post.id));
         // Keep already-rendered cards in place. Re-diversifying the full list
         // after every page can move cards the visitor has already seen.
-        const uniqueIncoming=displayIncoming.filter(post=>!known.has(post.id));
+        uniqueIncoming=displayIncoming.filter(post=>!known.has(post.id));
         items=items.concat(uniqueIncoming);
       }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
@@ -2058,7 +2063,13 @@ function renderDiscover() {
       const cachedPosts=new Map(posts.map(post=>[post.id,post]));
       for(const post of incoming)cachedPosts.set(post.id,post);
       posts=[...cachedPosts.values()];
-      offset+=incoming.length;total=Number(data.total||0);hasMore=Boolean(data.hasMore);
+      // Re-read the tail of the previous page. When live scores reorder nearby
+      // posts, this overlap plus ID deduplication recovers cards that drifted
+      // across the boundary. Adapt the advance when duplicates are detected.
+      const minimumAdvance=Math.max(1,incoming.length-discoveryPageOverlap);
+      const advanceBy=Math.min(minimumAdvance,uniqueIncoming.length);
+      offset=pageOffset+advanceBy;
+      total=Number(data.total||0);hasMore=Boolean(data.hasMore);
       draw();
     }catch(error){
       if(requestId===sequence){
