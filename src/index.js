@@ -896,7 +896,7 @@ export default {
           cursorCreatedAt = separator > 0 ? cursor.slice(0, separator) : "";
           cursorId = separator > 0 ? cursor.slice(separator + 1) : "";
         }
-        if ((cursor && (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(cursorCreatedAt) || !validId(cursorId) || cursorId.length > 100)) ||
+        if ((cursor && (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(cursorCreatedAt) || !validId(cursorId) || cursorId.length > 100)) ||
             !["all", "unread", "read"].includes(status) || !["all", "new_comment", "new_follower", "new_reveal"].includes(type)) {
           return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
         }
