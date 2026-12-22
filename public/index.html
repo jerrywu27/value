@@ -2592,7 +2592,7 @@ function buildCreatorGrowthExperiments(analytics) {
   });
   if ((analytics.opportunities || []).length) growthExperiments.push({
     title: "修复浏览到估价的断点",
-    evidence: (analytics.opportunities || []).length + " 条公开内容已有 20 次以上浏览，但估价少于 3 份",
+    evidence: (analytics.opportunities || []).length + " 条公开内容已有 20 次以上内容触达，但估价少于 3 份",
     action: "先完善成色、型号/规格、使用年限、瑕疵和交易条件；一次只改一类信息，便于观察变化。"
   });
   if (hasReliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
@@ -2767,9 +2767,9 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <h4 style="margin:16px 0 6px">估价数量领先</h4>
         ${leaders || '<div class="muted">发布内容后，这里会显示表现靠前的主题。</div>'}
         <h4 style="margin:16px 0 6px">互动效率领先</h4>
-        ${conversionLeaders || '<div class="muted">内容至少有 20 次浏览和 3 份估价后，才会进入效率榜，避免小样本误导。</div>'}
+        ${conversionLeaders || '<div class="muted">至少有 20 次内容触达和 3 份估价后，才会进入效率榜，避免小样本误导。</div>'}
         <h4 style="margin:16px 0 6px">值得优化的内容</h4>
-        ${opportunities || '<div class="muted">目前没有达到提示条件的内容。浏览达到 20 次但估价少于 3 份的公开内容会出现在这里。</div>'}
+        ${opportunities || '<div class="muted">目前没有达到提示条件的内容。内容触达达到 20 次但估价少于 3 份的公开内容会出现在这里。</div>'}
         <section style="margin:16px 0" aria-label="长期待优化内容">
           <h4 style="margin:0 0 6px">长期待优化内容 · 已公开至少 7 天</h4>
           <p class="muted">找出长期公开、估价参与仍偏少的内容。浏览不足优先改善曝光；已有浏览则重点补足交易信息。</p>
