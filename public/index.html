@@ -4323,7 +4323,7 @@ document.addEventListener("click",async event=>{
 });
 document.addEventListener("click",async event=>{
   const button=event.target.closest("[data-copy-creator-link]");if(!button)return;
-  const url=location.origin+location.pathname+"#creator="+encodeURIComponent(button.dataset.copyCreatorLink);
+  const url=location.origin+"/creator/"+encodeURIComponent(button.dataset.copyCreatorLink)+(uiLocale==="en"?"?lang=en":"");
   try{await navigator.clipboard.writeText(url);toast("创作者主页链接已复制");}catch{window.prompt("复制创作者主页链接：",url);}
 });
 
@@ -4344,7 +4344,7 @@ document.addEventListener("click",async event=>{
     item.setAttribute("aria-busy","true");
     item.textContent="正在准备分享…";
   });
-  const url=location.origin+location.pathname+"#creator="+encodeURIComponent(publicId);
+  const url=location.origin+"/creator/"+encodeURIComponent(publicId)+(uiLocale==="en"?"?lang=en":"");
   try{
     if(navigator.share){
       try{
