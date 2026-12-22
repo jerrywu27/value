@@ -3333,7 +3333,7 @@ test("discovery pagination keeps a first-page snapshot when newer posts arrive",
   const first=await firstResponse.json();
   assert.equal(first.posts.length,100);
   assert.equal(first.hasMore,true);
-  assert.match(first.snapshot,/^2026-12-21 00:01:41\\|snapshot-post-101$/);
+  assert.match(first.snapshot,/^2026-12-21 00:01:41\|snapshot-post-101$/);
 
   const id="snapshot-post-newer";
   e.DB.posts.set(id,{id,title:"后来发布",category:"闲置好物",currency:"CNY",ask_minor:10000,views:0,status:"active",created_at:"2026-12-22 00:00:00"});
