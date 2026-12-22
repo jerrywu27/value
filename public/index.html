@@ -2019,12 +2019,12 @@ function renderDiscover() {
       const data=await api(`/api/discover?${params().toString()}`);
       if(requestId!==sequence)return;
       const incoming=Array.isArray(data.posts)?data.posts:[];
-      const displayIncoming=["for-you","trending","quality","near-reveal"].includes(sort.value)
+      const displayIncoming=sort.value==="near-reveal"
         ? diversifyDiscoveryCreators(incoming,2) : incoming;
       if(append){
         const known=new Set(items.map(post=>post.id));
         const combined=items.concat(incoming.filter(post=>!known.has(post.id)));
-        items=["for-you","trending","quality","near-reveal"].includes(sort.value)?diversifyDiscoveryCreators(combined,2):combined;
+        items=sort.value==="near-reveal"?diversifyDiscoveryCreators(combined,2):combined;
       }else items=displayIncoming;
       // Detail, share, and moderation helpers use the shared post cache.
       // Keep every server-discovered result reachable there, not only the first 100 home posts.
