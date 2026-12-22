@@ -65,6 +65,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0030_creator_valuation_reveals.sql").read_text())
         self.db.executescript((MIGRATIONS / "0031_unique_reveal_notifications.sql").read_text())
         self.db.executescript((MIGRATIONS / "0032_active_creator_count_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0033_creator_follow_mutes.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -403,10 +404,13 @@ class MigrationTests(unittest.TestCase):
 
     def test_creator_follows_are_unique_indexed_and_cascade_with_profiles(self):
         columns = {row[1] for row in self.db.execute("PRAGMA table_info('creator_follows')")}
-        self.assertEqual(columns, {"follower_hash", "creator_public_id", "created_at"})
+        self.assertEqual(columns, {"follower_hash", "creator_public_id", "created_at", "muted_at"})
         owner = "a" * 64
         self.db.execute("INSERT INTO creator_profiles (owner_hash, public_id, display_name, is_public) VALUES (?, ?, ?, 1)", (owner, "creator-follow-target", "Creator"))
         self.db.execute("INSERT INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)", ("b" * 64, "creator-follow-target"))
+        self.assertIsNone(self.db.execute("SELECT muted_at FROM creator_follows WHERE follower_hash = ?", ("b" * 64,)).fetchone()[0])
+        self.db.execute("UPDATE creator_follows SET muted_at = CURRENT_TIMESTAMP WHERE follower_hash = ?", ("b" * 64,))
+        self.assertIsNotNone(self.db.execute("SELECT muted_at FROM creator_follows WHERE follower_hash = ?", ("b" * 64,)).fetchone()[0])
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO creator_follows (follower_hash, creator_public_id) VALUES (?, ?)", ("b" * 64, "creator-follow-target"))
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list('creator_follows')")}
