@@ -613,4 +613,4 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - 分享落地页只使用公开名称、简介、公开内容数量与关注者数量；不输出 owner hash、恢复码、设备 Cookie 或私密内容。HTML 文本经过转义，JSON-LD 对小于号进行安全编码。
 - 页面会将访问者引导至站内现有创作者主页视图；该功能改善分享预览与搜索抓取基础，不代表搜索引擎已收录或社交平台预览已实际验证。
 - XML sitemap 同时列出仍公开的创作者主页（`/creator/:publicId`）与公开内容分享页；仅收录 `is_public = 1` 的主页，不收录已隐藏主页，便于搜索引擎发现创作者入口。搜索引擎是否实际收录仍取决于抓取与索引流程。
-- Sitemap 使用索引文件拆分为静态入口、公开内容和公开创作者三份子 sitemap（`/sitemap-static.xml`、`/sitemap-posts.xml`、`/sitemap-creators.xml`），每份动态 URL 列表最多 50,000 条，避免将内容与创作者 URL 合并后超过单份 sitemap 的协议上限；隐藏内容与私有主页不会被列入。
+- Sitemap 使用索引文件拆分静态入口、公开内容和公开创作者 URL；动态索引按当前 active 内容数与公开主页数自动生成分页子文件（例如 `/sitemap-posts-1.xml`、`/sitemap-posts-2.xml`、`/sitemap-creators-1.xml`），每份最多 50,000 条，并通过 SQL `LIMIT/OFFSET` 按页读取，避免单份文件超过协议上限或固定只收录最新 50,000 条。无效页码和超出当前页数的请求返回 404；隐藏内容与私有主页不会被列入。
