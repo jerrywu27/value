@@ -3609,6 +3609,71 @@ async function renderSpace() {
 let marketDataSnapshot = null;
 let marketDataRequest = 0;
 
+function exportMarketJson() {
+  const data = marketDataSnapshot;
+  if (!data) { toast("请等待市场数据加载完成"); return; }
+  const report = {
+    generatedAt: new Date().toISOString(),
+    source: "值不值公开市场行情汇总",
+    filters: {
+      currency: data.currency || "CNY",
+      days: Number(data.days || 90),
+      category: data.category || ""
+    },
+    privacy: "仅含达到公开样本门槛的聚合市场数据；不含帖子作者、报价者身份、个人报价明细或浏览器凭据。",
+    methodology: {
+      minimumQuotesPerPost: 5,
+      minimumMaturePostsPerCategoryOrPeriod: 3,
+      aggregation: "先计算每件商品的报价中位数，再对商品中位数等权汇总；不跨币种换算。",
+      disclaimer: "社区估价统计不代表真实成交价、专业鉴定或未来价格预测。"
+    },
+    summary: data.summary || {},
+    categories: data.categories || [],
+    weeklyTrends: data.trends || []
+  };
+  const blob = new Blob([JSON.stringify(report, null, 2)], {type:"application/json;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `value-market-${report.filters.currency}-${report.filters.days}d.json`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  toast("市场报告 JSON 已导出");
+}
+
+async function shareMarketView() {
+  const params = new URLSearchParams(location.search);
+  params.set("market_currency", document.querySelector("#marketCurrency")?.value || "CNY");
+  params.set("market_days", document.querySelector("#marketDays")?.value || "90");
+  const category = document.querySelector("#marketCategory")?.value || "";
+  if (category) params.set("market_category", category);
+  else params.delete("market_category");
+  const url = location.origin + location.pathname + "?" + params.toString() + "#market";
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const field = document.createElement("textarea");
+      field.value = url; field.setAttribute("readonly", ""); field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      const copied = document.execCommand("copy"); field.remove();
+      if (!copied) throw new Error("clipboard unavailable");
+    }
+    toast("市场筛选链接已复制");
+  } catch {
+    toast("复制失败，请从地址栏手动复制市场链接");
+  }
+}
+
+function syncMarketUrl(currency, days, category) {
+  const params = new URLSearchParams(location.search);
+  params.set("market_currency", currency);
+  params.set("market_days", days);
+  if (category) params.set("market_category", category);
+  else params.delete("market_category");
+  const query = params.toString();
+  history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
+}
+
 function exportMarketCsv() {
   const data = marketDataSnapshot;
   if (!data) { toast("请等待市场数据加载完成"); return; }
@@ -3657,10 +3722,13 @@ async function loadMarketData() {
   const requestId = ++marketDataRequest;
   marketDataSnapshot = null;
   const exportButton = document.querySelector("#export-market-csv");
+  const jsonExportButton = document.querySelector("#export-market-json");
   if (exportButton) exportButton.disabled = true;
+  if (jsonExportButton) jsonExportButton.disabled = true;
   const currency = document.querySelector("#marketCurrency")?.value || "CNY";
   const category = document.querySelector("#marketCategory")?.value || "";
   const days = document.querySelector("#marketDays")?.value || "90";
+  syncMarketUrl(currency, days, category);
   const content = document.querySelector("#marketContent");
   if (!content) return;
   content.innerHTML = '<div class="empty">正在汇总公开估价数据…</div>';
@@ -3671,6 +3739,7 @@ async function loadMarketData() {
     if (requestId !== marketDataRequest || currentPage !== "market" || !document.querySelector("#marketContent")) return;
     marketDataSnapshot = data;
     if (exportButton?.isConnected) exportButton.disabled = false;
+    if (jsonExportButton?.isConnected) jsonExportButton.disabled = false;
     const summary = data.summary || {};
     const scale = value => value == null ? "—" : money(value, currency);
     const metric = (label, value, hint) => `<div class="valuation-metric"><span class="muted">${label}</span><strong>${value}</strong><span class="muted">${hint}</span></div>`;
@@ -3751,6 +3820,7 @@ async function loadMarketData() {
     if (requestId !== marketDataRequest) return;
     marketDataSnapshot = null;
     if (exportButton?.isConnected) exportButton.disabled = true;
+    if (jsonExportButton?.isConnected) jsonExportButton.disabled = true;
     content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
   }
 }
@@ -3763,13 +3833,23 @@ function renderMarket() {
         <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
         <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
       </div>
-      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button></div>
+      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button><button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button><button id="share-market-view" type="button" class="secondary">分享筛选链接</button></div>
     </section>
     <div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+  const incoming = new URLSearchParams(location.search);
+  const allowedCurrencies = new Set(["CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
+  const requestedCurrency = incoming.get("market_currency");
+  const requestedDays = incoming.get("market_days");
+  const requestedCategory = incoming.get("market_category");
+  if (allowedCurrencies.has(requestedCurrency)) document.querySelector("#marketCurrency").value = requestedCurrency;
+  if (["30","90","365"].includes(requestedDays)) document.querySelector("#marketDays").value = requestedDays;
+  if (["闲置好物","技能服务","奇怪需求"].includes(requestedCategory)) document.querySelector("#marketCategory").value = requestedCategory;
   for (const id of ["marketCurrency","marketDays","marketCategory"]) {
     document.querySelector("#"+id)?.addEventListener("change", loadMarketData);
   }
   document.querySelector("#export-market-csv")?.addEventListener("click", exportMarketCsv);
+  document.querySelector("#export-market-json")?.addEventListener("click", exportMarketJson);
+  document.querySelector("#share-market-view")?.addEventListener("click", shareMarketView);
   loadMarketData();
 }
 
