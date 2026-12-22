@@ -2279,7 +2279,7 @@ test("public creator share URLs expose safe profile metadata and redirect into t
   });
   const response = await worker.fetch(request("/creator/"+publicId+"?lang=en"), e);
   assert.equal(response.status,200);
-  assert.match(response.headers.get("Content-Type"),/text\\/html/);
+  assert.ok(response.headers.get("Content-Type").includes("text/html"));
   const html = await response.text();
   assert.match(html,/property="og:type" content="profile"/);
   assert.match(html,/ProfilePage/);
@@ -2287,9 +2287,9 @@ test("public creator share URLs expose safe profile metadata and redirect into t
   assert.match(html,/hreflang="en"/);
   assert.match(html,/lang="en"/);
   assert.match(html,/creator%3D123e4567-e89b-42d3-a456-426614174000/);
-  assert.match(html,/&lt;script&gt;alert\\(1\\)&lt;\\/script&gt;/);
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.doesNotMatch(html,/owner-hash-private/);
-  assert.doesNotMatch(html,/<script>alert\\(1\\)<\\/script>/);
+  assert.ok(!html.includes("<script>alert(1)</script>"));
 
   e.DB.creatorProfiles.get("owner-hash-private").is_public=0;
   const hidden = await worker.fetch(request("/creator/"+publicId), e);
