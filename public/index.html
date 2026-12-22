@@ -1968,7 +1968,7 @@ function renderDiscover() {
   if(allowedMedia.has(queryParams.get("media")))media.value=queryParams.get("media");
   if(allowedMinVotes.has(queryParams.get("minVotes")))minVotes.value=queryParams.get("minVotes");
   if(allowedSorts.has(queryParams.get("sort")))sort.value=queryParams.get("sort");
-  let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle;
+  let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle, snapshot="";
   const syncUrl=()=>{
     const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,sort:sort.value==="newest"?"":sort.value};
     for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
@@ -2007,7 +2007,11 @@ function renderDiscover() {
     }
     return bands.flatMap(band=>diversifyDiscoveryCreators(band,1));
   };
-  const params=()=>new URLSearchParams({q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)});
+  const params=()=>{
+    const values={q:search.value.trim(),category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)};
+    if(snapshot)values.snapshot=snapshot;
+    return new URLSearchParams(values);
+  };
   const draw=()=>{
     resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
     if(items.length){
@@ -2025,13 +2029,14 @@ function renderDiscover() {
     // Only block duplicate "load more" actions; sequence IDs discard stale responses.
     if(append && busy)return;
     busy=true;
-    if(!append){offset=0;items=[];}
+    if(!append){offset=0;items=[];snapshot="";}
     const requestId=++sequence;
     results.innerHTML='<p class="muted">正在加载…</p>';
     try{
       const data=await api(`/api/discover?${params().toString()}`);
       if(requestId!==sequence)return;
       const incoming=Array.isArray(data.posts)?data.posts:[];
+      if(typeof data.snapshot==="string")snapshot=data.snapshot;
       const displayIncoming=sort.value==="near-reveal"
         ? diversifyNearRevealCreators(incoming) : incoming;
       if(append){
