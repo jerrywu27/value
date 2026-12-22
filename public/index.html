@@ -1445,7 +1445,7 @@ async function renderDetail(id) {
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
       <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
-    </form>`}`}
+    </form>`}
     <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
     <div id="comparePanel" aria-live="polite"></div>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
