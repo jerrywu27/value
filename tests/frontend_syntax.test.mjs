@@ -184,7 +184,17 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.match(worker, /market-summary-v1/);
   assert.match(worker, /market-trends-v1/);
   assert.match(worker, /HAVING COUNT\(\*\) >= 5/);
-  assert.match(worker, /HAVING COUNT\(\*\) >= 3/);
+
+  assert.match(html, /function exportMarketJson\\(\\)/);
+  assert.match(html, /function shareMarketView\\(\\)/);
+  assert.match(html, /function syncMarketUrl\\(currency, days, category\\)/);
+  assert.match(html, /market_currency/);
+  assert.match(html, /market_days/);
+  assert.match(html, /market_category/);
+  assert.match(html, /id="export-market-json"/);
+  assert.match(html, /id="share-market-view"/);
+  assert.match(html, /minimumQuotesPerPost: 5/);
+  assert.match(html, /不含帖子作者、报价者身份、个人报价明细/);  assert.match(worker, /HAVING COUNT\(\*\) >= 3/);
 });
 test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
