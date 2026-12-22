@@ -44,7 +44,8 @@ class FakeD1 {
           const median=n?(amounts[Math.floor((n-1)/2)]+amounts[Math.floor(n/2)])/2:null;
           const q1=n?amounts[Math.floor((n+3)/4)-1]:null;
           const q3=n?amounts[Math.floor((3*n+3)/4)-1]:null;
-          const trimmed=n?amounts.filter((_,i)=>i+1>n*0.1 && i+1<=n*0.9):[];
+          const trimCount=Math.floor(n*0.1);
+          const trimmed=amounts.slice(trimCount,n-trimCount);
           const low=q1!==null&&q3!==null?q1-1.5*(q3-q1):null;
           const high=q1!==null&&q3!==null?q3+1.5*(q3-q1):null;
           return {
@@ -2740,6 +2741,20 @@ test("valuation insights disclose only aggregates, hide small samples, and calcu
   assert.equal(report.methodology, "median_iqr_trimmed_mean_agreement_v2");
   assert.equal("amounts" in report, false);
   assert.equal("visitorIds" in report, false);
+
+  e.DB.posts.set("six-sample-post", {
+    id:"six-sample-post", title:"六份报价测试", category:"闲置好物",
+    currency:"CNY", status:"active"
+  });
+  [10000, 20000, 30000, 40000, 50000, 60000].forEach((amount, i) =>
+    e.DB.bids.push({id:"six-sample-bid-"+i,post_id:"six-sample-post",amount_minor:amount})
+  );
+  const sixSampleResponse = await worker.fetch(request("/api/posts/six-sample-post/insights"), e);
+  const sixSampleReport = await sixSampleResponse.json();
+  assert.equal(sixSampleResponse.status,200);
+  assert.equal(sixSampleReport.votes,6);
+  assert.equal(sixSampleReport.trimmedMean,350,
+    "with six samples, floor(10%) is zero, so neither tail should be removed");
 
   const missing = await worker.fetch(request("/api/posts/missing/insights"), e);
   assert.equal(missing.status, 404);
