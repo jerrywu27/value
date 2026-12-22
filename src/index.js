@@ -320,7 +320,13 @@ export default {
         "X-Content-Type-Options": "nosniff"
       };
       if (url.pathname === "/sitemap.xml" && method === "GET") {
-        const sitemapUrls = ["/sitemap-static.xml", "/sitemap-posts.xml", "/sitemap-creators.xml"];
+        const [postCount, creatorCount] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status = 'active'").first(),
+          env.DB.prepare("SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1").first()
+        ]);
+        const sitemapUrls = ["/sitemap-static.xml"];
+        for (let page = 1; page <= Math.max(1, Math.ceil(Number(postCount?.total || 0) / 50000)); page++) sitemapUrls.push(`/sitemap-posts-${page}.xml`);
+        for (let page = 1; page <= Math.max(1, Math.ceil(Number(creatorCount?.total || 0) / 50000)); page++) sitemapUrls.push(`/sitemap-creators-${page}.xml`);
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.map(path => `  <sitemap><loc>${escapeXml(url.origin + path)}</loc></sitemap>`).join("\n")}\n</sitemapindex>`;
         return new Response(body, {headers:sitemapHeaders});
       }
@@ -328,31 +334,31 @@ export default {
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeXml(url.origin)}/</loc></url>\n</urlset>`;
         return new Response(body, {headers:sitemapHeaders});
       }
-      if (url.pathname === "/sitemap-posts.xml" && method === "GET") {
+      const postSitemapMatch = url.pathname.match(/^\/sitemap-posts-(\\d+)\\.xml$/);
+      if (postSitemapMatch && method === "GET") {
+        const page = Number(postSitemapMatch[1]);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return new Response("Not found", {status:404});
+        const total = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status = 'active'").first())?.total || 0);
+        if (page > Math.max(1, Math.ceil(total / 50000))) return new Response("Not found", {status:404});
         const postsResult = await env.DB.prepare(`
-          SELECT id
-          FROM posts
-          WHERE status = 'active'
-          ORDER BY created_at DESC, id DESC
-          LIMIT 50000
-        `).all();
-        const locations = (postsResult.results || []).map(post =>
-          `<url><loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc></url>`
-        );
+          SELECT id FROM posts WHERE status = 'active'
+          ORDER BY created_at DESC, id DESC LIMIT 50000 OFFSET ?
+        `).bind((page - 1) * 50000).all();
+        const locations = (postsResult.results || []).map(post => `<url><loc>${escapeXml(url.origin)}/share/${encodeURIComponent(post.id)}</loc></url>`);
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => "  " + location).join("\n")}\n</urlset>`;
         return new Response(body, {headers:sitemapHeaders});
       }
-      if (url.pathname === "/sitemap-creators.xml" && method === "GET") {
+      const creatorSitemapMatch = url.pathname.match(/^\/sitemap-creators-(\\d+)\\.xml$/);
+      if (creatorSitemapMatch && method === "GET") {
+        const page = Number(creatorSitemapMatch[1]);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return new Response("Not found", {status:404});
+        const total = Number((await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1").first())?.total || 0);
+        if (page > Math.max(1, Math.ceil(total / 50000))) return new Response("Not found", {status:404});
         const creatorsResult = await env.DB.prepare(`
-          SELECT public_id
-          FROM creator_profiles
-          WHERE is_public = 1
-          ORDER BY updated_at DESC, public_id DESC
-          LIMIT 50000
-        `).all();
-        const locations = (creatorsResult.results || []).map(profile =>
-          `<url><loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc></url>`
-        );
+          SELECT public_id FROM creator_profiles WHERE is_public = 1
+          ORDER BY updated_at DESC, public_id DESC LIMIT 50000 OFFSET ?
+        `).bind((page - 1) * 50000).all();
+        const locations = (creatorsResult.results || []).map(profile => `<url><loc>${escapeXml(url.origin)}/creator/${encodeURIComponent(profile.public_id)}</loc></url>`);
         const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations.map(location => "  " + location).join("\n")}\n</urlset>`;
         return new Response(body, {headers:sitemapHeaders});
       }
