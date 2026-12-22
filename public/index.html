@@ -1708,11 +1708,17 @@ async function renderDetail(id) {
 
 const commentPages = new Map();
 const commentLoading = new Set();
+const commentLocateAttempts = new Map();
 
 async function renderComments(postId, cursor = null) {
   const list = document.querySelector("#commentsList");
   const count = document.querySelector("#commentCount");
   if (!list || !count || commentLoading.has(postId)) return;
+  let locateNextCursor = null;
+  const routeParams = new URLSearchParams(location.hash.slice(1));
+  const targetCommentId = routeParams.get("comment");
+  const locatingTarget = Boolean(targetCommentId && routeParams.get("item") === postId);
+  const locateKey = locatingTarget ? postId + ":" + targetCommentId : "";
 
   const olderButton = cursor
     ? list.querySelector("[data-load-older-comments]")
@@ -1775,14 +1781,25 @@ async function renderComments(postId, cursor = null) {
       : "";
     list.innerHTML = (threadMarkup + orphanMarkup || '<div class="empty">暂时没有可显示的讨论。</div>') +
       (data.hasMore && data.nextCursor ? `<button class="secondary" type="button" data-load-older-comments="${esc(data.nextCursor)}" style="margin-top:14px">加载更早讨论</button>` : "");
-    const routeParams = new URLSearchParams(location.hash.slice(1));
-    const targetCommentId = routeParams.get("comment");
-    if (targetCommentId && routeParams.get("item") === postId) {
+    if (locatingTarget) {
       const targetComment = list.querySelector('[data-comment-id="' + CSS.escape(targetCommentId) + '"]');
       if (targetComment) {
+        commentLocateAttempts.delete(locateKey);
         targetComment.setAttribute("tabindex", "-1");
         targetComment.scrollIntoView({ behavior: "smooth", block: "center" });
         targetComment.focus({ preventScroll: true });
+      } else if (data.hasMore && data.nextCursor) {
+        const attempts = commentLocateAttempts.get(locateKey) || 0;
+        if (attempts < 10) {
+          commentLocateAttempts.set(locateKey, attempts + 1);
+          locateNextCursor = data.nextCursor;
+        } else {
+          commentLocateAttempts.delete(locateKey);
+          toast("评论较早，已加载部分讨论；可继续点击“加载更早讨论”查找。");
+        }
+      } else {
+        commentLocateAttempts.delete(locateKey);
+        if (!data.hasMore) toast("未找到这条评论，可能已被删除或隐藏。");
       }
     }
   } catch {
@@ -1804,6 +1821,9 @@ async function renderComments(postId, cursor = null) {
     if (currentButton && currentButton.dataset.loadOlderComments === String(cursor)) {
       currentButton.disabled = false;
       if (currentButton.textContent === "正在加载…") currentButton.textContent = "加载更早讨论";
+    }
+    if (locateNextCursor && currentPage === "detail" && document.querySelector("#commentsList") === list) {
+      void renderComments(postId, locateNextCursor);
     }
   }
 }
