@@ -2538,6 +2538,48 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("click", async event => {
+  const saveReplyTemplate = event.target.closest("#creator-reply-template-save");
+  if (saveReplyTemplate) {
+    const input = document.querySelector("#creator-reply-template-input");
+    const value = input?.value.trim() || "";
+    const items = readCreatorReplyTemplates();
+    if (!value || value.length > 160) { toast("请输入 1–160 字的常用回复"); return; }
+    if (items.includes(value)) { toast("这条常用回复已经保存"); return; }
+    if (items.length >= 10) { toast("最多保存 10 条，请先删除不再使用的模板"); return; }
+    if (saveCreatorReplyTemplates([...items, value])) {
+      if (input) input.value = "";
+      refreshCreatorReplyTemplateControls();
+      toast("常用回复已保存");
+    }
+    return;
+  }
+  const deleteReplyTemplate = event.target.closest("#creator-reply-template-delete");
+  if (deleteReplyTemplate) {
+    const select = document.querySelector("#creator-reply-template-manage");
+    const index = Number(select?.value);
+    const items = readCreatorReplyTemplates();
+    if (!Number.isInteger(index) || index < 0 || index >= items.length) { toast("请先选择要删除的模板"); return; }
+    items.splice(index, 1);
+    if (saveCreatorReplyTemplates(items)) { refreshCreatorReplyTemplateControls(); toast("常用回复已删除"); }
+    return;
+  }
+  const insertReplyTemplate = event.target.closest("[data-insert-creator-reply-template]");
+  if (insertReplyTemplate) {
+    const card = insertReplyTemplate.closest("[data-creator-comment]");
+    const select = card?.querySelector("[data-creator-reply-template]");
+    const textarea = card?.querySelector("[data-creator-comment-reply]");
+    const index = Number(select?.value);
+    const template = readCreatorReplyTemplates()[index];
+    if (!textarea || !template) { toast("请先选择一条常用回复"); return; }
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? textarea.value.length;
+    textarea.value = textarea.value.slice(0, start) + template + textarea.value.slice(end);
+    textarea.focus();
+    textarea.setSelectionRange(start + template.length, start + template.length);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+
   const openNotification = event.target.closest("[data-notification-open]");
   if (openNotification && openNotification.dataset.notificationUnread === "true") {
     openNotification.dataset.notificationUnread = "false";
@@ -3199,6 +3241,30 @@ async function loadCreatorNotifications(reset = true) {
   }
 }
 
+const CREATOR_REPLY_TEMPLATES_KEY = "value_creator_reply_templates_v1";
+function readCreatorReplyTemplates() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CREATOR_REPLY_TEMPLATES_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter(value => typeof value === "string" && value.trim() && value.trim().length <= 160).map(value => value.trim()).slice(0, 10) : [];
+  } catch { return []; }
+}
+function saveCreatorReplyTemplates(items) {
+  try { localStorage.setItem(CREATOR_REPLY_TEMPLATES_KEY, JSON.stringify(items.slice(0, 10))); return true; }
+  catch { toast("浏览器无法保存常用回复，请检查本地存储空间或权限"); return false; }
+}
+function renderCreatorReplyTemplateOptions() {
+  return '<option value="">选择常用回复…</option>' + readCreatorReplyTemplates().map((value, index) => '<option value="' + index + '">' + esc(value.length > 42 ? value.slice(0, 42) + "…" : value) + '</option>').join("");
+}
+function refreshCreatorReplyTemplateControls() {
+  const manager = document.querySelector("#creator-reply-template-manage");
+  if (manager) manager.innerHTML = renderCreatorReplyTemplateOptions();
+  document.querySelectorAll("[data-creator-reply-template]").forEach(select => {
+    const selected = select.value;
+    select.innerHTML = renderCreatorReplyTemplateOptions();
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+  });
+}
+
 let creatorCommentsOffset = 0;
 let creatorCommentsLoading = false;
 let creatorCommentsRequest = 0;
@@ -3225,7 +3291,7 @@ async function loadCreatorComments(reset = false) {
         '<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-creator-comment-select aria-label="选择这条评论"><strong>' + esc(item.postTitle || "已删除内容") + '</strong></label><span class="muted">' + (item.status === "visible" ? "展示中" : "已隐藏") + ' · ' + (item.creatorReply ? "已回复" : "待回复") + '</span></div>' +
         '<p style="margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(item.content) + '</p>' +
         (item.creatorReply ? '<div class="creator-comment-reply" style="margin:10px 0;padding:10px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 9px 9px 0"><strong>已公开的作者回复</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">' + esc(item.creatorReply) + '</p><span class="muted">' + esc(item.creatorRepliedAt || "") + '</span></div>' : '') +
-        (item.status === "visible" ? '<label class="muted" style="display:block;margin:10px 0 5px">作者公开回复（最多 500 字）</label><textarea data-creator-comment-reply maxlength="500" rows="2" style="width:100%" placeholder="回应问题、补充商品信息或说明估价依据">' + esc(item.creatorReply || '') + '</textarea><div class="actions"><button class="secondary" type="button" data-save-creator-comment-reply="' + esc(item.id) + '">' + (item.creatorReply ? '更新作者回复' : '发布作者回复') + '</button></div>' : '') +
+        (item.status === "visible" ? '<label class="muted" style="display:block;margin:10px 0 5px">作者公开回复（最多 500 字）</label><textarea data-creator-comment-reply maxlength="500" rows="2" style="width:100%" placeholder="回应问题、补充商品信息或说明估价依据">' + esc(item.creatorReply || '') + '</textarea><div class="actions"><select data-creator-reply-template aria-label="选择常用回复">' + renderCreatorReplyTemplateOptions() + '</select><button class="secondary" type="button" data-insert-creator-reply-template>插入模板</button><button class="secondary" type="button" data-save-creator-comment-reply="' + esc(item.id) + '">' + (item.creatorReply ? '更新作者回复' : '发布作者回复') + '</button></div>' : '') +
         '<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="muted">' + esc(item.createdAt || "时间未知") + ' · ' + Number(item.reactionCount || 0) + ' 个有帮助</span>' +
         '<button class="secondary" type="button" data-creator-comment-action="' + (item.status === "visible" ? "hide" : "restore") + '" data-comment-id="' + esc(item.id) + '">' + (item.status === "visible" ? "隐藏评论" : "恢复展示") + '</button></div></article>'
     ).join("");
@@ -3553,6 +3619,7 @@ async function renderSpace() {
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
         <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><select id="creator-comments-reply" aria-label="回复状态"><option value="all">全部回复状态</option><option value="unanswered">仅未回复</option><option value="replied">已回复</option></select><select id="creator-comments-sort" aria-label="评论排序"><option value="newest">最新评论</option><option value="helpful">最有帮助</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
         <p class="muted">管理你发布内容下的讨论。可按评论内容或内容标题搜索；隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
+        <div class="creator-reply-template-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="creator-reply-template-input" maxlength="160" placeholder="保存一条常用回复（最多 160 字）" aria-label="常用回复内容" style="width:min(320px,100%)"><button class="secondary" type="button" id="creator-reply-template-save">保存模板</button><select id="creator-reply-template-manage" aria-label="选择要删除的常用回复"><option value="">选择要删除的模板…</option></select><button class="secondary" type="button" id="creator-reply-template-delete">删除模板</button><span class="muted">最多保存 10 条，仅保存在本浏览器</span></div>
         <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复</button></div>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
