@@ -1668,6 +1668,22 @@ export default {
           FROM posts p
           WHERE ${filterSql}
         `).bind(...filterArgs).first();
+        // Give newer/smaller creators a modest exploration boost in recommendation feeds.
+        // This is deliberately bounded: creator size is not treated as a quality signal.
+        const needsCreatorExploration = ["for-you", "trending", "quality"].includes(sort);
+        const creatorExplorationCte = needsCreatorExploration ? `
+          creator_activity AS (
+            SELECT owner_hash, COUNT(*) AS active_posts
+            FROM posts
+            WHERE status = 'active'
+            GROUP BY owner_hash
+          )` : "";
+        const creatorExplorationJoin = needsCreatorExploration
+          ? "LEFT JOIN creator_activity ca ON ca.owner_hash = p.owner_hash"
+          : "";
+        const creatorExplorationScore = needsCreatorExploration
+          ? " + CASE WHEN COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
+          : "";
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
         const orderBy = {
           relevance: query
@@ -1755,22 +1771,6 @@ export default {
         const trendingJoin = sort === "trending" ? "LEFT JOIN trend_signals ts ON ts.post_id = p.id" : "";
         const trendingSelect = sort === "trending"
           ? ", COALESCE(ts.recent_views, 0) AS recent_views, COALESCE(ts.recent_bids, 0) AS recent_bids, COALESCE(ts.recent_comments, 0) AS recent_comments"
-          : "";
-        // Give newer/smaller creators a modest exploration boost in recommendation feeds.
-        // This is deliberately bounded: creator size is not treated as a quality signal.
-        const needsCreatorExploration = ["for-you", "trending", "quality"].includes(sort);
-        const creatorExplorationCte = needsCreatorExploration ? `
-          creator_activity AS (
-            SELECT owner_hash, COUNT(*) AS active_posts
-            FROM posts
-            WHERE status = 'active'
-            GROUP BY owner_hash
-          )` : "";
-        const creatorExplorationJoin = needsCreatorExploration
-          ? "LEFT JOIN creator_activity ca ON ca.owner_hash = p.owner_hash"
-          : "";
-        const creatorExplorationScore = needsCreatorExploration
-          ? " + CASE WHEN COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
           : "";
         const needsCommentSignals = sort === "for-you" || sort === "quality";
         const commentSignalsCte = needsCommentSignals ? `
