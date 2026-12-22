@@ -780,3 +780,13 @@ test("creator notification center can restore a read notification to unread", ()
   assert.match(html, /\/api\/me\/notifications\/.*\/unread/);
   assert.match(html, /已重新放入未读提醒/);
 });
+
+test("creator comment replies support private local reusable templates", () => {
+  assert.match(html, /value_creator_reply_templates_v1/);
+  assert.match(html, /id="creator-reply-template-save"/);
+  assert.match(html, /id="creator-reply-template-delete"/);
+  assert.match(html, /data-creator-reply-template/);
+  assert.match(html, /data-insert-creator-reply-template/);
+  assert.match(html, /slice\(0, 10\)/);
+  assert.match(html, /仅保存在本浏览器/);
+});
