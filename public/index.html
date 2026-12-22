@@ -2988,7 +2988,7 @@ window.addEventListener('focus', () => refreshGlobalNotificationCount());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshGlobalNotificationCount();
 });
-let creatorNotificationsOffset = 0;
+let creatorNotificationsCursor = null;
 let creatorNotificationsRequest = 0;
 let creatorNotificationsLoading = false;
 let creatorNotificationsHasMore = false;
@@ -2997,7 +2997,7 @@ async function loadCreatorNotifications(reset = true) {
   if (!panel || (!reset && creatorNotificationsLoading)) return;
   const requestId = reset ? ++creatorNotificationsRequest : creatorNotificationsRequest;
   if (reset) {
-    creatorNotificationsOffset = 0;
+    creatorNotificationsCursor = null;
     creatorNotificationsHasMore = false;
     creatorNotificationsLoading = false;
     panel.innerHTML = '<div class="empty">正在读取消息…</div>';
@@ -3008,13 +3008,13 @@ async function loadCreatorNotifications(reset = true) {
   try {
     const notificationStatus = document.querySelector("#creator-notifications-status")?.value || "all";
     const notificationType = document.querySelector("#creator-notifications-type")?.value || "all";
-    const result = await api("/api/me/notifications?status=" + encodeURIComponent(notificationStatus) + "&type=" + encodeURIComponent(notificationType) + "&offset=" + creatorNotificationsOffset);
+    const cursorQuery = creatorNotificationsCursor ? "&cursor=" + encodeURIComponent(creatorNotificationsCursor) : "";\n    const result = await api("/api/me/notifications?status=" + encodeURIComponent(notificationStatus) + "&type=" + encodeURIComponent(notificationType) + cursorQuery);
     if (requestId !== creatorNotificationsRequest || currentPage !== "space" || !panel.isConnected) return;
     const items = Array.isArray(result.items) ? result.items : [];
     const markup = items.map(item => '<article class="card" data-notification-type="' + esc(item.type || "") + '" data-notification-read="' + (item.readAt ? "true" : "false") + '" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : item.type === "new_reveal" ? "群体估价已揭晓" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + '" data-notification-open="' + esc(item.id) + '" data-notification-unread="' + (item.readAt ? "false" : "true") + '">查看内容</a>' : '') + (item.readAt ? '<span class="muted">已读</span>' : '<span class="muted">未读</span><button class="secondary" type="button" data-notification-read-one="' + esc(item.id) + '">标为已读</button>') + '</div></article>').join("");
     if (reset) panel.innerHTML = markup || '<div class="empty">暂时没有新消息。收到评论或新关注时，会在这里提醒你。</div>';
     else if (markup) panel.insertAdjacentHTML("beforeend", markup);
-    creatorNotificationsOffset = Number.isSafeInteger(Number(result.nextOffset)) ? Number(result.nextOffset) : creatorNotificationsOffset + items.length;
+    creatorNotificationsCursor = result.nextCursor || null;
     creatorNotificationsHasMore = Boolean(result.hasMore);
     if (more) { more.hidden = !creatorNotificationsHasMore; more.disabled = false; }
     const unreadCount = Math.max(0, Number(result.unreadCount) || 0);
