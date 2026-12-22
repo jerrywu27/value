@@ -1696,7 +1696,8 @@ export default {
                 p.created_at DESC, p.id DESC`
             : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
-          "near-reveal": `CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN 0 ELSE 1 END,
+          "near-reveal": `CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN 0
+              WHEN COALESCE(b.votes, 0) = 0 THEN 1 ELSE 2 END,
             CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN b.votes END DESC,
             p.created_at DESC, p.id DESC`,
           "for-you": `(MIN(COALESCE(fca.followed_creators, 0), 5) * 8
