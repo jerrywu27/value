@@ -116,7 +116,7 @@ class FakeD1 {
           const viewerHasEstimated=Boolean(args[1]&&db.bids.some(bid=>bid.post_id===post.id&&bid.voter_id===args[1]));
           return {id:post.id,title:post.title,category:post.category,ask_minor:post.ask_minor??null,currency:post.currency||"CNY",views:post.views||0,votes:n,
             average_minor:n?Math.round(amounts.reduce((a,b)=>a+b,0)/n):null,median_minor:n?Math.round(median):null,minimum_minor:n?amounts[0]:null,maximum_minor:n?amounts[n-1]:null,
-            creator_public_id:profile?.public_id||null,creator_name:profile?.display_name||null,viewer_has_estimated:viewerHasEstimated?1:0};
+            creator_public_id:profile?.public_id||null,creator_name:profile?.display_name||null,viewer_has_estimated:viewerHasEstimated?1:0,owner_hash:post.owner_hash||null};
         }
 
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
@@ -2495,6 +2495,19 @@ test("post detail identifies only the current voter’s previous estimate", asyn
   assert.equal((await newVisitor.json()).viewerHasEstimated,false);
   const anonymous=await worker.fetch(request("/api/posts/viewer-estimate-post"),e);
   assert.equal((await anonymous.json()).viewerHasEstimated,false);
+});
+
+test("post detail tells creators they cannot estimate their own content", async () => {
+  const e=env(), owner="123e4567-e89b-42d3-a456-426614174000";
+  const ownerHash=await sha256ForTest(owner);
+  e.DB.posts.set("own-detail-post",{id:"own-detail-post",title:"自己的内容",category:"闲置好物",currency:"CNY",status:"active",owner_hash:ownerHash});
+  const own=await worker.fetch(request("/api/posts/own-detail-post",{headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal(own.status,200);
+  assert.equal((await own.json()).viewerCanEstimate,false);
+  const visitor=await worker.fetch(request("/api/posts/own-detail-post",{headers:{Cookie:"value_owner=223e4567-e89b-42d3-a456-426614174000"}}),e);
+  assert.equal((await visitor.json()).viewerCanEstimate,true);
+  const anonymous=await worker.fetch(request("/api/posts/own-detail-post"),e);
+  assert.equal((await anonymous.json()).viewerCanEstimate,true);
 });
 
 test("single-post API supports direct links beyond the first page and hides unrevealed prices", async () => {
