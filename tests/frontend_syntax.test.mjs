@@ -195,6 +195,10 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.match(html, /MARKET_PRESET_LIMIT = 8/);
   assert.match(html, /id="save-market-preset"/);
   assert.match(html, /id="marketSavedViews"/);
+  assert.match(html, /addEventListener\("click", saveMarketPreset\)/);
+  assert.match(html, /renderMarketPresets\(\);/);
+  assert.match(html, /applyMarketPreset\(use\.dataset\.marketPresetUse\)/);
+  assert.match(html, /deleteMarketPreset\(remove\.dataset\.marketPresetDelete\)/);
   assert.match(html, /data-market-preset-use/);
   assert.match(html, /data-market-preset-delete/);
   assert.match(html, /localStorage\.setItem\(MARKET_PRESETS_KEY/);
