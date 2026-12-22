@@ -3618,7 +3618,7 @@ function exportMarketJson() {
     filters: {
       currency: data.currency || "CNY",
       days: Number(data.days || 90),
-      category: data.category || ""
+      category: document.querySelector("#marketCategory")?.value || ""
     },
     privacy: "仅含达到公开样本门槛的聚合市场数据；不含帖子作者、报价者身份、个人报价明细或浏览器凭据。",
     methodology: {
