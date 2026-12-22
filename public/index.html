@@ -2066,8 +2066,7 @@ function renderDiscover() {
       // Re-read the tail of the previous page. When live scores reorder nearby
       // posts, this overlap plus ID deduplication recovers cards that drifted
       // across the boundary. Adapt the advance when duplicates are detected.
-      const minimumAdvance=Math.max(1,incoming.length-discoveryPageOverlap);
-      const advanceBy=Math.max(1,Math.min(minimumAdvance,uniqueIncoming.length));
+      const advanceBy=Math.max(1,incoming.length-discoveryPageOverlap);
       offset=pageOffset+advanceBy;
       total=Number(data.total||0);hasMore=Boolean(data.hasMore);
       draw();
