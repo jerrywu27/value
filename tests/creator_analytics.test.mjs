@@ -344,6 +344,7 @@ test("creator notifications support validated server-side type filters", () => {
   assert.match(route, /const bindings = \[ownerHash\]/);
   assert.match(route, /if \(type !== "all"\) bindings\.push\(type\)/);
   assert.match(route, /if \(cursor\) bindings\.push\(cursorCreatedAt, cursorCreatedAt, cursorId\)/);
+  assert.ok(route.includes("!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/"), "cursor timestamps must validate real digits, not a literal backslash-d sequence");
   assert.match(frontend, /creator-notifications-type/);
   assert.match(frontend, /notificationType/);
   assert.match(frontend, /#creator-notifications-status, #creator-notifications-type/);
