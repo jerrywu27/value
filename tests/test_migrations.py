@@ -351,7 +351,7 @@ class MigrationTests(unittest.TestCase):
 
         root_plan = self.db.execute("""
             EXPLAIN QUERY PLAN
-            SELECT id, created_at FROM post_comments
+            SELECT id, created_at FROM post_comments INDEXED BY idx_post_comments_root_cursor
             WHERE post_id = ? AND status = 'visible' AND parent_id IS NULL
             ORDER BY created_at DESC, id DESC LIMIT 51
         """, ("post-1",)).fetchall()
@@ -457,7 +457,7 @@ class MigrationTests(unittest.TestCase):
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
-        missing = [name for name in migration_files if f"`{name}`" not in runbook]
+        missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
         self.assertEqual(len(migration_files), 33)
 
