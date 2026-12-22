@@ -756,3 +756,14 @@ test("creator comment notifications deep-link to the related post and focus the 
   assert.match(html, /const routeParams = new URLSearchParams\(hash\)/);
   assert.match(html, /routeParams\.has\("item"\)/);
 });
+
+
+test("notification comment deep links automatically traverse older root-thread pages with a bounded search", () => {
+  assert.match(html, /const commentLocateAttempts = new Map\(\)/);
+  assert.match(html, /const locatingTarget = Boolean\(targetCommentId && routeParams\.get\("item"\) === postId\)/);
+  assert.match(html, /const attempts = commentLocateAttempts\.get\(locateKey\) \|\| 0/);
+  assert.match(html, /if \(attempts < 10\)/);
+  assert.match(html, /locateNextCursor = data\.nextCursor/);
+  assert.match(html, /void renderComments\(postId, locateNextCursor\)/);
+  assert.match(html, /未找到这条评论，可能已被删除或隐藏/);
+});
