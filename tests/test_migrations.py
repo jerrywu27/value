@@ -66,6 +66,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0031_unique_reveal_notifications.sql").read_text())
         self.db.executescript((MIGRATIONS / "0032_active_creator_count_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0033_creator_follow_mutes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0034_restore_notification_order_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -451,6 +452,10 @@ class MigrationTests(unittest.TestCase):
             self.db.execute("INSERT INTO creator_notifications (id, owner_hash, type, post_id, message) VALUES (?, ?, 'new_reveal', ?, ?)", ("notice-reveal-duplicate", owner, "post-1", "重复通知"))
         unread_columns = [row[2] for row in self.db.execute("PRAGMA index_info('idx_creator_notifications_owner_unread')")]
         self.assertEqual(unread_columns, ["owner_hash", "read_at", "created_at", "id"])
+        self.assertEqual(
+            [row[2] for row in self.db.execute("PRAGMA index_info('idx_creator_notifications_owner_unread')")],
+            ["owner_hash", "read_at", "created_at", "id"],
+        )
         self.db.execute("DELETE FROM post_comments WHERE id = ?", ("comment-notice",))
         self.assertIsNone(self.db.execute("SELECT id FROM creator_notifications WHERE id = 'notice-comment'").fetchone())
 
@@ -459,7 +464,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 33)
+        self.assertEqual(len(migration_files), 34)
 
 
 if __name__ == "__main__":
