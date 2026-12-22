@@ -64,6 +64,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0029_notification_order_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0030_creator_valuation_reveals.sql").read_text())
         self.db.executescript((MIGRATIONS / "0031_unique_reveal_notifications.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0032_active_creator_count_index.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -218,6 +219,33 @@ class MigrationTests(unittest.TestCase):
         indexes.update(row[1] for row in self.db.execute("PRAGMA index_list(bids)"))
         self.assertIn("idx_posts_market_scope", indexes)
         self.assertIn("idx_bids_market_time_post_amount", indexes)
+
+
+    def test_active_creator_count_index_is_partial_and_used(self):
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category, owner_hash, status) VALUES (?, ?, ?, ?, ?, ?)",
+            ("creator-active-1", "Active creator post", 100, "闲置好物", "creator-hash", "active"),
+        )
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category, owner_hash, status) VALUES (?, ?, ?, ?, ?, ?)",
+            ("creator-closed-1", "Closed creator post", 100, "闲置好物", "creator-hash", "closed"),
+        )
+        indexes = {row[1] for row in self.db.execute("PRAGMA index_list('posts')")}
+        self.assertIn("idx_posts_active_owner_hash", indexes)
+        plan = self.db.execute("""
+            EXPLAIN QUERY PLAN
+            SELECT owner_hash, COUNT(*) AS active_posts
+            FROM posts
+            WHERE status = 'active' AND owner_hash IS NOT NULL
+            GROUP BY owner_hash
+        """).fetchall()
+        self.assertTrue(any("idx_posts_active_owner_hash" in row[3] for row in plan), plan)
+        counts = self.db.execute("""
+            SELECT owner_hash, COUNT(*) FROM posts
+            WHERE status = 'active' AND owner_hash IS NOT NULL
+            GROUP BY owner_hash
+        """).fetchall()
+        self.assertEqual(counts, [("creator-hash", 1)])
 
     def test_foreign_keys_remain_valid(self):
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
