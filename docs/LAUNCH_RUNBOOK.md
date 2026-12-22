@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 34 个迁移文件（0001–0034）
+- 数据库迁移：`migrations/`，当前共 35 个迁移文件（0001–0035）
 
 ## 发布前必须完成（阻断项）
 
@@ -75,6 +75,7 @@
 0032_active_creator_count_index.sql
 0033_creator_follow_mutes.sql
 0034_restore_notification_order_index.sql
+0035_creator_public_discovery_index.sql
 ```
 
 执行规则：
