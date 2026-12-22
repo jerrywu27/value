@@ -477,6 +477,11 @@ test("estimate submission explains independent bidding and always recovers its i
   assert.match(html, /再有 \$\{remaining\} 份即可揭晓；可以分享邀请更多人参与/);
 });
 
+test("already-estimated detail pages safely skip absent estimate form listeners", () => {
+  assert.match(html, /if \(bidAmountInput && bidInputHint && bidForm\) \{/);
+  assert.match(html, /bidForm\.addEventListener\("submit"/);
+});
+
 test("detail page replaces the estimate form after the current voter has already estimated", () => {
   assert.match(html, /post\.viewerHasEstimated/);
   assert.match(html, /你已经提交过这条内容的估价/);
