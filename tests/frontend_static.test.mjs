@@ -636,7 +636,9 @@ test("publish form provides a live local preview and non-blocking title quality 
 
 test("discovery offers a near-reveal ranking to help complete community estimate samples", () => {
   assert.match(html, /<option value="near-reveal">即将揭晓（优先补齐报价）<\/option>/);
-  assert.match(html, /"near-reveal":"优先展示已有 1–4 份报价/);
+  assert.match(html, /"near-reveal":"先展示已有 1–4 份报价/);
+  assert.match(html, /随后展示尚无报价的新内容，最后展示已揭晓内容/);
+  assert.match(workerSource, /COALESCE\(b\.votes, 0\) = 0 THEN 1 ELSE 2 END/);
   assert.match(html, /"near-reveal"/);
   assert.match(html, /sort\.value==="near-reveal"/);
   assert.match(workerSource, /"near-reveal": `CASE WHEN COALESCE\(b\.votes, 0\) BETWEEN 1 AND \$\{MIN_REVEAL_VOTES - 1\}/);
