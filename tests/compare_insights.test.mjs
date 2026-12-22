@@ -31,3 +31,18 @@ test("comparison reports can be shared without embedding private estimates", () 
   assert.ok(readme.includes("可分享的商品横向对比"));
   assert.ok(readme.includes("不包含个人报价、创作者身份、访客标识或浏览器凭据"));
 });
+
+test("shared comparison import rejects malformed, duplicate, and oversized ID lists", () => {
+  assert.match(frontend, /shared\.length <= 403/);
+  assert.match(frontend, /rawIds\.length >= 2 && rawIds\.length <= 4/);
+  assert.match(frontend, /rawIds\.every\(id => id\.length > 0 && id\.length <= 100\)/);
+  assert.match(frontend, /new Set\(rawIds\)\.size === rawIds\.length/);
+  assert.match(frontend, /if \(valid\) \{/);
+  assert.match(frontend, /url\.searchParams\.delete\("compare"\)/);
+});
+
+test("comparison link copy has a clipboard fallback for unsupported browsers", () => {
+  assert.match(frontend, /navigator\.clipboard && window\.isSecureContext/);
+  assert.match(frontend, /document\.execCommand\("copy"\)/);
+  assert.match(frontend, /请从地址栏手动复制链接/);
+});
