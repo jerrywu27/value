@@ -993,6 +993,25 @@ export default {
         return json({ ok: true, deleted: Number(result?.meta?.changes || 0) });
       }
 
+      const notificationUnreadMatch = url.pathname.match(/^\\/api\\/me\\/notifications\\/([^/]+)\\/unread$/);
+      if (notificationUnreadMatch && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        let notificationId;
+        try { notificationId = decodeURIComponent(notificationUnreadMatch[1]); } catch { return json({ error: "NOTIFICATION_NOT_FOUND" }, 404); }
+        if (!validId(notificationId) || notificationId.includes("/") || /[\\u0000-\\u001f\\u007f]/.test(notificationId)) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-write", 30, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const ownerHash = await sha256Hex(ownerId);
+        const existing = await env.DB.prepare("SELECT id, read_at FROM creator_notifications WHERE id = ? AND owner_hash = ?").bind(notificationId, ownerHash).first();
+        if (!existing) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
+        if (existing.read_at) {
+          await env.DB.prepare("UPDATE creator_notifications SET read_at = NULL WHERE id = ? AND owner_hash = ? AND read_at IS NOT NULL").bind(notificationId, ownerHash).run();
+        }
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first();
+        return json({ ok: true, alreadyUnread: !existing.read_at, unreadCount: Number(unread?.total || 0) });
+      }
+
       const notificationReadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/read$/);
       if (notificationReadMatch && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
