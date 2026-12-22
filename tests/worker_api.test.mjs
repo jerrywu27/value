@@ -26,6 +26,7 @@ class FakeD1 {
     this.commentReactions = new Set();
     this.failRateLimitCleanup = false;
     this.executedSql = [];
+    this.sitemapCountOverrides = {};
   }
 
   prepare(sql) {
@@ -38,8 +39,8 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
-        if (q === "SELECT COUNT(*) AS total FROM posts WHERE status = 'active'") return {total:[...db.posts.values()].filter(post=>post.status==="active").length};
-        if (q === "SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1") return {total:[...db.creatorProfiles.values()].filter(profile=>profile.is_public===1).length};
+        if (q === "SELECT COUNT(*) AS total FROM posts WHERE status = 'active'") return {total:db.sitemapCountOverrides.posts ?? [...db.posts.values()].filter(post=>post.status==="active").length};
+        if (q === "SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1") return {total:db.sitemapCountOverrides.creators ?? [...db.creatorProfiles.values()].filter(profile=>profile.is_public===1).length};
         if (q.includes("SELECT created_at, id FROM posts WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 1")) {
           const latest=[...db.posts.values()].filter(post=>post.status==="active")
             .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)))[0];
@@ -2300,6 +2301,21 @@ test("sitemap index separates static, active post, and public creator URL sets",
     assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
     assert.ok(!xml.includes("\\n"));
   }
+});
+
+test("sitemap index automatically advertises additional 50k URL shards and rejects out-of-range pages", async () => {
+  const e = env();
+  e.DB.sitemapCountOverrides = {posts:50001,creators:100001};
+  const response = await worker.fetch(request("/sitemap.xml"), e);
+  const index = await response.text();
+  assert.ok(index.includes("https://value.test/sitemap-posts-1.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-posts-2.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-creators-3.xml"));
+  const secondPage = await worker.fetch(request("/sitemap-posts-2.xml"), e);
+  assert.equal(secondPage.status, 200);
+  assert.ok(e.DB.executedSql.some(sql => /LIMIT 50000 OFFSET \?/.test(sql)));
+  assert.equal((await worker.fetch(request("/sitemap-creators-4.xml"), e)).status, 404);
+  assert.equal((await worker.fetch(request("/sitemap-posts-0.xml"), e)).status, 404);
 });
 
 test("public creator share URLs expose safe profile metadata and redirect into the app", async () => {
