@@ -488,6 +488,13 @@ test("detail page replaces the estimate form after the current voter has already
   assert.match(html, /个人报价不会公开/);
 });
 
+test("creator-owned post details explain why self-estimation is unavailable", () => {
+  assert.match(html, /post\.viewerCanEstimate === false/);
+  assert.match(html, /这是你发布的内容/);
+  assert.match(html, /你不能给自己的内容估价/);
+  assert.match(html, /To keep community estimates independent/);
+});
+
 test("bid form offers a private optional evidence checklist without blocking estimates", () => {
   assert.match(html, /id="bidEvidenceChecklist"/);
   assert.equal((html.match(/data-bid-evidence>/g) || []).length, 4);
