@@ -3915,6 +3915,14 @@ function renderMarket() {
   document.querySelector("#export-market-csv")?.addEventListener("click", exportMarketCsv);
   document.querySelector("#export-market-json")?.addEventListener("click", exportMarketJson);
   document.querySelector("#share-market-view")?.addEventListener("click", shareMarketView);
+  document.querySelector("#save-market-preset")?.addEventListener("click", saveMarketPreset);
+  document.querySelector("#marketSavedViews")?.addEventListener("click", event => {
+    const use = event.target.closest("[data-market-preset-use]");
+    const remove = event.target.closest("[data-market-preset-delete]");
+    if (use) applyMarketPreset(use.dataset.marketPresetUse);
+    else if (remove) deleteMarketPreset(remove.dataset.marketPresetDelete);
+  });
+  renderMarketPresets();
   loadMarketData();
 }
 
