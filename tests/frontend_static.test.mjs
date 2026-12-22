@@ -359,14 +359,16 @@ test("creator follow suggestions explain public activity ranking and are wired i
 });
 
 
-test("personalized, trending, and quality discovery rotate prolific creators without discarding ranked posts", () => {
+test("recommendation discovery uses server interleaving while near-reveal keeps client-side rotation", () => {
   assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
-  assert.match(html, /const displayIncoming=\["for-you","trending","quality","near-reveal"\]\.includes\(sort\.value\)/);
+  assert.match(html, /const displayIncoming=sort\.value==="near-reveal"/);
   assert.match(html, /diversifyDiscoveryCreators\(incoming,2\)/);
   assert.match(html, /const combined=items\.concat\(incoming\.filter/);
-  assert.match(html, /diversifyDiscoveryCreators\(combined,2\)/);
+  assert.match(html, /items=sort\.value==="near-reveal"\?diversifyDiscoveryCreators\(combined,2\):combined/);
   assert.match(html, /if\(append\)\{[\s\S]*const combined=items\.concat/);
   assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
+  assert.match(workerSource, /const needsCreatorDiversity = \["for-you", "trending", "quality"\]\.includes\(sort\)/);
+  assert.match(workerSource, /ORDER BY \$\{needsCreatorDiversity \? "creator_post_rank ASC, " : ""\}\$\{orderBy\}/);
 });
 
 
@@ -406,7 +408,7 @@ test("creator follow state synchronizes every visible control for the same publi
 
 test("creator diversification is reapplied across the complete loaded discovery list after pagination", () => {
   assert.match(html, /const combined=items\.concat\(incoming\.filter\(post=>!known\.has\(post\.id\)\)\)/);
-  assert.match(html, /items=\["for-you","trending","quality","near-reveal"\]\.includes\(sort\.value\)\?diversifyDiscoveryCreators\(combined,2\):combined/);
+  assert.match(html, /items=sort\.value==="near-reveal"\?diversifyDiscoveryCreators\(combined,2\):combined/);
 });
 
 
@@ -636,7 +638,7 @@ test("discovery offers a near-reveal ranking to help complete community estimate
   assert.match(html, /<option value="near-reveal">即将揭晓（优先补齐报价）<\/option>/);
   assert.match(html, /"near-reveal":"优先展示已有 1–4 份报价/);
   assert.match(html, /"near-reveal"/);
-  assert.match(html, /"near-reveal"\].includes\(sort\.value\)/);
+  assert.match(html, /sort\.value==="near-reveal"/);
   assert.match(workerSource, /"near-reveal": `CASE WHEN COALESCE\(b\.votes, 0\) BETWEEN 1 AND \$\{MIN_REVEAL_VOTES - 1\}/);
 });
 
