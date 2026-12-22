@@ -2784,6 +2784,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 浏览次数 × 100。效率榜要求至少 20 次浏览和 3 份估价；优化提示针对至少 20 次浏览、少于 3 份估价的公开内容。分类汇总包含当前身份下全部内容，浏览与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
     }
   } catch (error) {
+    if (requestId !== creatorAnalyticsRequest) return;
     const panel = document.querySelector("#creator-analytics");
     if (currentPage === "space" && panel) panel.innerHTML = '<div class="space-empty">经营分析暂时不可用，请稍后刷新。</div>';
   }
