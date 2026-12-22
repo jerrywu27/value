@@ -38,6 +38,11 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q.includes("SELECT created_at, id FROM posts WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 1")) {
+          const latest=[...db.posts.values()].filter(post=>post.status==="active")
+            .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))||String(b.id).localeCompare(String(a.id)))[0];
+          return latest ? {created_at:latest.created_at,id:latest.id} : null;
+        }
         if (q.includes("valuation-report-v1")) {
           const amounts=db.bids.filter(b=>b.post_id===args[0]).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);
           const n=amounts.length;
@@ -114,7 +119,12 @@ class FakeD1 {
         }
 
         if (q.includes("SELECT COUNT(*) AS total") && q.includes("FROM posts p")) {
-          let cursor = 0, query = "", category = "", currency = "";
+          let cursor = 0, query = "", category = "", currency = "", snapshotCreatedAt = "", snapshotId = "";
+          if (sql.includes("p.created_at < ?")) {
+            snapshotCreatedAt = args[cursor++];
+            cursor++;
+            snapshotId = args[cursor++];
+          }
           if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
           if (sql.includes("p.category = ?")) category = args[cursor++] || "";
           if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
@@ -122,6 +132,8 @@ class FakeD1 {
             sql.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < 5") ? "waiting" : "all";
           const matches = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
+            if (snapshotCreatedAt && !(String(p.created_at||"") < snapshotCreatedAt ||
+                (String(p.created_at||"") === snapshotCreatedAt && String(p.id) <= snapshotId))) return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
             if (query && !text.includes(query.toLowerCase())) return false;
             if (category && p.category !== category) return false;
@@ -474,7 +486,12 @@ class FakeD1 {
             .map(post => ({id:post.id})) };
         }
         if (sql.includes("WITH filtered_posts AS")) {
-          let cursor = 0, query = "", category = "", currency = "";
+          let cursor = 0, query = "", category = "", currency = "", snapshotCreatedAt = "", snapshotId = "";
+          if (sql.includes("p.created_at < ?")) {
+            snapshotCreatedAt = args[cursor++];
+            cursor++;
+            snapshotId = args[cursor++];
+          }
           if (sql.includes("instr(lower(p.title)")) { query = args[cursor] || ""; cursor += 3; }
           if (sql.includes("p.category = ?")) category = args[cursor++] || "";
           if (sql.includes("p.currency = ?")) currency = args[cursor++] || "";
@@ -484,6 +501,8 @@ class FakeD1 {
           const offset = Number(args[args.length - 1] || 0);
           let rows = [...db.posts.values()].filter(p => {
             if (p.status !== "active") return false;
+            if (snapshotCreatedAt && !(String(p.created_at||"") < snapshotCreatedAt ||
+                (String(p.created_at||"") === snapshotCreatedAt && String(p.id) <= snapshotId))) return false;
             const text = [p.title,p.category,p.currency || "CNY"].join(" ").toLowerCase();
             if (query && !text.includes(query.toLowerCase())) return false;
             if (category && p.category !== category) return false;
@@ -3302,6 +3321,33 @@ test("creator feed keyset pagination returns each followed post once across new 
 });
 
 
+
+test("discovery pagination keeps a first-page snapshot when newer posts arrive", async () => {
+  const e=env();
+  for(let index=0;index<102;index++){
+    const id="snapshot-post-"+String(index).padStart(3,"0");
+    e.DB.posts.set(id,{id,title:"快照测试 "+index,category:"闲置好物",currency:"CNY",ask_minor:10000,views:0,status:"active",created_at:"2026-12-21 00:"+String(Math.floor(index/60)).padStart(2,"0")+":"+String(index%60).padStart(2,"0")});
+  }
+  const firstResponse=await worker.fetch(request("/api/discover?sort=newest"),e);
+  assert.equal(firstResponse.status,200);
+  const first=await firstResponse.json();
+  assert.equal(first.posts.length,100);
+  assert.equal(first.hasMore,true);
+  assert.match(first.snapshot,/^2026-12-21 00:01:41\\|snapshot-post-101$/);
+
+  const id="snapshot-post-newer";
+  e.DB.posts.set(id,{id,title:"后来发布",category:"闲置好物",currency:"CNY",ask_minor:10000,views:0,status:"active",created_at:"2026-12-22 00:00:00"});
+  const secondResponse=await worker.fetch(request("/api/discover?sort=newest&offset=100&snapshot="+encodeURIComponent(first.snapshot)),e);
+  assert.equal(secondResponse.status,200);
+  const second=await secondResponse.json();
+  assert.deepEqual(second.posts.map(post=>post.id),["snapshot-post-001","snapshot-post-000"]);
+  assert.equal(second.hasMore,false);
+  assert.equal(second.total,102);
+
+  const invalid=await worker.fetch(request("/api/discover?snapshot=malformed"),e);
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).error,"INVALID_DISCOVERY_SNAPSHOT");
+});
 
 test("discovery recommendations expose only public creator profiles and viewer-safe follow flags", () => {
   assert.match(source, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = p\.owner_hash AND cp\.is_public = 1/);
