@@ -370,7 +370,7 @@ test("recommendation discovery uses server interleaving while near-reveal preser
   assert.match(html, /const uniqueIncoming=displayIncoming\.filter\(post=>!known\.has\(post\.id\)\)/);
   assert.match(html, /items=items\.concat\(uniqueIncoming\)/);
   assert.doesNotMatch(html, /items=sort\.value==="near-reveal"\?diversifyNearRevealCreators\(combined\):combined/);
-  assert.match(html, /if\(append\)\{[\s\S]*const combined=items\.concat/);
+  assert.match(html, /if\(append\)\{[\s\S]*const uniqueIncoming=displayIncoming\.filter/);
   assert.match(html, /for\(let count=0;count<perCreator&&queue\.length;count\+\+\)result\.push\(queue\.shift\(\)\)/);
   assert.match(workerSource, /const needsCreatorDiversity = \["for-you", "trending", "quality"\]\.includes\(sort\)/);
   assert.match(workerSource, /ORDER BY \$\{needsCreatorDiversity \? "creator_post_rank ASC, " : ""\}\$\{orderBy\}/);
