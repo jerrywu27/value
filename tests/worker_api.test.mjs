@@ -2326,6 +2326,8 @@ test("personalized discovery requires identity and ranks followed creator catego
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
   assert.ok(query);
   assert.match(query, /followed_category_affinity AS/);
+  assert.match(query, /followed_posts\.created_at >= datetime\('now', '-90 days'\)/,
+    "follow affinity should reflect categories from recently active followed creators");
   assert.match(query, /COUNT\(DISTINCT f\.creator_public_id\) AS followed_creators/);
   assert.match(query, /f\.follower_hash = \?/);
   assert.match(query, /COALESCE\(p\.owner_hash, ''\) <> \?/);
