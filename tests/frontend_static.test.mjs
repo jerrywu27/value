@@ -718,9 +718,9 @@ test("share text includes only revealed aggregates and always explains voluntary
 });
 test("creator notification inbox uses stable keyset cursors instead of mutable offsets", () => {
   assert.match(source, /cursorCreatedAt/);
-  assert.match(source, /n\\.created_at < \\?/);
-  assert.match(source, /n\\.id < \\?/);
-  assert.match(source, /ORDER BY n\\.created_at DESC, n\\.id DESC LIMIT 51/);
+  assert.match(source, /n\.created_at < \?/);
+  assert.match(source, /n\.id < \?/);
+  assert.match(source, /ORDER BY n\.created_at DESC, n\.id DESC LIMIT 51/);
   assert.match(source, /nextCursor/);
   assert.doesNotMatch(source, /creatorNotificationsOffset/);
   assert.match(source, /encodeURIComponent\\(creatorNotificationsCursor\\)/);
