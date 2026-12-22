@@ -479,6 +479,13 @@ class FakeD1 {
             .sort((a,b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id)));
           return { results: rows.slice(offset, offset + limit).map(r => ({...r})) };
         }
+        if (/^\s*SELECT public_id\s+FROM creator_profiles\s+WHERE is_public = 1/.test(sql)) {
+          return {results:[...db.creatorProfiles.values()]
+            .filter(profile=>profile.is_public===1)
+            .sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))||String(b.public_id).localeCompare(String(a.public_id)))
+            .slice(0,50000)
+            .map(profile=>({public_id:profile.public_id}))};
+        }
         if (/^\s*SELECT id\s+FROM posts\s+WHERE status = 'active'/.test(sql)) {
           return { results: [...db.posts.values()]
             .filter(post => post.status === "active")
