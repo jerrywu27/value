@@ -1684,9 +1684,9 @@ export default {
           "for-you": `(MIN(COALESCE(fca.followed_creators, 0), 5) * 8
             + MIN(COALESCE(b.votes, 0), 30) * 0.5
             + MIN(COALESCE(cs.helpful_reactions, 0), 20) * 0.5
-            + MIN(MAX(30 - (julianday('now') - julianday(p.created_at)), 0), 30) * 0.2) DESC,
+            + MIN(MAX(30 - (julianday('now') - julianday(p.created_at)), 0), 30) * 0.2${creatorExplorationScore}) DESC,
             p.created_at DESC, p.id DESC`,
-          trending: `(MIN(COALESCE(ts.recent_views, 0), 200) * 0.1 + MIN(COALESCE(ts.recent_bids, 0), 30) * 3 + MIN(COALESCE(ts.recent_comments, 0), 20) * 0.5 + MIN(COALESCE(ts.helpful_reactions, 0), 30) * 0.25) DESC, p.created_at DESC, p.id DESC`,
+          trending: `(MIN(COALESCE(ts.recent_views, 0), 200) * 0.1 + MIN(COALESCE(ts.recent_bids, 0), 30) * 3 + MIN(COALESCE(ts.recent_comments, 0), 20) * 0.5 + MIN(COALESCE(ts.helpful_reactions, 0), 30) * 0.25${creatorExplorationScore}) DESC, p.created_at DESC, p.id DESC`,
           views: "p.views DESC, p.created_at DESC, p.id DESC",
           votes: "COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC",
           "price-low": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor ASC, p.created_at DESC, p.id DESC`,
@@ -1703,7 +1703,7 @@ export default {
               + MIN(MAX(14 - (julianday('now') - julianday(p.created_at)), 0), 14) * 0.15
               - CASE WHEN b.median_minor > 0 AND b.q1_minor IS NOT NULL AND b.q3_minor IS NOT NULL
                 THEN MIN(MAX((b.q3_minor - b.q1_minor) * 1.0 / b.median_minor, 0), 2) * 2
-                ELSE 0 END) DESC,
+                ELSE 0 END${creatorExplorationScore}) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
         const personalizationCtes = sort === "for-you" ? `
@@ -1756,6 +1756,22 @@ export default {
         const trendingSelect = sort === "trending"
           ? ", COALESCE(ts.recent_views, 0) AS recent_views, COALESCE(ts.recent_bids, 0) AS recent_bids, COALESCE(ts.recent_comments, 0) AS recent_comments"
           : "";
+        // Give newer/smaller creators a modest exploration boost in recommendation feeds.
+        // This is deliberately bounded: creator size is not treated as a quality signal.
+        const needsCreatorExploration = ["for-you", "trending", "quality"].includes(sort);
+        const creatorExplorationCte = needsCreatorExploration ? `
+          creator_activity AS (
+            SELECT owner_hash, COUNT(*) AS active_posts
+            FROM posts
+            WHERE status = 'active'
+            GROUP BY owner_hash
+          )` : "";
+        const creatorExplorationJoin = needsCreatorExploration
+          ? "LEFT JOIN creator_activity ca ON ca.owner_hash = p.owner_hash"
+          : "";
+        const creatorExplorationScore = needsCreatorExploration
+          ? " + CASE WHEN COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
+          : "";
         const needsCommentSignals = sort === "for-you" || sort === "quality";
         const commentSignalsCte = needsCommentSignals ? `
           comment_signals AS (
@@ -1777,6 +1793,7 @@ export default {
           ${commentSignalsCte}${commentSignalsCte ? "," : ""}
           ${personalizationCtes}${personalizationCtes ? "," : ""}
           ${trendingCtes}${trendingCtes ? "," : ""}
+          ${creatorExplorationCte}${creatorExplorationCte ? "," : ""}
           ranked_bids AS (
             SELECT b.post_id, b.amount_minor,
               ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
@@ -1809,6 +1826,7 @@ export default {
           ${commentSignalsJoin}
           ${trendingJoin}
           ${personalizationJoin}
+          ${creatorExplorationJoin}
           ORDER BY ${orderBy}
           LIMIT 100 OFFSET ?
         `).bind(...filterArgs, ...personalizationArgs, viewerHash, viewerHash, viewerHash, viewerHash, ...orderByArgs, offset).all();
