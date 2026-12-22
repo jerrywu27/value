@@ -228,7 +228,7 @@ class MigrationTests(unittest.TestCase):
         )
         self.db.execute(
             "INSERT INTO posts (id, title, ask, category, owner_hash, status) VALUES (?, ?, ?, ?, ?, ?)",
-            ("creator-closed-1", "Closed creator post", 100, "闲置好物", "creator-hash", "closed"),
+            ("creator-hidden-1", "Hidden creator post", 100, "闲置好物", "creator-hash", "hidden"),
         )
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list('posts')")}
         self.assertIn("idx_posts_active_owner_hash", indexes)
