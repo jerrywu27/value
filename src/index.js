@@ -2109,6 +2109,11 @@ export default {
           "SELECT id, status, currency, category, owner_hash FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
+        const creatorId = getCookie(request, "value_owner");
+        if (creatorId && isValidOwnerId(creatorId) && post.owner_hash &&
+            await sha256Hex(creatorId) === post.owner_hash) {
+          return json({ error: "OWN_ESTIMATE_NOT_ALLOWED" }, 403);
+        }
         const currency = post.currency || "CNY";
         const amountMinor = parseMinorAmount(body?.amount, currency);
         if (amountMinor === null) return json({ error: "INVALID_AMOUNT" }, 400);
