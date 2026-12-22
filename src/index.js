@@ -1682,7 +1682,7 @@ export default {
           ? "LEFT JOIN creator_activity ca ON ca.owner_hash = p.owner_hash"
           : "";
         const creatorExplorationScore = needsCreatorExploration
-          ? " + CASE WHEN COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
+          ? " + CASE WHEN cp.public_id IS NOT NULL AND COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN cp.public_id IS NOT NULL AND COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
           : "";
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
         const orderBy = {
