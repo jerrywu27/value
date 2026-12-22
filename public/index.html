@@ -938,29 +938,43 @@ function addComparePost(id) {
 function importCompareIdsFromUrl() {
   const url = new URL(window.location.href);
   const shared = url.searchParams.get("compare");
-  if (!shared) return false;
-  const ids = [...new Set(shared.split(",").map(id => id.trim()).filter(id => id.length > 0 && id.length <= 100))].slice(0, 4);
-  if (ids.length >= 2) {
-    try { localStorage.setItem("value_compare_posts_v1", JSON.stringify(ids)); }
+  if (shared === null) return false;
+  const rawIds = shared.split(",").map(id => id.trim());
+  const valid = shared.length <= 403 && rawIds.length >= 2 && rawIds.length <= 4 &&
+    rawIds.every(id => id.length > 0 && id.length <= 100) && new Set(rawIds).size === rawIds.length;
+  if (valid) {
+    try { localStorage.setItem("value_compare_posts_v1", JSON.stringify(rawIds)); }
     catch { toast(uiLocale === "en" ? "Could not save the shared comparison on this device" : "无法在当前设备保存分享的对比清单"); return false; }
   }
   url.searchParams.delete("compare");
   history.replaceState(history.state, "", url.pathname + url.search + url.hash);
-  if (ids.length >= 2) toast(uiLocale === "en" ? "Shared comparison loaded. Open any post and build the report." : "已载入分享的对比清单，打开任意商品详情即可生成报告。");
+  if (valid) toast(uiLocale === "en" ? "Shared comparison loaded. Open any post and build the report." : "已载入分享的对比清单，打开任意商品详情即可生成报告。");
   else toast(uiLocale === "en" ? "This comparison link is invalid" : "这份对比链接无效");
-  return ids.length >= 2;
+  return valid;
 }
 
 async function shareCompareReport() {
   const ids = readComparePostIds();
-  if (ids.length < 2) return;
+  if (ids.length < 2 || ids.length > 4) return;
   const url = new URL("/", window.location.origin);
   url.searchParams.set("compare", ids.join(","));
+  const link = url.toString();
   try {
-    await navigator.clipboard.writeText(url.toString());
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(link);
+    else throw new Error("CLIPBOARD_UNAVAILABLE");
     toast(uiLocale === "en" ? "Comparison link copied" : "对比分享链接已复制");
   } catch {
-    toast(uiLocale === "en" ? "Copy failed. Check browser clipboard permissions." : "复制失败，请检查浏览器剪贴板权限。");
+    const fallback = document.createElement("textarea");
+    fallback.value = link;
+    fallback.setAttribute("readonly", "");
+    fallback.style.position = "fixed";
+    fallback.style.opacity = "0";
+    document.body.appendChild(fallback);
+    fallback.select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch {}
+    fallback.remove();
+    toast(copied ? (uiLocale === "en" ? "Comparison link copied" : "对比分享链接已复制") : (uiLocale === "en" ? "Copy failed. Please copy the link from the address bar." : "复制失败，请从地址栏手动复制链接。"));
   }
 }
 async function runCompareReport() {
