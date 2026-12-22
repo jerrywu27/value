@@ -321,6 +321,7 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - `PUT /api/me/following` 接收公开创作者 ID 与 following 布尔值；`GET /api/me/following` 只返回当前匿名身份关注的公开主页。
 - 关注关系以匿名 owner hash 保存，不暴露关注者身份；同一身份重复关注幂等，不能关注自己，私密主页不可关注。
 - 创作者关闭主页公开后，关注列表查询会自动排除该主页；主页重新公开后关注关系仍保留。删除主页时数据库外键级联清理关系。
+- 关注列表可单独暂停/恢复某位创作者的动态；暂停不会取消关注，`creator_follows.muted_at` 只影响当前用户的关注动态流，恢复后立即重新纳入。
 - 迁移 `0022_creator_follows.sql`；须先在独立 D1 Preview 验证，当前开发不会执行生产迁移。
 
 
