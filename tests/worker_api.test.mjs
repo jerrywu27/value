@@ -3310,6 +3310,7 @@ test("creator replies are owner-scoped, rate-limited, and only exposed on public
   assert.match(source, /COMMENT_NOT_VISIBLE/);
   assert.match(source, /LEFT JOIN creator_profiles cp ON cp\.owner_hash = \? AND cp\.is_public = 1/);
   assert.match(source, /creatorReplyAuthor/);
+  assert.match(source, /WHERE NOT EXISTS \([\s\S]*?type = 'new_comment'[\s\S]*?read_at IS NULL[\s\S]*?datetime\('now', '-24 hours'\)/);
 });
 
 
