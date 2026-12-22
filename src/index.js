@@ -1675,7 +1675,7 @@ export default {
           creator_activity AS (
             SELECT owner_hash, COUNT(*) AS active_posts
             FROM posts
-            WHERE status = 'active'
+            WHERE status = 'active' AND owner_hash IS NOT NULL
             GROUP BY owner_hash
           )` : "";
         const creatorExplorationJoin = needsCreatorExploration
