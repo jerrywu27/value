@@ -935,6 +935,34 @@ function addComparePost(id) {
   } catch { toast(uiLocale === "en" ? "Browser storage is unavailable" : "浏览器存储不可用，无法保存对比清单"); }
 }
 
+function importCompareIdsFromUrl() {
+  const url = new URL(window.location.href);
+  const shared = url.searchParams.get("compare");
+  if (!shared) return false;
+  const ids = [...new Set(shared.split(",").map(id => id.trim()).filter(id => id.length > 0 && id.length <= 100))].slice(0, 4);
+  if (ids.length >= 2) {
+    try { localStorage.setItem("value_compare_posts_v1", JSON.stringify(ids)); }
+    catch { toast(uiLocale === "en" ? "Could not save the shared comparison on this device" : "无法在当前设备保存分享的对比清单"); return false; }
+  }
+  url.searchParams.delete("compare");
+  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  if (ids.length >= 2) toast(uiLocale === "en" ? "Shared comparison loaded. Open any post and build the report." : "已载入分享的对比清单，打开任意商品详情即可生成报告。");
+  else toast(uiLocale === "en" ? "This comparison link is invalid" : "这份对比链接无效");
+  return ids.length >= 2;
+}
+
+async function shareCompareReport() {
+  const ids = readComparePostIds();
+  if (ids.length < 2) return;
+  const url = new URL("/", window.location.origin);
+  url.searchParams.set("compare", ids.join(","));
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    toast(uiLocale === "en" ? "Comparison link copied" : "对比分享链接已复制");
+  } catch {
+    toast(uiLocale === "en" ? "Copy failed. Check browser clipboard permissions." : "复制失败，请检查浏览器剪贴板权限。");
+  }
+}
 async function runCompareReport() {
   const ids = readComparePostIds();
   if (ids.length < 2) { toast(uiLocale === "en" ? "Add at least two posts first" : "至少先加入两条内容才能生成对比"); return; }
@@ -989,7 +1017,7 @@ async function runCompareReport() {
       const relative = relativeStats(item);
       return `<tr><th>${esc(item.title)}</th><td>${money(item.median,data.currency)}</td><td>${money(item.average,data.currency)}</td><td>${money(item.q1,data.currency)} – ${money(item.q3,data.currency)}</td><td>${relative.medianGapPercent < 0.05 ? (uiLocale === "en" ? "Lowest" : "最低") : "+" + relative.medianGapPercent.toFixed(1) + "%"}</td><td>${relative.middleSpreadPercent.toFixed(1)}%</td><td>${item.votes}</td></tr>`;
     }).join("");
-    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><p class="report-note">${uiLocale === "en" ? "Quick read: the lowest median is a group estimate reference; the narrowest middle range means estimates are more concentrated, not that quality or transaction risk is guaranteed." : "快速观察：中位数最低仅代表群体估价参考较低；中间区间相对跨度较小代表报价更集中，不代表商品质量更好或交易风险更低。"}</p>${insightCards}<ol class="compare-visual-list" aria-label="${uiLocale === "en" ? "Comparable valuation ranges" : "可比估价区间"}">${visualRows}</ol><div class="compare-legend"><span><i class="compare-legend-range"></i>${uiLocale === "en" ? "Full range" : "全部报价区间"}</span><span><i class="compare-legend-middle"></i>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</span><span><i class="compare-legend-median"></i>${uiLocale === "en" ? "Median" : "中位数"}</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Mean" : "均值"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "vs lowest median" : "较最低中位数"}</th><th>${uiLocale === "en" ? "IQR / median" : "中间跨度 / 中位数"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Ranges share one scale and are comparable only within the same category and currency. Median is more resistant to extreme estimates than the mean. Saved comparison IDs stay on this device." : "所有区间使用同一刻度，仅比较同分类、同币种且已达到揭晓门槛的公开内容。中位数较均值更不容易受极端报价影响；对比清单只保存在当前设备，不会跨设备同步。"}</p></section>`;
+    panel.innerHTML = `<section class="valuation-report"><div class="section-title"><h2>${uiLocale === "en" ? "Side-by-side comparison" : "商品横向对比"}</h2><span class="report-pill">${data.count} / 4</span></div><p class="report-note">${uiLocale === "en" ? "Quick read: the lowest median is a group estimate reference; the narrowest middle range means estimates are more concentrated, not that quality or transaction risk is guaranteed." : "快速观察：中位数最低仅代表群体估价参考较低；中间区间相对跨度较小代表报价更集中，不代表商品质量更好或交易风险更低。"}</p>${insightCards}<ol class="compare-visual-list" aria-label="${uiLocale === "en" ? "Comparable valuation ranges" : "可比估价区间"}">${visualRows}</ol><div class="compare-legend"><span><i class="compare-legend-range"></i>${uiLocale === "en" ? "Full range" : "全部报价区间"}</span><span><i class="compare-legend-middle"></i>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</span><span><i class="compare-legend-median"></i>${uiLocale === "en" ? "Median" : "中位数"}</span></div><div style="overflow-x:auto"><table><thead><tr><th>${uiLocale === "en" ? "Item" : "商品"}</th><th>${uiLocale === "en" ? "Median" : "中位数"}</th><th>${uiLocale === "en" ? "Mean" : "均值"}</th><th>${uiLocale === "en" ? "Middle 50%" : "中间 50%"}</th><th>${uiLocale === "en" ? "vs lowest median" : "较最低中位数"}</th><th>${uiLocale === "en" ? "IQR / median" : "中间跨度 / 中位数"}</th><th>${uiLocale === "en" ? "Samples" : "样本"}</th></tr></thead><tbody>${rows}</tbody></table></div><p class="report-note">${uiLocale === "en" ? "Ranges share one scale and are comparable only within the same category and currency. Median is more resistant to extreme estimates than the mean. Saved comparison IDs stay on this device." : "所有区间使用同一刻度，仅比较同分类、同币种且已达到揭晓门槛的公开内容。中位数较均值更不容易受极端报价影响；对比清单只保存在当前设备，不会跨设备同步。"}</p><div class="actions"><button class="secondary" type="button" data-share-compare>${uiLocale === "en" ? "Share this comparison" : "分享这份对比报告"}</button></div></section>`;
   } catch (error) {
     const message = error.code === "COMPARE_CURRENCY_MISMATCH" ? (uiLocale === "en" ? "Different currencies cannot be compared directly." : "币种不同，不能直接比较，请移除不同币种的内容。")
       : error.code === "COMPARE_CATEGORY_MISMATCH" ? (uiLocale === "en" ? "Choose posts from the same category." : "分类不同，请选择相同分类的内容。")
@@ -4168,6 +4196,13 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const compareShareButton = event.target.closest("[data-share-compare]");
+  if (compareShareButton) {
+    compareShareButton.disabled = true;
+    try { await shareCompareReport(); }
+    finally { compareShareButton.disabled = false; }
+    return;
+  }
   const compareAddButton = event.target.closest("[data-add-compare]");
   if (compareAddButton) {
     addComparePost(compareAddButton.dataset.addCompare);
@@ -4527,6 +4562,7 @@ async function startApp() {
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
+    importCompareIdsFromUrl();
     await loadTurnstileConfig();
     await loadSavedState();
     await loadPosts();
