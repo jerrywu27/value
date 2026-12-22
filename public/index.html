@@ -3824,7 +3824,7 @@ async function loadMarketData() {
       const coverage = Number(categoryRow.posts || 0) >= 10 ? "较广" : Number(categoryRow.posts || 0) >= 5 ? "一般" : "初步";
       return {...categoryRow, latest, change, spread, direction, volatility, coverage, buckets: values.length};
     });
-    const signalRows = categorySignals.map(row => `<tr><th>${esc(row.category)}</th><td>${row.latest === null ? "—" : scale(row.latest)}</td><td>${row.change === null ? "样本不足" : `${row.change > 0 ? "+" : ""}${(row.change * 100).toFixed(1)}% · ${row.direction}`}</td><td>${row.volatility}${row.spread === null ? "" : ` · ${(row.spread * 100).toFixed(1)}%`}</td><td><strong>${row.coverage}</strong><br><span class="muted">${row.posts} 件 / ${row.quotes} 份</span></td></tr>`).join("");
+    const signalRows = categorySignals.map(row => `<tr><th>${esc(row.category)}</th><td>${row.latest === null ? "—" : scale(row.latest)}</td><td>${row.change === null ? "样本不足" : `${row.change > 0 ? "+" : ""}${(row.change * 100).toFixed(1)}% · ${row.direction}`}</td><td>${row.volatility}${row.spread === null ? "" : ` · ${(row.spread * 100).toFixed(1)}%`}</td><td><strong>${row.coverage}</strong><br><span class="muted">${row.posts} 件 / ${row.quotes} 份</span></td><td><button type="button" class="secondary market-explore-category" data-market-discover="${esc(row.category)}" data-market-currency="${esc(currency)}">查看相关内容</button></td></tr>`).join("");
     const categoryNames = [...new Set(trends.map(item => item.category))];
     const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
     const weeks = [...new Set(trends.map(item => item.week))].sort();
@@ -3873,7 +3873,7 @@ async function loadMarketData() {
       </section>
       <section class="valuation-report">
         <div class="section-title"><div><h2>分类趋势信号</h2><p class="muted">用最近两个达标周观察方向，用至少三个达标周观察区间波动</p></div><span class="report-pill">${categorySignals.length} 个分类</span></div>
-        ${categorySignals.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>最新周中位数</th><th>周度变化</th><th>区间波动</th><th>样本覆盖</th></tr></thead><tbody>${signalRows}</tbody></table></div>` : `<div class="empty">当前没有达到公开门槛的分类趋势信号。</div>`}
+        ${categorySignals.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>最新周中位数</th><th>周度变化</th><th>区间波动</th><th>样本覆盖</th><th>下一步</th></tr></thead><tbody>${signalRows}</tbody></table></div>` : `<div class="empty">当前没有达到公开门槛的分类趋势信号。</div>`}
         <p class="report-note">变化率仅比较最近两个达到公开门槛的周，不代表连续每周都有数据；区间波动为所选周期内周度中位数的最大值与最小值之差相对均值的比例。样本不足时不推断方向或波动等级。样本覆盖按成熟商品数分为初步（3–4 件）、一般（5–9 件）和较广（至少 10 件），只是样本规模提示，不是统计置信度。</p>
       </section>
       <section class="valuation-report">
@@ -3881,6 +3881,9 @@ async function loadMarketData() {
         ${categories.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>成熟商品</th><th>报价数</th><th>商品中位数</th><th>中位数均值</th></tr></thead><tbody>${categories.map(row => `<tr><th>${esc(row.category)}</th><td>${row.posts}</td><td>${row.quotes}</td><td>${scale(row.median)}</td><td>${scale(row.average)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">至少需要 3 件成熟商品才公开分类统计。</div>`}
       </section>
       <p class="report-note">口径说明：先对每件商品计算群体中位数，再对商品中位数进行等权汇总。单件商品至少 5 份报价；分类和趋势时间段至少 3 件成熟商品。仅统计 active 内容及所选币种，不跨币种换算。数据代表社区估价，不代表真实成交、挂牌或专业鉴定。</p>`;
+    content.querySelectorAll("[data-market-discover]").forEach(button => {
+      button.addEventListener("click", () => openMarketCategory(button.dataset.marketDiscover, button.dataset.marketCurrency));
+    });
   } catch (error) {
     if (requestId !== marketDataRequest) return;
     marketDataSnapshot = null;
@@ -3888,6 +3891,21 @@ async function loadMarketData() {
     if (jsonExportButton?.isConnected) jsonExportButton.disabled = true;
     content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
   }
+}
+
+function openMarketCategory(category, currency) {
+  const allowedCategories = new Set(["闲置好物", "技能服务", "奇怪需求"]);
+  const allowedCurrencies = new Set(["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]);
+  if (!allowedCategories.has(category) || !allowedCurrencies.has(currency)) {
+    toast("市场分类或币种无效，无法跳转");
+    return;
+  }
+  const url = new URL(location.href);
+  for (const key of ["market_currency", "market_days", "market_category"]) url.searchParams.delete(key);
+  url.searchParams.set("cat", category);
+  url.searchParams.set("currency", currency);
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+  go("discover");
 }
 
 function renderMarket() {
