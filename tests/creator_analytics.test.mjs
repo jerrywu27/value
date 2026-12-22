@@ -197,7 +197,7 @@ test("creator workspace explains conversion leaderboard thresholds and actionabl
   assert.match(frontend, /上期对比/);
   assert.match(frontend, /conversionLeaders \|\| \[\]/);
   assert.doesNotMatch(frontend, /for \(const item of analytics\.opportunities \|\| \[\]\) rows\.push\(\["增长实验候选"/);
-  assert.match(frontend, /至少有 20 次浏览和 3 份估价/);
+  assert.match(frontend, /至少有 20 次内容触达和 3 份估价/);
   assert.match(frontend, /少于 3 份估价/);
   assert.match(readme, /创作者内容转化分析/);
 });
@@ -219,7 +219,7 @@ test("creator analytics uses indexable time ranges for its 14-day trend scans", 
 test("creator analytics exports the same evidence-based growth experiments shown in the workspace", () => {
   assert.match(frontend, /function buildCreatorGrowthExperiments\(analytics\)/);
   assert.ok(frontend.includes('for (const item of buildCreatorGrowthExperiments(analytics)) rows.push(["增长实验建议"'));
-  assert.match(frontend, /至少 2 件内容、40 次浏览、6 份估价/);
+  assert.match(frontend, /至少 2 件内容、40 次内容触达、6 份估价/);
   assert.match(frontend, /排查互动效率下降/);
   assert.match(frontend, /复用高效互动结构/);
   assert.match(frontend, /建立可比较的增长实验/);
@@ -278,11 +278,11 @@ test("creator analytics compares period-level estimate efficiency without invent
   assert.match(route, /previousEstimatesPer100Views = priorViews > 0/);
   assert.match(route, /estimatesPer100ViewsChangePercent:/);
   assert.match(route, /currentEstimatesPer100Views == null \|\| previousEstimatesPer100Views == null/);
-  assert.match(frontend, /每百次浏览估价 · 效率变化/);
+  assert.match(frontend, /每百次内容触达估价 · 效率变化/);
   assert.match(frontend, /comparison\.currentEstimatesPer100Views/);
   assert.match(frontend, /comparison\.previousEstimatesPer100Views/);
   assert.match(frontend, /comparison\.estimatesPer100ViewsChangePercent/);
-  assert.match(frontend, /每百次浏览估价：本期/);
+  assert.match(frontend, /每百次内容触达估价：本期/);
 });
 
 
