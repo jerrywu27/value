@@ -330,7 +330,7 @@ test("discovery explains each ranking mode and refreshes the explanation with th
   assert.match(html, /syncSortHint=\(\)=>/);
   assert.match(html, /sort\.addEventListener\("change",\(\)=>\{syncSortHint\(\);update\(\);\}\)/);
   assert.match(html, /综合质量推荐/);
-  assert.match(html, /近 7 天的浏览、报价和讨论活动/);
+  assert.match(html, /近 7 天新增的独立访客内容触达、报价和讨论活动/);
   assert.match(html, /不同币种分组，不进行汇率换算/);
 });
 
