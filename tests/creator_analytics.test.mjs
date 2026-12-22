@@ -341,7 +341,7 @@ test("creator notifications support validated server-side type filters", () => {
   assert.match(route, /\["all", "new_comment", "new_follower", "new_reveal"\]\.includes\(type\)/);
   assert.match(route, /const typeFilter = type === "all" \? "" : " AND n\.type = \?"/);
   assert.match(route, /\+ readFilter \+ typeFilter/);
-  assert.match(route, /const bindings = \\[ownerHash\\]/);
+  assert.match(route, /const bindings = \[ownerHash\]/);
   assert.match(route, /if \(type !== "all"\) bindings\.push\(type\)/);
   assert.match(route, /if \(cursor\) bindings\.push\(cursorCreatedAt, cursorCreatedAt, cursorId\)/);
   assert.match(frontend, /creator-notifications-type/);
