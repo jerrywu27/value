@@ -451,7 +451,7 @@ export default {
           /* follow-suggestions-v1 */
           WITH creator_candidates AS (
             SELECT cp.public_id, cp.display_name, cp.bio, cp.owner_hash,
-              COUNT(DISTINCT p.id) AS active_posts,
+              COUNT(*) AS active_posts,
               MAX(p.created_at) AS latest_post,
               (SELECT p2.category FROM posts p2
                 WHERE p2.owner_hash = cp.owner_hash AND p2.status = 'active'
@@ -459,8 +459,9 @@ export default {
                 ORDER BY COUNT(*) DESC, MAX(p2.created_at) DESC, p2.category ASC
                 LIMIT 1) AS top_category
             FROM creator_profiles cp
-            INNER JOIN posts p ON p.owner_hash = cp.owner_hash AND p.status = 'active'
+            CROSS JOIN posts p
             WHERE cp.is_public = 1 AND cp.owner_hash <> ?
+              AND p.owner_hash = cp.owner_hash AND p.status = 'active'
               AND NOT EXISTS (
                 SELECT 1 FROM creator_follows mine
                 WHERE mine.follower_hash = ? AND mine.creator_public_id = cp.public_id
