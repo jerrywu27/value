@@ -1684,6 +1684,8 @@ export default {
         const creatorExplorationScore = needsCreatorExploration
           ? " + CASE WHEN cp.public_id IS NOT NULL AND COALESCE(ca.active_posts, 0) <= 3 THEN 4 WHEN cp.public_id IS NOT NULL AND COALESCE(ca.active_posts, 0) <= 10 THEN 1.5 ELSE 0 END"
           : "";
+        // Interleave recommendation results by each owner’s own ranking; ownerless posts stay independent.
+        const needsCreatorDiversity = ["for-you", "trending", "quality"].includes(sort);
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
         const orderBy = {
           relevance: query
@@ -1722,6 +1724,9 @@ export default {
                 ELSE 0 END${creatorExplorationScore}) DESC,
             p.created_at DESC, p.id DESC`
         }[sort];
+        const creatorDiversitySelect = needsCreatorDiversity
+          ? ", ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(p.owner_hash, ''), 'post:' || p.id) ORDER BY " + orderBy + ") AS creator_post_rank"
+          : "";
         const personalizationCtes = sort === "for-you" ? `
           followed_category_affinity AS (
             SELECT followed_posts.category, COUNT(DISTINCT f.creator_public_id) AS followed_creators
@@ -1819,7 +1824,7 @@ export default {
               SELECT 1 FROM creator_follows cf
               WHERE cf.follower_hash = ? AND cf.creator_public_id = cp.public_id
             ) THEN 1 ELSE 0 END AS creator_is_following
-            ${trendingSelect}${personalizationSelect}
+            ${trendingSelect}${personalizationSelect}${creatorDiversitySelect}
           FROM filtered_posts p
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
           LEFT JOIN bid_stats b ON b.post_id = p.id
@@ -1827,7 +1832,7 @@ export default {
           ${trendingJoin}
           ${personalizationJoin}
           ${creatorExplorationJoin}
-          ORDER BY ${orderBy}
+          ORDER BY ${needsCreatorDiversity ? "creator_post_rank ASC, " : ""}${orderBy}
           LIMIT 100 OFFSET ?
         `).bind(...filterArgs, ...personalizationArgs, viewerHash, viewerHash, viewerHash, viewerHash, ...orderByArgs, offset).all();
 
