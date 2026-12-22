@@ -887,11 +887,16 @@ export default {
       if (url.pathname === "/api/me/notifications" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const rawOffset = url.searchParams.get("offset") || "0";
-        const offset = Number(rawOffset);
+        const cursor = url.searchParams.get("cursor") || "";
         const status = url.searchParams.get("status") || "all";
         const type = url.searchParams.get("type") || "all";
-        if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 10000 ||
+        let cursorCreatedAt = null, cursorId = null;
+        if (cursor) {
+          const separator = cursor.lastIndexOf("|");
+          cursorCreatedAt = separator > 0 ? cursor.slice(0, separator) : "";
+          cursorId = separator > 0 ? cursor.slice(separator + 1) : "";
+        }
+        if ((cursor && (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(cursorCreatedAt) || !validId(cursorId) || cursorId.length > 100)) ||
             !["all", "unread", "read"].includes(status) || !["all", "new_comment", "new_follower", "new_reveal"].includes(type)) {
           return json({ error: "INVALID_NOTIFICATION_PAGE" }, 400);
         }
@@ -900,18 +905,26 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const readFilter = status === "unread" ? " AND n.read_at IS NULL" : status === "read" ? " AND n.read_at IS NOT NULL" : "";
         const typeFilter = type === "all" ? "" : " AND n.type = ?";
+        const cursorFilter = cursor ? " AND (n.created_at < ? OR (n.created_at = ? AND n.id < ?))" : "";
+        const bindings = [ownerHash];
+        if (type !== "all") bindings.push(type);
+        if (cursor) bindings.push(cursorCreatedAt, cursorCreatedAt, cursorId);
         const [page, unread] = await Promise.all([
-          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ?" + readFilter + typeFilter + " ORDER BY n.created_at DESC, n.id DESC LIMIT 51 OFFSET ?").bind(...(type === "all" ? [ownerHash, offset] : [ownerHash, type, offset])).all(),
+          env.DB.prepare("SELECT n.id, n.type, n.message, n.post_id, p.title AS post_title, n.comment_id, n.created_at, n.read_at FROM creator_notifications n LEFT JOIN posts p ON p.id = n.post_id WHERE n.owner_hash = ?" + readFilter + typeFilter + cursorFilter + " ORDER BY n.created_at DESC, n.id DESC LIMIT 51").bind(...bindings).all(),
           env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first()
         ]);
         const rows = page.results || [];
-        const items = rows.slice(0, 50).map(row => ({
+        const hasMore = rows.length > 50;
+        const pageRows = rows.slice(0, 50);
+        const items = pageRows.map(row => ({
           id: row.id, type: row.type, message: row.message,
           postId: row.post_id || null, postTitle: row.post_title || null,
           commentId: row.comment_id || null, createdAt: row.created_at,
           readAt: row.read_at || null
         }));
-        return json({ items, unreadCount: Number(unread?.total || 0), offset, limit: 50, hasMore: rows.length > 50, nextOffset: offset + items.length, filters: { status, type } });
+        const last = pageRows[pageRows.length - 1];
+        const nextCursor = hasMore && last ? String(last.created_at) + "|" + String(last.id) : null;
+        return json({ items, unreadCount: Number(unread?.total || 0), limit: 50, hasMore, nextCursor, filters: { status, type } });
       }
 
       if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
