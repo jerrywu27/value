@@ -1711,7 +1711,7 @@ export default {
           "price-high": `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor IS NOT NULL THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), b.median_minor DESC, p.created_at DESC, p.id DESC`,
           disagreement: `CASE WHEN b.votes >= ${MIN_REVEAL_VOTES} AND b.median_minor > 0 THEN 0 ELSE 1 END, COALESCE(p.currency, 'CNY'), (b.maximum_minor - b.minimum_minor) * 1.0 / NULLIF(b.median_minor, 0) DESC, COALESCE(b.votes, 0) DESC, p.created_at DESC, p.id DESC`,
           quality: `CASE WHEN COALESCE(b.votes, 0) >= ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
-            (MIN(COALESCE(b.votes, 0), 50) * 3
+            (MIN(COALESCE(b.votes, 0), 10) * 3 + MIN(MAX(COALESCE(b.votes, 0) - 10, 0), 40) * 1
               + MIN(COALESCE(p.views, 0), 1000) / 100.0
               + CASE WHEN COALESCE(p.views, 0) >= 20
                 THEN MIN(COALESCE(b.votes, 0) * 1.0 / NULLIF(p.views, 0), 0.5) * 20
