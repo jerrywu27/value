@@ -1946,7 +1946,7 @@ function renderDiscover() {
     "near-reveal":"优先展示已有 1–4 份报价、距离 5 人揭晓门槛最近的内容；同一进度下较接近揭晓的内容优先。适合帮助社区补齐样本，不代表估价质量或真实性。",
     "for-you":"参考你关注的公开创作者近期发布的内容类别，并结合社区参与、讨论反馈与新鲜度；不会展示你自己的作品。尚无关注偏好时，会退回质量与新鲜度排序。这不是个人兴趣画像或真实性认证。",
     "trending":"依据近 7 天的浏览、报价和讨论活动排序；热度不等于估价准确度，也不代表真实成交。",
-    "quality":"优先展示达到揭晓门槛的内容，并综合报价参与、有效浏览后的估价互动效率、讨论反馈、近期新鲜度和价格分布；互动效率仅在至少 20 次浏览后计入，排序不代表真实性或成交保证。",
+    "quality":"优先展示达到揭晓门槛的内容，并综合报价参与、有效浏览后的估价互动效率、讨论反馈、近期新鲜度和价格分布；互动效率仅在至少 20 次内容触达后计入，排序不代表真实性或成交保证。",
     "relevance":"优先匹配标题，其次匹配分类和币种；没有关键词时按最新发布排序。",
     "views":"按累计围观次数排序，适合寻找被广泛浏览的内容；浏览量不代表认可或交易。",
     "votes":"按累计报价人数排序，适合查看参与度较高的内容。",
@@ -2587,7 +2587,7 @@ function buildCreatorGrowthExperiments(analytics) {
   const growthExperiments = [];
   if (strongestCategory) growthExperiments.push({
     title: "复用高互动分类",
-    evidence: strongestCategory.category + "：每百次浏览约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 2 件内容、40 次浏览、6 份估价）",
+    evidence: strongestCategory.category + "：每百次内容触达约 " + strongestCategory.estimatesPer100Views + " 份估价（至少 2 件内容、40 次内容触达、6 份估价）",
     action: "围绕这个分类再发布 1–2 条信息完整、图片清晰的内容，观察相同周期内的浏览与估价变化。"
   });
   if ((analytics.opportunities || []).length) growthExperiments.push({
@@ -2597,7 +2597,7 @@ function buildCreatorGrowthExperiments(analytics) {
   });
   if (hasReliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent < 0) growthExperiments.push({
     title: "测试内容曝光",
-    evidence: "本周期浏览量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%",
+    evidence: "本周期内容触达量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%",
     action: "选一条内容测试更具体的标题关键词或封面，再比较下一周期浏览量；不要同时改动太多变量。"
   });
   if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent <= -20) growthExperiments.push({
@@ -2607,7 +2607,7 @@ function buildCreatorGrowthExperiments(analytics) {
   });
   else if (hasReliableEstimateComparison && comparison.estimatesPer100ViewsChangePercent != null && comparison.estimatesPer100ViewsChangePercent >= 20) growthExperiments.push({
     title: "复用高效互动结构",
-    evidence: "每百次浏览估价较上一周期增长 " + comparison.estimatesPer100ViewsChangePercent + "%",
+    evidence: "每百次内容触达估价较上一周期增长 " + comparison.estimatesPer100ViewsChangePercent + "%",
     action: "对照本期表现较好的内容，提炼标题、图片和关键信息结构，再用一条新内容验证是否可复现。"
   });
   if (hasReliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent < 0) growthExperiments.push({
@@ -2639,16 +2639,16 @@ function exportCreatorAnalyticsCsv() {
   const comparison = analytics.comparison || {};
   const rows = [["记录类型", "日期", "内容标题", "内容触达次数（访客×内容去重）", "内容首次触达访客", "估价份数", "新增关注", "说明"]];
   rows.push(["周期汇总", "", "当前周期", Number(comparison.currentViews || 0), Number(comparison.currentVisitors || 0), Number(comparison.currentEstimates || 0), (analytics.daily || []).reduce((sum, item) => sum + Number(item.newFollowers || 0), 0), `统计周期：近 ${Number(analytics.windowDays || 14)} 天`]);
-  rows.push(["账号累计", "", "全部内容", Number(summary.views || 0), "", Number(summary.estimates || 0), "", `内容 ${Number(summary.posts || 0)} 件；公开中 ${Number(summary.active || 0)} 件；已暂停 ${Number(summary.paused || 0)} 件；当前粉丝 ${Number(summary.followers || 0)}；已揭晓 ${Number(summary.revealed || 0)} 件；每百次浏览估价 ${summary.estimatesPer100Views == null ? "暂无" : summary.estimatesPer100Views}`]);
+  rows.push(["账号累计", "", "全部内容", Number(summary.views || 0), "", Number(summary.estimates || 0), "", `内容 ${Number(summary.posts || 0)} 件；公开中 ${Number(summary.active || 0)} 件；已暂停 ${Number(summary.paused || 0)} 件；当前粉丝 ${Number(summary.followers || 0)}；已揭晓 ${Number(summary.revealed || 0)} 件；每百次内容触达估价 ${summary.estimatesPer100Views == null ? "暂无" : summary.estimatesPer100Views}`]);
   const funnel = analytics.funnel || {};
   rows.push(["内容参与漏斗", "", "全部内容", Number(funnel.viewedPosts || 0), "", Number(funnel.participatedPosts || 0), "", `内容总数 ${Number(funnel.totalPosts || 0)}；有浏览覆盖 ${funnel.viewCoveragePercent == null ? "暂无" : funnel.viewCoveragePercent + "%"}；浏览内容估价参与率 ${funnel.estimateParticipationPercent == null ? "暂无" : funnel.estimateParticipationPercent + "%"}；参与内容揭晓率 ${funnel.revealAmongParticipatingPercent == null ? "暂无" : funnel.revealAmongParticipatingPercent + "%"}；达到揭晓门槛 ${Number(funnel.revealedPosts || 0)} 件`]);
-  rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousVisitors || 0), Number(comparison.previousEstimates || 0), "", `浏览变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；独立访客变化：${comparison.visitorsChangePercent == null ? "暂无可比较数据" : comparison.visitorsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}；每百次浏览估价：本期 ${comparison.currentEstimatesPer100Views == null ? "暂无" : comparison.currentEstimatesPer100Views}，上期 ${comparison.previousEstimatesPer100Views == null ? "暂无" : comparison.previousEstimatesPer100Views}；效率变化：${comparison.estimatesPer100ViewsChangePercent == null ? "暂无可比较数据" : comparison.estimatesPer100ViewsChangePercent + "%"}`]);
+  rows.push(["上期对比", "", "上一周期", Number(comparison.previousViews || 0), Number(comparison.previousVisitors || 0), Number(comparison.previousEstimates || 0), "", `浏览变化：${comparison.viewsChangePercent == null ? "暂无可比较数据" : comparison.viewsChangePercent + "%"}；独立访客变化：${comparison.visitorsChangePercent == null ? "暂无可比较数据" : comparison.visitorsChangePercent + "%"}；估价变化：${comparison.estimatesChangePercent == null ? "暂无可比较数据" : comparison.estimatesChangePercent + "%"}；每百次内容触达估价：本期 ${comparison.currentEstimatesPer100Views == null ? "暂无" : comparison.currentEstimatesPer100Views}，上期 ${comparison.previousEstimatesPer100Views == null ? "暂无" : comparison.previousEstimatesPer100Views}；效率变化：${comparison.estimatesPer100ViewsChangePercent == null ? "暂无可比较数据" : comparison.estimatesPer100ViewsChangePercent + "%"}`]);
   for (const item of analytics.daily || []) rows.push(["每日趋势", item.day || "", "", Number(item.views || 0), Number(item.visitors || 0), Number(item.estimates || 0), Number(item.newFollowers || 0), ""]);
   for (const item of analytics.leaders || []) rows.push(["估价领先内容", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；状态：${item.status || ""}`]);
-  for (const item of analytics.conversionLeaders || []) rows.push(["互动效率领先", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；每百次浏览估价：${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
+  for (const item of analytics.conversionLeaders || []) rows.push(["互动效率领先", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `分类：${item.category || ""}；每百次内容触达估价：${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
   for (const item of analytics.opportunities || []) rows.push(["优化机会", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", item.suggestion || ""]);
   for (const item of analytics.staleListings || []) rows.push(["长期待优化内容", "", item.title || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `公开 ${Number(item.ageDays || 0)} 天；分类：${item.category || ""}；${item.suggestion || ""}`]);
-  for (const item of analytics.categoryPerformance || []) rows.push(["分类表现", "", item.category || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `内容 ${Number(item.posts || 0)} 件；公开中 ${Number(item.active || 0)} 件；每百次浏览估价 ${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
+  for (const item of analytics.categoryPerformance || []) rows.push(["分类表现", "", item.category || "", Number(item.views || 0), "", Number(item.estimates || 0), "", `内容 ${Number(item.posts || 0)} 件；公开中 ${Number(item.active || 0)} 件；每百次内容触达估价 ${item.estimatesPer100Views == null ? "暂无" : item.estimatesPer100Views}`]);
   for (const item of buildCreatorGrowthExperiments(analytics)) rows.push(["增长实验建议", "", item.title, "", "", "", "", item.evidence + "；行动：" + item.action]);
   const csv = "\uFEFF" + rows.map(row => row.map(creatorAnalyticsCsvCell).join(",")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2714,8 +2714,8 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       const actions = [];
       const reliableTrafficComparison = Number(comparison.currentViews || 0) >= 20 && Number(comparison.previousViews || 0) >= 20;
       const reliableEstimateComparison = reliableTrafficComparison && Number(comparison.previousEstimates || 0) >= 3;
-      if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent <= -20) actions.push("浏览量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%，优先检查标题关键词、封面清晰度和发布后的分享渠道。");
-      else if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent >= 20) actions.push("浏览量较上一周期增长 " + comparison.viewsChangePercent + "%，建议复用表现较好的选题和展示方式。");
+      if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent <= -20) actions.push("内容触达量较上一周期下降 " + Math.abs(comparison.viewsChangePercent) + "%，优先检查标题关键词、封面清晰度和发布后的分享渠道。");
+      else if (reliableTrafficComparison && comparison.viewsChangePercent != null && comparison.viewsChangePercent >= 20) actions.push("内容触达量较上一周期增长 " + comparison.viewsChangePercent + "%，建议复用表现较好的选题和展示方式。");
       if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent <= -20) actions.push("估价量较上一周期下降 " + Math.abs(comparison.estimatesChangePercent) + "%，检查描述是否包含成色、规格、使用时间和瑕疵。");
       else if (reliableEstimateComparison && comparison.estimatesChangePercent != null && comparison.estimatesChangePercent >= 20) actions.push("估价量较上一周期增长 " + comparison.estimatesChangePercent + "%，可总结高互动内容的描述结构。");
       if ((analytics.opportunities || []).length) actions.push("有 " + analytics.opportunities.length + " 条内容达到优化提示门槛，先补充细节与图片，再观察下一周期变化。");
@@ -2748,7 +2748,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div class="space-stat"><span class="muted">内容触达量 · 较上一周期</span><strong>${changeLabel(comparison.viewsChangePercent)}</strong><span class="muted">${Number(comparison.currentViews || 0)} 对比 ${Number(comparison.previousViews || 0)}</span></div>
           <div class="space-stat"><span class="muted">内容首次触达访客 · 较上一周期</span><strong>${changeLabel(comparison.visitorsChangePercent)}</strong><span class="muted">${Number(comparison.currentVisitors || 0)} 对比 ${Number(comparison.previousVisitors || 0)}</span></div>
           <div class="space-stat"><span class="muted">估价量 · 较上一周期</span><strong>${changeLabel(comparison.estimatesChangePercent)}</strong><span class="muted">${Number(comparison.currentEstimates || 0)} 对比 ${Number(comparison.previousEstimates || 0)}</span></div>
-          <div class="space-stat"><span class="muted">每百次浏览估价 · 效率变化</span><strong>${comparison.currentEstimatesPer100Views == null ? "—" : comparison.currentEstimatesPer100Views}</strong><span class="muted">上期 ${comparison.previousEstimatesPer100Views == null ? "—" : comparison.previousEstimatesPer100Views} · ${changeLabel(comparison.estimatesPer100ViewsChangePercent)}</span></div>
+          <div class="space-stat"><span class="muted">每百次内容触达估价 · 效率变化</span><strong>${comparison.currentEstimatesPer100Views == null ? "—" : comparison.currentEstimatesPer100Views}</strong><span class="muted">上期 ${comparison.previousEstimatesPer100Views == null ? "—" : comparison.previousEstimatesPer100Views} · ${changeLabel(comparison.estimatesPer100ViewsChangePercent)}</span></div>
         </div>
         <p class="muted" style="margin:8px 0">内容触达次数按“访客 × 内容”去重：同一访客重复打开同一内容不会再次计数，因此不是原始页面曝光次数。访客数则是在所选周期内，对创作者全部内容的触达访客去重；匿名标识可能因清理 Cookie 或更换设备而变化，不等同于实名用户或严格的全站 UV。</p><div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 内容触达</span><span style="color:var(--lime)">■ 估价</span><span style="color:#b69cff">■ 新增关注</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
         <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天浏览与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
@@ -2781,7 +2781,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <h4 style="margin:18px 0 8px">分类经营表现</h4>
         <p class="muted">比较不同分类的内容规模、浏览、估价与互动效率，帮助判断下一阶段应该重点投入哪个方向。</p>
         <div class="grid">${categoryRows || '<div class="muted">发布不同分类的内容后，这里会形成分类对比。</div>'}</div>
-        <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 浏览次数 × 100。效率榜要求至少 20 次浏览和 3 份估价；优化提示针对至少 20 次浏览、少于 3 份估价的公开内容。分类汇总包含当前身份下全部内容，浏览与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
+        <p class="muted" style="margin-top:10px">互动强度 = 估价份数 ÷ 内容触达次数 × 100。效率榜要求至少 20 次内容触达和 3 份估价；优化提示针对至少 20 次内容触达、少于 3 份估价的公开内容。分类汇总包含当前身份下全部内容，内容触达与估价是平台行为统计，不代表独立真实用户数、成交率或收入。</p>`;
     }
   } catch (error) {
     if (requestId !== creatorAnalyticsRequest) return;
