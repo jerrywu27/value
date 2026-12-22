@@ -612,3 +612,4 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 - Worker 仅为 `is_public = 1` 的主页输出可抓取的 Open Graph、Twitter Card、canonical/hreflang 与 Schema.org `ProfilePage` 元数据；未公开或不存在的主页返回 404。
 - 分享落地页只使用公开名称、简介、公开内容数量与关注者数量；不输出 owner hash、恢复码、设备 Cookie 或私密内容。HTML 文本经过转义，JSON-LD 对小于号进行安全编码。
 - 页面会将访问者引导至站内现有创作者主页视图；该功能改善分享预览与搜索抓取基础，不代表搜索引擎已收录或社交平台预览已实际验证。
+- XML sitemap 同时列出仍公开的创作者主页（`/creator/:publicId`）与公开内容分享页；仅收录 `is_public = 1` 的主页，不收录已隐藏主页，便于搜索引擎发现创作者入口。搜索引擎是否实际收录仍取决于抓取与索引流程。
