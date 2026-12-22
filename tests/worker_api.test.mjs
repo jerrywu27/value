@@ -2347,6 +2347,7 @@ test("recommendation ranking gives bounded exploration exposure to smaller activ
     assert.ok(query, `missing discovery query for ${sort}`);
     assert.match(query, /creator_activity AS/);
     assert.match(query, /COUNT\(\*\) AS active_posts/);
+    assert.match(query, /WHERE status = 'active' AND owner_hash IS NOT NULL/);
     assert.match(query, /LEFT JOIN creator_activity ca ON ca\.owner_hash = p\.owner_hash/);
     assert.match(query, /cp\.public_id IS NOT NULL AND COALESCE\(ca\.active_posts, 0\) <= 3 THEN 4/);
     assert.match(query, /cp\.public_id IS NOT NULL AND COALESCE\(ca\.active_posts, 0\) <= 10 THEN 1\.5/);
