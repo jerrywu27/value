@@ -2286,7 +2286,7 @@ test("public creator share URLs expose safe profile metadata and redirect into t
   assert.match(html,/hreflang="zh-CN"/);
   assert.match(html,/hreflang="en"/);
   assert.match(html,/lang="en"/);
-  assert.match(html,/creator%3D123e4567-e89b-42d3-a456-426614174000/);
+  assert.ok(html.includes("#creator=123e4567-e89b-42d3-a456-426614174000"));
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
   assert.doesNotMatch(html,/owner-hash-private/);
   assert.ok(!html.includes("<script>alert(1)</script>"));
