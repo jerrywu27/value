@@ -2270,6 +2270,7 @@ test("discover API filters across the full dataset, sorts on the server, and rep
   const nearReveal = await worker.fetch(request("/api/discover?sort=near-reveal"),e);
   assert.equal(nearReveal.status,200);
   assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(b.votes, 0) BETWEEN 1 AND 4")));
+  assert.ok(e.DB.executedSql.some(sql => sql.includes("COALESCE(b.votes, 0) = 0 THEN 1 ELSE 2 END")));
   assert.ok(e.DB.executedSql.some(sql => sql.includes("THEN b.votes END DESC")));
   const quality = await worker.fetch(request("/api/discover?sort=quality"),e);
   assert.equal(quality.status,200);
