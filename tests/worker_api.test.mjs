@@ -2262,24 +2262,44 @@ test("robots.txt advertises the canonical sitemap and keeps API routes out of cr
   assert.match(body, /Sitemap: https:\/\/value\.test\/sitemap\.xml/);
 });
 
-test("sitemap lists active posts and public creator profiles but excludes hidden resources", async () => {
+test("sitemap index separates static, active post, and public creator URL sets", async () => {
   const e = env();
   e.DB.posts.set("active-1", {id:"active-1",status:"active",created_at:"2026-12-19 10:00:00"});
   e.DB.posts.set("hidden-1", {id:"hidden-1",status:"hidden",created_at:"2026-12-19 11:00:00"});
   e.DB.posts.set("active&2", {id:"active&2",status:"active",created_at:"2026-12-19 09:00:00"});
   e.DB.creatorProfiles.set("owner-public", {owner_hash:"owner-public",public_id:"123e4567-e89b-42d3-a456-426614174000",is_public:1,updated_at:"2026-12-20"});
   e.DB.creatorProfiles.set("owner-private", {owner_hash:"owner-private",public_id:"123e4567-e89b-42d3-a456-426614174001",is_public:0,updated_at:"2026-12-21"});
-  const response = await worker.fetch(request("/sitemap.xml"), e);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Type"), /application\/xml/);
-  const body = await response.text();
-  assert.match(body, /<loc>https:\/\/value\.test\/\<\/loc>/);
-  assert.match(body, /https:\/\/value\.test\/share\/active-1/);
-  assert.match(body, /https:\/\/value\.test\/share\/active%262/);
-  assert.match(body, /https:\/\/value\.test\/creator\/123e4567-e89b-42d3-a456-426614174000/);
-  assert.doesNotMatch(body, /hidden-1/);
-  assert.doesNotMatch(body, /123e4567-e89b-42d3-a456-426614174001/);
-  assert.doesNotMatch(body, /\\n/);
+
+  const indexResponse = await worker.fetch(request("/sitemap.xml"), e);
+  assert.equal(indexResponse.status, 200);
+  assert.match(indexResponse.headers.get("Content-Type"), /application\/xml/);
+  const index = await indexResponse.text();
+  assert.match(index, /<sitemapindex/);
+  assert.ok(index.includes("https://value.test/sitemap-static.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-posts.xml"));
+  assert.ok(index.includes("https://value.test/sitemap-creators.xml"));
+
+  const staticResponse = await worker.fetch(request("/sitemap-static.xml"), e);
+  const staticXml = await staticResponse.text();
+  assert.match(staticXml, /<urlset/);
+  assert.ok(staticXml.includes("<loc>https://value.test/</loc>"));
+
+  const postsResponse = await worker.fetch(request("/sitemap-posts.xml"), e);
+  const postsXml = await postsResponse.text();
+  assert.equal(postsResponse.status, 200);
+  assert.ok(postsXml.includes("https://value.test/share/active-1"));
+  assert.ok(postsXml.includes("https://value.test/share/active%262"));
+  assert.ok(!postsXml.includes("hidden-1"));
+
+  const creatorsResponse = await worker.fetch(request("/sitemap-creators.xml"), e);
+  const creatorsXml = await creatorsResponse.text();
+  assert.equal(creatorsResponse.status, 200);
+  assert.ok(creatorsXml.includes("https://value.test/creator/123e4567-e89b-42d3-a456-426614174000"));
+  assert.ok(!creatorsXml.includes("123e4567-e89b-42d3-a456-426614174001"));
+  for (const xml of [index,staticXml,postsXml,creatorsXml]) {
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+    assert.ok(!xml.includes("\\n"));
+  }
 });
 
 test("public creator share URLs expose safe profile metadata and redirect into the app", async () => {
