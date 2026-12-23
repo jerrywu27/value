@@ -460,7 +460,7 @@ test("creator bulk management caps selection at the API limit and reflects eligi
   assert.match(frontend, /每批最多 50 条/);
 });
 
-test("creator feed cards link to public profiles and offer per-creator mute controls", () => {
+test("creator bulk actions enforce the 50-item cap and only enable valid status transitions", () => {\n  assert.match(frontend, /document\.querySelectorAll\("\[data-creator-select\]:checked"\)\.length > 50/);\n  assert.match(frontend, /eligibleByAction/);\n  assert.match(frontend, /status === "active"/);\n  assert.match(frontend, /status === "deleted"/);\n  assert.match(frontend, /button\.disabled = \(eligibleByAction\[button\.dataset\.creatorBulk\] \|\| 0\) === 0/);\n});\n\ntest("creator feed cards link to public profiles and offer per-creator mute controls", () => {
   assert.match(frontend, /data-mute-creator=/);
   assert.match(frontend, /暂停此人动态/);
   assert.match(frontend, /encodeURIComponent\(post\.creatorPublicId/);
