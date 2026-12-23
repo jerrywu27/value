@@ -246,6 +246,13 @@ test("public creator pages support content search, category filtering, and share
   assert.match(html, /navigator\.share/);
   assert.match(html, /loading="lazy" decoding="async"/);
 });
+test("public creator profile exposes a guarded accessible retry when initial loading fails", () => {
+  assert.ok(html.includes('if(currentPage!=="creator"||!content?.isConnected)return;'));
+  assert.ok(html.includes("data-retry-public-creator"));
+  assert.ok(html.includes("重试加载主页"));
+  assert.ok(html.includes('renderPublicCreator(publicId)'));
+});
+
 test("creator following list exposes an accessible retry action after request failure", () => {
   assert.match(html, /data-retry-creator-following/);
   assert.match(html, /关注列表暂时不可用，请检查网络后重试/);
