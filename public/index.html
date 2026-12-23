@@ -3838,6 +3838,27 @@ async function loadCreatorMediaLibrary(reset = false) {
   }
 }
 
+function markCreatorMediaDeletionPending(item) {
+  if (!item) return;
+  const title = item.querySelector(".creator-media-meta > strong");
+  if (title) title.textContent = "删除待重试 · 已禁止新引用";
+  const meta = item.querySelector(".creator-media-meta");
+  if (meta && !meta.querySelector("[data-media-delete-pending-note]")) {
+    const note = document.createElement("span");
+    note.className = "muted";
+    note.dataset.mediaDeletePendingNote = "true";
+    note.textContent = "R2 删除暂未完成。墓碑已保护该图片，可立即重试。";
+    meta.insertBefore(note, meta.querySelector(".actions"));
+  }
+  const retry = item.querySelector("[data-media-delete]");
+  if (retry) {
+    retry.textContent = "重试删除";
+    retry.disabled = false;
+  }
+  const checkbox = item.querySelector("[data-media-select]");
+  if (checkbox) checkbox.checked = true;
+}
+
 document.addEventListener("click", async event => {
   const commentsSearch = event.target.closest("#creator-comments-search-button");
   if (commentsSearch) { await loadCreatorComments(true); return; }
@@ -3962,16 +3983,18 @@ document.addEventListener("click", async event => {
         if (error.status === 409) { inUse++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
         else if (error.status === 404) { item.remove(); deleted++; }
         else if (error.status === 429) { rateLimited = true; break; }
-        else { failed++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
+        else if (error.status === 503 && error.message?.includes("MEDIA_DELETE_PENDING")) {
+          markCreatorMediaDeletionPending(item);
+          failed++;
+        } else { failed++; }
       }
     }
     const count = document.querySelector("#creator-media-count");
     if (count && panel) count.textContent = panel.querySelectorAll("[data-media-key]").length + " 张图片";
     updateCreatorMediaBulkControls();
-    bulkDelete.disabled = false;
     toast("已删除 " + deleted + " 张" +
       (inUse ? "，" + inUse + " 张因内容引用而保留" : "") +
-      (failed ? "，" + failed + " 张删除失败" : "") +
+      (failed ? "，" + failed + " 张待重试（仍保留勾选，可再次批量处理）" : "") +
       (rateLimited ? "；已达到每小时删除次数限制，剩余图片仍保留选择，请稍后重试" :
         deferred ? "；其余 " + deferred + " 张仍保留选择，服务端每小时最多删除 20 张" : ""));
     return;
@@ -3992,7 +4015,13 @@ document.addEventListener("click", async event => {
     toast("未使用图片已删除");
   } catch (error) {
     remove.disabled = false;
-    toast(error.status === 409 ? "图片已被内容引用，暂时不能删除" : "删除失败，请稍后重试");
+    if (error.status === 503 && error.message?.includes("MEDIA_DELETE_PENDING")) {
+      markCreatorMediaDeletionPending(item);
+      updateCreatorMediaBulkControls();
+      toast("R2 删除暂未完成，图片已进入安全待重试状态；可立即再次删除");
+    } else {
+      toast(error.status === 409 ? "图片已被内容引用，暂时不能删除" : error.status === 429 ? "删除次数已达上限，请稍后重试" : "删除失败，请稍后重试");
+    }
   }
 });
 
