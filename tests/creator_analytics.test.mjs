@@ -80,6 +80,12 @@ test("creator workspace exposes 14-day trend and top-content analysis", () => {
   assert.ok(frontend.includes("const cell = value"));
   assert.ok(frontend.includes("[=+@-]"));
   assert.match(frontend, /creator-analytics-window/);
+  assert.match(frontend, /data-creator-analytics-refresh/);
+  assert.match(frontend, /creator-analytics-updated/);
+  assert.match(frontend, /data-creator-analytics-retry/);
+  assert.match(frontend, /每日数据明细（按统计日期）/);
+  assert.match(frontend, /aria-label="创作者每日经营数据"/);
+  assert.match(frontend, /dailyRows = daily\.map/);
   assert.match(frontend, /估价数量领先/);
   assert.match(frontend, /互动强度/);
   assert.match(readme, /创作者经营分析工作台/);
@@ -411,6 +417,16 @@ test("creator comment inbox filters unanswered and replied discussions on the se
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
 });
 
+
+test("creator analytics offers refresh, accessible daily detail rows, and an in-place retry state", () => {
+  assert.match(frontend, /data-creator-analytics-refresh/);
+  assert.match(frontend, /data-creator-analytics-retry/);
+  assert.match(frontend, /已更新/);
+  assert.match(frontend, /更新失败/);
+  assert.match(frontend, /正在更新/);
+  assert.match(frontend, /每日经营数据/);
+  assert.match(readme, /创作者经营分析工作台/);
+});
 
 test("creator workspace exports a privacy-bounded JSON analytics snapshot", () => {
   assert.match(frontend, /function exportCreatorAnalyticsJson\(\)/);
