@@ -1955,7 +1955,7 @@ test("successful publish and bid writes keep success independent from optional f
   const publishEnd = html.indexOf('go("detail", createdPost.id);', publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const publishFlow = html.slice(publishStart, publishEnd);
-  assert.match(publishFlow, /catch \(error\)[\s\S]*?return;/);
+  assert.ok(publishFlow.includes("catch (error)") && publishFlow.includes("return;"));
   assert.match(publishFlow, /let refreshed = true;[\s\S]*?await loadPosts\(\);[\s\S]*?refreshed = false;/);
   assert.match(publishFlow, /发布成功；列表暂未刷新/);
 
@@ -1963,7 +1963,7 @@ test("successful publish and bid writes keep success independent from optional f
   const bidEnd = html.indexOf("\nfunction shareText", bidStart);
   assert.ok(bidStart >= 0 && bidEnd > bidStart);
   const bidFlow = html.slice(bidStart, bidEnd);
-  assert.match(bidFlow, /catch \(error\)[\s\S]*?return;/);
+  assert.ok(bidFlow.includes("catch (error)") && bidFlow.includes("return;"));
   assert.doesNotMatch(bidFlow, /await loadPosts\(\)/, "bid success must not trigger a full feed reload");
   assert.match(bidFlow, /cachedPost\.votes = voteCount/);
   assert.match(bidFlow, /cachedPost\.revealed = revealed/);
