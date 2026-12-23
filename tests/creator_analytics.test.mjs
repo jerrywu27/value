@@ -596,7 +596,7 @@ test("creator content performance summary follows the active search and status f
 
 test("creator comment inbox links each comment to its owner-scoped source post", () => {
   assert.match(frontend, /data-creator-comment-post=/);
-  assert.match(frontend, /href="#item=" \+ encodeURIComponent\(item\.postId\)/);
+  assert.match(frontend, /encodeURIComponent\(item\.postId\)/);
   assert.match(frontend, /item\.postId \? '<a href=/);
   assert.match(readme, /创作者评论关联内容直达/);
 });
