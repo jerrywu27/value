@@ -3055,6 +3055,32 @@ document.addEventListener("click",event=>{
   if(event.target.closest("[data-retry-creator-following]"))loadCreatorFollowing();
   if(event.target.closest("[data-retry-creator-profile]"))loadCreatorProfile();
 });
+async function shareCreatorPost(id, button) {
+  if (!id || button?.disabled) return;
+  const url = new URL("/share/" + encodeURIComponent(id), location.origin).toString();
+  const payload = "来看看这条内容，并参与社区估价： " + url;
+  const original = button?.textContent || "分享并邀请估价";
+  if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); button.textContent = "正在准备分享…"; }
+  try {
+    if (navigator.share) {
+      try { await navigator.share({ title: "值不值｜给生活标个价", text: "来看看这条内容，并参与社区估价。", url }); toast("分享已完成"); return; }
+      catch (error) { if (error?.name === "AbortError") return; }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(payload);
+      toast("分享文案和链接已复制");
+    } else {
+      const copied = window.prompt("复制下面的分享内容：", payload);
+      if (copied !== null) toast("请在弹窗中复制分享内容");
+    }
+  } catch { toast("分享失败，请稍后重试"); }
+  finally { if (button?.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = original; } }
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-share-creator-post]");
+  if (button) shareCreatorPost(button.dataset.shareCreatorPost, button);
+});
+
 let creatorFollowingRequestId=0;
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
@@ -3385,6 +3411,7 @@ function creatorCardMarkup(item) {
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         <button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
+        ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button>' : ""}
         <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
       </div>
       <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
