@@ -626,3 +626,14 @@ test("creator post cards show actionable performance diagnostics for each lifecy
   assert.match(frontend, /检查封面图片/);
   assert.match(readme, /创作者内容表现诊断/);
 });
+
+ 
+test("active creator post cards provide a share-and-estimate invitation with safe fallbacks", () => {
+  assert.match(frontend, /data-share-creator-post=/);
+  assert.match(frontend, /function shareCreatorPost\(id, button\)/);
+  assert.match(frontend, /navigator\.share\(\{ title: "值不值｜给生活标个价"/);
+  assert.match(frontend, /navigator\.clipboard\.writeText\(payload\)/);
+  assert.match(frontend, /error\?\.name === "AbortError"/);
+  assert.match(frontend, /data-share-creator-post=/);
+  assert.match(readme, /创作者内容分享与估价邀请/);
+});
