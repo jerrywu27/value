@@ -3370,7 +3370,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
   }
 
 function creatorCardMarkup(item) {
-  return `<article class="card" data-creator-card data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
+  return `<article class="card" data-creator-card data-post-id="${esc(item.id)}" data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
     <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed", "deleted"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>累计 ${Number(item.views || 0)} 次内容触达</span></div>
     <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
     <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
@@ -4064,7 +4064,7 @@ async function renderSpace() {
         <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 / 10 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏（0）</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复（0）</button></div><p class="muted" id="creator-comments-bulk-result" role="status" aria-live="polite" hidden></p>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
-      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
+      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div class="space-intro" id="creator-performance-summary" aria-live="polite" style="margin:0 0 14px"><div class="space-stat"><span class="muted">筛选内容</span><strong id="creator-performance-count">—</strong><span class="muted">条（已加载）</span></div><div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-performance-views">—</strong><span class="muted">次（已加载）</span></div><div class="space-stat"><span class="muted">收到估价</span><strong id="creator-performance-votes">—</strong><span class="muted">份（已加载）</span></div><div class="space-stat"><span class="muted">单条平均估价</span><strong id="creator-performance-average">—</strong><span class="muted">份（已加载）</span></div></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library">
         <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div><div class="creator-media-bulk"><label><input type="checkbox" id="creator-media-select-page"> 选择本页未使用图片</label><span class="muted" id="creator-media-selected-count">已选 0 张</span><button class="secondary" type="button" id="creator-media-delete-selected" disabled>删除所选未使用图片</button></div>
         <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
@@ -4138,9 +4138,14 @@ async function renderSpace() {
         });
         const grid = creatorContainer.querySelector(".grid");
         if (grid) cards.sort((a, b) => {
-          if (sort === "views") return Number(b.dataset.views || 0) - Number(a.dataset.views || 0);
-          if (sort === "votes") return Number(b.dataset.votes || 0) - Number(a.dataset.votes || 0);
-          return (b.dataset.created || "").localeCompare(a.dataset.created || "");
+          const metric = sort === "views" ? "views" : sort === "votes" ? "votes" : null;
+          if (metric) {
+            const difference = Number(b.dataset[metric] || 0) - Number(a.dataset[metric] || 0);
+            if (difference) return difference;
+          }
+          const dateOrder = (b.dataset.created || "").localeCompare(a.dataset.created || "");
+          if (dateOrder) return dateOrder;
+          return (a.dataset.postId || "").localeCompare(b.dataset.postId || "");
         }).forEach(card => grid.append(card));
         let emptyState = creatorContainer.querySelector("[data-creator-no-results]");
         if (!visible && cards.length) {
@@ -4154,6 +4159,19 @@ async function renderSpace() {
         } else emptyState?.remove();
         const count = document.querySelector("#creator-filter-count");
         if (count) count.textContent = `当前已加载 ${cards.length} 条，筛选匹配 ${visible} 条`;
+        const matchedCards = cards.filter(card => !card.hidden);
+        const views = matchedCards.reduce((sum, card) => sum + Math.max(0, Number(card.dataset.views || 0)), 0);
+        const votes = matchedCards.reduce((sum, card) => sum + Math.max(0, Number(card.dataset.votes || 0)), 0);
+        const summaryValues = {
+          "#creator-performance-count": String(visible),
+          "#creator-performance-views": views.toLocaleString(),
+          "#creator-performance-votes": votes.toLocaleString(),
+          "#creator-performance-average": visible ? (votes / visible).toFixed(1) : "0.0"
+        };
+        Object.entries(summaryValues).forEach(([selector, value]) => {
+          const target = document.querySelector(selector);
+          if (target) target.textContent = value;
+        });
         const selectAll = creatorContainer.querySelector("[data-creator-select-all]");
         if (selectAll) {
           selectAll.checked = false;
