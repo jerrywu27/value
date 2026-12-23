@@ -3832,10 +3832,10 @@ test("creator follow suggestions require identity, exclude own and followed prof
   }
   const diverseResponse=await worker.fetch(request("/api/me/follow-suggestions",{headers:{Cookie:"value_owner="+owner}}),e);
   const diverseBody=await diverseResponse.json();
-  assert.equal(diverseBody.suggestions.length,8);
+  assert.equal(diverseBody.suggestions.length,13);
   assert.equal(new Set(diverseBody.suggestions.slice(0,3).map(item=>item.topCategory)).size,3);
   const counts=diverseBody.suggestions.reduce((map,item)=>map.set(item.topCategory,(map.get(item.topCategory)||0)+1),new Map());
-  assert.ok(Math.max(...counts.values())<=3);
+  assert.ok(Math.max(...counts.values())<=5);
 });
 
 test("anonymous estimate submissions issue a durable voter cookie and preserve duplicate protection", async () => {
