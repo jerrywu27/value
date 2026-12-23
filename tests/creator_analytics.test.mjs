@@ -703,7 +703,9 @@ test("single-comment moderation rechecks creator ownership in the final conditio
   const route = worker.slice(start, end);
   assert.ok(route.includes("p.owner_hash = ?"), "initial lookup and final update must both be owner-scoped");
   assert.ok(route.includes("AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"));
-  assert.ok(route.includes(".bind(nextStatus, commentId, expected, ownerHash).run()"));
+  assert.ok(route.includes(".bind(nextStatus, commentId, expected, ownerHash)"), "state update must bind the verified owner hash");
+  assert.match(route, /const results = await env\\.DB\\.batch\\(statements\\)/, "comment and notification state must commit atomically");
+  assert.match(route, /if \\(action === "hide"\\)/, "only hiding comments should resolve unread notifications");
 });
 
 test("late estimate submission completion never navigates the visitor away from their current page", () => {
