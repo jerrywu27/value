@@ -4589,6 +4589,32 @@ function renderMarket() {
   loadMarketData();
 }
 
+async function sharePublicCreatorPost(id, button) {
+  if (!id || button?.disabled) return;
+  const url = new URL("/share/" + encodeURIComponent(id), location.origin).toString();
+  const payload = "来看看这条公开内容，并参与社区估价： " + url;
+  const original = button?.textContent || "分享并邀请估价";
+  if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); button.textContent = "正在准备分享…"; }
+  try {
+    if (navigator.share) {
+      try { await navigator.share({ title: "值不值｜给生活标个价", text: "看看这条内容，并提交你的独立估价。", url }); toast("分享已完成"); return; }
+      catch (error) { if (error?.name === "AbortError") return; }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(payload);
+      toast("分享文案和链接已复制");
+    } else {
+      const copied = window.prompt("复制下面的分享内容：", payload);
+      if (copied !== null) toast("请在弹窗中复制分享内容");
+    }
+  } catch { toast("分享失败，请稍后重试"); }
+  finally { if (button?.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = original; } }
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-share-public-post]");
+  if (button) sharePublicCreatorPost(button.dataset.sharePublicPost, button);
+});
+
 async function renderPublicCreator(publicId) {
   app.innerHTML='<section class="hero"><h1>创作者主页</h1><p>正在加载公开内容…</p></section><div id="public-creator-content"></div>';
   const content=document.querySelector("#public-creator-content");
@@ -4601,7 +4627,7 @@ async function renderPublicCreator(publicId) {
       (post.imageUrl?'<a class="card-cover" href="#item='+encodeURIComponent(post.id)+'" data-open-post="'+esc(post.id)+'"><img src="'+esc(post.imageUrl)+'" alt="'+esc(post.title)+'" loading="lazy" decoding="async"></a>':'')+
       '<div class="card-top"><span>'+esc(post.category)+'</span><span>'+Number(post.views)+' 次浏览 · '+Number(post.votes)+' 份估价</span></div>'+
       '<h3><a href="#item='+encodeURIComponent(post.id)+'" data-open-post="'+esc(post.id)+'">'+esc(post.title)+'</a></h3>'+
-      '<div class="sub">'+esc(post.createdAt||"")+'</div></article>';
+      '<div class="sub">'+esc(post.createdAt||"")+'</div><div class="actions"><a class="secondary" href="#item='+encodeURIComponent(post.id)+'" data-open-post="'+esc(post.id)+'">查看内容 ↗</a><button type="button" class="secondary" data-share-public-post="'+esc(post.id)+'">分享并邀请估价</button></div></article>';
     const cards=posts.map(renderPostCard).join("");
     let nextCursor=result.nextCursor||null, loadingMore=false;
     const categories=[...new Set(posts.map(post=>post.category).filter(Boolean))].sort();
