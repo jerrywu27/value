@@ -3511,7 +3511,7 @@ function setGalleryUploadBusy(panel, busy) {
   if (!panel) return;
   panel.dataset.galleryUploading = busy ? "true" : "false";
   panel.setAttribute("aria-busy", busy ? "true" : "false");
-  panel.querySelectorAll("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]")
+  panel.querySelectorAll("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-library-more], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]")
     .forEach(control => { control.disabled = busy; });
 }
 function renderGalleryEditor(panel, keys) {
@@ -5503,6 +5503,8 @@ document.addEventListener("click", async event => {
     gallery?.querySelectorAll("[data-gallery-preview]").forEach(button => button.style.borderColor = button === galleryPreview ? "var(--lime)" : "var(--line)");
     return;
   }
+  const galleryBusyPanel = event.target.closest("[data-gallery-editor]");
+  if (galleryBusyPanel?.dataset.galleryUploading === "true") return;
   const galleryLibraryOpen = event.target.closest("[data-gallery-library-open]");
   if (galleryLibraryOpen) {
     const panel = galleryLibraryOpen.closest("[data-gallery-editor]");
@@ -5514,8 +5516,6 @@ document.addEventListener("click", async event => {
     await loadGalleryMediaPicker(galleryLibraryMore.closest("[data-gallery-editor]"), true);
     return;
   }
-  const galleryBusyPanel = event.target.closest("[data-gallery-editor]");
-  if (galleryBusyPanel?.dataset.galleryUploading === "true") return;
   const galleryLibraryClose = event.target.closest("[data-gallery-library-close]");
   if (galleryLibraryClose) {
     galleryLibraryClose.closest("[data-gallery-library]").hidden = true;
