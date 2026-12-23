@@ -2804,7 +2804,8 @@ document.addEventListener("click", async event => {
   if (selectPage) {
     const boxes = [...document.querySelectorAll("#creator-notifications-list [data-notification-select]")];
     const shouldSelect = boxes.some(box => !box.checked);
-    boxes.forEach(box => { box.checked = shouldSelect; });
+    boxes.forEach((box, index) => { box.checked = shouldSelect && index < 10; });
+    if (shouldSelect && boxes.length > 10) toast("已选择当前已加载通知中的前 10 条；完成当前批次后可继续选择。");
     updateCreatorNotificationBulkControls();
     return;
   }
@@ -2871,6 +2872,11 @@ function updateCreatorNotificationBulkControls() {
 }
 document.addEventListener("change", event => {
   if (event.target.matches("#creator-notifications-list [data-notification-select]")) {
+    const selected = document.querySelectorAll("#creator-notifications-list [data-notification-select]:checked");
+    if (selected.length > 10) {
+      event.target.checked = false;
+      toast("每批最多选择 10 条通知，请先完成当前批次。");
+    }
     updateCreatorNotificationBulkControls();
     return;
   }
