@@ -453,7 +453,14 @@ test("creator following feed supports creator/category filters and popularity so
 });
 
 
-test("creator bulk management caps selection at the API limit and reflects eligible state", () => {\n  assert.match(frontend, /index < 50/);\n  assert.match(frontend, /已选 " \+ selected \+ " \/ 50 条/);\n  assert.match(frontend, /button\.disabled = selected === 0/);\n  assert.match(frontend, /每批最多 50 条/);\n  assert.match(frontend, /index < 50/);\n});\n\ntest("creator feed cards link to public profiles and offer per-creator mute controls", () => {
+test("creator bulk management caps selection at the API limit and reflects eligible state", () => {
+  assert.match(frontend, /index < 50/);
+  assert.match(frontend, /已选 " \+ selected \+ " \/ 50 条/);
+  assert.match(frontend, /button\.disabled = selected === 0/);
+  assert.match(frontend, /每批最多 50 条/);
+});
+
+test("creator feed cards link to public profiles and offer per-creator mute controls", () => {
   assert.match(frontend, /data-mute-creator=/);
   assert.match(frontend, /暂停此人动态/);
   assert.match(frontend, /encodeURIComponent\(post\.creatorPublicId/);
