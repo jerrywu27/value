@@ -574,3 +574,20 @@ test("creator content workspace exposes owner-scoped lifecycle counts and one-cl
   assert.match(frontend, /filter\.dispatchEvent\(new Event\("change"/);
   assert.match(readme, /创作者内容生命周期总览/);
 });
+
+
+test("creator content performance summary follows the active search and status filters", () => {
+  assert.match(frontend, /id="creator-performance-summary"/);
+  assert.match(frontend, /id="creator-performance-count"/);
+  assert.match(frontend, /id="creator-performance-views"/);
+  assert.match(frontend, /id="creator-performance-votes"/);
+  assert.match(frontend, /id="creator-performance-average"/);
+  assert.match(frontend, /const matchedCards = cards\.filter\(card => !card\.hidden\)/);
+  assert.match(frontend, /data-creator-card data-post-id=/);
+  assert.match(frontend, /data-views="\$\{Number\(item\.views/);
+  assert.match(frontend, /data-votes="\$\{Number\(item\.votes/);
+  assert.match(frontend, /matchedCards\.reduce\(\(sum, card\) => sum \+ Math\.max\(0, Number\(card\.dataset\.views/);
+  assert.match(frontend, /matchedCards\.reduce\(\(sum, card\) => sum \+ Math\.max\(0, Number\(card\.dataset\.votes/);
+  assert.match(frontend, /localeCompare\(b\.dataset\.created/);
+  assert.match(readme, /创作者筛选内容表现汇总/);
+});
