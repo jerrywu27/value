@@ -503,3 +503,13 @@ test("creator mute preferences synchronize feed visibility and controls across b
   assert.match(frontend, /Promise\.allSettled\(\[loadCreatorFollowing\(\), loadCreatorFeed\(true\)\]\)/);
   assert.match(readme, /跨标签关注状态同步/);
 });
+test("creator notification inbox supports bounded bulk read and unread actions for selected loaded items", () => {
+  assert.match(frontend, /data-notification-card data-notification-id=/);
+  assert.match(frontend, /data-notification-select/);
+  assert.match(frontend, /creator-notifications-select-page/);
+  assert.match(frontend, /creator-notifications-bulk-read/);
+  assert.match(frontend, /creator-notifications-bulk-unread/);
+  assert.match(frontend, /\.slice\(0, 10\)/);
+  assert.match(frontend, /批量更新完成：成功 /);
+  assert.match(frontend, /updateCreatorNotificationBulkControls/);
+});
