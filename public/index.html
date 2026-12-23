@@ -2642,9 +2642,19 @@ async function exportCreatorData(format) {
 function updateCreatorSelectionCount() {
   const selectedInputs = [...document.querySelectorAll("[data-creator-select]:checked")].filter(input => !input.closest("[data-creator-card]")?.hidden);
   const selected = selectedInputs.length;
+  const selectedStatuses = selectedInputs.map(input => input.closest("[data-creator-card]")?.dataset.status || "");
+  const eligibleByAction = {
+    pause: selectedStatuses.filter(status => status === "active").length,
+    reopen: selectedStatuses.filter(status => status === "closed").length,
+    delete: selectedStatuses.filter(status => status === "active" || status === "closed").length,
+    restore: selectedStatuses.filter(status => status === "deleted").length
+  };
   const count = document.querySelector("[data-creator-selection-count]");
   if (count) count.textContent = "已选 " + selected + " / 50 条";
-  document.querySelectorAll("[data-creator-bulk]").forEach(button => { button.disabled = selected === 0; });
+  document.querySelectorAll("[data-creator-bulk]").forEach(button => {
+    button.disabled = (eligibleByAction[button.dataset.creatorBulk] || 0) === 0;
+    button.title = button.disabled && selected ? "当前选择中没有可执行此操作的内容" : "";
+  });
   const selectAll = document.querySelector("[data-creator-select-all]");
   if (selectAll) {
     const eligible = [...document.querySelectorAll("[data-creator-select]:not(:disabled)")].filter(input => !input.closest("[data-creator-card]")?.hidden);
@@ -2666,7 +2676,13 @@ document.addEventListener("input", event => {
 });
 
 document.addEventListener("change", event => {
-  if (event.target.matches("[data-creator-select], [data-creator-select-all]")) updateCreatorSelectionCount();
+  if (event.target.matches("[data-creator-select]")) {
+    if (event.target.checked && document.querySelectorAll("[data-creator-select]:checked").length > 50) {
+      event.target.checked = false;
+      toast("每批最多选择 50 条内容，请先完成当前批次。");
+    }
+    updateCreatorSelectionCount();
+  } else if (event.target.matches("[data-creator-select-all]")) updateCreatorSelectionCount();
 });
 document.addEventListener("change", event => {
   if (event.target.matches("#creator-comments-select-page")) {
