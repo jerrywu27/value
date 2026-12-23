@@ -78,6 +78,7 @@
 0035_creator_public_discovery_index.sql
 0036_creator_unread_comment_notification_unique.sql
 0037_reusable_post_media_assets.sql
+- `0038_media_deletion_tombstones.sql` — media deletion tombstones and reference-write guards.
 ```
 
 执行规则：
