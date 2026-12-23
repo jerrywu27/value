@@ -10,6 +10,7 @@ class FakeD1 {
   constructor() {
     this.posts = new Map();
     this.postMedia = new Map();
+    this.mediaDeletions = new Map();
     this.creatorProfiles = new Map();
     this.creatorFollows = new Map();
     this.savedPosts = new Map();
@@ -101,6 +102,10 @@ class FakeD1 {
         }
         if (q.includes("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?")) {
           return {total:[...db.savedPosts.values()].filter(row=>row.owner_hash===args[0]).length};
+        }
+        if (q.includes("SELECT owner_hash FROM media_deletions WHERE media_key = ?")) {
+          const row=db.mediaDeletions.get(args[0]);
+          return row ? {owner_hash:row.owner_hash} : null;
         }
         if (q.includes("AS referenced") && q.includes("FROM post_media")) {
           const key = args[0];
@@ -619,6 +624,14 @@ class FakeD1 {
           const [ownerHash,postId] = args;
           const changed = db.savedPosts.delete(ownerHash + ":" + postId);
           return {meta:{changes:changed?1:0}};
+        }
+        if (q.startsWith("INSERT INTO media_deletions")) {
+          const [key,ownerHash,coverKey,galleryKey] = args;
+          const referenced=[...db.posts.values()].some(post=>post.image_key===coverKey)
+            || [...db.postMedia.values()].some(row=>row.media_key===galleryKey);
+          const inserted=!referenced&&!db.mediaDeletions.has(key);
+          if(inserted)db.mediaDeletions.set(key,{media_key:key,owner_hash:ownerHash});
+          return {meta:{changes:inserted?1:0}};
         }
         if (q.startsWith("INSERT INTO posts")) {
           const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = args;
@@ -1315,9 +1328,10 @@ test("media deletion is owner-scoped and refuses images still referenced by post
     [foreignKey, {customMetadata:{ownerHash:otherHash}}]
   ]);
   const deleted = [];
+  let failDeleteOnce = false;
   const e = env({MEDIA:{
     async get(key) { return stored.get(key) || null; },
-    async delete(key) { deleted.push(key); stored.delete(key); }
+    async delete(key) { if(failDeleteOnce){failDeleteOnce=false;throw new Error("simulated R2 outage");} deleted.push(key); stored.delete(key); }
   }});
   e.DB.posts.set("attached-post", {id:"attached-post", image_key:attachedKey});
   const remove = (key, cookie = owner) => worker.fetch(new Request("https://value.test/api/media/" + key, {
@@ -1331,10 +1345,18 @@ test("media deletion is owner-scoped and refuses images still referenced by post
   const hidden = await remove(foreignKey);
   assert.equal(hidden.status, 404, "another creator's media must not be discoverable or deletable");
 
-  const removed = await remove(orphanKey);
-  assert.equal(removed.status, 200);
-  assert.equal((await removed.json()).deleted, true);
-  assert.deepEqual(deleted, [orphanKey]);
+  failDeleteOnce = true;
+  const pending = await remove(orphanKey);
+  assert.equal(pending.status,503,"R2 failure must leave a retryable deletion tombstone");
+  assert.equal((await pending.json()).error,"MEDIA_DELETE_PENDING");
+  assert.equal(e.DB.mediaDeletions.get(orphanKey)?.owner_hash,ownerHash);
+  const retry = await remove(orphanKey);
+  assert.equal(retry.status,200);
+  assert.equal((await retry.json()).deleted,true);
+  const repeated = await remove(orphanKey);
+  assert.equal(repeated.status,200,"repeated DELETE is idempotent after R2 has removed the object");
+  assert.equal((await repeated.json()).alreadyDeleted,true);
+  assert.deepEqual(deleted,[orphanKey]);
   assert.equal(stored.has(attachedKey), true);
   assert.equal(stored.has(foreignKey), true);
 });
