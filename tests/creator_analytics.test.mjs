@@ -385,6 +385,7 @@ test("creator comment inbox supports deterministic newest and helpful sorting", 
   assert.match(frontend, /option value="helpful">最有帮助/);
   assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
+  assert.match(frontend, /clearTimeout\(creatorCommentsSearchTimer\); creatorCommentsSearchTimer = null; loadCreatorComments\(true\)/);
   assert.match(frontend, /clearTimeout\\(creatorCommentsSearchTimer\\); creatorCommentsSearchTimer = null; loadCreatorComments\\(true\\)/);
 });
 
