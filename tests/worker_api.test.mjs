@@ -3028,6 +3028,28 @@ test("creator public profiles expose only opted-in active content and no identit
  await worker.fetch(request("/api/me/profile",{method:"PUT",headers,body:{displayName:"价格观察员",bio:"",isPublic:false}}),e);
  assert.equal((await worker.fetch(request("/api/creators/"+saved.profile.publicId),e)).status,404);
 });
+test("public creator profiles expose viewer-specific follow state and current follower totals",async()=>{
+ const e=env(),owner="11111111-1111-4111-8111-111111111111",follower="223e4567-e89b-42d3-a456-426614174000";
+ const ownerHash=await sha256ForTest(owner),headers={Cookie:"value_owner="+follower};
+ const saved=await (await worker.fetch(request("/api/me/profile",{method:"PUT",headers:{Cookie:"value_owner="+owner},body:{displayName:"主页状态测试",bio:"",isPublic:true}}),e)).json();
+ const publicId=saved.profile.publicId;
+ const anonymous=await (await worker.fetch(request("/api/creators/"+publicId),e)).json();
+ assert.deepEqual(anonymous.viewer,{isOwn:false,isFollowing:false});
+ assert.equal(anonymous.stats.followers,0);
+ const follow=await worker.fetch(request("/api/me/following",{method:"PUT",headers,body:{publicId,following:true}}),e);
+ assert.equal(follow.status,200);
+ const followed=await (await worker.fetch(request("/api/creators/"+publicId,{headers}),e)).json();
+ assert.deepEqual(followed.viewer,{isOwn:false,isFollowing:true});
+ assert.equal(followed.stats.followers,1);
+ const own=await (await worker.fetch(request("/api/creators/"+publicId,{headers:{Cookie:"value_owner="+owner}}),e)).json();
+ assert.deepEqual(own.viewer,{isOwn:true,isFollowing:false});
+ assert.equal(own.stats.followers,1);
+ const remove=await worker.fetch(request("/api/me/following",{method:"PUT",headers,body:{publicId,following:false}}),e);
+ assert.equal((await remove.json()).followerCount,0);
+ const refreshed=await (await worker.fetch(request("/api/creators/"+publicId,{headers}),e)).json();
+ assert.equal(refreshed.viewer.isFollowing,false);
+ assert.equal(refreshed.stats.followers,0);
+});
 test("creator follows are private per anonymous owner, idempotent, and only target public creators",async()=>{
  const e=env();
  const owner="123e4567-e89b-42d3-a456-426614174000";
