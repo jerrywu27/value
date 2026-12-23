@@ -1725,6 +1725,7 @@ const viewerId = getCookie(request, "value_owner");
         const media = url.searchParams.get("media") || "all";
         const minVotesRaw = url.searchParams.get("minVotes") || "0";
         const minVotes = Number(minVotesRaw);
+        const age = url.searchParams.get("age") || "all";
         const sort = url.searchParams.get("sort") || "newest";
         let personalizationHash = "";
         if (sort === "for-you") {
@@ -1739,6 +1740,7 @@ const viewerId = getCookie(request, "value_owner");
             !["all", "revealed", "waiting"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
+            !["all", "1d", "7d", "30d"].includes(age) ||
             !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance", "near-reveal"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
@@ -1773,6 +1775,8 @@ const viewerId = getCookie(request, "value_owner");
           filterClauses.push("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?");
           filterArgs.push(minVotes);
         }
+        const ageModifier = { "1d": "-1 day", "7d": "-7 days", "30d": "-30 days" }[age];
+        if (ageModifier) filterClauses.push(`p.created_at >= datetime('now', '${ageModifier}')`);
         if (sort === "for-you") {
           filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
           filterArgs.push(personalizationHash);
