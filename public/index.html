@@ -4050,17 +4050,20 @@ function removeComparePost(id) {
   } catch { toast("浏览器存储不可用，无法更新对比清单"); }
 }
 
+let creatorActionCenterRequest = 0;
+
 async function loadCreatorActionCenter() {
   const panel = document.querySelector("#creator-action-center-content");
   const status = document.querySelector("#creator-action-center-status");
   if (!panel || currentPage !== "space") return;
+  const requestId = ++creatorActionCenterRequest;
   if (status) status.textContent = "正在汇总…";
   panel.innerHTML = '<div class="empty">正在汇总创作者待处理事项…</div>';
   const [notifications, comments] = await Promise.allSettled([
     api("/api/me/notifications?status=unread&type=all"),
     api("/api/me/comments?status=visible&reply=unanswered&sort=newest&offset=0")
   ]);
-  if (!panel.isConnected || currentPage !== "space") return;
+  if (!panel.isConnected || currentPage !== "space" || requestId !== creatorActionCenterRequest) return;
   const notificationData = notifications.status === "fulfilled" ? notifications.value : null;
   const commentData = comments.status === "fulfilled" ? comments.value : null;
   const unread = Math.max(0, Number(notificationData?.unreadCount || 0));
