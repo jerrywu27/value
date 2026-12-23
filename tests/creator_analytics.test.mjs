@@ -429,8 +429,12 @@ test("creator comment inbox filters unanswered and replied discussions on the se
 test("creator analytics refreshes on return to a visible workspace with a bounded cooldown", () => {
   assert.match(frontend, /function refreshCreatorAnalyticsWhenVisible\(\)/);
   assert.match(frontend, /document\.visibilityState !== "visible"/);
-  assert.match(frontend, /Date\.now\(\) - creatorAnalyticsLastRefreshAt < 60_000/);
+  assert.match(frontend, /Date\.now\(\) - creatorAnalyticsLastRefreshAt >= 60_000/);
   assert.match(frontend, /creatorAnalyticsLastRefreshAt = Date\.now\(\)/);
+  assert.match(frontend, /let creatorActionCenterLastRefreshAt = 0/);
+  assert.match(frontend, /Date\.now\(\) - creatorActionCenterLastRefreshAt >= 60_000/);
+  assert.match(frontend, /creatorActionCenterLastRefreshAt = Date\.now\(\)/);
+  assert.match(frontend, /loadCreatorActionCenter\(\);/);
   assert.match(frontend, /"#creator-status-hidden": workspaceSummary\.hidden/);
   assert.match(frontend, /"#creator-status-deleted": workspaceSummary\.deleted/);
   assert.match(frontend, /"#creator-views": workspaceSummary\.views/);
