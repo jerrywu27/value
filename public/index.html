@@ -2764,6 +2764,21 @@ document.addEventListener("click", async event => {
       const result = await api("/api/me/notifications/" + encodeURIComponent(openNotification.dataset.notificationOpen) + "/read", { method: "POST", body: {} });
       applyGlobalNotificationCount(result.unreadCount);
       globalNotificationCountCheckedAt = Date.now();
+      const card = openNotification.closest("[data-notification-card]");
+      if (card) {
+        card.dataset.notificationRead = "true";
+        const unreadLabel = card.querySelector(".actions > .muted");
+        if (unreadLabel) unreadLabel.textContent = "已读";
+        card.querySelector("[data-notification-read-one]")?.remove();
+        if (!card.querySelector("[data-notification-unread-one]")) {
+          const restore = document.createElement("button");
+          restore.type = "button";
+          restore.className = "secondary";
+          restore.dataset.notificationUnreadOne = openNotification.dataset.notificationOpen;
+          restore.textContent = "重新标为未读";
+          card.querySelector(".actions")?.append(restore);
+        }
+      }
     } catch {
       openNotification.dataset.notificationUnread = "true";
     }
@@ -3769,6 +3784,8 @@ document.addEventListener("click", async event => {
     try {
       await api("/api/me/comments/" + encodeURIComponent(saveCreatorReply.dataset.saveCreatorCommentReply) + "/reply", {method:"POST", body:{content}});
       clearCreatorCommentDraft(saveCreatorReply.dataset.saveCreatorCommentReply);
+      const draftStatus = card?.querySelector("[data-comment-draft-status]");
+      if (draftStatus) draftStatus.textContent = "回复已公开，本地草稿已清理";
       toast("作者回复已公开");
       await loadCreatorComments(true);
     } catch (error) {
