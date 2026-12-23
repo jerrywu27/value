@@ -215,6 +215,15 @@ class MigrationTests(unittest.TestCase):
                 "UPDATE posts SET image_key = ? WHERE id = ?",
                 (key, "post-1"),
             )
+        current_media = self.db.execute(
+            "SELECT media_key, position FROM post_media WHERE post_id = 'post-1' ORDER BY position LIMIT 1"
+        ).fetchone()
+        if current_media:
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "MEDIA_DELETING"):
+                self.db.execute(
+                    "UPDATE post_media SET media_key = ? WHERE post_id = ? AND position = ?",
+                    (key, "post-1", current_media[1]),
+                )
 
     def test_media_deletion_tombstone_does_not_block_unrelated_assets(self):
         key = "abcdef123456/33333333-3333-4333-8333-333333333333.jpg"
