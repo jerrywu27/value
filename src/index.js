@@ -690,15 +690,26 @@ export default {
           `).bind(...keys, ...keys).all();
           referenced = new Set((rows.results || []).map(row => row.media_key).filter(Boolean));
         }
+        const now = Date.now();
         return json({
-          items: owned.map(object => ({
-            key: object.key,
-            imageUrl: "/media/" + object.key,
-            size: Number(object.size || 0),
-            uploadedAt: object.uploaded || null,
-            contentType: object.httpMetadata?.contentType || null,
-            referenced: referenced.has(object.key)
-          })),
+          items: owned.map(object => {
+            const uploadedAt = object.uploaded || null;
+            const uploadedAtMs = uploadedAt ? Date.parse(uploadedAt) : NaN;
+            const orphanAgeHours = Number.isFinite(uploadedAtMs)
+              ? Math.max(0, (now - uploadedAtMs) / 3600000)
+              : null;
+            const isReferenced = referenced.has(object.key);
+            return {
+              key: object.key,
+              imageUrl: "/media/" + object.key,
+              size: Number(object.size || 0),
+              uploadedAt,
+              contentType: object.httpMetadata?.contentType || null,
+              referenced: isReferenced,
+              orphanAgeHours,
+              cleanupEligible: !isReferenced && orphanAgeHours !== null && orphanAgeHours >= 24
+            };
+          }),
           nextCursor: page.truncated ? page.cursor || null : null
         });
       }
