@@ -637,3 +637,12 @@ test("active creator post cards provide a share-and-estimate invitation with saf
   assert.match(frontend, /data-share-creator-post=/);
   assert.match(readme, /创作者内容分享与估价邀请/);
 });
+
+ 
+test("public creator pages make every public post directly shareable", () => {
+  assert.match(frontend, /data-share-public-post=/);
+  assert.match(frontend, /async function sharePublicCreatorPost\(id, button\)/);
+  assert.match(frontend, /来看看这条公开内容，并参与社区估价/);
+  assert.match(frontend, /function renderPublicCreator\(publicId\)/);
+  assert.match(frontend, /加载更多公开内容/);
+});
