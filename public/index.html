@@ -4524,7 +4524,7 @@ document.addEventListener("click",async event=>{
       if(followStatus?.isConnected)followStatus.textContent=message+"，当前关注状态未更改。";
       toast(message);
     }
-    finally{relatedButtons.forEach(button=>{if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}});}
+    finally{relatedButtons.forEach(button=>{if(button.isConnected)button.disabled=false;});relatedButtons.forEach(button=>{if(button.isConnected)button.removeAttribute("aria-busy");});}
     return;
   }
 });
