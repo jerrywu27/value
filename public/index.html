@@ -2768,16 +2768,18 @@ async function loadCreatorSuggestions() {
 document.addEventListener("click",event=>{
   if(event.target.closest("[data-retry-creator-suggestions]"))loadCreatorSuggestions();
 });
+let creatorFollowingRequestId=0;
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
+  const requestId=++creatorFollowingRequestId;
   try{
     const result=await api("/api/me/following");
-    if(currentPage!=="space"||!panel.isConnected)return;
+    if(requestId!==creatorFollowingRequestId||currentPage!=="space"||!panel.isConnected)return;
     const items=result.following||[];
     panel.innerHTML=items.length?`<div class="filters"><input id="creator-following-search" type="search" placeholder="搜索已关注的创作者…" aria-label="搜索已关注创作者"></div><div class="grid" id="creator-following-cards">${items.map(item=>`<article class="card" data-following-name="${esc((item.displayName||"").toLowerCase())}"><h3><a href="#creator=${encodeURIComponent(item.publicId)}">${esc(item.displayName)}</a></h3><p class="muted">${esc(item.bio||"暂无介绍")}</p><div class="actions"><a href="#creator=${encodeURIComponent(item.publicId)}">查看主页 →</a><button class="secondary" type="button" data-mute-creator="${esc(item.publicId)}" aria-pressed="${item.isMuted?"true":"false"}">${item.isMuted?"已暂停动态 · 恢复":"暂停此人动态"}</button><button class="secondary" type="button" data-follow-creator="${esc(item.publicId)}" aria-pressed="true">已关注 · 取消关注</button></div></article>`).join("")}</div><p class="empty" id="creator-following-empty" hidden>没有匹配的创作者。</p>`:'<div class="empty">还没有关注创作者。浏览公开主页，遇到喜欢的分享就点关注。</div>';
-    const search=document.querySelector("#creator-following-search");
-    search?.addEventListener("input",()=>{const query=search.value.trim().toLowerCase();let count=0;document.querySelectorAll("#creator-following-cards article").forEach(card=>{const show=card.dataset.followingName.includes(query);card.hidden=!show;if(show)count++;});document.querySelector("#creator-following-empty").hidden=count>0;});
-  }catch(error){if(panel.isConnected)panel.innerHTML='<div class="space-empty">关注列表暂时不可用，请稍后重试。</div>';}
+    const search=panel.querySelector("#creator-following-search");
+    search?.addEventListener("input",()=>{const query=search.value.trim().toLowerCase();let count=0;panel.querySelectorAll("#creator-following-cards article").forEach(card=>{const show=card.dataset.followingName.includes(query);card.hidden=!show;if(show)count++;});const empty=panel.querySelector("#creator-following-empty");if(empty)empty.hidden=count>0;});
+  }catch(error){if(requestId===creatorFollowingRequestId&&panel.isConnected)panel.innerHTML='<div class="space-empty">关注列表暂时不可用，请稍后重试。</div>';}
 }
 
 async function loadCreatorProfile() {
