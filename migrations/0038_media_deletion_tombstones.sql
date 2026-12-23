@@ -28,3 +28,10 @@ WHEN EXISTS (SELECT 1 FROM media_deletions WHERE media_key = NEW.media_key)
 BEGIN
   SELECT RAISE(ABORT, 'MEDIA_DELETING');
 END;
+
+CREATE TRIGGER post_media_deletion_guard_update
+BEFORE UPDATE OF media_key ON post_media
+WHEN EXISTS (SELECT 1 FROM media_deletions WHERE media_key = NEW.media_key)
+BEGIN
+  SELECT RAISE(ABORT, 'MEDIA_DELETING');
+END;
