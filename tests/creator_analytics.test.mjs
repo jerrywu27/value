@@ -552,6 +552,14 @@ test("creator action center aggregates owner-scoped unread notifications and una
   assert.match(readme, /创作者待办工作台/);
 });
 
+test("creator action center ignores stale overlapping refresh responses", () => {
+  assert.match(frontend, /let creatorActionCenterRequest = 0/);
+  assert.match(frontend, /const requestId = \+\+creatorActionCenterRequest/);
+  assert.match(frontend, /requestId !== creatorActionCenterRequest/);
+  assert.match(frontend, /Promise\.allSettled\(\[/);
+  assert.match(frontend, /部分数据暂时无法读取/);
+});
+
 test("creator action center refreshes after notification and comment mutations", () => {
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*const card = openNotification/);
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("已重新放入未读提醒"\)/);
