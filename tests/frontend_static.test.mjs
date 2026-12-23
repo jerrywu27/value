@@ -360,7 +360,7 @@ test("creator feed preserves loaded content on pagination errors and safely retr
 test("creator following list ignores stale responses and scopes search to its own panel", () => {
   assert.match(html, /let creatorFollowingRequestId=0/);
   assert.match(html, /requestId!==creatorFollowingRequestId\|\|currentPage!=="space"\|\|!panel\.isConnected/);
-  assert.match(html, /requestId===creatorFollowingRequestId&&panel\.isConnected/);
+  assert.match(html, /requestId===creatorFollowingRequestId&&currentPage==="space"&&panel\.isConnected/);
   assert.match(html, /const search=panel\.querySelector\("#creator-following-search"\)/);
   assert.match(html, /panel\.querySelectorAll\("#creator-following-cards article"\)/);
 });
