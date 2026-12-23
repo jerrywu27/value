@@ -3690,9 +3690,11 @@ test("creator notification endpoints enforce creator ownership, bounded paginati
   assert.match(source, /new_reveal/);
   assert.match(source, /INSERT OR IGNORE INTO creator_notifications/);
   assert.match(source, /SELECT COUNT\(\*\) FROM bids WHERE post_id = \?/);
-  assert.match(source, /MIN_REVEAL_VOTES\)\.run\(\)/);
+  assert.match(source, /statements\.push\(env\.DB\.prepare\(/);
+  assert.match(source, /const batchResults = await env\.DB\.batch\(statements\)/);
+  assert.match(source, /const votes = Number\(result\.votes \|\| 0\)/);
   assert.match(source, /你的内容已达到 5 份有效估价/);
-  assert.match(source, /Unable to create valuation reveal notification/);
+  assert.doesNotMatch(source, /Unable to create valuation reveal notification/);
 });
 
 test("global unread notification count is a lightweight owner-scoped endpoint", () => {
