@@ -2734,17 +2734,40 @@ async function loadCreatorFeed(reset=false) {
     if(requestId===creatorFeedRequestId){creatorFeedLoading=false;if(button)button.disabled=false;}
   }
 }
+let creatorSuggestionsRequestId=0;
 async function loadCreatorSuggestions() {
   const panel=document.querySelector("#creator-follow-suggestions");if(!panel)return;
+  const requestId=++creatorSuggestionsRequestId;
+  panel.innerHTML='<div class="empty">正在寻找值得关注的创作者…</div>';
   try{
     const result=await api("/api/me/follow-suggestions");
-    if(currentPage!=="space"||!panel.isConnected)return;
+    if(requestId!==creatorSuggestionsRequestId||currentPage!=="space"||!panel.isConnected)return;
     const items=Array.isArray(result.suggestions)?result.suggestions:[];
-    panel.innerHTML=items.length?'<div class="grid">'+items.map(item=>'<article class="card"><div class="card-top"><span class="pill">'+esc(item.topCategory||"多元分享")+'</span><span class="muted">'+Number(item.activePosts||0)+' 条公开内容</span></div><h3><a href="#creator='+encodeURIComponent(item.publicId)+'">'+esc(item.displayName||"创作者")+'</a></h3><p class="muted">'+esc(item.bio||"这位创作者还没有填写介绍。")+'</p><p class="muted">最近更新：'+esc(item.latestPostAt?String(item.latestPostAt).slice(0,10):"近期")+'</p><p class="muted">推荐依据：公开作品活跃度与主要内容分类；不代表专业认证或交易信誉。</p><div class="actions"><a href="#creator='+encodeURIComponent(item.publicId)+'">先看看主页 →</a><button type="button" data-follow-creator="'+esc(item.publicId)+'" aria-pressed="false">＋ 关注创作者</button></div></article>').join("")+'</div>':'<div class="empty">暂时没有新的创作者推荐。稍后再来看看，或从逛逛页面发现创作者。</div>';
+    if(!items.length){
+      panel.innerHTML='<div class="empty">暂时没有新的创作者推荐。稍后再来看看，或从逛逛页面发现创作者。</div>';
+      return;
+    }
+    const categories=[...new Set(items.map(item=>item.topCategory||"多元分享"))].sort((a,b)=>a.localeCompare(b));
+    panel.innerHTML='<div class="filters"><input id="creator-suggestion-search" type="search" placeholder="搜索创作者名称或介绍…" aria-label="搜索推荐创作者"><select id="creator-suggestion-category" aria-label="按创作者内容分类筛选"><option value="">全部内容分类</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+'</option>').join("")+'</select></div><p class="muted" data-suggestion-count>显示 '+items.length+' 位创作者</p><div class="grid" id="creator-suggestion-cards">'+items.map(item=>'<article class="card" data-suggestion-category="'+esc(item.topCategory||"多元分享")+'" data-suggestion-search="'+esc([item.displayName||"",item.bio||"",item.topCategory||""].join(" ").toLocaleLowerCase())+'"><div class="card-top"><span class="pill">'+esc(item.topCategory||"多元分享")+'</span><span class="muted">'+Number(item.activePosts||0)+' 条公开内容</span></div><h3><a href="#creator='+encodeURIComponent(item.publicId)+'">'+esc(item.displayName||"创作者")+'</a></h3><p class="muted">'+esc(item.bio||"这位创作者还没有填写介绍。")+'</p><p class="muted">最近更新：'+esc(item.latestPostAt?String(item.latestPostAt).slice(0,10):"近期")+'</p><p class="muted">推荐依据：公开作品活跃度与主要内容分类；不代表专业认证或交易信誉。</p><div class="actions"><a href="#creator='+encodeURIComponent(item.publicId)+'">先看看主页 →</a><button type="button" data-follow-creator="'+esc(item.publicId)+'" aria-pressed="false">＋ 关注创作者</button></div></article>').join("")+'</div><p class="empty" id="creator-suggestion-empty" hidden>没有符合条件的创作者，试试其他关键词或分类。</p>';
+    const search=panel.querySelector("#creator-suggestion-search"),category=panel.querySelector("#creator-suggestion-category");
+    const filter=()=>{
+      const query=search.value.trim().toLocaleLowerCase(),selected=category.value;
+      let visible=0;
+      panel.querySelectorAll("#creator-suggestion-cards article").forEach(card=>{
+        const show=(!query||card.dataset.suggestionSearch.includes(query))&&(!selected||card.dataset.suggestionCategory===selected);
+        card.hidden=!show;if(show)visible++;
+      });
+      panel.querySelector("[data-suggestion-count]").textContent="显示 "+visible+" / "+items.length+" 位创作者";
+      panel.querySelector("#creator-suggestion-empty").hidden=visible>0;
+    };
+    search.addEventListener("input",filter);category.addEventListener("change",filter);
   }catch(error){
-    if(panel.isConnected)panel.innerHTML='<div class="space-empty">推荐暂时不可用。你仍可以通过逛逛页面查看公开创作者。</div>';
+    if(requestId===creatorSuggestionsRequestId&&panel.isConnected)panel.innerHTML='<div class="space-empty" role="status">推荐暂时不可用。你仍可以通过逛逛页面查看公开创作者。 <button class="secondary" type="button" data-retry-creator-suggestions>重试加载</button></div>';
   }
 }
+document.addEventListener("click",event=>{
+  if(event.target.closest("[data-retry-creator-suggestions]"))loadCreatorSuggestions();
+});
 async function loadCreatorFollowing() {
   const panel=document.querySelector("#creator-following-list");if(!panel)return;
   try{
