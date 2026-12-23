@@ -2712,7 +2712,7 @@ document.addEventListener("change", event => {
     updateCreatorCommentBulkControls();
     return;
   }
-  if (event.target.matches("#creator-comments-status, #creator-comments-reply, #creator-comments-sort")) { loadCreatorComments(true); return; }
+  if (event.target.matches("#creator-comments-status, #creator-comments-reply, #creator-comments-sort")) { clearTimeout(creatorCommentsSearchTimer); creatorCommentsSearchTimer = null; loadCreatorComments(true); return; }
   if (event.target.matches("#creator-analytics-window")) {
     loadCreatorAnalytics(Number(event.target.value));
   }
