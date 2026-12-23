@@ -763,7 +763,7 @@ class FakeD1 {
       }
     }
 
-    if (firstSql.startsWith("INSERT INTO posts") && statements.some(statement => statement.sql.includes("INSERT INTO post_media"))) {
+    if (firstSql.startsWith("INSERT INTO posts")) {
       const postsBefore = new Map(this.posts);
       const mediaBefore = new Map(this.postMedia);
       try {
