@@ -646,3 +646,16 @@ test("public creator pages make every public post directly shareable", () => {
   assert.match(frontend, /function renderPublicCreator\(publicId\)/);
   assert.match(frontend, /加载更多公开内容/);
 });
+
+test("creator comment replies remain owner-scoped during the final conditional update", () => {
+  const start = worker.indexOf("const creatorCommentReplyMatch");
+  const end = worker.indexOf("const creatorCommentActionMatch", start);
+  assert.ok(start >= 0 && end > start, "creator reply route must exist");
+  const route = worker.slice(start, end);
+  assert.match(route, /SELECT c\\.id, c\\.status FROM post_comments c INNER JOIN posts p ON p\\.id = c\\.post_id WHERE c\\.id = \\? AND p\\.owner_hash = \\?/);
+  assert.match(route, /UPDATE post_comments SET creator_reply = \\?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = \\? AND status = 'visible' AND EXISTS \\(SELECT 1 FROM posts p WHERE p\\.id = post_comments\\.post_id AND p\\.owner_hash = \\?\\)/);
+  assert.match(route, /\\.bind\\(content, commentId, ownerHash\\)\\.run\\(\\)/);
+  assert.match(route, /COMMENT_STATE_CONFLICT/);
+  assert.match(route, /COMMENT_NOT_VISIBLE/);
+});
+
