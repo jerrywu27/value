@@ -1808,12 +1808,18 @@ async function renderDetail(id) {
 
 const commentPages = new Map();
 const commentLoading = new Set();
+const commentRefreshPending = new Set();
 const commentLocateAttempts = new Map();
 
 async function renderComments(postId, cursor = null) {
   const list = document.querySelector("#commentsList");
   const count = document.querySelector("#commentCount");
-  if (!list || !count || commentLoading.has(postId)) return;
+  if (!list || !count) return;
+  if (commentLoading.has(postId)) {
+    // A first-page refresh requested during an in-flight page load must not be lost.
+    if (!cursor) commentRefreshPending.add(postId);
+    return;
+  }
   let locateNextCursor = null;
   const routeParams = new URLSearchParams(location.hash.slice(1));
   const targetCommentId = routeParams.get("comment");
@@ -1922,15 +1928,17 @@ async function renderComments(postId, cursor = null) {
       currentButton.disabled = false;
       if (currentButton.textContent === "正在加载…") currentButton.textContent = "加载更早讨论";
     }
-    if (locateNextCursor && currentPage === "detail" && document.querySelector("#commentsList") === list) {
+    const refreshPending = commentRefreshPending.delete(postId);
+    const replacementList = document.querySelector("#commentsList");
+    if (refreshPending && currentPage === "detail" && replacementList?.dataset.postId === postId) {
+      // A successful submit/delete requested a first-page refresh while this request held the lock.
+      void renderComments(postId);
+    } else if (locateNextCursor && currentPage === "detail" && replacementList === list) {
       void renderComments(postId, locateNextCursor);
-    } else {
+    } else if (currentPage === "detail" && replacementList && replacementList !== list && replacementList.dataset.postId === postId) {
       // A navigation-triggered render may have been skipped while this post was still loading.
       // Once the old request releases its lock, hydrate the currently mounted detail list.
-      const replacementList = document.querySelector("#commentsList");
-      if (currentPage === "detail" && replacementList && replacementList !== list && replacementList.dataset.postId === postId) {
-        void renderComments(postId);
-      }
+      void renderComments(postId);
     }
   }
 }
