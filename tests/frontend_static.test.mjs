@@ -253,6 +253,15 @@ test("public creator profile exposes a guarded accessible retry when initial loa
   assert.ok(html.includes('renderPublicCreator(publicId)'));
 });
 
+test("creator profile save reports accessible progress and guards stale submissions", () => {
+  assert.match(html, /let creatorProfileSaveRequestId=0/);
+  assert.match(html, /正在保存主页设置/);
+  assert.match(html, /button\.setAttribute\("aria-busy","true"\)/);
+  assert.match(html, /requestId!==creatorProfileSaveRequestId\|\|currentPage!=="space"\|\|!el\.isConnected/);
+  assert.match(html, /requestId===creatorProfileSaveRequestId&&currentPage==="space"&&el\.isConnected/);
+  assert.match(html, /保存失败，请检查网络后重试/);
+});
+
 test("creator profile editor exposes an accessible retry and ignores stale requests", () => {
   assert.match(html, /let creatorProfileRequestId=0/);
   assert.match(html, /requestId!==creatorProfileRequestId\|\|currentPage!=="space"\|\|!panel\.isConnected/);
