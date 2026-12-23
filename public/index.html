@@ -4844,6 +4844,13 @@ async function submitBid(event, id) {
     toast(message);
     if (status) status.textContent = message;
     resetTurnstile("bidTurnstile");
+    if (error.code === "ALREADY_BID" && isCurrentDetail(id)) {
+      // The server's voter cookie is authoritative. Reload the detail so the
+      // already-estimated notice replaces a stale form, without exposing the
+      // visitor's individual amount.
+      await render("detail", id);
+      return;
+    }
     button.disabled = false;
     form.dataset.submitting = "false";
     return;
