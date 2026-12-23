@@ -93,6 +93,14 @@ test("creator notification pagination clears its stale retry message after recov
   assert.match(loader, /panel\.querySelector\("\[data-retry-notifications-more\]"\)\?\.closest\("\.space-empty"\)\?\.remove\(\);\s*if \(markup\) panel\.insertAdjacentHTML\("beforeend", markup\)/);
 });
 
+test("opening an unread creator notification immediately synchronizes the global unread badge", () => {
+  const handler = html.slice(html.indexOf('const openNotification = event.target.closest("[data-notification-open]")'), html.indexOf('const markUnread = event.target.closest("[data-notification-unread-one]")'));
+  assert.match(handler, /const result = await api\([^;]+\/read"[^;]+/);
+  assert.match(handler, /applyGlobalNotificationCount\(result\.unreadCount\)/);
+  assert.match(handler, /globalNotificationCountCheckedAt = Date\.now\(\)/);
+  assert.doesNotMatch(handler, /refreshGlobalNotificationCount\(\)/);
+});
+
 test("creator notifications expose accessible retry actions for initial and paginated failures", () => {
   assert.match(html, /data-retry-creator-notifications/);
   assert.match(html, /data-retry-notifications-more/);
