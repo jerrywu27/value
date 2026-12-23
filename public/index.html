@@ -3507,6 +3507,13 @@ async function deleteUnusedGalleryMedia(keys) {
 function galleryKeysFromPanel(panel) {
   return (panel?.dataset.galleryKeys || "").split("|").filter(Boolean);
 }
+function setGalleryUploadBusy(panel, busy) {
+  if (!panel) return;
+  panel.dataset.galleryUploading = busy ? "true" : "false";
+  panel.setAttribute("aria-busy", busy ? "true" : "false");
+  panel.querySelectorAll("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]")
+    .forEach(control => { control.disabled = busy; });
+}
 function renderGalleryEditor(panel, keys) {
   if (!panel) return;
   panel.dataset.galleryKeys = keys.join("|");
@@ -5194,13 +5201,14 @@ document.addEventListener("change", async event => {
   const input = event.target.closest("[data-gallery-upload]");
   if (!input) return;
   const panel = input.closest("[data-gallery-editor]");
-  const status = panel?.querySelector("[data-gallery-status]");
+  if (!panel || panel.dataset.galleryUploading === "true") return;
+  const status = panel.querySelector("[data-gallery-status]");
   const current = galleryKeysFromPanel(panel);
   const files = [...(input.files || [])];
   if (!files.length) return;
   if (current.length + files.length > 6) { if(status)status.textContent="最多只能保留 6 张图片，请先删除部分图片。"; input.value=""; return; }
   if (files.some(file=>file.size>5*1024*1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { if(status)status.textContent="图片格式不支持或单张超过 5MB。"; input.value=""; return; }
-  input.disabled=true;
+  setGalleryUploadBusy(panel, true);
   const uploadedBefore = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
   const uploadedThisAttempt = [];
   try {
@@ -5223,7 +5231,7 @@ document.addEventListener("change", async event => {
       (cleanup.deleted ? " 已自动清理本次上传的 " + cleanup.deleted + " 张临时图片。" : "") +
       (cleanup.failed ? " 仍有 " + cleanup.failed + " 张临时图片清理失败，可在图片资产库中手动清理。" : "");
   }
-  finally { input.disabled=false; input.value=""; }
+  finally { setGalleryUploadBusy(panel, false); input.value=""; }
 });
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-creator-edit]");
@@ -5506,6 +5514,8 @@ document.addEventListener("click", async event => {
     await loadGalleryMediaPicker(galleryLibraryMore.closest("[data-gallery-editor]"), true);
     return;
   }
+  const galleryBusyPanel = event.target.closest("[data-gallery-editor]");
+  if (galleryBusyPanel?.dataset.galleryUploading === "true") return;
   const galleryLibraryClose = event.target.closest("[data-gallery-library-close]");
   if (galleryLibraryClose) {
     galleryLibraryClose.closest("[data-gallery-library]").hidden = true;
