@@ -27,6 +27,7 @@ class FakeD1 {
     this.failRateLimitCleanup = false;
     this.executedSql = [];
     this.sitemapCountOverrides = {};
+    this.failPostMediaBatch = false;
   }
 
   prepare(sql) {
@@ -762,6 +763,35 @@ class FakeD1 {
       }
     }
 
+    if (firstSql.startsWith("INSERT INTO posts") && statements.some(statement => statement.sql.includes("INSERT INTO post_media"))) {
+      const postsBefore = new Map(this.posts);
+      const mediaBefore = new Map(this.postMedia);
+      try {
+        const results = [];
+        for (const statement of statements) {
+          const q = statement.sql.replace(/\\s+/g, " ").trim();
+          const a = statement.boundArgs;
+          if (q.startsWith("INSERT INTO posts")) {
+            const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = a;
+            this.posts.set(id,{id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,image_key:image_key || null,views:0,status:"active"});
+            results.push({meta:{changes:1}});
+          } else if (q.startsWith("INSERT INTO post_media")) {
+            if (this.failPostMediaBatch) throw new Error("simulated post gallery insert failure");
+            const [media_key,post_id,position] = a;
+            this.postMedia.set(media_key,{media_key,post_id,position});
+            results.push({meta:{changes:1}});
+          } else {
+            throw new Error("Unexpected publish batch SQL: " + q);
+          }
+        }
+        return results;
+      } catch (error) {
+        this.posts = postsBefore;
+        this.postMedia = mediaBefore;
+        throw error;
+      }
+    }
+
     const results = [];
     let changes = 0;
     for (const statement of statements) {
@@ -1183,6 +1213,33 @@ test("uploaded media can only be attached by its creator and appears on the post
     title:"盗用图片",ask:500,currency:"CNY",category:"闲置好物",imageKey:media.key
   }}),e);
   assert.equal(rejected.status,403);
+});
+
+test("publishing a post and linking its uploaded gallery is atomic", async () => {
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const ownerHash = await sha256ForTest(owner);
+  const keys = [
+    ownerHash.slice(0,12) + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg",
+    ownerHash.slice(0,12) + "/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp"
+  ];
+  const stored = new Map(keys.map(key => [key,{customMetadata:{ownerHash}}]));
+  const e = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
+  const response = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+    title:"完整图库发布",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
+  }}),e);
+  assert.equal(response.status,201);
+  const post = await response.json();
+  assert.equal(e.DB.posts.has(post.id),true);
+  assert.deepEqual([...e.DB.postMedia.values()].sort((a,b)=>a.position-b.position).map(item=>item.media_key),keys);
+
+  const failing = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
+  failing.DB.failPostMediaBatch = true;
+  const failed = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+    title:"失败时不应留下半成品",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
+  }}),failing);
+  assert.equal(failed.status,500);
+  assert.equal(failing.DB.posts.size,0,"failed gallery linking must roll back the post insert");
+  assert.equal(failing.DB.postMedia.size,0,"failed gallery linking must not leave partial media links");
 });
 
 test("media deletion is owner-scoped and refuses images still referenced by posts", async () => {
