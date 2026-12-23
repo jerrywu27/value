@@ -358,6 +358,17 @@ test("creator follow suggestions explain public activity ranking and are wired i
   assert.match(html, /data-follow-creator=/);
 });
 
+test("creator suggestions can be searched and filtered by category with stale-request protection and retry", () => {
+  assert.match(html, /id="creator-suggestion-search"/);
+  assert.match(html, /id="creator-suggestion-category"/);
+  assert.match(html, /data-suggestion-search=/);
+  assert.match(html, /data-suggestion-category=/);
+  assert.match(html, /creatorSuggestionsRequestId/);
+  assert.match(html, /requestId!==creatorSuggestionsRequestId/);
+  assert.match(html, /data-retry-creator-suggestions/);
+  assert.match(html, /显示 \+visible\+" \/ "\+items\.length\+" 位创作者"/);
+});
+
 
 test("recommendation discovery uses server interleaving while near-reveal preserves priority bands during creator rotation", () => {
   assert.match(html, /const diversifyDiscoveryCreators=\(source,perCreator=2\)=>/);
