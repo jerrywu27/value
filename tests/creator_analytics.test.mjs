@@ -451,3 +451,13 @@ test("creator following feed supports creator/category filters and popularity so
   assert.match(frontend, /加载更多后会自动应用当前条件/);
   assert.match(readme, /关注动态筛选与排序/);
 });
+
+
+test("creator follow state synchronizes profile, workspace controls, and other browser tabs", () => {
+  assert.match(frontend, /function applyCreatorFollowState\(publicId, following, followerCount\)/);
+  assert.match(frontend, /value_creator_follow_sync_v1/);
+  assert.match(frontend, /window\.addEventListener\("storage"/);
+  assert.match(frontend, /publishCreatorFollowState\(publicId, result\.following, result\.followerCount\)/);
+  assert.match(frontend, /Promise\.allSettled\(\[loadCreatorSuggestions\(\), loadCreatorFollowing\(\), loadCreatorFeed\(true\)\]\)/);
+  assert.match(readme, /跨标签关注状态同步/);
+});
