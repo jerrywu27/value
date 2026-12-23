@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 36 个迁移文件（0001–0036）
+- 数据库迁移：`migrations/`，当前共 37 个迁移文件（0001–0037）
 
 ## 发布前必须完成（阻断项）
 
@@ -77,6 +77,7 @@
 0034_restore_notification_order_index.sql
 0035_creator_public_discovery_index.sql
 0036_creator_unread_comment_notification_unique.sql
+0037_reusable_post_media_assets.sql
 ```
 
 执行规则：
@@ -157,3 +158,10 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 | 商业收款/结算 | 尚未接通，不可对外宣称已支持 |
 
 - `0037_reusable_post_media_assets.sql` — 将 post_media 的唯一约束改为 `(media_key, post_id)`，支持同一创作者资产跨内容复用；保留每条内容图片位置唯一、最多 6 张与帖子删除级联。执行前必须在隔离 D1 Preview 验证数据重建及旧图库保留。
+
+
+### 图库资产与内容展示一致性（2026-12-23）
+- 内容详情按 `post_media.position` 排序后输出图库，封面取排序后的第一张；旧内容继续使用 `posts.image_key` 回退。
+- 迁移 0037 支持同一资产跨内容复用；删除某条内容不会删除仍被其他内容引用的 R2 对象。
+- Preview 验收需覆盖：旧封面回填、跨内容复用、同内容图片顺序、封面切换、删除/恢复内容后图片保留，以及仅删除未引用资产。
+- R2 对象删除与 D1 引用检查并非跨服务事务；服务端 409 引用保护可防止普通误删，但不能宣称跨服务操作具备原子性。
