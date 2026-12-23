@@ -1454,7 +1454,7 @@ export default {
           if (action === "delete") {
             statements.push(env.DB.prepare(`
               UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
-              WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL
+              WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL AND changes() = 1
                 AND EXISTS (SELECT 1 FROM posts p WHERE p.id = ? AND p.owner_hash = ? AND p.status = 'deleted')
             `).bind(ownerHash, id, id, ownerHash));
           }
@@ -1502,9 +1502,9 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const results = await env.DB.batch([
           env.DB.prepare(`
-            UPDATE posts SET status = 'deleted'
-            WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
-          `).bind(postId, ownerHash),
+            UPDATE posts SET status = ?
+            WHERE owner_hash = ? AND status IN ('active', 'closed') AND id = ?
+          `).bind('deleted', ownerHash, postId),
           env.DB.prepare(`
             UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
             WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL
@@ -3192,7 +3192,7 @@ const viewerId = getCookie(request, "value_owner");
           ).bind(report.post_id));
           statements.push(env.DB.prepare(`
             UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
-            WHERE post_id = ? AND type = 'new_comment' AND read_at IS NULL
+            WHERE post_id = ? AND type = 'new_comment' AND read_at IS NULL AND changes() = 1
               AND EXISTS (SELECT 1 FROM posts p WHERE p.id = creator_notifications.post_id AND p.status = 'hidden')
           `).bind(report.post_id));
         }
