@@ -3507,9 +3507,9 @@ async function deleteUnusedGalleryMedia(keys) {
 function galleryKeysFromPanel(panel) {
   return (panel?.dataset.galleryKeys || "").split("|").filter(Boolean);
 }
-function setGalleryUploadBusy(panel, busy) {
+function setGalleryEditorBusy(panel, busy) {
   if (!panel) return;
-  panel.dataset.galleryUploading = busy ? "true" : "false";
+  panel.dataset.galleryBusy = busy ? "true" : "false";
   panel.setAttribute("aria-busy", busy ? "true" : "false");
   panel.querySelectorAll("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-library-more], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]")
     .forEach(control => { control.disabled = busy; });
@@ -5201,14 +5201,14 @@ document.addEventListener("change", async event => {
   const input = event.target.closest("[data-gallery-upload]");
   if (!input) return;
   const panel = input.closest("[data-gallery-editor]");
-  if (!panel || panel.dataset.galleryUploading === "true") return;
+  if (!panel || panel.dataset.galleryBusy === "true") return;
   const status = panel.querySelector("[data-gallery-status]");
   const current = galleryKeysFromPanel(panel);
   const files = [...(input.files || [])];
   if (!files.length) return;
   if (current.length + files.length > 6) { if(status)status.textContent="最多只能保留 6 张图片，请先删除部分图片。"; input.value=""; return; }
   if (files.some(file=>file.size>5*1024*1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { if(status)status.textContent="图片格式不支持或单张超过 5MB。"; input.value=""; return; }
-  setGalleryUploadBusy(panel, true);
+  setGalleryEditorBusy(panel, true);
   const uploadedBefore = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
   const uploadedThisAttempt = [];
   try {
@@ -5231,7 +5231,7 @@ document.addEventListener("change", async event => {
       (cleanup.deleted ? " 已自动清理本次上传的 " + cleanup.deleted + " 张临时图片。" : "") +
       (cleanup.failed ? " 仍有 " + cleanup.failed + " 张临时图片清理失败，可在图片资产库中手动清理。" : "");
   }
-  finally { setGalleryUploadBusy(panel, false); input.value=""; }
+  finally { setGalleryEditorBusy(panel, false); input.value=""; }
 });
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-creator-edit]");
@@ -5504,7 +5504,7 @@ document.addEventListener("click", async event => {
     return;
   }
   const galleryBusyPanel = event.target.closest("[data-gallery-editor]");
-  if (galleryBusyPanel?.dataset.galleryUploading === "true") return;
+  if (galleryBusyPanel?.dataset.galleryBusy === "true") return;
   const galleryLibraryOpen = event.target.closest("[data-gallery-library-open]");
   if (galleryLibraryOpen) {
     const panel = galleryLibraryOpen.closest("[data-gallery-editor]");
@@ -5555,21 +5555,24 @@ document.addEventListener("click", async event => {
   const galleryCancel = event.target.closest("[data-gallery-cancel]");
   if (galleryCancel) {
     const panel = galleryCancel.closest("[data-gallery-editor]");
-    const original = (panel.dataset.galleryOriginal || "").split("|").filter(Boolean);
-    const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
-    renderGalleryEditor(panel,original);
-    panel.dataset.galleryUploaded = "";
-    const cleanup = await deleteUnusedGalleryMedia(uploaded);
-    panel.querySelector("[data-gallery-status]").textContent = cleanup.deleted
-      ? "已撤销修改，并清理 " + cleanup.deleted + " 张未使用图片。" + (cleanup.inUse ? " 另有 " + cleanup.inUse + " 张仍被其他内容使用，已保留。" : "")
-      : "已恢复到上次读取/保存的状态。";
+    setGalleryEditorBusy(panel, true);
+    try {
+      const original = (panel.dataset.galleryOriginal || "").split("|").filter(Boolean);
+      const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
+      renderGalleryEditor(panel,original);
+      panel.dataset.galleryUploaded = "";
+      const cleanup = await deleteUnusedGalleryMedia(uploaded);
+      panel.querySelector("[data-gallery-status]").textContent = cleanup.deleted
+        ? "已撤销修改，并清理 " + cleanup.deleted + " 张未使用图片。" + (cleanup.inUse ? " 另有 " + cleanup.inUse + " 张仍被其他内容使用，已保留。" : "")
+        : "已恢复到上次读取/保存的状态。";
+    } finally { setGalleryEditorBusy(panel, false); }
     return;
   }
   const gallerySave = event.target.closest("[data-gallery-save]");
   if (gallerySave) {
     const panel = gallerySave.closest("[data-gallery-editor]");
     const keys = galleryKeysFromPanel(panel);
-    gallerySave.disabled = true;
+    setGalleryEditorBusy(panel, true);
     try {
       const previous = (panel.dataset.galleryOriginal || "").split("|").filter(Boolean);
       const uploaded = (panel.dataset.galleryUploaded || "").split("|").filter(Boolean);
@@ -5587,7 +5590,7 @@ document.addEventListener("click", async event => {
       await loadPosts();
     } catch(error) {
       panel.querySelector("[data-gallery-status]").textContent = error.status===403 ? "图片不属于当前创作者，无法保存。" : error.status===503 ? "图片存储暂不可用。" : "保存失败，请检查网络后重试。";
-    } finally { gallerySave.disabled=false; }
+    } finally { setGalleryEditorBusy(panel, false); }
     return;
   }
   const creatorEditToggle = event.target.closest("[data-creator-edit-toggle]");
