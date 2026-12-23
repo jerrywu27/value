@@ -101,6 +101,22 @@ test("opening an unread creator notification immediately synchronizes the global
   assert.doesNotMatch(handler, /refreshGlobalNotificationCount\(\)/);
 });
 
+test("publish workflow autosaves and restores safe text-only drafts with progress feedback", () => {
+  assert.match(html, /const PUBLISH_DRAFT_KEY = "value_publish_draft_v1"/);
+  assert.match(html, /function readPublishDraft\(\)/);
+  assert.match(html, /function savePublishDraft\(draft\)/);
+  assert.match(html, /function clearPublishDraft\(\)/);
+  assert.match(html, /id="publishDraftStatus"/);
+  assert.match(html, /id="publishProgressBar"/);
+  assert.match(html, /id="publishProgressText"/);
+  assert.match(html, /id="publishDraftClear"/);
+  assert.match(html, /已恢复上次草稿 · 不含图片/);
+  assert.match(html, /setTimeout\(\(\) => \{/);
+  assert.match(html, /clearPublishDraft\(\);[\s\S]{0,180}toast\("发布草稿已清空"\)/);
+  assert.match(html, /clearPublishDraft\(\);[\s\S]{0,180}toast\(refreshed/);
+  assert.doesNotMatch(html.slice(html.indexOf("function savePublishDraft"), html.indexOf("function clearPublishDraft")), /imageKeys|turnstileToken/);
+});
+
 test("creator notifications expose accessible retry actions for initial and paginated failures", () => {
   assert.match(html, /data-retry-creator-notifications/);
   assert.match(html, /data-retry-notifications-more/);
