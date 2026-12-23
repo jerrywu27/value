@@ -468,6 +468,14 @@ test("creator bulk actions enforce the 50-item cap and only enable valid status 
   assert.match(frontend, /button\.disabled = \(eligibleByAction\[button\.dataset\.creatorBulk\] \|\| 0\) === 0/);
 });
 
+test("creator comment bulk moderation exposes eligible counts and persistent per-item outcomes", () => {
+  assert.match(frontend, /可隐藏 " \+ visible \+ "，可恢复 " \+ hidden/);
+  assert.match(frontend, /批量隐藏（" \+ visible \+ "）/);
+  assert.match(frontend, /creator-comments-bulk-result/);
+  assert.match(frontend, /状态冲突 " \+ conflicts/);
+  assert.match(frontend, /本批评论未确认更新/);
+});
+
 test("creator feed cards link to public profiles and offer per-creator mute controls", () => {
   assert.match(frontend, /data-mute-creator=/);
   assert.match(frontend, /暂停此人动态/);
