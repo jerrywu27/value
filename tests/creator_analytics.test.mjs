@@ -548,3 +548,29 @@ test("creator action center refreshes after successful creator reply and comment
   assert.match(frontend, /await loadCreatorComments\(true\);\s*loadCreatorActionCenter\(\);\s*\} catch \(error\) \{\s*toast\(error\.status === 409 \? "这条评论已不可见/);
   assert.match(frontend, /await loadCreatorComments\(true\);\s*loadCreatorActionCenter\(\);\s*\} catch \(error\) \{\s*toast\(error\.status === 409 \? "评论状态已变化/);
 });
+
+
+test("creator content workspace exposes owner-scoped lifecycle counts and one-click status filters", () => {
+  const start = worker.indexOf('url.pathname === "/api/me/posts" && method === "GET"');
+  const end = worker.indexOf('url.pathname === "/api/me/notifications/unread-count"', start);
+  assert.ok(start >= 0 && end > start, "creator posts route must exist");
+  const route = worker.slice(start, end);
+  for (const status of ["active", "closed", "hidden", "deleted"]) {
+    assert.ok(route.includes("p.status = '" + status + "'"), "missing status count for " + status);
+  }
+  assert.match(route, /WHERE p\.owner_hash = \?/);
+  assert.match(route, /active: Number\(aggregateRow\?\.active/);
+  assert.match(route, /paused: Number\(aggregateRow\?\.paused/);
+  assert.match(route, /hidden: Number\(aggregateRow\?\.hidden/);
+  assert.match(route, /deleted: Number\(aggregateRow\?\.deleted/);
+  assert.match(frontend, /id="creator-status-active"/);
+  assert.match(frontend, /id="creator-status-paused"/);
+  assert.match(frontend, /id="creator-status-hidden"/);
+  assert.match(frontend, /id="creator-status-deleted"/);
+  assert.match(frontend, /data-creator-status-shortcut="active"/);
+  assert.match(frontend, /data-creator-status-shortcut="closed"/);
+  assert.match(frontend, /data-creator-status-shortcut="hidden"/);
+  assert.match(frontend, /data-creator-status-shortcut="deleted"/);
+  assert.match(frontend, /filter\.dispatchEvent\(new Event\("change"/);
+  assert.match(readme, /创作者内容生命周期总览/);
+});
