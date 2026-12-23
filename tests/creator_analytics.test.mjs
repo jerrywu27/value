@@ -453,6 +453,14 @@ test("creator following feed supports creator/category filters and popularity so
 });
 
 
+test("creator feed cards link to public profiles and offer per-creator mute controls", () => {
+  assert.match(frontend, /data-mute-creator="\x27\+esc\(post\.creatorPublicId\|\|""\)\+\x27"/);
+  assert.match(frontend, /href="#creator=\x27\+encodeURIComponent\(post\.creatorPublicId\|\|""\)/);
+  assert.match(frontend, /data-feed-id=/);
+  assert.match(frontend, /String\(b\.dataset\.feedId \|\| ""\)\.localeCompare\(String\(a\.dataset\.feedId \|\| ""\)\)/);
+  assert.match(readme, /关注动态直达主页与快速静音/);
+});
+
 test("creator follow state synchronizes profile, workspace controls, and other browser tabs", () => {
   assert.match(frontend, /function applyCreatorFollowState\(publicId, following, followerCount\)/);
   assert.match(frontend, /value_creator_follow_sync_v1/);
