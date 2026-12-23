@@ -4827,25 +4827,26 @@ async function submitBid(event, id) {
   }
   resetTurnstile("bidTurnstile");
   if (status) status.textContent = "估价已接收，正在更新群体进度…";
-  let refreshed = true;
-  try {
-    await loadPosts();
-  } catch {
-    refreshed = false;
+  // Keep the discovery feed and its loaded pagination intact. The submission
+  // response is authoritative for the count; the detail route fetches the
+  // complete public statistics only when this post is still on screen.
+  const voteCount = Number.isSafeInteger(Number(bidResult?.votes))
+    ? Math.max(0, Number(bidResult.votes))
+    : Number(posts.find(post => post.id === id)?.votes || 0);
+  const revealed = Boolean(bidResult?.revealed);
+  const cachedPost = posts.find(post => post.id === id);
+  if (cachedPost) {
+    cachedPost.votes = voteCount;
+    cachedPost.revealed = revealed;
   }
   // Submission may finish after the visitor has navigated to another page or post.
-  // Refresh the detail view only if this post is still the active route.
+  // Refresh only the still-active detail route; never reload/reset the discovery feed.
   if (isCurrentDetail(id)) render("detail", id);
-  const refreshedPost = posts.find(post => post.id === id);
-  const voteCount = Number.isSafeInteger(Number(refreshedPost?.votes))
-    ? Number(refreshedPost.votes)
-    : Number(bidResult?.votes || 0);
-  const revealed = Boolean(refreshedPost?.revealed || bidResult?.revealed);
   const remaining = Math.max(0, MIN_REVEAL_VOTES - voteCount);
   const progressMessage = revealed
     ? `估价已提交！群体结果已达到揭晓门槛（${voteCount} 份报价）。`
     : `估价已提交！目前已有 ${voteCount} 份报价，再有 ${remaining} 份即可揭晓；可以分享邀请更多人参与。`;
-  toast(refreshed ? progressMessage : "估价已提交，但统计刷新失败，请稍后刷新页面");
+  toast(progressMessage);
 }
 
 function shareText(post, locale = "zh-CN") {
