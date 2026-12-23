@@ -1235,6 +1235,7 @@ test("uploaded media can only be attached by its creator and appears on the post
 test("gallery upload locks conflicting editor actions until the upload settles", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /function setGalleryUploadBusy\(panel, busy\)/);
+  assert.match(html, /\\[data-gallery-library-more\\]/);
   assert.match(html, /\[data-gallery-save\], \[data-gallery-cancel\], \[data-gallery-library-open\], \[data-gallery-library-close\], \[data-gallery-library-add\], \[data-gallery-move\], \[data-gallery-remove\], \[data-gallery-upload\]/);
   assert.match(html, /if \(!panel \|\| panel\.dataset\.galleryUploading === "true"\) return;/);
   assert.match(html, /setGalleryUploadBusy\(panel, true\)/);
