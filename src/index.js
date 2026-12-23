@@ -1602,6 +1602,8 @@ export default {
         if (!Array.isArray(keys) || keys.length > 6 || keys.some(key => typeof key !== "string" || !keyPattern.test(key)) || new Set(keys).size !== keys.length) return json({ error: "INVALID_POST_MEDIA", limit: 6 }, 400);
         if (keys.length && !env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
         for (const key of keys) {
+          const deletion = await env.DB.prepare("SELECT 1 AS deleting FROM media_deletions WHERE media_key = ?").bind(key).first();
+          if (deletion) return json({ error: "MEDIA_DELETING" }, 409);
           const object = await env.MEDIA.get(key);
           if (!object || object.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
         }
@@ -1610,7 +1612,12 @@ export default {
           ...keys.map((key, position) => env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, postId, position)),
           env.DB.prepare("UPDATE posts SET image_key = ? WHERE id = ? AND owner_hash = ?").bind(keys[0] || null, postId, ownerHash)
         ];
-        await env.DB.batch(statements);
+        try {
+          await env.DB.batch(statements);
+        } catch (error) {
+          if (String(error?.message || "").includes("MEDIA_DELETING")) return json({ error: "MEDIA_DELETING" }, 409);
+          throw error;
+        }
         return json({ ok: true, items: keys.map((key, position) => ({ key, imageUrl: "/media/" + key, position })), coverKey: keys[0] || null, limit: 6 });
       }
 
@@ -2247,6 +2254,8 @@ const viewerId = getCookie(request, "value_owner");
         if (!Array.isArray(imageKeys) || imageKeys.length > 6 || imageKeys.some(key => typeof key !== "string" || !mediaKeyPattern.test(key)) || new Set(imageKeys).size !== imageKeys.length) return json({ error: "INVALID_POST_MEDIA", limit: 6 }, 400);
         if (imageKeys.length && !env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
         for (const key of imageKeys) {
+          const deletion = await env.DB.prepare("SELECT 1 AS deleting FROM media_deletions WHERE media_key = ?").bind(key).first();
+          if (deletion) return json({ error: "MEDIA_DELETING" }, 409);
           const image = await env.MEDIA.get(key);
           if (!image || image.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
         }
@@ -2261,7 +2270,12 @@ const viewerId = getCookie(request, "value_owner");
         ];
         // D1 batch is transactional: never expose a published post with only part
         // of its selected gallery linked when a media-row insert fails.
-        await env.DB.batch(publishStatements);
+        try {
+          await env.DB.batch(publishStatements);
+        } catch (error) {
+          if (String(error?.message || "").includes("MEDIA_DELETING")) return json({ error: "MEDIA_DELETING" }, 409);
+          throw error;
+        }
 
         return setOwnerCookie(json({
           id,
