@@ -289,6 +289,35 @@ const turnstileWidgets = new Map();
 const SAVED_POSTS_KEY = "value_saved_posts_v1";
 const RECENT_POSTS_KEY = "value_recent_posts_v1";
 const MAX_LOCAL_POSTS = 30;
+const PUBLISH_DRAFT_KEY = "value_publish_draft_v1";
+function readPublishDraft() {
+  try {
+    const value = JSON.parse(localStorage.getItem(PUBLISH_DRAFT_KEY) || "null");
+    if (!value || typeof value !== "object") return null;
+    return {
+      title: typeof value.title === "string" ? value.title.slice(0, 60) : "",
+      ask: typeof value.ask === "string" ? value.ask.slice(0, 24) : "",
+      currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(value.currency) ? value.currency : "CNY",
+      category: ["闲置好物","技能服务","奇怪需求"].includes(value.category) ? value.category : "闲置好物"
+    };
+  } catch { return null; }
+}
+function savePublishDraft(draft) {
+  try {
+    localStorage.setItem(PUBLISH_DRAFT_KEY, JSON.stringify({
+      title: String(draft.title || "").slice(0, 60),
+      ask: String(draft.ask || "").slice(0, 24),
+      currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(draft.currency) ? draft.currency : "CNY",
+      category: ["闲置好物","技能服务","奇怪需求"].includes(draft.category) ? draft.category : "闲置好物",
+      savedAt: Date.now()
+    }));
+    return true;
+  } catch { return false; }
+}
+function clearPublishDraft() {
+  try { localStorage.removeItem(PUBLISH_DRAFT_KEY); } catch {}
+}
+
 
 function readLocalPostIds(key) {
   try {
@@ -1253,6 +1282,11 @@ function renderPublish() {
   <section class="panel" style="max-width:650px">
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
+      <div class="card" style="padding:12px;margin-bottom:4px">
+        <div class="card-top"><strong>发布进度</strong><span id="publishDraftStatus" class="muted" role="status" aria-live="polite">草稿仅保存在当前浏览器</span></div>
+        <div style="height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0"><div id="publishProgressBar" style="height:100%;width:0%;background:var(--lime);transition:width .2s"></div></div>
+        <div class="card-top"><span id="publishProgressText" class="muted">完成 0/4 项</span><button class="secondary" type="button" id="publishDraftClear">清空草稿</button></div>
+      </div>
       <input id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题，最多 60 字" placeholder="标题，例如：用了两年的机械键盘" required>
       <input id="ask" type="number" inputmode="decimal" min="0.01" max="10000000" step="0.01" autocomplete="off" aria-label="你的心理价，按所选币种填写" placeholder="你的心理价（所选币种）" required>
       <select id="currency" aria-label="价格币种">
@@ -1293,8 +1327,43 @@ function renderPublish() {
   const askInput = document.querySelector("#ask");
   setMoneyInputCurrency(askInput, currencyInput.value);
   currencyInput.addEventListener("change", () => setMoneyInputCurrency(askInput, currencyInput.value));
+
+  const restoredDraft = readPublishDraft();
+  const draftStatus = document.querySelector("#publishDraftStatus");
+  const progressBar = document.querySelector("#publishProgressBar");
+  const progressText = document.querySelector("#publishProgressText");
   const titleInput = document.querySelector("#title");
   const categoryInput = document.querySelector("#category");
+  if (restoredDraft) {
+    titleInput.value = restoredDraft.title;
+    askInput.value = restoredDraft.ask;
+    currencyInput.value = restoredDraft.currency;
+    categoryInput.value = restoredDraft.category;
+    setMoneyInputCurrency(askInput, currencyInput.value);
+    if (draftStatus) draftStatus.textContent = "已恢复上次草稿 · 不含图片";
+  }
+  let publishDraftTimer = null;
+  const updatePublishProgress = () => {
+    const completed = [titleInput.value.trim().length >= 8, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value), uploadedImageKeys.length > 0].filter(Boolean).length;
+    if (progressBar) progressBar.style.width = Math.round(completed / 4 * 100) + "%";
+    if (progressText) progressText.textContent = "完成 " + completed + "/4 项 · " + (completed === 4 ? "内容已准备充分" : "补充信息可帮助社区更准确估价");
+  };
+  const persistPublishDraft = () => {
+    if (publishDraftTimer) clearTimeout(publishDraftTimer);
+    publishDraftTimer = setTimeout(() => {
+      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value});
+      if (draftStatus) draftStatus.textContent = saved ? "草稿已自动保存到此浏览器" : "浏览器存储不可用，草稿无法保存";
+    }, 250);
+  };
+  document.querySelector("#publishDraftClear").addEventListener("click", () => {
+    clearPublishDraft();
+    titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
+    setMoneyInputCurrency(askInput, currencyInput.value);
+    updatePublishPreview(); updatePublishProgress();
+    if (draftStatus) draftStatus.textContent = "草稿已清空";
+    toast("发布草稿已清空");
+  });
+
   const previewTitle = document.querySelector("#publishPreviewTitle");
   const previewCategory = document.querySelector("#publishPreviewCategory");
   const previewPrice = document.querySelector("#publishPreviewPrice");
@@ -1309,6 +1378,8 @@ function renderPublish() {
       : "填写有效价格后显示";
     titleCount.textContent = `标题 ${titleInput.value.length}/60 字 · ${titleInput.value.length < 8 ? "建议补充品牌、型号、成色或服务范围，让大家更容易准确估价" : "标题信息已比较充分，发布前再核对一次即可"}`;
     previewImages.textContent = uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
+    updatePublishProgress();
+    persistPublishDraft();
   };
   [titleInput, askInput, currencyInput, categoryInput].forEach(input => {
     input.addEventListener("input", updatePublishPreview);
@@ -1412,6 +1483,7 @@ function renderPublish() {
     } catch {
       refreshed = false;
     }
+    clearPublishDraft();
     toast(refreshed ? "发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
     go("detail", createdPost.id);
   });
