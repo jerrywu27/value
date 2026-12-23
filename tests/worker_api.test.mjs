@@ -1960,7 +1960,7 @@ test("successful publish and bid writes keep success independent from optional f
   assert.match(publishFlow, /发布成功；列表暂未刷新/);
 
   const bidStart = html.indexOf("async function submitBid(event, id)");
-  const bidEnd = html.indexOf("\\nfunction shareText", bidStart);
+  const bidEnd = html.indexOf("\nfunction shareText", bidStart);
   assert.ok(bidStart >= 0 && bidEnd > bidStart);
   const bidFlow = html.slice(bidStart, bidEnd);
   assert.match(bidFlow, /catch (error)[\s\S]*?return;/);
