@@ -3138,12 +3138,17 @@ async function loadCreatorProfile() {
 let creatorAnalyticsRequest = 0;
 let creatorAnalyticsSnapshot = null;
 let creatorAnalyticsLastRefreshAt = 0;
+let creatorActionCenterLastRefreshAt = 0;
 
 function refreshCreatorAnalyticsWhenVisible() {
   if (currentPage !== "space" || document.visibilityState !== "visible") return;
-  if (!document.querySelector("#creator-analytics")) return;
-  if (Date.now() - creatorAnalyticsLastRefreshAt < 60_000) return;
-  loadCreatorAnalytics();
+  if (document.querySelector("#creator-analytics") && Date.now() - creatorAnalyticsLastRefreshAt >= 60_000) {
+    loadCreatorAnalytics();
+  }
+  if (document.querySelector("#creator-action-center-content") && Date.now() - creatorActionCenterLastRefreshAt >= 60_000) {
+    creatorActionCenterLastRefreshAt = Date.now();
+    loadCreatorActionCenter();
+  }
 }
 
 function buildCreatorGrowthExperiments(analytics) {
