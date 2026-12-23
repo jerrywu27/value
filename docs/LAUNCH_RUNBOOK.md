@@ -144,12 +144,13 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 
 | 项目 | 状态 |
 |---|---|
-| 最新开发提交 CI | 2026-12-22：`2848f25a720785918af739ae3f88cde797148a6f` 的 CI run #862 成功；新提交仍须重新验证 |
-| Cloudflare Preview | 已有 PR Preview；需按最终 SHA 重新核对 |
-| 真实浏览器 E2E | 尚待执行并记录 |
-| Preview D1 全量迁移 | 尚待执行并记录 |
-| 生产 D1 迁移 | 尚未确认执行 |
-| Turnstile 正式配置 | 尚待 Dashboard 核实 |
-| 生产部署 | 尚未确认 |
+| 最新开发提交 CI | 2026-12-23：`5c300c74b1c01d80fe06b32bc1959e7c6ee0dcac` 的 PR CI run `51258026922` 全部成功（Wrangler dry-run、Worker 语法、API 行为、迁移/限流 SQL）；仅代表该 SHA 的自动化检查 |
+| Cloudflare Preview | **未通过最新 SHA 验收**。PR 机器人最后报告的已部署提交为 `4a56a5914af785a48ee8378aa5ebe62192b655c8`，早于当前 head；机器人同时标记 Preview URL unavailable。必须等待/确认最新 head 的 Preview 构建及可访问 URL，再做浏览器验收 |
+| Preview D1 绑定 | `wrangler.jsonc` 当前只有 DB 的 database_id，`previews` 为空；没有证据证明 PR Preview 使用独立 D1。未确认前禁止写入型验收和迁移 |
+| 真实浏览器 E2E | 尚待执行并记录；必须覆盖桌面/手机、中英文、键盘、Console、Network 与关键业务链路 |
+| Preview D1 全量迁移 | 尚待执行；先确认独立数据库及已应用迁移记录 |
+| 生产 D1 迁移 | 尚未确认执行；禁止跳过 Preview 直接迁移 |
+| Turnstile 正式配置 | 尚待 Dashboard 核实；未确认 Secret/hostname/强制模式前不得宣称反机器人挑战已正式启用 |
+| 生产部署 | 尚未确认；PR #1 继续保持 Draft，不合并、不部署 |
 | 中国大陆多运营商测试 | 尚待执行 |
 | 商业收款/结算 | 尚未接通，不可对外宣称已支持 |
