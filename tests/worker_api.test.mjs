@@ -769,7 +769,7 @@ class FakeD1 {
       try {
         const results = [];
         for (const statement of statements) {
-          const q = statement.sql.replace(/\\s+/g, " ").trim();
+          const q = statement.sql.replace(/\s+/g, " ").trim();
           const a = statement.boundArgs;
           if (q.startsWith("INSERT INTO posts")) {
             const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = a;
