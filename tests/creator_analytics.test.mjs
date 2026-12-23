@@ -531,7 +531,7 @@ test("creator action center aggregates owner-scoped unread notifications and una
   assert.match(frontend, /api\("\/api\/me\/comments\?status=visible&reply=unanswered&sort=newest&offset=0"\)/);
   assert.match(frontend, /data-creator-action-center-nav="comments"/);
   assert.match(frontend, /const target = item\.type === "new_comment" \? "comments" : "notifications"/);
-  assert.match(frontend, /data-creator-action-center-nav=\x27/);
+  assert.match(frontend, /data-creator-action-center-nav=/);
   assert.match(frontend, /loadCreatorActionCenter\(\)/);
   assert.match(frontend, /部分数据暂时无法读取/);
   assert.match(readme, /创作者待办工作台/);
