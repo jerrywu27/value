@@ -3375,6 +3375,11 @@ function creatorCardMarkup(item) {
     <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
     <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
     <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
+    <section class="creator-post-diagnosis" data-creator-diagnosis role="status" aria-live="polite" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)">
+      <strong>运营建议</strong>
+      <p class="muted" style="margin:5px 0">\${item.status === "hidden" ? "内容目前被平台隐藏，请查看平台通知并按要求处理；此状态下不能自行重新公开。" : item.status === "deleted" ? "内容位于回收站；如需继续经营，可先恢复为暂停状态，再检查内容后手动公开。" : item.status === "closed" ? "内容当前已暂停；确认标题、图片和信息无误后，可手动重新公开。" : Number(item.views || 0) <= 0 ? "目前尚无浏览记录。检查标题是否清楚、封面是否醒目，并确认内容仍处于公开状态。" : Number(item.votes || 0) <= 0 ? "已有浏览但尚未收到估价。建议补充成色、规格、使用情况或服务范围等关键信息，让访客更容易判断。" : "内容已经收到估价。及时查看评论与估价反馈，补充说明并保持信息准确，有助于持续建立信任."}</p>
+      \${item.status === "active" || item.status === "closed" ? '<div class="actions"><button class="secondary" type="button" data-creator-edit-toggle="' + esc(item.id) + '">完善标题与信息</button><button class="secondary" type="button" data-gallery-open="' + esc(item.id) + '">检查封面图片</button></div>' : item.status === "deleted" ? '<button class="secondary" type="button" data-creator-restore="' + esc(item.id) + '">恢复后继续完善</button>' : ""}
+    </section>
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
