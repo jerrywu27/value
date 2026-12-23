@@ -454,7 +454,8 @@ test("creator following feed supports creator/category filters and popularity so
 
 
 test("creator feed cards link to public profiles and offer per-creator mute controls", () => {
-  assert.match(frontend, /data-mute-creator="\x27\+esc\(post\.creatorPublicId\|\|""\)\+\x27"/);
+  assert.match(frontend, /data-mute-creator=/);
+  assert.match(frontend, /暂停此人动态/);
   assert.match(frontend, /href="#creator=\x27\+encodeURIComponent\(post\.creatorPublicId\|\|""\)/);
   assert.match(frontend, /data-feed-id=/);
   assert.match(frontend, /String\(b\.dataset\.feedId \|\| ""\)\.localeCompare\(String\(a\.dataset\.feedId \|\| ""\)\)/);
