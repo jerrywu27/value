@@ -478,10 +478,11 @@ export default {
           SELECT public_id, display_name, bio, active_posts, latest_post, top_category
           FROM ranked_candidates
           ORDER BY category_rank ASC, latest_post DESC, active_posts DESC, public_id ASC
-          LIMIT 40
+          LIMIT 120
         `).bind(ownerHash, ownerHash).all();
         // Pull a wider candidate pool, then rotate across primary categories.
-        // This avoids filling the entire first screen with one popular category.
+        // This gives the client a larger discovery pool without letting one
+        // prolific category dominate the recommendations.
         const groups = new Map();
         for (const row of rows.results || []) {
           const category = row.top_category || "其他";
@@ -494,9 +495,9 @@ export default {
           return latestB.localeCompare(latestA) || a[0].localeCompare(b[0]);
         });
         const suggestions = [];
-        while (suggestions.length < 8 && orderedGroups.some(([, items]) => items.length)) {
+        while (suggestions.length < 24 && orderedGroups.some(([, items]) => items.length)) {
           for (const [, items] of orderedGroups) {
-            if (items.length && suggestions.length < 8) suggestions.push(items.shift());
+            if (items.length && suggestions.length < 24) suggestions.push(items.shift());
           }
         }
         return json({ suggestions: suggestions.map(row => ({
