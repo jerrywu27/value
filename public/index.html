@@ -3810,10 +3810,11 @@ async function loadCreatorMediaLibrary(reset = false) {
       <article class="creator-media-item" data-media-key="${esc(item.key)}">
         <img src="${esc(item.imageUrl)}" alt="我的上传图片" loading="lazy" decoding="async">
         <div class="creator-media-meta">
-          <strong>${item.referenced ? "已关联内容" : "尚未使用"}</strong>
+          <strong>${item.referenced ? "已关联内容" : item.cleanupEligible ? "长期未使用 · 可清理" : "未使用 · 暂受保护"}</strong>
           <span class="muted">${(Number(item.size || 0) / 1024).toFixed(1)} KB · ${esc(item.contentType || "图片")}</span>
           <span class="muted">${esc(item.uploadedAt ? new Date(item.uploadedAt).toLocaleDateString() : "上传时间未知")}</span>
-          <div class="actions"><button class="secondary" type="button" data-media-copy="${esc(item.imageUrl)}">复制图片链接</button>${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : '<label class="creator-media-select"><input type="checkbox" data-media-select> 选择</label><button class="secondary" type="button" data-media-delete>删除未使用图片</button>'}</div>
+          ${!item.referenced && item.orphanAgeHours !== null ? '<span class="muted">未关联 ' + Math.floor(Number(item.orphanAgeHours)) + ' 小时；需满 24 小时才纳入资产库清理</span>' : ''}
+          <div class="actions"><button class="secondary" type="button" data-media-copy="${esc(item.imageUrl)}">复制图片链接</button>${item.referenced ? '<span class="muted">该图片仍被内容引用，不能删除</span>' : item.cleanupEligible ? '<label class="creator-media-select"><input type="checkbox" data-media-select> 选择</label><button class="secondary" type="button" data-media-delete>删除未使用图片</button>' : '<span class="muted">新上传图片保留 24 小时，避免上传后尚未发布就被误清理</span>'}</div>
         </div>
       </article>`).join("");
     if (reset) panel.innerHTML = markup || '<div class="space-empty">图片库还是空的。发布内容并上传图片后，资产会集中显示在这里。</div>';
