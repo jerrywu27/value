@@ -624,6 +624,13 @@ class FakeD1 {
           db.posts.set(id, {id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,image_key:image_key || null,views:0,status:"active"});
           return { meta:{changes:1} };
         }
+        if (q.startsWith("UPDATE posts SET status = 'deleted' WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')")) {
+          const [postId, ownerHash] = args;
+          const post = db.posts.get(postId);
+          if (!post || post.owner_hash !== ownerHash || !["active","closed"].includes(post.status)) return {meta:{changes:0}};
+          post.status = "deleted";
+          return {meta:{changes:1}};
+        }
         if (q.startsWith("UPDATE posts SET status = 'closed' WHERE id = ? AND owner_hash = ? AND status = 'deleted'")) {
           const [postId, ownerHash] = args;
           const post = db.posts.get(postId);
