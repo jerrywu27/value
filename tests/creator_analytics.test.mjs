@@ -536,3 +536,10 @@ test("creator action center aggregates owner-scoped unread notifications and una
   assert.match(frontend, /部分数据暂时无法读取/);
   assert.match(readme, /创作者待办工作台/);
 });
+
+test("creator action center refreshes after notification and comment mutations", () => {
+  assert.match(frontend, /loadCreatorActionCenter\(\);\s*const card = openNotification/);
+  assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("已重新放入未读提醒"\)/);
+  assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("批量更新完成/);
+  assert.match(frontend, /loadCreatorActionCenter\(\);\s*if \(resultLine\)/);
+});
