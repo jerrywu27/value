@@ -659,3 +659,12 @@ test("creator comment replies remain owner-scoped during the final conditional u
   assert.match(route, /COMMENT_NOT_VISIBLE/);
 });
 
+
+test("creator comment inbox search is debounced to protect rate limits while filters stay immediate", () => {
+  assert.match(frontend, /let creatorCommentsSearchTimer = null/);
+  assert.match(frontend, /event\.target\.matches\("#creator-comments-search"\)[\s\S]*?clearTimeout\(creatorCommentsSearchTimer\)[\s\S]*?setTimeout\(\(\) => loadCreatorComments\(true\), 280\)/);
+  assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
+  assert.doesNotMatch(frontend, /if \(event\.target\.matches\("#creator-comments-search"\)\) \{ loadCreatorComments\(true\); return; \}/);
+  assert.match(readme, /评论收件箱搜索输入采用短延迟合并请求/);
+});
+
