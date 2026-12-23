@@ -435,6 +435,14 @@ test("creator follow success synchronizes all visible controls and refreshes wor
   assert.match(html, /loadCreatorSuggestions\(\),[\s\S]*loadCreatorFollowing\(\),[\s\S]*loadCreatorFeed\(true\)/);
 });
 
+test("public creator follow updates the matching follower count and announces the result", () => {
+  assert.match(html, /data-follower-count data-follower-creator=/);
+  assert.match(html, /followButton\.closest\("\.public-creator-hero"\)\?\.querySelector\("\[data-follow-status\]"\)/);
+  assert.match(html, /if\(count\.dataset\.followerCreator===publicId\)\s*\{/);
+  assert.match(html, /已关注这位创作者。/);
+  assert.match(html, /已取消关注。/);
+});
+
 test("creator follow state synchronizes every visible control for the same public creator", () => {
   assert.match(html, /const publicId=followButton\.dataset\.followCreator/);
   assert.match(html, /const relatedButtons=\[\.\.\.document\.querySelectorAll\("\[data-follow-creator\]"\)\]\.filter\(button=>button\.dataset\.followCreator===publicId\)/);
