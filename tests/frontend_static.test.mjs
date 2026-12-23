@@ -88,6 +88,11 @@ test("valuation report explains voluntary sampling and avoids overstating signal
   assert.ok(html.includes('"统计信号较一致":"Statistical signals are consistent"'));
 });
 
+test("creator notification pagination clears its stale retry message after recovery", () => {
+  const loader = html.slice(html.indexOf("async function loadCreatorNotifications"), html.indexOf("const CREATOR_REPLY_TEMPLATES_KEY"));
+  assert.match(loader, /panel\.querySelector\("\[data-retry-notifications-more\]"\)\?\.closest\("\.space-empty"\)\?\.remove\(\);\s*if \(markup\) panel\.insertAdjacentHTML\("beforeend", markup\)/);
+});
+
 test("creator notifications expose accessible retry actions for initial and paginated failures", () => {
   assert.match(html, /data-retry-creator-notifications/);
   assert.match(html, /data-retry-notifications-more/);
