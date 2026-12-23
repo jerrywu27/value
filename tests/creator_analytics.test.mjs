@@ -513,3 +513,14 @@ test("creator notification inbox supports bounded bulk read and unread actions f
   assert.match(frontend, /批量更新完成：成功 /);
   assert.match(frontend, /updateCreatorNotificationBulkControls/);
 });
+test("opening a creator notification synchronizes its card state and available actions", () => {
+  assert.match(frontend, /card\.dataset\.notificationRead = "true"/);
+  assert.match(frontend, /card\.querySelector\("\[data-notification-read-one\]"\)\?\.remove\(\)/);
+  assert.match(frontend, /restore\.dataset\.notificationUnreadOne = openNotification\.dataset\.notificationOpen/);
+  assert.match(frontend, /applyGlobalNotificationCount\(result\.unreadCount\)/);
+});
+test("publishing a creator comment reply clears the local draft and updates its status", () => {
+  assert.match(frontend, /clearCreatorCommentDraft\(saveCreatorReply\.dataset\.saveCreatorCommentReply\)/);
+  assert.match(frontend, /回复已公开，本地草稿已清理/);
+  assert.match(frontend, /await loadCreatorComments\(true\)/);
+});
