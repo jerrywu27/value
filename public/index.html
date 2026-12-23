@@ -2640,9 +2640,18 @@ async function exportCreatorData(format) {
 }
 
 function updateCreatorSelectionCount() {
-  const selected = [...document.querySelectorAll("[data-creator-select]:checked")].filter(input => !input.closest("[data-creator-card]")?.hidden).length;
+  const selectedInputs = [...document.querySelectorAll("[data-creator-select]:checked")].filter(input => !input.closest("[data-creator-card]")?.hidden);
+  const selected = selectedInputs.length;
   const count = document.querySelector("[data-creator-selection-count]");
-  if (count) count.textContent = "已选 " + selected + " 条";
+  if (count) count.textContent = "已选 " + selected + " / 50 条";
+  document.querySelectorAll("[data-creator-bulk]").forEach(button => { button.disabled = selected === 0; });
+  const selectAll = document.querySelector("[data-creator-select-all]");
+  if (selectAll) {
+    const eligible = [...document.querySelectorAll("[data-creator-select]:not(:disabled)")].filter(input => !input.closest("[data-creator-card]")?.hidden);
+    const selectedVisible = eligible.filter(input => input.checked).length;
+    selectAll.checked = eligible.length > 0 && selectedVisible === eligible.length;
+    selectAll.indeterminate = selectedVisible > 0 && selectedVisible < eligible.length;
+  }
 }
 
 document.addEventListener("input", event => {
@@ -3938,7 +3947,7 @@ async function renderSpace() {
       document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
       document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
       creatorContainer.innerHTML = creator.items?.length
-        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 条</span><p class="muted" role="status" data-creator-bulk-result hidden></p><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button><button class="secondary" type="button" data-creator-bulk="restore">批量恢复</button></div></div><div class="grid">${creator.items.map(creatorCardMarkup).join("")}</div>${creator.hasMore ? `<div class="actions"><button class="secondary" type="button" data-creator-load-more data-offset="${creator.nextOffset}">加载更多内容（已加载 ${creator.items.length} / ${creator.totalCount}）</button></div>` : ""}`
+        ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 / 50 条</span><span class="muted">每批最多 50 条；全选只选择当前筛选结果</span><p class="muted" role="status" data-creator-bulk-result hidden></p><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button><button class="secondary" type="button" data-creator-bulk="restore">批量恢复</button></div></div><div class="grid">${creator.items.map(creatorCardMarkup).join("")}</div>${creator.hasMore ? `<div class="actions"><button class="secondary" type="button" data-creator-load-more data-offset="${creator.nextOffset}">加载更多内容（已加载 ${creator.items.length} / ${creator.totalCount}）</button></div>` : ""}`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
       const applyCreatorFilters = () => {
         const query = document.querySelector("#creator-search")?.value.trim().toLocaleLowerCase() || "";
@@ -5078,7 +5087,11 @@ document.addEventListener("click", async event => {
   }
   const creatorSelectAll = event.target.closest("[data-creator-select-all]");
   if (creatorSelectAll) {
-    document.querySelectorAll("[data-creator-select]:not(:disabled)").forEach(input => { if (!input.closest("[data-creator-card]")?.hidden) input.checked = creatorSelectAll.checked; });
+    const eligible = [...document.querySelectorAll("[data-creator-select]:not(:disabled)")].filter(input => !input.closest("[data-creator-card]")?.hidden);
+    if (creatorSelectAll.checked) {
+      eligible.forEach((input, index) => { input.checked = index < 50; });
+      if (eligible.length > 50) toast("批量操作每次最多 50 条，已选择当前筛选结果中的前 50 条。");
+    } else eligible.forEach(input => { input.checked = false; });
     updateCreatorSelectionCount();
     return;
   }
