@@ -3867,6 +3867,10 @@ document.addEventListener("click", async event => {
     const selectPage = document.querySelector("#creator-comments-select-page");
     if (selectPage) { selectPage.checked = false; selectPage.indeterminate = false; }
     await loadCreatorComments(true);
+    if (action === "hide") {
+      await loadCreatorNotifications(true);
+      await refreshGlobalNotificationCount(true);
+    }
     loadCreatorActionCenter();
     if (resultLine) { resultLine.hidden = false; resultLine.textContent = summary; }
     return;
@@ -3901,6 +3905,10 @@ document.addEventListener("click", async event => {
       await api("/api/me/comments/" + encodeURIComponent(commentAction.dataset.commentId), {method:"POST", body:{action}});
       toast(action === "hide" ? "评论已隐藏" : "评论已恢复展示");
       await loadCreatorComments(true);
+      if (action === "hide") {
+        await loadCreatorNotifications(true);
+        await refreshGlobalNotificationCount(true);
+      }
       loadCreatorActionCenter();
     } catch (error) {
       toast(error.status === 409 ? "评论状态已变化，请刷新后重试" : "操作失败，请稍后重试");
