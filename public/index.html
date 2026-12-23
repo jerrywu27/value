@@ -1964,38 +1964,72 @@ function renderRank(sorted) {
 }
 
 function renderHome(sorted) {
-  const cards = sorted.slice(0, 4).map(card).join("");
-
+  const featured = sorted.slice(0, 6);
+  const leaders = [...sorted].sort((a,b) =>
+    Number(b.votes || 0) - Number(a.votes || 0) ||
+    Number(b.views || 0) - Number(a.views || 0)
+  ).slice(0, 3);
+  const activeCount = sorted.length;
+  const revealedCount = sorted.filter(post => hasRevealedPrice(post)).length;
+  const totalVotes = sorted.reduce((sum, post) => sum + Math.max(0, Number(post.votes || 0)), 0);
+  const categories = [
+    {name:"闲置好物",description:"数码、家居、收藏与日常好物",icon:"✳"},
+    {name:"技能服务",description:"设计、维修、咨询与专业服务",icon:"↗"},
+    {name:"奇怪需求",description:"脑洞问题、特别需求与新鲜点子",icon:"✦"}
+  ];
   app.innerHTML = `<section class="hero">
-    <h1>这东西，<br><em>你觉得值多少？</em></h1>
-    <p>发布一件东西，看看大家会怎么估价。报价达到 5 人后，公开大家的平均判断。</p>
+    <div class="eyebrow">VALUE COMMUNITY · COMMUNITY-POWERED VALUATION</div>
+    <h1>一件东西值不值，<br><em>让真实的人来判断。</em></h1>
+    <p>发布物品、技能或有趣需求。让不同背景的人独立估价，用群体数据和真实讨论，帮你看见价格背后的判断。</p>
     <div class="hero-actions">
-      <button data-go="discover">开始逛逛 ↗</button>
-      <button class="secondary" data-go="publish">发布一件东西</button>
+      <button data-go="publish">发布内容，开始估价 ↗</button>
+      <button class="secondary" data-go="discover">探索社区内容</button>
+    </div>
+    <div class="hero-proof"><span>独立估价</span><span>达到门槛再揭晓</span><span>个人报价保持私密</span></div>
+  </section>
+  <section class="panel" style="margin-top:18px">
+    <div class="section-title"><div><span class="eyebrow">EXPLORE BY INTEREST</span><h2>从你感兴趣的方向开始</h2></div><button class="secondary" data-go="discover">浏览全部 ↗</button></div>
+    <div class="grid category-entry-grid">
+      ${categories.map(item => `<button class="category-entry" type="button" data-go="discover" data-discover-category="${esc(item.name)}"><span class="category-entry-icon" aria-hidden="true">${item.icon}</span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small><span class="category-entry-link">查看相关内容 →</span></button>`).join("")}
     </div>
   </section>
-  <div class="grid">
-    <section class="panel">
-      <div class="section-title"><h2>正在发生</h2><button class="secondary" data-go="discover">看全部</button></div>
-      ${cards || `<div class="empty">还没有内容，来发布第一条吧。</div>`}
-    </section>
+  <section class="grid" style="margin-top:18px">
+    <div>
+      <section class="panel">
+        <div class="section-title"><div><span class="eyebrow">FRESH FROM COMMUNITY</span><h2>刚刚加入社区</h2></div><button class="secondary" data-go="discover">更多内容</button></div>
+        ${featured.length ? featured.map(card).join("") : `<div class="empty"><h3>社区正在等待第一份估价</h3><p>发布一件物品、一项技能或一个有趣需求，开启第一场讨论。</p><button data-go="publish">发布第一条内容</button></div>`}
+      </section>
+    </div>
     <aside>
       <section class="panel">
-        <div class="section-title"><h2>怎么玩</h2></div>
-        <p class="muted">① 发布物品或服务<br><br>② 大家提交自己的估价<br><br>③ 达到 5 人后查看平均估价，分享结果</p>
-        <button data-go="publish">现在发布 ↗</button>
+        <div class="section-title"><div><span class="eyebrow">HOW IT WORKS</span><h2>三步看见群体判断</h2></div></div>
+        <ol class="home-steps">
+          <li><span>01</span><div><strong>发布真实内容</strong><p class="muted">写清标题、参考价格和图片，让别人理解你在问什么。</p></div></li>
+          <li><span>02</span><div><strong>收集独立估价</strong><p class="muted">每个人提交自己的判断，避免互相影响。</p></div></li>
+          <li><span>03</span><div><strong>查看群体结果</strong><p class="muted">达到至少 5 人的揭晓门槛后，查看统计结果与讨论。</p></div></li>
+        </ol>
+        <button class="block" data-go="publish">现在发起一份估价 ↗</button>
       </section>
       <section class="panel">
-        <div class="section-title"><h2>人气榜</h2><button class="secondary" data-go="rank">完整榜单</button></div>
-        ${sorted.slice(0, 3).map((post, index) => `<div class="leader">
-          <span><span class="rank">0${index + 1}</span>${esc(post.title.slice(0, 15))}</span>
-          <b>${Number(post.views || 0)}</b>
-        </div>`).join("") || `<div class="empty">暂时还没有内容</div>`}
+        <div class="section-title"><div><span class="eyebrow">COMMUNITY SIGNALS</span><h2>当前内容概览</h2></div></div>
+        <div class="home-metrics">
+          <div><strong>${activeCount}</strong><span>当前展示内容</span></div>
+          <div><strong>${revealedCount}</strong><span>已达到揭晓门槛</span></div>
+          <div><strong>${totalVotes}</strong><span>累计报价参与</span></div>
+        </div>
+        <p class="muted">数据基于当前首页载入的内容，不代表全站历史总量。</p>
+      </section>
+      <section class="panel">
+        <div class="section-title"><div><span class="eyebrow">MOST PARTICIPATED</span><h2>参与度较高</h2></div><button class="secondary" data-go="rank">完整榜单</button></div>
+        ${leaders.length ? leaders.map((post,index) => `<button class="leader home-leader" type="button" data-open-post="${esc(post.id)}"><span><span class="rank">0${index+1}</span>${esc(post.title.slice(0,22))}</span><b>${Number(post.votes || 0)} 人</b></button>`).join("") : `<div class="empty">等待社区参与</div>`}
       </section>
     </aside>
-  </div>`;
+  </section>
+  <section class="panel home-trust" style="margin-top:18px">
+    <div><span class="eyebrow">A BETTER WAY TO ASK “IS IT WORTH IT?”</span><h2>不是权威定价，而是更多角度的真实判断。</h2><p class="muted">群体估价提供参考，不是成交保证。我们展示统计信息，也保留讨论空间，让你自己做最终决定。</p></div>
+    <button class="secondary" data-go="discover">看看社区如何判断 ↗</button>
+  </section>`;
 }
-
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
   const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
   return items.filter(post => {
