@@ -723,3 +723,12 @@ test("creator comment inbox search is debounced to protect rate limits while fil
   assert.ok(frontend.includes('clearTimeout(creatorCommentsSearchTimer); creatorCommentsSearchTimer = null; loadCreatorComments(true)'));
 });
 
+
+test("duplicate estimate responses refresh the detail into its already-estimated state", () => {
+  assert.match(frontend, /error\.code === "ALREADY_BID" && isCurrentDetail\(id\)/);
+  assert.match(frontend, /await render\("detail", id\)/);
+  assert.match(frontend, /post\.viewerHasEstimated/);
+  assert.match(frontend, /感谢你的参与，你已经提交过这条内容的估价/);
+  assert.match(frontend, /你的个人报价不会公开/);
+});
+
