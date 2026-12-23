@@ -358,6 +358,14 @@ test("creator follow suggestions explain public activity ranking and are wired i
   assert.match(html, /data-follow-creator=/);
 });
 
+test("creator suggestion follow actions expose inline pending and failure feedback and clear busy state", () => {
+  assert.match(html, /data-follow-status role="status" aria-live="polite"/);
+  assert.match(html, /button\.setAttribute\("aria-busy","true"\)/);
+  assert.match(html, /正在更新关注状态/);
+  assert.match(html, /当前关注状态未更改/);
+  assert.match(html, /button\.removeAttribute\("aria-busy"\)/);
+});
+
 test("creator suggestions can be searched and filtered by category with stale-request protection and retry", () => {
   assert.match(html, /id="creator-suggestion-search"/);
   assert.match(html, /id="creator-suggestion-category"/);
