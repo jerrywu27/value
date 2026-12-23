@@ -524,3 +524,14 @@ test("publishing a creator comment reply clears the local draft and updates its 
   assert.match(frontend, /回复已公开，本地草稿已清理/);
   assert.match(frontend, /await loadCreatorComments\(true\)/);
 });
+
+test("creator action center aggregates owner-scoped unread notifications and unanswered comments", () => {
+  assert.match(frontend, /id="creator-action-center"/);
+  assert.match(frontend, /api\("\/api\/me\/notifications\?status=unread&type=all"\)/);
+  assert.match(frontend, /api\("\/api\/me\/comments\?status=visible&reply=unanswered&sort=newest&offset=0"\)/);
+  assert.match(frontend, /data-creator-action-center-nav="comments"/);
+  assert.match(frontend, /data-creator-action-center-nav="notifications"/);
+  assert.match(frontend, /loadCreatorActionCenter\(\)/);
+  assert.match(frontend, /部分数据暂时无法读取/);
+  assert.match(readme, /创作者待办工作台/);
+});
