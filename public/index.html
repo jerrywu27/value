@@ -1718,7 +1718,7 @@ async function renderDetail(id) {
         const cached = commentPages.get(post.id) || [];
         const item = cached.find(comment => comment.id === commentId);
         if (item) item.authoredByMe = false;
-        await renderComments(post.id, 0);
+        await renderComments(post.id);
         toast("评论已删除");
       } catch (error) {
         deleteButton.disabled = false;
@@ -1924,6 +1924,13 @@ async function renderComments(postId, cursor = null) {
     }
     if (locateNextCursor && currentPage === "detail" && document.querySelector("#commentsList") === list) {
       void renderComments(postId, locateNextCursor);
+    } else {
+      // A navigation-triggered render may have been skipped while this post was still loading.
+      // Once the old request releases its lock, hydrate the currently mounted detail list.
+      const replacementList = document.querySelector("#commentsList");
+      if (currentPage === "detail" && replacementList && replacementList !== list && replacementList.dataset.postId === postId) {
+        void renderComments(postId);
+      }
     }
   }
 }
