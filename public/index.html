@@ -2106,7 +2106,8 @@ function renderDiscover() {
     return bands.flatMap(band=>diversifyDiscoveryCreators(band,1));
   };
   const params=()=>{
-    const normalizedQuery=(search.value||"").normalize("NFKC").trim().slice(0,100);\n    const values={q:normalizedQuery,category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)};
+    const normalizedQuery=(search.value||"").normalize("NFKC").trim().slice(0,100);
+    const values={q:normalizedQuery,category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)};
     if(snapshot)values.snapshot=snapshot;
     return new URLSearchParams(values);
   };
