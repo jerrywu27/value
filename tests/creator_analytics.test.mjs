@@ -600,3 +600,16 @@ test("creator comment inbox links each comment to its owner-scoped source post",
   assert.match(frontend, /item\.postId \? '<a href=/);
   assert.match(readme, /创作者评论关联内容直达/);
 });
+
+
+test("creator post cards show actionable performance diagnostics for each lifecycle state", () => {
+  assert.match(frontend, /data-creator-diagnosis/);
+  assert.match(frontend, /目前尚无浏览记录/);
+  assert.match(frontend, /已有浏览但尚未收到估价/);
+  assert.match(frontend, /内容已经收到估价/);
+  assert.match(frontend, /内容目前被平台隐藏/);
+  assert.match(frontend, /内容位于回收站/);
+  assert.match(frontend, /完善标题与信息/);
+  assert.match(frontend, /检查封面图片/);
+  assert.match(readme, /创作者内容表现诊断/);
+});
