@@ -4172,9 +4172,9 @@ async function renderPublicCreator(publicId) {
     const categories=[...new Set(posts.map(post=>post.category).filter(Boolean))].sort();
     content.innerHTML='<section class="panel public-creator-hero"><div class="section-title"><div><span class="pill">公开创作者</span><h1 class="detail-title">'+esc(profile.displayName||"值不值创作者")+'</h1></div><span class="report-pill">'+Number(stats.publicPosts||0)+' 件公开内容</span></div>'+
       '<p class="public-creator-bio">'+esc(profile.bio||"这位创作者还没有填写介绍。")+'</p>'+
-      '<div class="space-intro"><div class="space-stat"><span class="muted">累计浏览</span><strong>'+Number(stats.views||0)+'</strong><span class="muted">次</span></div><div class="space-stat"><span class="muted">粉丝</span><strong data-follower-count>'+Number(stats.followers||0)+'</strong><span class="muted">人</span></div><div class="space-stat"><span class="muted">公开内容</span><strong>'+Number(stats.publicPosts||0)+'</strong><span class="muted">件</span></div></div>'+
+      '<div class="space-intro"><div class="space-stat"><span class="muted">累计浏览</span><strong>'+Number(stats.views||0)+'</strong><span class="muted">次</span></div><div class="space-stat"><span class="muted">粉丝</span><strong data-follower-count data-follower-creator="'+esc(profile.publicId)+'">'+Number(stats.followers||0)+'</strong><span class="muted">人</span></div><div class="space-stat"><span class="muted">公开内容</span><strong>'+Number(stats.publicPosts||0)+'</strong><span class="muted">件</span></div></div>'+
       '<div class="actions">'+(viewer.isOwn?"":'<button type="button" data-follow-creator="'+esc(profile.publicId)+'" aria-pressed="'+(viewer.isFollowing?"true":"false")+'">'+(viewer.isFollowing?"已关注 · 取消关注":"＋ 关注创作者")+'</button>')+
-      '<button type="button" class="secondary" data-share-public-creator="'+esc(profile.publicId)+'">分享主页</button></div></section>'+
+      '<button type="button" class="secondary" data-share-public-creator="'+esc(profile.publicId)+'">分享主页</button></div><p class="muted" data-follow-status role="status" aria-live="polite"></p></section>'+
       '<section class="panel"><div class="section-title"><h2>公开内容</h2><span class="muted" id="public-creator-loaded">已加载 '+posts.length+' 件 · 共 '+Number(stats.publicPosts||0)+' 件</span></div>'+
       '<div class="filters"><input id="public-creator-search" type="search" placeholder="搜索这位创作者的内容…" aria-label="搜索创作者内容"><select id="public-creator-category" aria-label="按分类筛选"><option value="">全部分类</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+'</option>').join("")+'</select><select id="public-creator-sort" aria-label="排序公开内容"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select></div><p class="muted" id="public-creator-filter-count" aria-live="polite">当前已加载内容。排序仅作用于已加载内容。</p>'+
       '<div class="grid" id="public-creator-posts">'+(cards||'<div class="empty">暂时没有公开内容。</div>')+'</div><p class="empty" id="public-creator-no-results" hidden>没有符合条件的内容，试试其他关键词或分类。</p><div class="actions" style="justify-content:center;margin-top:16px"><button type="button" class="secondary" id="public-creator-more" '+(nextCursor?'':'hidden')+'>加载更多公开内容</button></div></section>'+
@@ -4496,7 +4496,7 @@ document.addEventListener("click",async event=>{
     const publicId=followButton.dataset.followCreator;
     const relatedButtons=[...document.querySelectorAll("[data-follow-creator]")].filter(button=>button.dataset.followCreator===publicId);
     relatedButtons.forEach(button=>{button.disabled=true;button.setAttribute("aria-busy","true");});
-    const followStatus=followButton.closest("#creator-follow-suggestions article")?.querySelector("[data-follow-status]");
+    const followStatus=followButton.closest("#creator-follow-suggestions article")?.querySelector("[data-follow-status]")||followButton.closest(".public-creator-hero")?.querySelector("[data-follow-status]");
     if(followStatus)followStatus.textContent="正在更新关注状态…";
     const following=followButton.getAttribute("aria-pressed")!=="true";
     try{
@@ -4506,10 +4506,11 @@ document.addEventListener("click",async event=>{
         button.textContent=result.following?"已关注 · 取消关注":"＋ 关注创作者";
       });
       document.querySelectorAll("[data-follower-count]").forEach(count=>{
-        if(count.dataset.followerCreator===publicId || relatedButtons.some(button=>button.closest("[data-follower-count]")===count)) {
+        if(count.dataset.followerCreator===publicId) {
           count.textContent=String(result.followerCount);
         }
       });
+      if(followStatus?.isConnected)followStatus.textContent=result.following?"已关注这位创作者。":"已取消关注。";
       const suggestionCard=followButton.closest("#creator-follow-suggestions article");
       if(result.following&&suggestionCard)suggestionCard.remove();
       toast(result.following?"已关注创作者":"已取消关注");
