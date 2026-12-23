@@ -104,7 +104,7 @@ class FakeD1 {
         }
         if (q.includes("AS referenced") && q.includes("FROM post_media")) {
           const key = args[0];
-          const referenced = [...db.posts.values()].some(post => post.image_key === key) || db.postMedia.has(key);
+          const referenced = [...db.posts.values()].some(post => post.image_key === key) || [...db.postMedia.values()].some(row => row.media_key === key);
           return {referenced:referenced ? 1 : 0};
         }
         if (q.includes("SELECT 1 AS ok")) {
@@ -265,7 +265,7 @@ class FakeD1 {
           const keys = new Set(args.slice(0, args.length / 2));
           const used = [];
           for (const key of keys) {
-            if (db.postMedia.has(key) || [...db.posts.values()].some(post => post.image_key === key)) {
+            if ([...db.postMedia.values()].some(row => row.media_key === key) || [...db.posts.values()].some(post => post.image_key === key)) {
               used.push({ media_key: key });
             }
           }
@@ -778,7 +778,7 @@ class FakeD1 {
           } else if (q.startsWith("INSERT INTO post_media")) {
             if (this.failPostMediaBatch) throw new Error("simulated post gallery insert failure");
             const [media_key,post_id,position] = a;
-            this.postMedia.set(media_key,{media_key,post_id,position});
+            this.postMedia.set(`${media_key}:${post_id}`,{media_key,post_id,position});
             results.push({meta:{changes:1}});
           } else {
             throw new Error("Unexpected publish batch SQL: " + q);
@@ -1267,6 +1267,34 @@ test("publishing a post and linking its uploaded gallery is atomic", async () =>
   assert.equal(failed.status,500);
   assert.equal(failing.DB.posts.size,0,"failed gallery linking must roll back the post insert");
   assert.equal(failing.DB.postMedia.size,0,"failed gallery linking must not leave partial media links");
+});
+
+test("one reusable media asset stays protected while any post still references it", async () => {
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const ownerHash = await sha256ForTest(owner);
+  const key = ownerHash.slice(0,12) + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg";
+  const stored = new Map([[key,{customMetadata:{ownerHash}}]]);
+  const e = env({MEDIA:{async get(k){return stored.get(k)||null;},async delete(k){stored.delete(k);}}});
+  const headers = {Cookie:"value_owner="+owner};
+  const publish = title => worker.fetch(request("/api/posts",{method:"POST",headers,body:{
+    title,ask:500,currency:"CNY",category:"闲置好物",imageKeys:[key]
+  }}),e);
+  const first = await publish("复用图片内容一");
+  const second = await publish("复用图片内容二");
+  assert.equal(first.status,201);
+  assert.equal(second.status,201);
+  assert.equal(e.DB.postMedia.size,2,"composite media/post identity must retain both gallery links");
+  const blocked = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
+  assert.equal(blocked.status,409);
+  assert.equal((await blocked.json()).error,"MEDIA_IN_USE");
+  const links=[...e.DB.postMedia.entries()];
+  e.DB.postMedia.delete(links[0][0]);
+  const stillBlocked = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
+  assert.equal(stillBlocked.status,409,"removing one post link must not make a still-used asset deletable");
+  e.DB.postMedia.delete(links[1][0]);
+  const removed = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
+  assert.equal(removed.status,200);
+  assert.equal(stored.has(key),false);
 });
 
 test("media deletion is owner-scoped and refuses images still referenced by posts", async () => {
@@ -3520,10 +3548,10 @@ test("media deletion refuses assets still referenced by posts and removes unrefe
   assert.equal(blocked.status,409);
   assert.equal((await blocked.json()).error,"MEDIA_IN_USE");
   e.DB.posts.delete("media-linked");
-  e.DB.postMedia.set(key,{media_key:key,post_id:"gallery-linked"});
+  e.DB.postMedia.set(`${key}:gallery-linked`,{media_key:key,post_id:"gallery-linked"});
   const galleryBlocked = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
   assert.equal(galleryBlocked.status,409);
-  e.DB.postMedia.delete(key);
+  e.DB.postMedia.delete(`${key}:gallery-linked`);
   const removed = await worker.fetch(new Request("https://example.com/api/media/"+key,{method:"DELETE",headers:cookie}),e);
   assert.equal(removed.status,200);
   assert.equal(stored.has(key),false);
