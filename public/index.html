@@ -3608,9 +3608,9 @@ function updateCreatorCommentBulkControls() {
   const total = panel ? panel.querySelectorAll("[data-creator-comment-select]").length : 0;
   const hide = document.querySelector("#creator-comments-bulk-hide");
   const restore = document.querySelector("#creator-comments-bulk-restore");
-  if (count) count.textContent = "已选 " + selected.length + " / 10 条";
-  if (hide) hide.disabled = visible === 0;
-  if (restore) restore.disabled = hidden === 0;
+  if (count) count.textContent = "已选 " + selected.length + " / 10 条（可隐藏 " + visible + "，可恢复 " + hidden + "）";
+  if (hide) { hide.disabled = visible === 0; hide.textContent = "批量隐藏（" + visible + "）"; }
+  if (restore) { restore.disabled = hidden === 0; restore.textContent = "批量恢复（" + hidden + "）"; }
   if (selectPage) {
     selectPage.disabled = total === 0;
     selectPage.checked = total > 0 && selected.length === total;
@@ -3686,19 +3686,25 @@ document.addEventListener("click", async event => {
     if (!window.confirm("确定" + (action === "hide" ? "隐藏" : "恢复") + "选中的 " + selected.length + " 条评论？")) return;
     const buttons = [document.querySelector("#creator-comments-bulk-hide"), document.querySelector("#creator-comments-bulk-restore")];
     buttons.forEach(button => { if (button) button.disabled = true; });
+    const resultLine = document.querySelector("#creator-comments-bulk-result");
+    buttons.forEach(button => { if (button) button.disabled = true; });
+    let summary = "";
     try {
       const result = await api("/api/me/comments/bulk", {method:"POST", body:{action, ids:selected.map(item => item.dataset.creatorComment)}});
       const outcomes = result.outcomes || [];
       const changed = outcomes.filter(item => item.status === "updated").length;
       const conflicts = outcomes.filter(item => item.status === "conflict").length;
       const missing = outcomes.filter(item => item.status === "not_found").length;
-      toast((action === "hide" ? "已隐藏 " : "已恢复 ") + changed + " 条" + (conflicts ? "，" + conflicts + " 条状态已变化" : "") + (missing ? "，" + missing + " 条已不存在或无权访问" : ""));
+      summary = (action === "hide" ? "批量隐藏完成：" : "批量恢复完成：") + "成功 " + changed + " 条，状态冲突 " + conflicts + " 条，不存在或无权访问 " + missing + " 条。";
+      toast(summary);
     } catch (error) {
-      toast(error.status === 429 ? "批量操作过于频繁，请稍后重试" : error.status === 401 ? "创作者身份已失效" : "批量操作失败，请稍后重试");
+      summary = error.status === 429 ? "批量操作频率已达上限，请稍后重试；本批评论未确认更新。" : error.status === 401 ? "创作者身份已失效，请恢复身份后重试。" : "批量操作未完成，请检查网络后刷新确认结果。";
+      toast(summary);
     }
     const selectPage = document.querySelector("#creator-comments-select-page");
-    if (selectPage) selectPage.checked = false;
+    if (selectPage) { selectPage.checked = false; selectPage.indeterminate = false; }
     await loadCreatorComments(true);
+    if (resultLine) { resultLine.hidden = false; resultLine.textContent = summary; }
     return;
   }
   const saveCreatorReply = event.target.closest("[data-save-creator-comment-reply]");
@@ -3908,7 +3914,7 @@ async function renderSpace() {
         <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><select id="creator-comments-reply" aria-label="回复状态"><option value="all">全部回复状态</option><option value="unanswered">仅未回复</option><option value="replied">已回复</option></select><select id="creator-comments-sort" aria-label="评论排序"><option value="newest">最新评论</option><option value="helpful">最有帮助</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
         <p class="muted">管理你发布内容下的讨论。可按评论内容或内容标题搜索；隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
         <div class="creator-reply-template-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="creator-reply-template-input" maxlength="160" placeholder="保存一条常用回复（最多 160 字）" aria-label="常用回复内容" style="width:min(320px,100%)"><button class="secondary" type="button" id="creator-reply-template-save">保存模板</button><select id="creator-reply-template-manage" aria-label="选择要删除的常用回复"><option value="">选择要删除的模板…</option></select><button class="secondary" type="button" id="creator-reply-template-delete">删除模板</button><span class="muted">最多保存 10 条，仅保存在本浏览器</span></div>
-        <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复</button></div>
+        <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 / 10 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏（0）</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复（0）</button></div><p class="muted" id="creator-comments-bulk-result" role="status" aria-live="polite" hidden></p>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
