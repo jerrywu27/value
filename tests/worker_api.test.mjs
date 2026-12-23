@@ -277,6 +277,10 @@ class FakeD1 {
           }
           return { results: used };
         }
+        if (sql.includes("SELECT media_key FROM media_deletions WHERE media_key IN (")) {
+          const keys = new Set(args);
+          return {results:[...db.mediaDeletions.values()].filter(row=>keys.has(row.media_key)).map(row=>({media_key:row.media_key}))};
+        }
         if (sql.includes("SELECT c.id, c.status FROM post_comments c INNER JOIN posts p") && sql.includes("c.id IN (")) {
           const ownerHash = args[0];
           return {results:args.slice(1).flatMap(id => {
@@ -3779,6 +3783,7 @@ test("creator media library lists only owned assets and marks attached images", 
   const freeKey = prefix + "223e4567-e89b-42d3-a456-426614174099.webp";
   const foreignKey = prefix + "323e4567-e89b-42d3-a456-426614174099.png";
   const freshKey = prefix + "423e4567-e89b-42d3-a456-426614174099.gif";
+  const pendingKey = prefix + "523e4567-e89b-42d3-a456-426614174099.png";
   let listOptions;
   const e = env({MEDIA:{
     async list(options) {
@@ -3788,6 +3793,7 @@ test("creator media library lists only owned assets and marks attached images", 
           {key:usedKey,size:1200,uploaded:"2026-12-20T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/jpeg"}},
           {key:freeKey,size:2400,uploaded:"2026-12-19T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/webp"}},
           {key:freshKey,size:800,uploaded:new Date(Date.now()-2*3600000).toISOString(),customMetadata:{ownerHash},httpMetadata:{contentType:"image/gif"}},
+          {key:pendingKey,size:900,uploaded:new Date(Date.now()-2*3600000).toISOString(),customMetadata:{ownerHash},httpMetadata:{contentType:"image/png"}},
           {key:foreignKey,size:999,customMetadata:{ownerHash:"f".repeat(64)},httpMetadata:{contentType:"image/png"}}
         ],
         truncated:true,cursor:"next-page-token"
@@ -3795,12 +3801,13 @@ test("creator media library lists only owned assets and marks attached images", 
     }
   }});
   e.DB.posts.set("media-owner-post",{id:"media-owner-post",image_key:usedKey});
+  e.DB.mediaDeletions.set(pendingKey,{media_key:pendingKey,owner_hash:ownerHash});
   const response = await worker.fetch(new Request("https://value.test/api/me/media?limit=25", {
     headers:{Cookie:"value_owner="+owner,"CF-Connecting-IP":"203.0.113.10"}
   }),e);
   assert.equal(response.status,200);
   const body = await response.json();
-  assert.deepEqual(body.items.map(item=>item.key),[usedKey,freeKey,freshKey]);
+  assert.deepEqual(body.items.map(item=>item.key),[usedKey,freeKey,freshKey,pendingKey]);
   assert.equal(body.items[0].referenced,true);
   assert.equal(body.items[0].cleanupEligible,false);
   assert.equal(body.items[1].referenced,false);
@@ -3809,6 +3816,9 @@ test("creator media library lists only owned assets and marks attached images", 
   assert.equal(body.items[2].referenced,false);
   assert.equal(body.items[2].cleanupEligible,false,"recent uploads receive a 24-hour safety window");
   assert.equal(body.items[2].orphanAgeHours < 24,true);
+  assert.equal(body.items[3].referenced,false);
+  assert.equal(body.items[3].deletionPending,true,"failed R2 deletes remain visible as retryable tombstones");
+  assert.equal(body.items[3].cleanupEligible,false,"pending deletion must be distinct from ordinary cleanup eligibility");
   assert.equal(body.items[0].size,1200);
   assert.equal(body.items[0].contentType,"image/jpeg");
   assert.equal(body.nextCursor,"next-page-token");
