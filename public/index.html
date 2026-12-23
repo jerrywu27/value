@@ -4688,6 +4688,45 @@ document.addEventListener("submit",async event=>{
     if(requestId===creatorProfileSaveRequestId&&button?.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}
   }
 });
+const CREATOR_FOLLOW_SYNC_KEY = "value_creator_follow_sync_v1";
+function applyCreatorFollowState(publicId, following, followerCount) {
+  if (typeof publicId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publicId) ||
+      typeof following !== "boolean" || !Number.isFinite(Number(followerCount)) || Number(followerCount) < 0) return false;
+  document.querySelectorAll("[data-follow-creator]").forEach(button => {
+    if (button.dataset.followCreator !== publicId) return;
+    button.setAttribute("aria-pressed", String(following));
+    button.textContent = following ? "已关注 · 取消关注" : "＋ 关注创作者";
+  });
+  document.querySelectorAll("[data-follower-count]").forEach(count => {
+    if (count.dataset.followerCreator === publicId) count.textContent = String(Math.max(0, Math.floor(Number(followerCount))));
+  });
+  if (following) {
+    document.querySelectorAll("#creator-follow-suggestions article").forEach(card => {
+      if ([...card.querySelectorAll("[data-follow-creator]")].some(button => button.dataset.followCreator === publicId)) card.remove();
+    });
+  } else {
+    document.querySelectorAll("#creator-following-cards article").forEach(card => {
+      if ([...card.querySelectorAll("[data-follow-creator]")].some(button => button.dataset.followCreator === publicId)) card.remove();
+    });
+  }
+  return true;
+}
+function publishCreatorFollowState(publicId, following, followerCount) {
+  try {
+    localStorage.setItem(CREATOR_FOLLOW_SYNC_KEY, JSON.stringify({publicId, following, followerCount, updatedAt:Date.now()}));
+  } catch {}
+}
+window.addEventListener("storage", event => {
+  if (event.key !== CREATOR_FOLLOW_SYNC_KEY || !event.newValue) return;
+  try {
+    const state = JSON.parse(event.newValue);
+    if (!applyCreatorFollowState(state.publicId, state.following, state.followerCount)) return;
+    if (currentPage === "space") {
+      Promise.allSettled([loadCreatorSuggestions(), loadCreatorFollowing(), loadCreatorFeed(true)]);
+    }
+  } catch {}
+});
+
 document.addEventListener("click",async event=>{
   if(event.target.closest("#load-more-feed")){loadCreatorFeed(false);return;}
   if(event.target.closest("[data-feed-retry]")){loadCreatorFeed(true);return;}
@@ -4716,15 +4755,8 @@ document.addEventListener("click",async event=>{
     const following=followButton.getAttribute("aria-pressed")!=="true";
     try{
       const result=await api("/api/me/following",{method:"PUT",body:{publicId,following}});
-      relatedButtons.forEach(button=>{
-        button.setAttribute("aria-pressed",String(result.following));
-        button.textContent=result.following?"已关注 · 取消关注":"＋ 关注创作者";
-      });
-      document.querySelectorAll("[data-follower-count]").forEach(count=>{
-        if(count.dataset.followerCreator===publicId) {
-          count.textContent=String(result.followerCount);
-        }
-      });
+      applyCreatorFollowState(publicId, result.following, result.followerCount);
+      publishCreatorFollowState(publicId, result.following, result.followerCount);
       if(followStatus?.isConnected)followStatus.textContent=result.following?"已关注这位创作者。":"已取消关注。";
       const suggestionCard=followButton.closest("#creator-follow-suggestions article");
       if(result.following&&suggestionCard)suggestionCard.remove();
