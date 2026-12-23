@@ -2665,6 +2665,11 @@ function updateCreatorSelectionCount() {
 }
 
 document.addEventListener("input", event => {
+  if (event.target.matches("#creator-comments-search")) {
+    clearTimeout(creatorCommentsSearchTimer);
+    creatorCommentsSearchTimer = setTimeout(() => loadCreatorComments(true), 280);
+    return;
+  }
   const editor = event.target.closest("[data-creator-comment-reply]");
   if (!editor) return;
   const card = editor.closest("[data-creator-comment]");
@@ -2708,7 +2713,6 @@ document.addEventListener("change", event => {
     return;
   }
   if (event.target.matches("#creator-comments-status, #creator-comments-reply, #creator-comments-sort")) { loadCreatorComments(true); return; }
-  if (event.target.matches("#creator-comments-search")) { loadCreatorComments(true); return; }
   if (event.target.matches("#creator-analytics-window")) {
     loadCreatorAnalytics(Number(event.target.value));
   }
@@ -3670,6 +3674,7 @@ function refreshCreatorReplyTemplateControls() {
 let creatorCommentsOffset = 0;
 let creatorCommentsLoading = false;
 let creatorCommentsRequest = 0;
+let creatorCommentsSearchTimer = null;
 async function loadCreatorComments(reset = false) {
   const panel = document.querySelector("#creator-comments-list");
   if (!panel || (!reset && creatorCommentsLoading)) return;
