@@ -683,6 +683,20 @@ test("public creator pages make every public post directly shareable", () => {
   assert.match(frontend, /加载更多公开内容/);
 });
 
+test("hiding creator comments refreshes notification inbox, global unread badge, and action center", () => {
+  const start = frontend.indexOf('const bulkCommentAction = event.target.closest("#creator-comments-bulk-hide, #creator-comments-bulk-restore")');
+  const end = frontend.indexOf('const saveCreatorReply = event.target.closest("[data-save-creator-comment-reply]")', start);
+  assert.ok(start >= 0 && end > start);
+  const bulk = frontend.slice(start, end);
+  assert.match(bulk, /if \(action === "hide"\)[\s\S]*?await loadCreatorNotifications\(true\)[\s\S]*?await refreshGlobalNotificationCount\(true\)/);
+  assert.match(bulk, /loadCreatorActionCenter\(\)/);
+  const singleStart = frontend.indexOf('const commentAction = event.target.closest("[data-creator-comment-action]")');
+  const singleEnd = frontend.indexOf('const refresh = event.target.closest("#creator-media-refresh")', singleStart);
+  assert.ok(singleStart >= 0 && singleEnd > singleStart);
+  const single = frontend.slice(singleStart, singleEnd);
+  assert.match(single, /if \(action === "hide"\)[\s\S]*?await loadCreatorNotifications\(true\)[\s\S]*?await refreshGlobalNotificationCount\(true\)/);
+});
+
 test("creator comment replies remain owner-scoped during the final conditional update", () => {
   const start = worker.indexOf("const creatorCommentReplyMatch");
   const end = worker.indexOf("const creatorCommentActionMatch", start);
