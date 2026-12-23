@@ -1198,8 +1198,10 @@ export default {
               SUM(CASE WHEN p.views > 0 THEN 1 ELSE 0 END) AS posts_with_views,
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 1 THEN 1 ELSE 0 END) AS posts_with_estimates,
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
-              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
-              SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS paused,
+              SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END) AS active,
+              SUM(CASE WHEN p.status = 'closed' THEN 1 ELSE 0 END) AS paused,
+              SUM(CASE WHEN p.status = 'hidden' THEN 1 ELSE 0 END) AS hidden,
+              SUM(CASE WHEN p.status = 'deleted' THEN 1 ELSE 0 END) AS deleted,
               (SELECT COUNT(*) FROM creator_follows f JOIN creator_profiles cp ON cp.public_id = f.creator_public_id WHERE cp.owner_hash = ? AND cp.is_public = 1) AS followers
             FROM posts p WHERE owner_hash = ?
           `).bind(ownerHash, ownerHash).first(),
@@ -1345,6 +1347,7 @@ export default {
             posts: Number(summary?.posts || 0), views,
             estimates, revealed: Number(summary?.revealed || 0),
             active: Number(summary?.active || 0), paused: Number(summary?.paused || 0),
+            hidden: Number(summary?.hidden || 0), deleted: Number(summary?.deleted || 0),
             followers: Number(summary?.followers || 0),
             estimatesPer100Views: views > 0 ? Math.round(estimates * 10000 / views) / 100 : null
           },
