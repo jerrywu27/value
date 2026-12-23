@@ -679,6 +679,14 @@ test("visitor comment refresh uses the first-page endpoint and recovers after a 
   assert.match(frontend, /Once the old request releases its lock/);
 });
 
+test("visitor comment refresh requests are queued while the same post is already loading", () => {
+  assert.match(frontend, /const commentRefreshPending = new Set\(\)/);
+  assert.match(frontend, /if \(commentLoading\.has\(postId\)\) \{[\s\S]*?if \(!cursor\) commentRefreshPending\.add\(postId\)/);
+  assert.match(frontend, /const refreshPending = commentRefreshPending\.delete\(postId\)/);
+  assert.match(frontend, /if \(refreshPending && currentPage === "detail" && replacementList\?\.dataset\.postId === postId\)[\s\S]*?void renderComments\(postId\)/);
+  assert.match(frontend, /A successful submit\/delete requested a first-page refresh while this request held the lock/);
+});
+
 test("creator comment inbox search is debounced to protect rate limits while filters stay immediate", () => {
   assert.match(frontend, /let creatorCommentsSearchTimer = null/);
   assert.match(frontend, /event\.target\.matches\("#creator-comments-search"\)[\s\S]*?clearTimeout\(creatorCommentsSearchTimer\)[\s\S]*?setTimeout\(\(\) => loadCreatorComments\(true\), 280\)/);
