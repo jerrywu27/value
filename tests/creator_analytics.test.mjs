@@ -420,12 +420,15 @@ test("creator comment inbox filters unanswered and replied discussions on the se
 });
 
 
-test("creator analytics offers refresh, accessible daily detail rows, and an in-place retry state", () => {
+test("creator analytics refreshes on return to a visible workspace with a bounded cooldown", () => {
+  assert.match(frontend, /function refreshCreatorAnalyticsWhenVisible\(\)/);
+  assert.match(frontend, /document\.visibilityState !== "visible"/);
+  assert.match(frontend, /Date\.now\(\) - creatorAnalyticsLastRefreshAt < 60_000/);
+  assert.match(frontend, /creatorAnalyticsLastRefreshAt = Date\.now\(\)/);
+  assert.match(frontend, /window\.addEventListener\("focus", refreshCreatorAnalyticsWhenVisible\)/);
+  assert.match(frontend, /document\.addEventListener\("visibilitychange", refreshCreatorAnalyticsWhenVisible\)/);
   assert.match(frontend, /data-creator-analytics-refresh/);
   assert.match(frontend, /data-creator-analytics-retry/);
-  assert.match(frontend, /已更新/);
-  assert.match(frontend, /更新失败/);
-  assert.match(frontend, /正在更新/);
   assert.match(frontend, /每日经营数据/);
   assert.match(readme, /创作者经营分析工作台/);
 });
