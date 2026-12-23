@@ -672,6 +672,17 @@ test("single-comment moderation rechecks creator ownership in the final conditio
   assert.ok(route.includes(".bind(nextStatus, commentId, expected, ownerHash).run()"));
 });
 
+test("late estimate submission completion never navigates the visitor away from their current page", () => {
+  const start = frontend.indexOf("async function submitBid(event, id)");
+  const end = frontend.indexOf("\nfunction shareText", start);
+  assert.ok(start >= 0 && end > start, "estimate submission handler must exist");
+  const handler = frontend.slice(start, end);
+  assert.match(handler, /if \(isCurrentDetail\(id\)\) render\("detail", id\)/);
+  assert.doesNotMatch(handler, /\n\s*render\("detail", id\);\n\s*const refreshedPost/);
+  assert.match(handler, /await loadPosts\(\)/);
+  assert.match(handler, /估价已提交，但统计刷新失败/);
+});
+
 test("visitor comment refresh uses the first-page endpoint and recovers after a stale in-flight render", () => {
   assert.match(frontend, /await renderComments\(post\.id\);/);
   assert.doesNotMatch(frontend, /await renderComments\(post\.id, 0\);/);
