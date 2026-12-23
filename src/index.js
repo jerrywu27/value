@@ -2807,7 +2807,7 @@ const viewerId = getCookie(request, "value_owner");
           await env.DB.batch([
             commentInsert,
             env.DB.prepare(`
-              INSERT INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message)
+              INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message)
               SELECT ?, ?, 'new_comment', ?, ?, '你的内容收到新评论'
               WHERE NOT EXISTS (
                 SELECT 1 FROM creator_notifications
