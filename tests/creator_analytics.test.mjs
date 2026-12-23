@@ -573,6 +573,18 @@ test("creator action center ignores stale overlapping refresh responses", () => 
   assert.match(frontend, /部分数据暂时无法读取/);
 });
 
+test("partial creator gallery uploads are cleaned up without discarding earlier pending uploads", () => {
+  const start = frontend.indexOf('const input = event.target.closest("[data-gallery-upload]")');
+  const end = frontend.indexOf('document.addEventListener("submit", async event => {', start);
+  assert.ok(start >= 0 && end > start, "gallery upload handler must exist");
+  const handler = frontend.slice(start, end);
+  assert.match(handler, /const uploadedBefore = \(panel\.dataset\.galleryUploaded \|\| ""\)/);
+  assert.match(handler, /const uploadedThisAttempt = \[\]/);
+  assert.match(handler, /await deleteUnusedGalleryMedia\(uploadedThisAttempt\)/);
+  assert.match(handler, /panel\.dataset\.galleryUploaded = uploadedBefore\.join\("\|"\)/);
+  assert.match(handler, /typeof result\.key !== "string" \|\| !result\.key/);
+});
+
 test("creator action center refreshes after notification and comment mutations", () => {
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*const card = openNotification/);
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("已重新放入未读提醒"\)/);
