@@ -2769,6 +2769,7 @@ async function loadCreatorSuggestions() {
 document.addEventListener("click",event=>{
   if(event.target.closest("[data-retry-creator-suggestions]"))loadCreatorSuggestions();
   if(event.target.closest("[data-retry-creator-following]"))loadCreatorFollowing();
+  if(event.target.closest("[data-retry-creator-profile]"))loadCreatorProfile();
 });
 let creatorFollowingRequestId=0;
 async function loadCreatorFollowing() {
@@ -2784,10 +2785,13 @@ async function loadCreatorFollowing() {
   }catch(error){if(requestId===creatorFollowingRequestId&&currentPage==="space"&&panel.isConnected)panel.innerHTML='<div class="space-empty" role="status" aria-live="polite">关注列表暂时不可用，请检查网络后重试。 <button class="secondary" type="button" data-retry-creator-following>重试加载</button></div>';}
 }
 
+let creatorProfileRequestId=0;
 async function loadCreatorProfile() {
   const panel=document.querySelector("#creator-profile-editor"); if(!panel)return;
+  const requestId=++creatorProfileRequestId;
   try {
-    const result=await api("/api/me/profile"); if(currentPage!=="space"||!panel.isConnected)return;
+    const result=await api("/api/me/profile");
+    if(requestId!==creatorProfileRequestId||currentPage!=="space"||!panel.isConnected)return;
     const profile=result.profile;
     panel.innerHTML=`<form id="creator-profile-form" class="form">
       <label>主页名称 <input name="displayName" maxlength="30" required value="${esc(profile?.displayName||"值不值创作者")}"></label>
@@ -2796,7 +2800,10 @@ async function loadCreatorProfile() {
       <div class="actions"><button type="submit">保存主页</button>${profile?`<button type="button" class="secondary" data-copy-creator-link="${esc(profile.publicId)}">复制主页链接</button>`:""}</div>
       <p class="muted" role="status" data-creator-profile-status>${profile?(profile.isPublic?"主页已公开":"主页暂未公开"):"保存后将生成专属主页链接。"} 不会公开恢复码、设备身份或私密内容。</p>
     </form>`;
-  } catch {if(panel.isConnected)panel.innerHTML='<div class="space-empty">主页设置暂时不可用，请稍后重试。</div>';}
+  } catch {
+    if(requestId===creatorProfileRequestId&&currentPage==="space"&&panel.isConnected)
+      panel.innerHTML='<div class="space-empty" role="status" aria-live="polite">主页设置暂时不可用，请检查网络后重试。 <button class="secondary" type="button" data-retry-creator-profile>重试加载</button></div>';
+  }
 }
 
 let creatorAnalyticsRequest = 0;
