@@ -385,6 +385,7 @@ test("creator comment inbox supports deterministic newest and helpful sorting", 
   assert.match(frontend, /option value="helpful">最有帮助/);
   assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
+  assert.match(frontend, /clearTimeout\\(creatorCommentsSearchTimer\\); creatorCommentsSearchTimer = null; loadCreatorComments\\(true\\)/);
 });
 
 
@@ -659,6 +660,16 @@ test("creator comment replies remain owner-scoped during the final conditional u
   assert.match(route, /COMMENT_NOT_VISIBLE/);
 });
 
+
+test("single-comment moderation rechecks creator ownership in the final conditional update", () => {
+  const start = worker.indexOf("const creatorCommentActionMatch");
+  const end = worker.indexOf('if (url.pathname === "/api/me/analytics"', start);
+  assert.ok(start >= 0 && end > start);
+  const route = worker.slice(start, end);
+  assert.ok(route.includes("p.owner_hash = ?"), "initial lookup and final update must both be owner-scoped");
+  assert.ok(route.includes("AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"));
+  assert.ok(route.includes(".bind(nextStatus, commentId, expected, ownerHash).run()"));
+});
 
 test("creator comment inbox search is debounced to protect rate limits while filters stay immediate", () => {
   assert.match(frontend, /let creatorCommentsSearchTimer = null/);
