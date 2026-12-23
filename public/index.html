@@ -3287,6 +3287,20 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
     const analytics = await api("/api/me/analytics?days=" + encodeURIComponent(String(windowDays)));
     if (requestId !== creatorAnalyticsRequest) return;
     creatorAnalyticsSnapshot = analytics;
+    const workspaceSummary = analytics.summary || {};
+    const workspaceMetrics = {
+      "#creator-views": workspaceSummary.views,
+      "#creator-estimates": workspaceSummary.estimates,
+      "#creator-revealed": workspaceSummary.revealed,
+      "#creator-status-active": workspaceSummary.active,
+      "#creator-status-paused": workspaceSummary.paused,
+      "#creator-status-hidden": workspaceSummary.hidden,
+      "#creator-status-deleted": workspaceSummary.deleted
+    };
+    Object.entries(workspaceMetrics).forEach(([selector, value]) => {
+      const target = document.querySelector(selector);
+      if (target && value !== undefined) target.textContent = String(Math.max(0, Number(value) || 0));
+    });
     const updated = document.querySelector("#creator-analytics-updated");
     if (updated) updated.textContent = "已更新";
     if (currentPage === "space" && document.querySelector("#creator-analytics")) {
