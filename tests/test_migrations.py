@@ -70,6 +70,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0035_creator_public_discovery_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0036_creator_unread_comment_notification_unique.sql").read_text())
         self.db.executescript((MIGRATIONS / "0037_reusable_post_media_assets.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0038_media_deletion_tombstones.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -187,6 +188,44 @@ class MigrationTests(unittest.TestCase):
                 "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
                 (key, "post-1", 1),
             )
+
+    def test_media_deletion_tombstone_blocks_new_post_and_gallery_references(self):
+        key = "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg"
+        self.db.execute(
+            "INSERT INTO media_deletions (media_key, owner_hash) VALUES (?, ?)",
+            (key, "owner-hash"),
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "MEDIA_DELETING"):
+            self.db.execute(
+                "INSERT INTO posts (id, title, ask, category, image_key) VALUES (?, ?, ?, ?, ?)",
+                ("post-locked", "锁定图片", 100, "闲置好物", key),
+            )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "MEDIA_DELETING"):
+            self.db.execute(
+                "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+                (key, "post-1", 1),
+            )
+        replacement = "abcdef123456/22222222-2222-4222-8222-222222222222.jpg"
+        self.db.execute(
+            "UPDATE posts SET image_key = ? WHERE id = ?",
+            (replacement, "post-1"),
+        )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "MEDIA_DELETING"):
+            self.db.execute(
+                "UPDATE posts SET image_key = ? WHERE id = ?",
+                (key, "post-1"),
+            )
+
+    def test_media_deletion_tombstone_does_not_block_unrelated_assets(self):
+        key = "abcdef123456/33333333-3333-4333-8333-333333333333.jpg"
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category, image_key) VALUES (?, ?, ?, ?, ?)",
+            ("post-new-media", "新图片", 100, "闲置好物", key),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT image_key FROM posts WHERE id = ?", ("post-new-media",)).fetchone(),
+            (key,),
+        )
 
     def test_post_media_cascades_when_post_is_deleted(self):
         self.db.execute("DELETE FROM posts WHERE id = 'post-1'")
