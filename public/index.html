@@ -2800,6 +2800,36 @@ document.addEventListener("click", async event => {
   if (retryNotifications) { retryNotifications.disabled = true; await loadCreatorNotifications(true); return; }
   const more = event.target.closest("#creator-notifications-more");
   if (more) { await loadCreatorNotifications(false); return; }
+  const selectPage = event.target.closest("#creator-notifications-select-page");
+  if (selectPage) {
+    const boxes = [...document.querySelectorAll("#creator-notifications-list [data-notification-select]")];
+    const shouldSelect = boxes.some(box => !box.checked);
+    boxes.forEach(box => { box.checked = shouldSelect; });
+    updateCreatorNotificationBulkControls();
+    return;
+  }
+  const bulkRead = event.target.closest("#creator-notifications-bulk-read");
+  const bulkUnread = event.target.closest("#creator-notifications-bulk-unread");
+  if (bulkRead || bulkUnread) {
+    const action = bulkRead ? "read" : "unread";
+    const selected = [...document.querySelectorAll("#creator-notifications-list [data-notification-select]:checked")].slice(0, 10);
+    if (!selected.length) return;
+    bulkRead && (bulkRead.disabled = true);
+    bulkUnread && (bulkUnread.disabled = true);
+    let changed = 0, failed = 0;
+    for (const checkbox of selected) {
+      const card = checkbox.closest("[data-notification-card]");
+      const id = card?.dataset.notificationId;
+      if (!id) { failed++; continue; }
+      try {
+        await api("/api/me/notifications/" + encodeURIComponent(id) + "/" + action, { method: "POST", body: {} });
+        changed++;
+      } catch { failed++; }
+    }
+    await loadCreatorNotifications(true);
+    toast("批量更新完成：成功 " + changed + " 条，未完成 " + failed + " 条" + (failed ? "；可刷新后重试" : ""));
+    return;
+  }
   const refresh = event.target.closest("#creator-notifications-refresh");
   if (refresh) { refresh.disabled = true; await loadCreatorNotifications(true); refresh.disabled = false; return; }
   const readAll = event.target.closest("#creator-notifications-read-all");
@@ -2828,7 +2858,22 @@ document.addEventListener("click", async event => {
 
 });
 
+function updateCreatorNotificationBulkControls() {
+  const selected = document.querySelectorAll("#creator-notifications-list [data-notification-select]:checked").length;
+  const count = document.querySelector("#creator-notifications-selection-count");
+  if (count) count.textContent = "已选 " + selected + " 条";
+  const read = document.querySelector("#creator-notifications-bulk-read");
+  const unread = document.querySelector("#creator-notifications-bulk-unread");
+  if (read) read.disabled = selected === 0;
+  if (unread) unread.disabled = selected === 0;
+  const selectPage = document.querySelector("#creator-notifications-select-page");
+  if (selectPage) selectPage.textContent = selected ? "取消选择当前页" : "选择当前已加载";
+}
 document.addEventListener("change", event => {
+  if (event.target.matches("#creator-notifications-list [data-notification-select]")) {
+    updateCreatorNotificationBulkControls();
+    return;
+  }
   if (event.target.matches("#creator-notifications-status, #creator-notifications-type")) loadCreatorNotifications(true);
 });
 
@@ -3472,7 +3517,7 @@ async function loadCreatorNotifications(reset = true) {
     const result = await api("/api/me/notifications?status=" + encodeURIComponent(notificationStatus) + "&type=" + encodeURIComponent(notificationType) + cursorQuery);
     if (requestId !== creatorNotificationsRequest || currentPage !== "space" || !panel.isConnected) return;
     const items = Array.isArray(result.items) ? result.items : [];
-    const markup = items.map(item => '<article class="card" data-notification-type="' + esc(item.type || "") + '" data-notification-read="' + (item.readAt ? "true" : "false") + '" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : item.type === "new_reveal" ? "群体估价已揭晓" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + (item.commentId ? '&comment=' + encodeURIComponent(item.commentId) : '') + '" data-notification-open="' + esc(item.id) + '" data-notification-unread="' + (item.readAt ? "false" : "true") + '">' + (item.commentId ? "查看评论" : "查看内容") + '</a>' : '') + (item.readAt ? '<span class="muted">已读</span><button class="secondary" type="button" data-notification-unread-one="' + esc(item.id) + '">重新标为未读</button>' : '<span class="muted">未读</span><button class="secondary" type="button" data-notification-read-one="' + esc(item.id) + '">标为已读</button>') + '</div></article>').join("");
+    const markup = items.map(item => '<article class="card" data-notification-card data-notification-id="' + esc(item.id) + '" data-notification-type="' + esc(item.type || "") + '" data-notification-read="' + (item.readAt ? "true" : "false") + '" style="padding:12px;margin:8px 0"><div class="row" style="justify-content:space-between;gap:8px"><label class="muted"><input type="checkbox" data-notification-select aria-label="选择此条通知"> 选择</label><span></span></div><div class="row" style="justify-content:space-between;gap:8px"><strong>' + (item.type === "new_comment" ? "收到新评论" : item.type === "new_reveal" ? "群体估价已揭晓" : "新增主页关注") + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p style="margin:8px 0">' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">内容：' + esc(item.postTitle) + '</p>' : '') + '<div class="actions">' + (item.postId ? '<a href="#item=' + encodeURIComponent(item.postId) + (item.commentId ? '&comment=' + encodeURIComponent(item.commentId) : '') + '" data-notification-open="' + esc(item.id) + '" data-notification-unread="' + (item.readAt ? "false" : "true") + '">' + (item.commentId ? "查看评论" : "查看内容") + '</a>' : '') + (item.readAt ? '<span class="muted">已读</span><button class="secondary" type="button" data-notification-unread-one="' + esc(item.id) + '">重新标为未读</button>' : '<span class="muted">未读</span><button class="secondary" type="button" data-notification-read-one="' + esc(item.id) + '">标为已读</button>') + '</div></article>').join("");
     if (reset) panel.innerHTML = markup || '<div class="empty">暂时没有新消息。收到评论或新关注时，会在这里提醒你。</div>';
     else {
       panel.querySelector("[data-retry-notifications-more]")?.closest(".space-empty")?.remove();
@@ -3487,6 +3532,7 @@ async function loadCreatorNotifications(reset = true) {
     applyGlobalNotificationCount(unreadCount);
     const readAll = document.querySelector("#creator-notifications-read-all");
     if (readAll) readAll.disabled = Number(result.unreadCount || 0) === 0;
+    updateCreatorNotificationBulkControls();
   } catch (error) {
     if (requestId === creatorNotificationsRequest && currentPage === "space" && panel.isConnected) {
       if (reset) panel.innerHTML = error.status === 401
@@ -3901,7 +3947,7 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-notifications">
-        <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button><button class="secondary" type="button" id="creator-notifications-clear-read">清理已读</button></div></div>
+        <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><span class="muted" id="creator-notifications-selection-count" role="status" aria-live="polite">已选 0 条</span><button class="secondary" type="button" id="creator-notifications-select-page">选择当前已加载</button><button class="secondary" type="button" id="creator-notifications-bulk-read" disabled>所选标为已读</button><button class="secondary" type="button" id="creator-notifications-bulk-unread" disabled>所选标为未读</button><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button><button class="secondary" type="button" id="creator-notifications-clear-read">清理已读</button></div></div>
         <p class="muted">及时了解新评论、主页关注和群体估价揭晓。通知只对对应创作者本人可见。</p>
         <div id="creator-notifications-list"><div class="empty">正在读取消息…</div></div>
         <div class="actions" style="justify-content:center"><button class="secondary" type="button" id="creator-notifications-more" hidden>加载更多通知</button></div>
