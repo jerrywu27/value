@@ -2285,10 +2285,30 @@ const viewerId = getCookie(request, "value_owner");
 
         const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
-        try {
-          await env.DB.prepare(
+        // Keep the accepted estimate, aggregate read, and threshold notification
+        // in one D1 batch. If a later statement fails, D1 rolls the whole batch back,
+        // so a retry cannot be stranded behind an already-inserted estimate.
+        const statements = [
+          env.DB.prepare(
             "INSERT INTO bids (post_id, amount, voter_id, amount_minor) VALUES (?, ?, ?, ?)"
-          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor).run();
+          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor),
+          env.DB.prepare(`
+            SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
+            FROM bids
+            WHERE post_id = ?
+          `).bind(id)
+        ];
+        if (post.owner_hash) {
+          // The notification is committed with the fifth estimate; the partial unique
+          // index keeps concurrent threshold crossings idempotent.
+          statements.push(env.DB.prepare(
+            "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"
+          ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES));
+        }
+
+        let batchResults;
+        try {
+          batchResults = await env.DB.batch(statements);
         } catch (error) {
           if (String(error?.message || "").toLowerCase().includes("unique")) {
             return setVoterCookie(
@@ -2296,30 +2316,13 @@ const viewerId = getCookie(request, "value_owner");
               voterId
             );
           }
-
           throw error;
         }
 
-        const result = await env.DB.prepare(`
-
-          SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
-          FROM bids
-          WHERE post_id = ?
-        `).bind(id).first();
-
-        const votes = Number(result?.votes || 0);
+        const result = batchResults?.[1]?.results?.[0];
+        if (!result) throw new Error("Estimate aggregate missing after atomic D1 batch");
+        const votes = Number(result.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
-        if (post.owner_hash) {
-          // Every successful bid checks the threshold. A partial unique index makes
-          // this idempotent, including when the fifth and sixth bids race.
-          try {
-            await env.DB.prepare(
-              "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"
-            ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES).run();
-          } catch (error) {
-            console.error("Unable to create valuation reveal notification", error);
-          }
-        }
 
         return setVoterCookie(
           json({
