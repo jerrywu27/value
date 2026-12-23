@@ -3744,6 +3744,7 @@ test("creator media library lists only owned assets and marks attached images", 
   const usedKey = prefix + "123e4567-e89b-42d3-a456-426614174099.jpg";
   const freeKey = prefix + "223e4567-e89b-42d3-a456-426614174099.webp";
   const foreignKey = prefix + "323e4567-e89b-42d3-a456-426614174099.png";
+  const freshKey = prefix + "423e4567-e89b-42d3-a456-426614174099.gif";
   let listOptions;
   const e = env({MEDIA:{
     async list(options) {
@@ -3752,6 +3753,7 @@ test("creator media library lists only owned assets and marks attached images", 
         objects:[
           {key:usedKey,size:1200,uploaded:"2026-12-20T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/jpeg"}},
           {key:freeKey,size:2400,uploaded:"2026-12-19T00:00:00.000Z",customMetadata:{ownerHash},httpMetadata:{contentType:"image/webp"}},
+          {key:freshKey,size:800,uploaded:new Date(Date.now()-2*3600000).toISOString(),customMetadata:{ownerHash},httpMetadata:{contentType:"image/gif"}},
           {key:foreignKey,size:999,customMetadata:{ownerHash:"f".repeat(64)},httpMetadata:{contentType:"image/png"}}
         ],
         truncated:true,cursor:"next-page-token"
@@ -3764,9 +3766,15 @@ test("creator media library lists only owned assets and marks attached images", 
   }),e);
   assert.equal(response.status,200);
   const body = await response.json();
-  assert.deepEqual(body.items.map(item=>item.key),[usedKey,freeKey]);
+  assert.deepEqual(body.items.map(item=>item.key),[usedKey,freeKey,freshKey]);
   assert.equal(body.items[0].referenced,true);
+  assert.equal(body.items[0].cleanupEligible,false);
   assert.equal(body.items[1].referenced,false);
+  assert.equal(body.items[1].cleanupEligible,true,"old unreferenced uploads are eligible for deliberate cleanup");
+  assert.equal(body.items[1].orphanAgeHours >= 24,true);
+  assert.equal(body.items[2].referenced,false);
+  assert.equal(body.items[2].cleanupEligible,false,"recent uploads receive a 24-hour safety window");
+  assert.equal(body.items[2].orphanAgeHours < 24,true);
   assert.equal(body.items[0].size,1200);
   assert.equal(body.items[0].contentType,"image/jpeg");
   assert.equal(body.nextCursor,"next-page-token");
