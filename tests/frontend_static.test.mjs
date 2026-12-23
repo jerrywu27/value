@@ -246,6 +246,13 @@ test("public creator pages support content search, category filtering, and share
   assert.match(html, /navigator\.share/);
   assert.match(html, /loading="lazy" decoding="async"/);
 });
+test("creator following list exposes an accessible retry action after request failure", () => {
+  assert.match(html, /data-retry-creator-following/);
+  assert.match(html, /关注列表暂时不可用，请检查网络后重试/);
+  assert.match(html, /if\(event\.target\.closest\("\[data-retry-creator-following\]"\)\)loadCreatorFollowing\(\)/);
+  assert.match(html, /requestId===creatorFollowingRequestId&&currentPage==="space"&&panel\.isConnected/);
+});
+
 test("creator following management supports search and direct unfollow", () => {
   assert.match(html, /creator-following-search/);
   assert.match(html, /creator-following-cards/);
