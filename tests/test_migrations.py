@@ -135,6 +135,39 @@ class MigrationTests(unittest.TestCase):
             self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
                 ("abcdef123456/eeeeeeee-1234-4234-8234-123456789abc.jpg", "post-1", 0))
 
+    def test_post_detail_gallery_order_matches_position_and_cover(self):
+        second = "abcdef123456/22222222-2222-4222-8222-222222222222.jpg"
+        third = "abcdef123456/33333333-3333-4333-8333-333333333333.jpg"
+        self.db.execute(
+            "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+            (third, "post-1", 2),
+        )
+        self.db.execute(
+            "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+            (second, "post-1", 1),
+        )
+        ordered_gallery_sql = """
+            SELECT COALESCE((
+                SELECT GROUP_CONCAT(ordered_media.media_key, '|')
+                FROM (
+                    SELECT pm.media_key
+                    FROM post_media pm
+                    WHERE pm.post_id = p.id
+                    ORDER BY pm.position ASC
+                ) AS ordered_media
+            ), p.image_key) AS gallery_keys
+            FROM posts p WHERE p.id = ?
+        """
+        gallery = self.db.execute(ordered_gallery_sql, ("post-1",)).fetchone()[0]
+        self.assertEqual(gallery.split("|"), [
+            "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg",
+            second,
+            third,
+        ])
+        worker_source = (ROOT / "src" / "index.js").read_text()
+        self.assertIn("ORDER BY pm.position ASC) AS ordered_media", worker_source)
+        self.assertIn('imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null', worker_source)
+
     def test_post_media_asset_can_be_reused_across_posts_but_not_twice_on_one_post(self):
         key = "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg"
         self.db.execute(
