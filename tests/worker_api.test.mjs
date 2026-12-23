@@ -786,11 +786,13 @@ class FakeD1 {
           const a = statement.boundArgs;
           if (q.startsWith("INSERT INTO posts")) {
             const [id,title,category,ask,currency,ask_minor,owner_hash,image_key] = a;
+            if(image_key && this.mediaDeletions.has(image_key)) throw new Error("MEDIA_DELETING");
             this.posts.set(id,{id,title,category,ask,currency:currency || "CNY",ask_minor,owner_hash,image_key:image_key || null,views:0,status:"active"});
             results.push({meta:{changes:1}});
           } else if (q.startsWith("INSERT INTO post_media")) {
             if (this.failPostMediaBatch) throw new Error("simulated post gallery insert failure");
             const [media_key,post_id,position] = a;
+            if(this.mediaDeletions.has(media_key)) throw new Error("MEDIA_DELETING");
             this.postMedia.set(`${media_key}:${post_id}`,{media_key,post_id,position});
             results.push({meta:{changes:1}});
           } else {
@@ -1272,6 +1274,15 @@ test("publishing a post and linking its uploaded gallery is atomic", async () =>
   const post = await response.json();
   assert.equal(e.DB.posts.has(post.id),true);
   assert.deepEqual([...e.DB.postMedia.values()].sort((a,b)=>a.position-b.position).map(item=>item.media_key),keys);
+
+  const deleting = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
+  deleting.DB.mediaDeletions.set(keys[0],{media_key:keys[0],owner_hash:ownerHash});
+  const blocked = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+    title:"不可重新关联已删除图片",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
+  }}),deleting);
+  assert.equal(blocked.status,409);
+  assert.equal((await blocked.json()).error,"MEDIA_DELETING");
+  assert.equal(deleting.DB.posts.size,0,"a tombstoned image must not create a partial post");
 
   const failing = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
   failing.DB.failPostMediaBatch = true;
