@@ -2956,6 +2956,16 @@ function applyCreatorFeedFilters() {
   const empty = document.querySelector("#creator-feed-filter-empty");
   if (empty) empty.hidden = !(cards.length > 0 && visible === 0 && (query || category || creator));
 }
+document.addEventListener("click", event => {
+  const shortcut = event.target.closest("[data-creator-status-shortcut]");
+  if (!shortcut) return;
+  const filter = document.querySelector("#creator-status-filter");
+  if (!filter) return;
+  filter.value = shortcut.dataset.creatorStatusShortcut || "";
+  filter.dispatchEvent(new Event("change", { bubbles: true }));
+  document.querySelector("#creator-posts")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
 document.addEventListener("input", event => {
   if (event.target.matches("#creator-feed-search")) applyCreatorFeedFilters();
 });
@@ -4026,6 +4036,12 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">收到估价</span><strong id="creator-estimates">—</strong><span class="muted">份</span></div>
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
+      <div class="space-intro creator-status-overview" aria-label="内容状态概览" style="margin:0 0 14px">
+        <button class="space-stat secondary" type="button" data-creator-status-shortcut="active"><span class="muted">公开中</span><strong id="creator-status-active">—</strong><span class="muted">条 · 点击筛选</span></button>
+        <button class="space-stat secondary" type="button" data-creator-status-shortcut="closed"><span class="muted">已暂停</span><strong id="creator-status-paused">—</strong><span class="muted">条 · 点击筛选</span></button>
+        <button class="space-stat secondary" type="button" data-creator-status-shortcut="hidden"><span class="muted">平台隐藏</span><strong id="creator-status-hidden">—</strong><span class="muted">条 · 点击筛选</span></button>
+        <button class="space-stat secondary" type="button" data-creator-status-shortcut="deleted"><span class="muted">已删除</span><strong id="creator-status-deleted">—</strong><span class="muted">条 · 点击筛选</span></button>
+      </div>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-action-center">
         <div class="section-title"><h3>创作者待办工作台</h3><div class="actions"><span class="muted" id="creator-action-center-status" role="status" aria-live="polite">等待加载</span><button class="secondary" type="button" id="creator-action-center-refresh">刷新待办</button></div></div>
         <p class="muted">把未读通知和待回复讨论集中到一个入口；点击任务会跳转到对应管理区，并自动切换到待处理筛选。</p>
@@ -4100,6 +4116,10 @@ async function renderSpace() {
       document.querySelector("#creator-views").textContent = String(creator.totals?.views || 0);
       document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
       document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
+      document.querySelector("#creator-status-active").textContent = String(creator.totals?.active || 0);
+      document.querySelector("#creator-status-paused").textContent = String(creator.totals?.paused || 0);
+      document.querySelector("#creator-status-hidden").textContent = String(creator.totals?.hidden || 0);
+      document.querySelector("#creator-status-deleted").textContent = String(creator.totals?.deleted || 0);
       creatorContainer.innerHTML = creator.items?.length
         ? `<div class="creator-bulk-toolbar"><label><input type="checkbox" data-creator-select-all> 全选筛选结果</label><span class="muted" data-creator-selection-count>已选 0 / 50 条</span><span class="muted">每批最多 50 条；全选只选择当前筛选结果</span><p class="muted" role="status" data-creator-bulk-result hidden></p><div class="actions"><button class="secondary" type="button" data-creator-bulk="pause">批量暂停</button><button class="secondary" type="button" data-creator-bulk="reopen">批量公开</button><button class="secondary" type="button" data-creator-bulk="delete">批量删除</button><button class="secondary" type="button" data-creator-bulk="restore">批量恢复</button></div></div><div class="grid">${creator.items.map(creatorCardMarkup).join("")}</div>${creator.hasMore ? `<div class="actions"><button class="secondary" type="button" data-creator-load-more data-offset="${creator.nextOffset}">加载更多内容（已加载 ${creator.items.length} / ${creator.totalCount}）</button></div>` : ""}`
         : '<div class="space-empty">本设备还没有发布内容。发布一条估价主题后，这里会自动形成你的创作者档案。</div>';
