@@ -1384,6 +1384,35 @@ test("creator receives exactly one reveal notification when the fifth estimate a
   assert.equal(revealNotifications.length,1,"later estimates must not duplicate the reveal notification");
 });
 
+test("concurrent estimates crossing the reveal threshold create one creator notification", async () => {
+  const e = env();
+  const owner = "323e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  const created = await worker.fetch(request("/api/posts", {
+    method: "POST",
+    body: { title: "并发揭晓通知", ask: 1500, category: "闲置好物" },
+    headers: { Cookie: "value_owner=" + owner }
+  }), e);
+  assert.equal(created.status, 201);
+  const post = await created.json();
+
+  const responses = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+    worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method: "POST",
+      body: { amount: 900 + index * 25 },
+      headers: { Cookie: `value_voter=parallel-reveal-${index}` }
+    }), e)
+  ));
+
+  assert.deepEqual(responses.map(response => response.status), Array(8).fill(201));
+  assert.equal(e.DB.bids.filter(bid => bid.post_id === post.id).length, 8);
+  const notices = [...e.DB.notifications.values()].filter(row =>
+    row.type === "new_reveal" && row.post_id === post.id
+  );
+  assert.equal(notices.length, 1, "parallel requests must not duplicate the reveal notification");
+  assert.equal(notices[0].owner_hash, ownerHash);
+});
+
 test("view counting is idempotent for the same viewer cookie", async () => {
   const e = env();
   const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"相机",ask:1000,category:"闲置好物"}}),e);
