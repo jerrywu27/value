@@ -68,6 +68,8 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0033_creator_follow_mutes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0034_restore_notification_order_index.sql").read_text())
         self.db.executescript((MIGRATIONS / "0035_creator_public_discovery_index.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0036_creator_unread_comment_notification_unique.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0037_reusable_post_media_assets.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -132,6 +134,26 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
                 ("abcdef123456/eeeeeeee-1234-4234-8234-123456789abc.jpg", "post-1", 0))
+
+    def test_post_media_asset_can_be_reused_across_posts_but_not_twice_on_one_post(self):
+        key = "abcdef123456/12345678-1234-4234-8234-123456789abc.jpg"
+        self.db.execute(
+            "INSERT INTO posts (id, title, ask, category) VALUES (?, ?, ?, ?)",
+            ("post-2", "第二条内容", 100, "闲置好物"),
+        )
+        self.db.execute(
+            "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+            (key, "post-2", 0),
+        )
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM post_media WHERE media_key = ?", (key,)).fetchone(),
+            (2,),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)",
+                (key, "post-1", 1),
+            )
 
     def test_post_media_cascades_when_post_is_deleted(self):
         self.db.execute("DELETE FROM posts WHERE id = 'post-1'")
@@ -564,7 +586,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 36)
+        self.assertEqual(len(migration_files), 37)
 
 
 if __name__ == "__main__":
