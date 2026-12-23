@@ -4726,6 +4726,28 @@ window.addEventListener("storage", event => {
     }
   } catch {}
 });
+const CREATOR_MUTE_SYNC_KEY = "value_creator_mute_sync_v1";
+function applyCreatorMuteState(publicId, muted) {
+  if (typeof publicId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publicId) ||
+      typeof muted !== "boolean") return false;
+  document.querySelectorAll("[data-mute-creator]").forEach(button => {
+    if (button.dataset.muteCreator !== publicId) return;
+    button.setAttribute("aria-pressed", String(muted));
+    button.textContent = muted ? "已暂停动态 · 恢复" : "暂停此人动态";
+  });
+  return true;
+}
+function publishCreatorMuteState(publicId, muted) {
+  try { localStorage.setItem(CREATOR_MUTE_SYNC_KEY, JSON.stringify({publicId, muted, updatedAt:Date.now()})); } catch {}
+}
+window.addEventListener("storage", event => {
+  if (event.key !== CREATOR_MUTE_SYNC_KEY || !event.newValue) return;
+  try {
+    const state = JSON.parse(event.newValue);
+    if (!applyCreatorMuteState(state.publicId, state.muted)) return;
+    if (currentPage === "space") Promise.allSettled([loadCreatorFollowing(), loadCreatorFeed(true)]);
+  } catch {}
+});
 
 document.addEventListener("click",async event=>{
   if(event.target.closest("#load-more-feed")){loadCreatorFeed(false);return;}
@@ -4737,8 +4759,8 @@ document.addEventListener("click",async event=>{
     muteButton.disabled=true;
     try{
       await api("/api/me/following/"+encodeURIComponent(publicId)+"/mute",{method:"POST",body:{muted}});
-      muteButton.setAttribute("aria-pressed",String(muted));
-      muteButton.textContent=muted?"已暂停动态 · 恢复":"暂停此人动态";
+      applyCreatorMuteState(publicId, muted);
+      publishCreatorMuteState(publicId, muted);
       toast(muted?"已暂停这位创作者的关注动态":"已恢复这位创作者的关注动态");
       await loadCreatorFeed(true);
     }catch(error){toast(error.status===404?"关注关系不存在或主页已不可见":"设置失败，请稍后重试");}
