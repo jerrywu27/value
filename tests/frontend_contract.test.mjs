@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(value => value.trim());
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(value => value.trim());
 
 test("public application JavaScript parses without syntax errors", () => {
   assert.equal(scripts.length, 1, "expected one inline application script");
@@ -12,8 +12,8 @@ test("public application JavaScript parses without syntax errors", () => {
 });
 
 test("media deletion failures retain an actionable pending retry state", () => {
-  assert.match(html, /error\\.code === "MEDIA_DELETE_PENDING"/);
-  assert.match(html, /function markCreatorMediaDeletionPending\\(item\\)/);
+  assert.match(html, /error\.code === "MEDIA_DELETE_PENDING"/);
+  assert.match(html, /function markCreatorMediaDeletionPending\(item\)/);
   assert.match(html, /仍保留勾选，可再次批量处理/);
   assert.match(html, /重试删除/);
 });
