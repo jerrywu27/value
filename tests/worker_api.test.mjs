@@ -1234,12 +1234,13 @@ test("uploaded media can only be attached by its creator and appears on the post
 
 test("gallery upload locks conflicting editor actions until the upload settles", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /function setGalleryUploadBusy\(panel, busy\)/);
+  assert.match(html, /function setGalleryEditorBusy\(panel, busy\)/);
   assert.ok(html.includes("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-library-more], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]"));
-  assert.match(html, /if \(!panel \|\| panel\.dataset\.galleryUploading === "true"\) return;/);
-  assert.match(html, /setGalleryUploadBusy\(panel, true\)/);
-  assert.match(html, /finally \{ setGalleryUploadBusy\(panel, false\); input\.value=""; \}/);
-  assert.match(html, /if \(galleryBusyPanel\?\.dataset\.galleryUploading === "true"\) return;/);
+  assert.match(html, /if \(!panel \|\| panel\.dataset\.galleryBusy === "true"\) return;/);
+  assert.match(html, /setGalleryEditorBusy\(panel, true\)/);
+  assert.match(html, /finally \{ setGalleryEditorBusy\(panel, false\); input\.value=""; \}/);
+  assert.ok(html.includes("finally { setGalleryEditorBusy(panel, false); }"));
+  assert.match(html, /if \(galleryBusyPanel\?\.dataset\.galleryBusy === "true"\) return;/);
 });
 
 test("publishing a post and linking its uploaded gallery is atomic", async () => {
