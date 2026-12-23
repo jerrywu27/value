@@ -1471,6 +1471,57 @@ test("reveal notification failure rolls back the fifth estimate and allows an at
   assert.equal(notices.length,1);
 });
 
+test("estimate history and reveal notification survive pause, deletion, and restore lifecycle", async () => {
+  const e = env();
+  const owner = "523e4567-e89b-42d3-a456-426614174000";
+  const ownerHash = await sha256ForTest(owner);
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST",
+    body:{title:"生命周期估价保留",ask:1800,category:"闲置好物"},
+    headers:{Cookie:"value_owner="+owner}
+  }), e);
+  assert.equal(created.status,201);
+  const post = await created.json();
+
+  for (let index=0; index<5; index++) {
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method:"POST",body:{amount:900+index*20},
+      headers:{Cookie:`value_voter=lifecycle-voter-${index}`}
+    }),e);
+    assert.equal(response.status,201);
+  }
+  const originalNotification = [...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
+  assert.equal(originalNotification.length,1);
+  assert.equal(originalNotification[0].owner_hash,ownerHash);
+
+  const paused = await worker.fetch(request(`/api/me/posts/${post.id}/status`,{
+    method:"POST",headers:{Cookie:"value_owner="+owner},body:{status:"closed"}
+  }),e);
+  assert.equal(paused.status,200);
+  assert.equal(e.DB.posts.get(post.id).status,"closed");
+
+  const deleted = await worker.fetch(request(`/api/me/posts/${post.id}`,{
+    method:"DELETE",headers:{Cookie:"value_owner="+owner}
+  }),e);
+  assert.equal(deleted.status,200);
+  assert.equal(e.DB.posts.get(post.id).status,"deleted");
+
+  const restored = await worker.fetch(request(`/api/me/posts/${post.id}/restore`,{
+    method:"POST",headers:{Cookie:"value_owner="+owner}
+  }),e);
+  assert.equal(restored.status,200);
+  assert.equal(e.DB.posts.get(post.id).status,"closed","restored content must remain paused");
+
+  const reopened = await worker.fetch(request(`/api/me/posts/${post.id}/status`,{
+    method:"POST",headers:{Cookie:"value_owner="+owner},body:{status:"active"}
+  }),e);
+  assert.equal(reopened.status,200);
+  assert.equal(e.DB.posts.get(post.id).status,"active");
+  assert.equal(e.DB.bids.filter(bid=>bid.post_id===post.id).length,5,"lifecycle changes must retain all historical estimates");
+  const finalNotifications=[...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
+  assert.equal(finalNotifications.length,1,"lifecycle changes must not duplicate or discard the reveal notification");
+});
+
 test("concurrent estimates crossing the reveal threshold create one creator notification", async () => {
   const e = env();
   const owner = "323e4567-e89b-42d3-a456-426614174000";
