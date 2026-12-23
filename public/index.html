@@ -3137,6 +3137,14 @@ async function loadCreatorProfile() {
 
 let creatorAnalyticsRequest = 0;
 let creatorAnalyticsSnapshot = null;
+let creatorAnalyticsLastRefreshAt = 0;
+
+function refreshCreatorAnalyticsWhenVisible() {
+  if (currentPage !== "space" || document.visibilityState !== "visible") return;
+  if (!document.querySelector("#creator-analytics")) return;
+  if (Date.now() - creatorAnalyticsLastRefreshAt < 60_000) return;
+  loadCreatorAnalytics();
+}
 
 function buildCreatorGrowthExperiments(analytics) {
   const comparison = analytics.comparison || {};
@@ -3273,6 +3281,7 @@ async function copyCreatorShareLink(postId) {
 }
 
 async function loadCreatorAnalytics(windowDays = Number(document.querySelector("#creator-analytics-window")?.value || 14)) {
+  creatorAnalyticsLastRefreshAt = Date.now();
   const requestId = ++creatorAnalyticsRequest;
   try {
     const analytics = await api("/api/me/analytics?days=" + encodeURIComponent(String(windowDays)));
@@ -5633,6 +5642,8 @@ document.addEventListener("keydown", event => {
 
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromHash);
+window.addEventListener("focus", refreshCreatorAnalyticsWhenVisible);
+document.addEventListener("visibilitychange", refreshCreatorAnalyticsWhenVisible);
 
 async function startApp() {
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
