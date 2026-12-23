@@ -461,3 +461,13 @@ test("creator follow state synchronizes profile, workspace controls, and other b
   assert.match(frontend, /Promise\.allSettled\(\[loadCreatorSuggestions\(\), loadCreatorFollowing\(\), loadCreatorFeed\(true\)\]\)/);
   assert.match(readme, /跨标签关注状态同步/);
 });
+
+
+test("creator mute preferences synchronize feed visibility and controls across browser tabs", () => {
+  assert.match(frontend, /function applyCreatorMuteState\(publicId, muted\)/);
+  assert.match(frontend, /value_creator_mute_sync_v1/);
+  assert.match(frontend, /window\.addEventListener\("storage"/);
+  assert.match(frontend, /publishCreatorMuteState\(publicId, muted\)/);
+  assert.match(frontend, /Promise\.allSettled\(\[loadCreatorFollowing\(\), loadCreatorFeed\(true\)\]\)/);
+  assert.match(readme, /跨标签关注状态同步/);
+});
