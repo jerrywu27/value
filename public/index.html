@@ -3956,6 +3956,54 @@ function removeComparePost(id) {
   } catch { toast("浏览器存储不可用，无法更新对比清单"); }
 }
 
+async function loadCreatorActionCenter() {
+  const panel = document.querySelector("#creator-action-center-content");
+  const status = document.querySelector("#creator-action-center-status");
+  if (!panel || currentPage !== "space") return;
+  if (status) status.textContent = "正在汇总…";
+  panel.innerHTML = '<div class="empty">正在汇总创作者待处理事项…</div>';
+  const [notifications, comments] = await Promise.allSettled([
+    api("/api/me/notifications?status=unread&type=all"),
+    api("/api/me/comments?status=visible&reply=unanswered&sort=newest&offset=0")
+  ]);
+  if (!panel.isConnected || currentPage !== "space") return;
+  const notificationData = notifications.status === "fulfilled" ? notifications.value : null;
+  const commentData = comments.status === "fulfilled" ? comments.value : null;
+  const unread = Math.max(0, Number(notificationData?.unreadCount || 0));
+  const unanswered = Math.max(0, Number(commentData?.total || 0));
+  const tasks = [];
+  for (const item of (notificationData?.items || []).slice(0, 4)) {
+    const label = item.type === "new_comment" ? "新评论通知" : item.type === "new_reveal" ? "估价结果已揭晓" : "新增主页关注";
+    const target = item.type === "new_comment" ? "comments" : "notifications";
+    tasks.push('<article class="card" style="padding:12px"><div class="card-top"><strong>' + label + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p>' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">关联内容：' + esc(item.postTitle) + '</p>' : '') + '<button class="secondary" type="button" data-creator-action-center-nav="' + target + '">前往处理</button></article>');
+  }
+  for (const item of (commentData?.items || []).slice(0, 4)) {
+    tasks.push('<article class="card" style="padding:12px"><div class="card-top"><strong>待回复评论</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p class="muted">关联内容：' + esc(item.postTitle || "未命名内容") + '</p><p>' + esc(item.content || "") + '</p><button class="secondary" type="button" data-creator-action-center-nav="comments">前往回复</button></article>');
+  }
+  const summary = '<div class="space-intro" style="margin:0 0 12px"><div class="space-stat"><span class="muted">未读通知</span><strong>' + unread + '</strong><span class="muted">条</span></div><div class="space-stat"><span class="muted">待回复评论</span><strong>' + unanswered + '</strong><span class="muted">条</span></div></div>';
+  const failures = [notifications, comments].filter(item => item.status === "rejected").length;
+  panel.innerHTML = summary + (tasks.length ? '<div class="grid">' + tasks.join("") + '</div>' : '<div class="space-empty">当前没有待处理通知或未回复评论。继续发布优质内容，保持讨论活跃。</div>') +
+    (failures ? '<p class="muted" role="status">部分数据暂时无法读取；上方数字仅代表成功读取的项目，请稍后刷新。</p>' : '');
+  if (status) status.textContent = failures ? "部分数据未能更新" : "刚刚更新";
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-creator-action-center-nav]");
+  if (!button) return;
+  const target = button.dataset.creatorActionCenterNav;
+  if (target === "comments") {
+    const reply = document.querySelector("#creator-comments-reply");
+    const state = document.querySelector("#creator-comments-status");
+    if (reply) reply.value = "unanswered";
+    if (state) state.value = "visible";
+    loadCreatorComments(true);
+    document.querySelector("#creator-comment-management")?.scrollIntoView({behavior:"smooth",block:"start"});
+  } else {
+    const state = document.querySelector("#creator-notifications-status");
+    if (state) state.value = "unread";
+    loadCreatorNotifications(true);
+    document.querySelector("#creator-notifications")?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+});
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
     <div class="space-intro">
@@ -3969,6 +4017,11 @@ async function renderSpace() {
         <div class="space-stat"><span class="muted">收到估价</span><strong id="creator-estimates">—</strong><span class="muted">份</span></div>
         <div class="space-stat"><span class="muted">已揭晓</span><strong id="creator-revealed">—</strong><span class="muted">件</span></div>
       </div>
+      <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-action-center">
+        <div class="section-title"><h3>创作者待办工作台</h3><div class="actions"><span class="muted" id="creator-action-center-status" role="status" aria-live="polite">等待加载</span><button class="secondary" type="button" id="creator-action-center-refresh">刷新待办</button></div></div>
+        <p class="muted">把未读通知和待回复讨论集中到一个入口；点击任务会跳转到对应管理区，并自动切换到待处理筛选。</p>
+        <div id="creator-action-center-content"><div class="empty">正在汇总待处理事项…</div></div>
+      </section>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-notifications">
         <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><span class="muted" id="creator-notifications-selection-count" role="status" aria-live="polite">已选 0 条</span><button class="secondary" type="button" id="creator-notifications-select-page">选择当前批次（最多 10 条）</button><button class="secondary" type="button" id="creator-notifications-bulk-read" disabled>所选标为已读</button><button class="secondary" type="button" id="creator-notifications-bulk-unread" disabled>所选标为未读</button><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button><button class="secondary" type="button" id="creator-notifications-clear-read">清理已读</button></div></div>
         <p class="muted">及时了解新评论、主页关注和群体估价揭晓。通知只对对应创作者本人可见。</p>
@@ -4025,6 +4078,7 @@ async function renderSpace() {
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
   loadCreatorMediaLibrary(true);
+  loadCreatorActionCenter();
   loadCreatorNotifications(true);
   loadCreatorProfile();
   loadCreatorFollowing();
@@ -5154,6 +5208,8 @@ document.addEventListener("click", async event => {
     }
     return;
   }
+  const actionCenterRefresh = event.target.closest("#creator-action-center-refresh");
+  if (actionCenterRefresh) { actionCenterRefresh.disabled = true; try { await loadCreatorActionCenter(); } finally { actionCenterRefresh.disabled = false; } return; }
   const analyticsRefreshButton = event.target.closest("[data-creator-analytics-refresh], [data-creator-analytics-retry]");
   if (analyticsRefreshButton) {
     const period = Number(document.querySelector("#creator-analytics-window")?.value || 14);
