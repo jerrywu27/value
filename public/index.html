@@ -2136,6 +2136,9 @@ function renderDiscover() {
       <select id="minVotesFilter" aria-label="按报价人数筛选">
         <option value="0">不限报价人数</option><option value="5">至少 5 人报价</option><option value="10">至少 10 人报价</option><option value="20">至少 20 人报价</option>
       </select>
+      <select id="ageFilter" aria-label="按发布时间筛选">
+        <option value="all">不限发布时间</option><option value="1d">最近 24 小时</option><option value="7d">最近 7 天</option><option value="30d">最近 30 天</option>
+      </select>
       <select id="currencyFilter" aria-label="按币种筛选">
         <option value="">全部币种（价格排序按币种分组）</option>
         <option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option>
@@ -2168,6 +2171,7 @@ function renderDiscover() {
   const search=document.querySelector("#search"), category=document.querySelector("#filter");
   const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
   const media=document.querySelector("#mediaFilter"), minVotes=document.querySelector("#minVotesFilter");
+  const age=document.querySelector("#ageFilter");
   const sort=document.querySelector("#sort"), resultCount=document.querySelector("#resultCount"), results=document.querySelector("#results");
   const sortHint=document.querySelector("#qualitySortHint");
   const sortHints={
@@ -2190,19 +2194,21 @@ function renderDiscover() {
   const allowedReveal=new Set(["all","revealed","waiting"]);
   const allowedMedia=new Set(["all","with-image"]);
   const allowedMinVotes=new Set(["0","5","10","20"]);
+  const allowedAges=new Set(["all","1d","7d","30d"]);
   search.value=(queryParams.get("q")||"").slice(0,100);
   if([...category.options].some(option=>option.value===queryParams.get("cat")))category.value=queryParams.get("cat");
   if(allowedCurrencies.has(queryParams.get("currency")||""))currency.value=queryParams.get("currency")||"";
   if(allowedReveal.has(queryParams.get("reveal")))reveal.value=queryParams.get("reveal");
   if(allowedMedia.has(queryParams.get("media")))media.value=queryParams.get("media");
   if(allowedMinVotes.has(queryParams.get("minVotes")))minVotes.value=queryParams.get("minVotes");
+  if(allowedAges.has(queryParams.get("age")))age.value=queryParams.get("age");
   if(allowedSorts.has(queryParams.get("sort")))sort.value=queryParams.get("sort");
   let items=[], offset=0, total=0, hasMore=false, busy=false, sequence=0, debounceHandle, snapshot="";
   // Dynamic ranking signals can move posts across an offset boundary between requests.
   // Re-scan a small overlap and advance by the unique rows found to reduce missed cards.
   const discoveryPageOverlap=20;
   const syncUrl=()=>{
-    const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,sort:sort.value==="newest"?"":sort.value};
+    const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,age:age.value==="all"?"":age.value,sort:sort.value==="newest"?"":sort.value};
     for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
     history.replaceState(null,"",url.pathname+url.search+url.hash);
   };
@@ -2241,7 +2247,7 @@ function renderDiscover() {
   };
   const params=()=>{
     const normalizedQuery=(search.value||"").normalize("NFKC").trim().slice(0,100);
-    const values={q:normalizedQuery,category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,sort:sort.value,offset:String(offset)};
+    const values={q:normalizedQuery,category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,age:age.value,sort:sort.value,offset:String(offset)};
     if(snapshot)values.snapshot=snapshot;
     return new URLSearchParams(values);
   };
@@ -2250,7 +2256,7 @@ function renderDiscover() {
     if(items.length){
       results.innerHTML=items.map(card).join("");
     }else{
-      const hasFilters=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0");
+      const hasFilters=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||age.value!=="all");
       results.innerHTML=hasFilters
         ? `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"No matching posts yet":"暂时没有符合条件的内容"}</h3><p>${uiLocale==="en"?"Try removing a filter or publish the first post in this category.":"可以减少筛选条件，或者发布这个方向的第一条内容。"}</p><div class="actions"><button class="secondary" type="button" data-empty-reset>${uiLocale==="en"?"Clear all filters":"清除全部筛选"}</button><button type="button" data-go="publish">${uiLocale==="en"?"Publish a post":"发布第一条内容"}</button></div></section>`
         : `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"Be the first to start a valuation":"这里还没有内容，来开启第一份估价"}</h3><p>${uiLocale==="en"?"Post an item, service, or curious question. The community can then contribute estimates and discussion.":"发布一件闲置物品、一项技能服务，或一个有趣的问题，之后大家就能参与估价和讨论。"}</p><button type="button" data-go="publish">${uiLocale==="en"?"Create the first post":"发布第一条内容"}</button></section>`;
@@ -2305,7 +2311,7 @@ function renderDiscover() {
   };
   const update=()=>{
     syncUrl();
-    const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||sort.value!=="newest");
+    const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||age.value!=="all"||sort.value!=="newest");
     const coldStart=document.querySelector("#discover-cold-start");
     if(coldStart)coldStart.hidden=active;
     document.querySelector("#resetDiscover").disabled=!active;
@@ -2315,10 +2321,10 @@ function renderDiscover() {
   search.addEventListener("input",update);
   category.addEventListener("change",update);reveal.addEventListener("change",update);
   currency.addEventListener("change",update);media.addEventListener("change",update);
-  minVotes.addEventListener("change",update);sort.addEventListener("change",()=>{syncSortHint();update();});
+  minVotes.addEventListener("change",update);age.addEventListener("change",update);sort.addEventListener("change",()=>{syncSortHint();update();});
   syncSortHint();
   document.querySelector("#resetDiscover").addEventListener("click",()=>{
-    search.value="";category.value="";reveal.value="all";currency.value="";media.value="all";minVotes.value="0";sort.value="newest";syncSortHint();update();search.focus();
+    search.value="";category.value="";reveal.value="all";currency.value="";media.value="all";minVotes.value="0";age.value="all";sort.value="newest";syncSortHint();update();search.focus();
   });
   results.addEventListener("click",event=>{
     if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
