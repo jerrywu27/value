@@ -2846,11 +2846,12 @@ function applyCreatorFeedFilters() {
     if (matches) visible++;
   }
   cards.sort((a,b) => {
-    if (sort === "views") return Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0) ||
-      String(b.dataset.feedCreated || "").localeCompare(String(a.dataset.feedCreated || ""));
+    const newest = () => String(b.dataset.feedCreated || "").localeCompare(String(a.dataset.feedCreated || "")) ||
+      String(b.dataset.feedId || "").localeCompare(String(a.dataset.feedId || ""));
+    if (sort === "views") return Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0) || newest();
     if (sort === "estimates") return Number(b.dataset.feedEstimates || 0) - Number(a.dataset.feedEstimates || 0) ||
-      Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0);
-    return String(b.dataset.feedCreated || "").localeCompare(String(a.dataset.feedCreated || ""));
+      Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0) || newest();
+    return newest();
   });
   cards.forEach(item => panel.appendChild(item));
   const count = document.querySelector("#creator-feed-count");
@@ -2893,7 +2894,7 @@ async function loadCreatorFeed(reset=false) {
     const result=await api("/api/me/feed"+query);
     if(requestId!==creatorFeedRequestId||currentPage!=="space"||!panel.isConnected)return;
     const posts=diversifyCreatorFeed(result.posts||[]);
-    const markup=posts.map(post=>{const creatorName=post.creatorName||"创作者";const creatorId=post.creatorPublicId||creatorName;const searchText=[post.title,creatorName,post.category||""].filter(Boolean).join(" ").toLocaleLowerCase();return card(post).replace('<article class="card"','<article class="card" data-feed-search="'+esc(searchText)+'" data-feed-category="'+esc(post.category||"")+'" data-feed-creator="'+esc(creatorId)+'" data-feed-creator-name="'+esc(creatorName)+'" data-feed-created="'+esc(post.createdAt||"")+'" data-feed-views="'+Number(post.views||0)+'" data-feed-estimates="'+Number(post.votes||0)+'"').replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(creatorName)+"</p><h3>");}).join("");
+    const markup=posts.map(post=>{const creatorName=post.creatorName||"创作者";const creatorId=post.creatorPublicId||creatorName;const searchText=[post.title,creatorName,post.category||""].filter(Boolean).join(" ").toLocaleLowerCase();return card(post).replace('<article class="card"','<article class="card" data-feed-search="'+esc(searchText)+'" data-feed-id="'+esc(post.id||"") +'" data-feed-category="'+esc(post.category||"") +'" data-feed-creator="'+esc(creatorId)+'" data-feed-creator-name="'+esc(creatorName)+'" data-feed-created="'+esc(post.createdAt||"") +'" data-feed-views="'+Number(post.views||0)+'" data-feed-estimates="'+Number(post.votes||0)+'"').replace("<h3>",'<div class="creator-attribution" style="margin:8px 0"><a href="#creator='+encodeURIComponent(post.creatorPublicId||"") +'">来自创作者 · '+esc(creatorName)+'</a><button class="secondary" type="button" data-mute-creator="'+esc(post.creatorPublicId||"") +'" aria-pressed="false">暂停此人动态</button></div><h3>');
     const emptyMarkup=!creatorFeedCursor&&!posts.length?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':"";
     panel.innerHTML=(reset?"":panel.innerHTML)+(markup||emptyMarkup);
     panel.querySelector("[data-feed-load-error]")?.remove();
