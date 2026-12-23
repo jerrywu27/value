@@ -88,6 +88,16 @@ test("valuation report explains voluntary sampling and avoids overstating signal
   assert.ok(html.includes('"统计信号较一致":"Statistical signals are consistent"'));
 });
 
+test("creator notifications expose accessible retry actions for initial and paginated failures", () => {
+  assert.match(html, /data-retry-creator-notifications/);
+  assert.match(html, /data-retry-notifications-more/);
+  assert.match(html, /role="status" aria-live="polite">通知暂时无法读取/);
+  assert.match(html, /role="status" aria-live="polite">更多通知加载失败/);
+  assert.match(html, /currentPage === "space" && panel\.isConnected/);
+  assert.match(html, /loadCreatorNotifications\(true\); return/);
+  assert.match(html, /loadCreatorNotifications\(false\); return/);
+});
+
 test("creator analytics CSV neutralizes spreadsheet formulas and preserves CSV escaping", () => {
   const match = html.match(/function creatorAnalyticsCsvCell\(value\) \{[\s\S]*?\n\}/);
   assert.ok(match, "expected a dedicated CSV cell encoder");
