@@ -2764,6 +2764,7 @@ document.addEventListener("click", async event => {
       const result = await api("/api/me/notifications/" + encodeURIComponent(openNotification.dataset.notificationOpen) + "/read", { method: "POST", body: {} });
       applyGlobalNotificationCount(result.unreadCount);
       globalNotificationCountCheckedAt = Date.now();
+      loadCreatorActionCenter();
       const card = openNotification.closest("[data-notification-card]");
       if (card) {
         card.dataset.notificationRead = "true";
@@ -2789,6 +2790,7 @@ document.addEventListener("click", async event => {
     try {
       await api("/api/me/notifications/" + encodeURIComponent(markUnread.dataset.notificationUnreadOne) + "/unread", { method: "POST", body: {} });
       await loadCreatorNotifications(true);
+      loadCreatorActionCenter();
       toast("已重新放入未读提醒");
     } catch (error) {
       markUnread.disabled = false;
@@ -2802,6 +2804,7 @@ document.addEventListener("click", async event => {
     try {
       await api("/api/me/notifications/" + encodeURIComponent(markOne.dataset.notificationReadOne) + "/read", { method: "POST", body: {} });
       await loadCreatorNotifications(true);
+      loadCreatorActionCenter();
       toast("这条通知已标为已读");
     } catch (error) {
       markOne.disabled = false;
@@ -2843,6 +2846,7 @@ document.addEventListener("click", async event => {
       } catch { failed++; }
     }
     await loadCreatorNotifications(true);
+    loadCreatorActionCenter();
     toast("批量更新完成：成功 " + changed + " 条，未完成 " + failed + " 条" + (failed ? "；可刷新后重试" : ""));
     return;
   }
@@ -2854,6 +2858,7 @@ document.addEventListener("click", async event => {
     try {
       await api("/api/me/notifications/read-all", { method: "POST", body: {} });
       await loadCreatorNotifications(true);
+      loadCreatorActionCenter();
       toast("通知已全部标为已读");
     } catch { toast("更新通知状态失败，请稍后重试"); readAll.disabled = false; }
   }
@@ -2864,6 +2869,7 @@ document.addEventListener("click", async event => {
     try {
       const result = await api("/api/me/notifications/clear-read", { method: "POST", body: {} });
       await loadCreatorNotifications(true);
+      loadCreatorActionCenter();
       toast("已清理 " + Number(result.deleted || 0) + " 条已读通知");
     } catch (error) {
       toast(error.status === 429 ? "操作过于频繁，请稍后重试" : "清理失败，请稍后重试");
@@ -3771,6 +3777,7 @@ document.addEventListener("click", async event => {
     const selectPage = document.querySelector("#creator-comments-select-page");
     if (selectPage) { selectPage.checked = false; selectPage.indeterminate = false; }
     await loadCreatorComments(true);
+    loadCreatorActionCenter();
     if (resultLine) { resultLine.hidden = false; resultLine.textContent = summary; }
     return;
   }
