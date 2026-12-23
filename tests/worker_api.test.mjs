@@ -103,6 +103,7 @@ class FakeD1 {
         if (q.includes("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?")) {
           return {total:[...db.savedPosts.values()].filter(row=>row.owner_hash===args[0]).length};
         }
+        if (q.includes("SELECT 1 AS deleting FROM media_deletions WHERE media_key = ?")) return db.mediaDeletions.has(args[0]) ? {deleting:1} : null;
         if (q.includes("SELECT owner_hash FROM media_deletions WHERE media_key = ?")) {
           const row=db.mediaDeletions.get(args[0]);
           return row ? {owner_hash:row.owner_hash} : null;
