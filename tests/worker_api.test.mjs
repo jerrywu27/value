@@ -863,6 +863,23 @@ class FakeD1 {
         const applied = changes === 1 && post ? 1 : 0;
         if (applied) post.status = "hidden";
         changes = applied;
+      } else if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP") && q.includes("type = 'new_comment'")) {
+        const adminHide = q.includes("p.id = creator_notifications.post_id");
+        const ownerHash = adminHide ? null : a[0];
+        const postId = adminHide ? a[0] : a[1];
+        const post = this.posts.get(postId);
+        const targetStatus = adminHide ? "hidden" : "deleted";
+        let count = 0;
+        if (post?.status === targetStatus) {
+          for (const row of this.notifications.values()) {
+            if (row.type === "new_comment" && row.post_id === postId && row.read_at == null &&
+                (adminHide || row.owner_hash === ownerHash)) {
+              row.read_at = "2026-12-23 12:00:00";
+              count++;
+            }
+          }
+        }
+        changes = count;
       }
       results.push({meta:{changes}});
     }
