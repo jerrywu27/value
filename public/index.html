@@ -4214,7 +4214,10 @@ async function renderPublicCreator(publicId) {
       finally{loadingMore=false;if(more.isConnected){more.disabled=false;more.textContent="加载更多公开内容";}}
     });
   } catch(error) {
-    content.innerHTML='<div class="space-empty">'+(error.status===404?"该创作者主页不存在或暂未公开。":"主页暂时无法加载，请稍后重试。")+'</div>';
+    if(currentPage!=="creator"||!content?.isConnected)return;
+    const message=error.status===404?"该创作者主页不存在或暂未公开。":"主页暂时无法加载，请检查网络后重试。";
+    content.innerHTML='<div class="space-empty" role="status" aria-live="polite">'+esc(message)+' <button type="button" class="secondary" data-retry-public-creator>重试加载主页</button></div>';
+    content.querySelector("[data-retry-public-creator]")?.addEventListener("click",()=>renderPublicCreator(publicId));
   }
 }
 function render(page = currentPage, id) {
