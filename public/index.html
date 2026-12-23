@@ -4474,15 +4474,26 @@ function routeFromHash() {
   }
 }
 
+let creatorProfileSaveRequestId=0;
 document.addEventListener("submit",async event=>{
   const el=event.target.closest("#creator-profile-form");if(!el)return;event.preventDefault();
+  const requestId=++creatorProfileSaveRequestId;
   const button=el.querySelector('button[type="submit"]'),status=el.querySelector("[data-creator-profile-status]"),fd=new FormData(el);
   const body={displayName:String(fd.get("displayName")||"").trim(),bio:String(fd.get("bio")||"").trim(),isPublic:el.querySelector('input[name="isPublic"]')?.checked===true};
   if(!body.displayName||body.displayName.length>30||body.bio.length>160){if(status)status.textContent="名称需为 1–30 字，介绍不超过 160 字。";return;}
-  if(button)button.disabled=true;
-  try{await api("/api/me/profile",{method:"PUT",body});toast("创作者主页已保存");await loadCreatorProfile();}
-  catch(error){if(status)status.textContent=error.status===429?"保存过于频繁，请稍后再试。":"保存失败，请稍后重试。";}
-  finally{if(button?.isConnected)button.disabled=false;}
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
+  if(status)status.textContent="正在保存主页设置…";
+  try{
+    await api("/api/me/profile",{method:"PUT",body});
+    if(requestId!==creatorProfileSaveRequestId||currentPage!=="space"||!el.isConnected)return;
+    toast("创作者主页已保存");
+    await loadCreatorProfile();
+  }catch(error){
+    if(requestId===creatorProfileSaveRequestId&&currentPage==="space"&&el.isConnected&&status)
+      status.textContent=error.status===429?"保存过于频繁，请稍后再试。":"保存失败，请检查网络后重试。";
+  }finally{
+    if(requestId===creatorProfileSaveRequestId&&button?.isConnected){button.disabled=false;button.removeAttribute("aria-busy");}
+  }
 });
 document.addEventListener("click",async event=>{
   if(event.target.closest("#load-more-feed")){loadCreatorFeed(false);return;}
