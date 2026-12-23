@@ -4045,7 +4045,9 @@ test("bulk post deletion resolves comment notifications only for successfully de
 
 test("platform post hiding resolves unread comment notifications in the same moderation batch", () => {
   assert.match(source, /UPDATE posts SET status = 'hidden' WHERE id = \? AND changes\(\) = 1/);
-  assert.match(source, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP[\s\S]*?type = 'new_comment'[\s\S]*?changes\(\) = 1[\s\S]*?p\.status = 'hidden'/);
+  assert.ok(source.includes("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP"));
+  assert.ok(source.includes("type = 'new_comment' AND read_at IS NULL AND changes() = 1"));
+  assert.ok(source.includes("p.status = 'hidden'"));
 });
 
 test("creator can restore only their own soft-deleted posts into a paused state", async () => {
