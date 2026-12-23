@@ -101,6 +101,22 @@ test("opening an unread creator notification immediately synchronizes the global
   assert.doesNotMatch(handler, /refreshGlobalNotificationCount\(\)/);
 });
 
+test("homepage presents the valuation journey, category discovery, and transparent community signals", () => {
+  const start = html.indexOf("function renderHome(sorted)");
+  const end = html.indexOf("function filterDiscoverPosts", start);
+  const home = html.slice(start, end);
+  assert.match(home, /一件东西值不值/);
+  assert.match(home, /独立估价/);
+  assert.match(home, /达到至少 5 人/);
+  assert.match(home, /data-home-category=/);
+  assert.match(home, /当前展示内容/);
+  assert.match(home, /不代表全站历史总量/);
+  assert.match(home, /data-open-post=/);
+  assert.match(html, /homeCategoryButton = event\.target\.closest\("\[data-home-category\]"\)/);
+  assert.match(html, /\.category-entry-grid/);
+  assert.match(html, /\.home-steps/);
+});
+
 test("publish workflow autosaves and restores safe text-only drafts with progress feedback", () => {
   assert.match(html, /const PUBLISH_DRAFT_KEY = "value_publish_draft_v1"/);
   assert.match(html, /function readPublishDraft\(\)/);
