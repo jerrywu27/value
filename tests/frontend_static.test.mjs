@@ -253,6 +253,15 @@ test("public creator profile exposes a guarded accessible retry when initial loa
   assert.ok(html.includes('renderPublicCreator(publicId)'));
 });
 
+test("creator profile editor exposes an accessible retry and ignores stale requests", () => {
+  assert.match(html, /let creatorProfileRequestId=0/);
+  assert.match(html, /requestId!==creatorProfileRequestId\|\|currentPage!=="space"\|\|!panel\.isConnected/);
+  assert.match(html, /data-retry-creator-profile/);
+  assert.match(html, /主页设置暂时不可用，请检查网络后重试/);
+  assert.match(html, /event\.target\.closest\("\[data-retry-creator-profile\]"\)\)loadCreatorProfile\(\)/);
+  assert.match(html, /requestId===creatorProfileRequestId&&currentPage==="space"&&panel\.isConnected/);
+});
+
 test("creator following list exposes an accessible retry action after request failure", () => {
   assert.match(html, /data-retry-creator-following/);
   assert.match(html, /关注列表暂时不可用，请检查网络后重试/);
