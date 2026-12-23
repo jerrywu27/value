@@ -3983,7 +3983,7 @@ document.addEventListener("click", async event => {
         if (error.status === 409) { inUse++; const checkbox=item.querySelector("[data-media-select]"); if(checkbox) checkbox.checked=false; }
         else if (error.status === 404) { item.remove(); deleted++; }
         else if (error.status === 429) { rateLimited = true; break; }
-        else if (error.status === 503 && error.message?.includes("MEDIA_DELETE_PENDING")) {
+        else if (error.status === 503 && error.code === "MEDIA_DELETE_PENDING") {
           markCreatorMediaDeletionPending(item);
           failed++;
         } else { failed++; }
@@ -4015,7 +4015,7 @@ document.addEventListener("click", async event => {
     toast("未使用图片已删除");
   } catch (error) {
     remove.disabled = false;
-    if (error.status === 503 && error.message?.includes("MEDIA_DELETE_PENDING")) {
+    if (error.status === 503 && error.code === "MEDIA_DELETE_PENDING") {
       markCreatorMediaDeletionPending(item);
       updateCreatorMediaBulkControls();
       toast("R2 删除暂未完成，图片已进入安全待重试状态；可立即再次删除");
