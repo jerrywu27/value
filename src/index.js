@@ -1111,7 +1111,7 @@ export default {
         const nextStatus = action === "hide" ? "hidden" : "visible";
         const eligible = ids.filter(id => byId.get(id) === expected);
         const statements = eligible.map(id => env.DB.prepare(
-          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?) AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
         ).bind(nextStatus, id, expected, ownerHash));
         const results = statements.length ? await env.DB.batch(statements) : [];
         const changedIds = new Set(eligible.filter((id, index) => Number(results[index]?.meta?.changes || 0) === 1));
@@ -1170,7 +1170,7 @@ export default {
         if (existing.status !== expected) return json({ error: "COMMENT_STATE_CONFLICT", status: existing.status }, 409);
         const result = await env.DB.prepare(
           "UPDATE post_comments SET status = ? WHERE id = ? AND status = ?"
-        ).bind(nextStatus, commentId, expected).run();
+        ).bind(nextStatus, commentId, expected, ownerHash).run();
         if (Number(result?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
         return json({ ok: true, id: commentId, status: nextStatus });
       }
