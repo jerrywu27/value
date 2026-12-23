@@ -2198,13 +2198,18 @@ const viewerId = getCookie(request, "value_owner");
           const image = await env.MEDIA.get(key);
           if (!image || image.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
         }
-        await env.DB.prepare(`
-          INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key)
-          VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
-        `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey).run();
-        if (imageKeys.length) await env.DB.batch(imageKeys.map((key, position) =>
-          env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
-        ));
+        const publishStatements = [
+          env.DB.prepare(`
+            INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+          `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey),
+          ...imageKeys.map((key, position) =>
+            env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
+          )
+        ];
+        // D1 batch is transactional: never expose a published post with only part
+        // of its selected gallery linked when a media-row insert fails.
+        await env.DB.batch(publishStatements);
 
         return setOwnerCookie(json({
           id,
