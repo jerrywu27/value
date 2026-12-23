@@ -556,6 +556,15 @@ test("creator action center aggregates owner-scoped unread notifications and una
   assert.match(readme, /创作者待办工作台/);
 });
 
+test("creator action center never reports zero tasks when either source failed", () => {
+  assert.match(frontend, /notificationData \? unread : "暂不可用"/);
+  assert.match(frontend, /commentData \? unanswered : "暂不可用"/);
+  assert.match(frontend, /不能将读取失败视为零待办/);
+  assert.match(frontend, /id="creator-action-center-retry"/);
+  assert.match(frontend, /#creator-action-center-refresh, #creator-action-center-retry/);
+  assert.match(frontend, /成功读取的一侧仍正常显示/);
+});
+
 test("creator action center ignores stale overlapping refresh responses", () => {
   assert.match(frontend, /let creatorActionCenterRequest = 0/);
   assert.match(frontend, /const requestId = \+\+creatorActionCenterRequest/);
