@@ -1110,11 +1110,19 @@ export default {
         const expected = action === "hide" ? "visible" : "hidden";
         const nextStatus = action === "hide" ? "hidden" : "visible";
         const eligible = ids.filter(id => byId.get(id) === expected);
-        const statements = eligible.map(id => env.DB.prepare(
-          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?) AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
-        ).bind(nextStatus, id, expected, ownerHash));
+        const statements = [];
+        for (const id of eligible) {
+          statements.push(env.DB.prepare(
+            "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+          ).bind(nextStatus, id, expected, ownerHash));
+          if (action === "hide") {
+            statements.push(env.DB.prepare(
+              "UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND comment_id = ? AND type = 'new_comment' AND read_at IS NULL AND EXISTS (SELECT 1 FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = creator_notifications.comment_id AND c.status = 'hidden' AND p.owner_hash = ?)"
+            ).bind(ownerHash, id, ownerHash));
+          }
+        }
         const results = statements.length ? await env.DB.batch(statements) : [];
-        const changedIds = new Set(eligible.filter((id, index) => Number(results[index]?.meta?.changes || 0) === 1));
+        const changedIds = new Set(eligible.filter((id, index) => Number(results[index * (action === "hide" ? 2 : 1)]?.meta?.changes || 0) === 1));
         const outcomes = ids.map(id => ({
           id,
           status: !byId.has(id) ? "not_found" : byId.get(id) !== expected ? "conflict" : changedIds.has(id) ? "updated" : "conflict"
@@ -1168,10 +1176,18 @@ export default {
         const expected = action === "hide" ? "visible" : "hidden";
         const nextStatus = action === "hide" ? "hidden" : "visible";
         if (existing.status !== expected) return json({ error: "COMMENT_STATE_CONFLICT", status: existing.status }, 409);
-        const result = await env.DB.prepare(
-          "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
-        ).bind(nextStatus, commentId, expected, ownerHash).run();
-        if (Number(result?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
+        const statements = [
+          env.DB.prepare(
+            "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+          ).bind(nextStatus, commentId, expected, ownerHash)
+        ];
+        if (action === "hide") {
+          statements.push(env.DB.prepare(
+            "UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND comment_id = ? AND type = 'new_comment' AND read_at IS NULL AND EXISTS (SELECT 1 FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = creator_notifications.comment_id AND c.status = 'hidden' AND p.owner_hash = ?)"
+          ).bind(ownerHash, commentId, ownerHash));
+        }
+        const results = await env.DB.batch(statements);
+        if (Number(results[0]?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
         return json({ ok: true, id: commentId, status: nextStatus });
       }
 
