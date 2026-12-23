@@ -386,7 +386,7 @@ test("creator comment inbox supports deterministic newest and helpful sorting", 
   assert.match(frontend, /new URLSearchParams\(\{status, reply, sort, offset:/);
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
   assert.match(frontend, /clearTimeout\(creatorCommentsSearchTimer\); creatorCommentsSearchTimer = null; loadCreatorComments\(true\)/);
-  assert.match(frontend, /clearTimeout\\(creatorCommentsSearchTimer\\); creatorCommentsSearchTimer = null; loadCreatorComments\\(true\\)/);
+
 });
 
 
@@ -678,5 +678,6 @@ test("creator comment inbox search is debounced to protect rate limits while fil
   assert.match(frontend, /#creator-comments-status, #creator-comments-reply, #creator-comments-sort/);
   assert.doesNotMatch(frontend, /if \(event\.target\.matches\("#creator-comments-search"\)\) \{ loadCreatorComments\(true\); return; \}/);
   assert.match(readme, /评论收件箱搜索输入采用短延迟合并请求/);
+  assert.ok(frontend.includes('clearTimeout(creatorCommentsSearchTimer); creatorCommentsSearchTimer = null; loadCreatorComments(true)'));
 });
 
