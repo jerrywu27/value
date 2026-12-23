@@ -2628,6 +2628,10 @@ document.addEventListener("click", async event => {
     }
     return;
   }
+  const retryMore = event.target.closest("[data-retry-notifications-more]");
+  if (retryMore) { retryMore.disabled = true; await loadCreatorNotifications(false); return; }
+  const retryNotifications = event.target.closest("[data-retry-creator-notifications]");
+  if (retryNotifications) { retryNotifications.disabled = true; await loadCreatorNotifications(true); return; }
   const more = event.target.closest("#creator-notifications-more");
   if (more) { await loadCreatorNotifications(false); return; }
   const refresh = event.target.closest("#creator-notifications-refresh");
@@ -3274,11 +3278,16 @@ async function loadCreatorNotifications(reset = true) {
     const readAll = document.querySelector("#creator-notifications-read-all");
     if (readAll) readAll.disabled = Number(result.unreadCount || 0) === 0;
   } catch (error) {
-    if (requestId === creatorNotificationsRequest && panel.isConnected) {
+    if (requestId === creatorNotificationsRequest && currentPage === "space" && panel.isConnected) {
       if (reset) panel.innerHTML = error.status === 401
-        ? '<div class="space-empty">恢复创作者身份后即可查看通知。</div>'
-        : '<div class="space-empty">通知暂时无法读取，请稍后重试。</div>';
-      else toast(error.status === 429 ? "读取过于频繁，请稍后重试" : "加载更多通知失败，请重试");
+        ? '<div class="space-empty" role="status" aria-live="polite">恢复创作者身份后即可查看通知。</div>'
+        : '<div class="space-empty" role="status" aria-live="polite">通知暂时无法读取，请检查网络后重试。 <button class="secondary" type="button" data-retry-creator-notifications>重新加载通知</button></div>';
+      else {
+        const retry = '<div class="space-empty" role="status" aria-live="polite">更多通知加载失败，请稍后重试。 <button class="secondary" type="button" data-retry-notifications-more>重试加载更多</button></div>';
+        const existing = panel.querySelector("[data-retry-notifications-more]");
+        if (existing) existing.closest(".space-empty")?.remove();
+        panel.insertAdjacentHTML("beforeend", retry);
+      }
       if (more) more.disabled = false;
     }
   } finally {
