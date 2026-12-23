@@ -1142,8 +1142,8 @@ export default {
         if (!existing) return json({ error: "NOT_FOUND" }, 404);
         if (existing.status !== "visible") return json({ error: "COMMENT_NOT_VISIBLE", status: existing.status }, 409);
         const updated = await env.DB.prepare(
-          "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible'"
-        ).bind(content, commentId).run();
+          "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+        ).bind(content, commentId, ownerHash).run();
         if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
         return json({ ok: true, id: commentId, creatorReply: content });
       }
