@@ -870,7 +870,7 @@ class FakeD1 {
         const post = this.posts.get(postId);
         const targetStatus = adminHide ? "hidden" : "deleted";
         let count = 0;
-        if (post?.status === targetStatus) {
+        if (changes === 1 && post?.status === targetStatus) {
           for (const row of this.notifications.values()) {
             if (row.type === "new_comment" && row.post_id === postId && row.read_at == null &&
                 (adminHide || row.owner_hash === ownerHash)) {
@@ -4009,6 +4009,43 @@ test("public creator portfolio keyset pagination returns stable non-overlapping 
   assert.equal(second.nextCursor,null);
   assert.equal(new Set([...first.posts,...second.posts].map(post=>post.id)).size,32);
   assert.deepEqual(second.posts.map(post=>post.id),["bbbbbbbb-bbbb-4bbb-8bbb-000000000001","bbbbbbbb-bbbb-4bbb-8bbb-000000000000"]);
+});
+
+test("deleting a creator post atomically resolves only its unread comment notifications", async () => {
+  const e=env(), owner="123e4567-e89b-42d3-a456-426614174003", ownerHash=await sha256ForTest(owner);
+  e.DB.posts.set("delete-notify",{id:"delete-notify",owner_hash:ownerHash,status:"active"});
+  e.DB.notifications.set("comment-unread",{id:"comment-unread",owner_hash:ownerHash,type:"new_comment",post_id:"delete-notify",read_at:null});
+  e.DB.notifications.set("comment-read",{id:"comment-read",owner_hash:ownerHash,type:"new_comment",post_id:"delete-notify",read_at:"2026-12-22 10:00:00"});
+  e.DB.notifications.set("follower-unread",{id:"follower-unread",owner_hash:ownerHash,type:"new_follower",post_id:null,read_at:null});
+  e.DB.notifications.set("other-owner",{id:"other-owner",owner_hash:"f".repeat(64),type:"new_comment",post_id:"delete-notify",read_at:null});
+  const response=await worker.fetch(request("/api/me/posts/delete-notify",{method:"DELETE",headers:{Cookie:"value_owner="+owner}}),e);
+  assert.equal(response.status,200);
+  assert.equal(e.DB.posts.get("delete-notify").status,"deleted");
+  assert.ok(e.DB.notifications.get("comment-unread").read_at);
+  assert.equal(e.DB.notifications.get("comment-read").read_at,"2026-12-22 10:00:00");
+  assert.equal(e.DB.notifications.get("follower-unread").read_at,null);
+  assert.equal(e.DB.notifications.get("other-owner").read_at,null);
+});
+
+test("bulk post deletion resolves comment notifications only for successfully deleted owned posts", async () => {
+  const e=env(), owner="123e4567-e89b-42d3-a456-426614174004", ownerHash=await sha256ForTest(owner);
+  e.DB.posts.set("bulk-delete-a",{id:"bulk-delete-a",owner_hash:ownerHash,status:"active"});
+  e.DB.posts.set("bulk-delete-b",{id:"bulk-delete-b",owner_hash:"f".repeat(64),status:"active"});
+  e.DB.notifications.set("bulk-comment-a",{id:"bulk-comment-a",owner_hash:ownerHash,type:"new_comment",post_id:"bulk-delete-a",read_at:null});
+  e.DB.notifications.set("bulk-comment-b",{id:"bulk-comment-b",owner_hash:"f".repeat(64),type:"new_comment",post_id:"bulk-delete-b",read_at:null});
+  const response=await worker.fetch(request("/api/me/posts/bulk",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{action:"delete",ids:["bulk-delete-a","bulk-delete-b"]}}),e);
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.changed,1);
+  assert.equal(e.DB.posts.get("bulk-delete-a").status,"deleted");
+  assert.equal(e.DB.posts.get("bulk-delete-b").status,"active");
+  assert.ok(e.DB.notifications.get("bulk-comment-a").read_at);
+  assert.equal(e.DB.notifications.get("bulk-comment-b").read_at,null);
+});
+
+test("platform post hiding resolves unread comment notifications in the same moderation batch", () => {
+  assert.match(source, /UPDATE posts SET status = 'hidden' WHERE id = \? AND changes\(\) = 1/);
+  assert.match(source, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP[\\s\\S]*?type = 'new_comment'[\\s\\S]*?changes\(\) = 1[\\s\\S]*?p\.status = 'hidden'/);
 });
 
 test("creator can restore only their own soft-deleted posts into a paused state", async () => {
