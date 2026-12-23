@@ -2596,8 +2596,9 @@ document.addEventListener("click", async event => {
   if (openNotification && openNotification.dataset.notificationUnread === "true") {
     openNotification.dataset.notificationUnread = "false";
     try {
-      await api("/api/me/notifications/" + encodeURIComponent(openNotification.dataset.notificationOpen) + "/read", { method: "POST", body: {} });
-      refreshGlobalNotificationCount();
+      const result = await api("/api/me/notifications/" + encodeURIComponent(openNotification.dataset.notificationOpen) + "/read", { method: "POST", body: {} });
+      applyGlobalNotificationCount(result.unreadCount);
+      globalNotificationCountCheckedAt = Date.now();
     } catch {
       openNotification.dataset.notificationUnread = "true";
     }
