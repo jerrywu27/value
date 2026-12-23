@@ -145,7 +145,7 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 | 项目 | 状态 |
 |---|---|
 | 最新开发提交 CI | 2026-12-23：`d6be430b0eeb313d9534c32a00a22ade4587b367` 的 PR CI run #911（`51260795605`）全部成功（Wrangler dry-run、Worker 语法、324 项 Worker API 行为测试、迁移/限流 SQL）；仅代表该 SHA 的自动化检查 |
-| Cloudflare Preview | **未通过最新 SHA 验收**。PR 机器人最后报告已部署提交为 `23010ea`，当前 head `d6be430` 尚未部署；机器人提供的旧版 Preview URL 为 `https://fa74f0ce-value.2117162595.workers.dev`。必须等待机器人报告当前 head 的部署，再进行真实浏览器验收；Preview D1 隔离仍未证实 |
+| Cloudflare Preview | **尚未通过最新 SHA 验收**。PR 机器人最新报告为 `d6be430` 正在构建（Not deployed yet）；该 SHA 已通过 CI，分支当前文档更新提交 `fe6804a` 尚未获 Preview 部署确认。此前 Preview URL `https://fa74f0ce-value.2117162595.workers.dev` 对应更旧版本，不能用于验收当前代码。必须等待机器人报告当前 head 的部署，再进行真实浏览器验收；Preview D1 隔离仍未证实 |
 | Preview D1 绑定 | `wrangler.jsonc` 当前只有 DB 的 database_id，`previews` 为空；没有证据证明 PR Preview 使用独立 D1。未确认前禁止写入型验收和迁移 |
 | 真实浏览器 E2E | 尚待执行并记录；必须覆盖桌面/手机、中英文、键盘、Console、Network 与关键业务链路 |
 | Preview D1 全量迁移 | 尚待执行；先确认独立数据库及已应用迁移记录 |
