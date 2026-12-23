@@ -366,7 +366,7 @@ test("creator suggestions can be searched and filtered by category with stale-re
   assert.match(html, /creatorSuggestionsRequestId/);
   assert.match(html, /requestId!==creatorSuggestionsRequestId/);
   assert.match(html, /data-retry-creator-suggestions/);
-  assert.match(html, /显示 \+visible\+" \/ "\+items\.length\+" 位创作者"/);
+  assert.match(html, /textContent="显示 "\+visible\+" \/ "\+items\.length\+" 位创作者/);
 });
 
 
