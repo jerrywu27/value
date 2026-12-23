@@ -1293,6 +1293,9 @@ test("one reusable media asset stays protected while any post still references i
   const stillBlocked = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
   assert.equal(stillBlocked.status,409,"removing one post link must not make a still-used asset deletable");
   e.DB.postMedia.delete(links[1][0]);
+  const coverStillBlocked = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
+  assert.equal(coverStillBlocked.status,409,"legacy cover references must also protect a reused asset");
+  for (const post of e.DB.posts.values()) post.image_key = null;
   const removed = await worker.fetch(request("/api/media/"+key,{method:"DELETE",headers}),e);
   assert.equal(removed.status,200);
   assert.equal(stored.has(key),false);
