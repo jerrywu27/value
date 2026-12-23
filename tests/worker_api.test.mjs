@@ -1364,6 +1364,34 @@ test("duplicate bids are rejected and group statistics reveal at five bids", asy
   assert.equal(list[0].median,750);
 });
 
+test("post detail recognizes the current voter without exposing their individual estimate", async () => {
+  const e = env();
+  const postId = "viewer-estimate-private";
+  e.DB.posts.set(postId, {
+    id:postId,title:"只显示是否参与",category:"闲置好物",currency:"CNY",
+    ask_minor:120000,owner_hash:"a".repeat(64),views:12,status:"active"
+  });
+  for (let index=0; index<5; index++) {
+    e.DB.bids.push({post_id:postId,voter_id:index===0?"private-voter":"other-voter-"+index,amount_minor:70000+index*1000});
+  }
+
+  const ownView = await worker.fetch(request(`/api/posts/${postId}`, {
+    headers:{Cookie:"value_voter=private-voter"}
+  }),e);
+  assert.equal(ownView.status,200);
+  const ownBody = await ownView.json();
+  assert.equal(ownBody.viewerHasEstimated,true);
+  assert.equal(ownBody.revealed,true);
+  assert.equal("personalEstimate" in ownBody,false);
+  assert.equal("bidAmount" in ownBody,false);
+  assert.equal("bids" in ownBody,false);
+
+  const otherView = await worker.fetch(request(`/api/posts/${postId}`, {
+    headers:{Cookie:"value_voter=another-voter"}
+  }),e);
+  assert.equal((await otherView.json()).viewerHasEstimated,false);
+});
+
 test("creators cannot estimate their own posts but other identities can", async () => {
   const e=env();
   const owner="123e4567-e89b-42d3-a456-426614174000";
