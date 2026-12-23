@@ -724,6 +724,37 @@ class FakeD1 {
   }
 
   async batch(statements) {
+    // Model D1's transactional batch behavior for estimate acceptance.
+    const firstSql = statements[0]?.sql?.replace(/\\s+/g, " ").trim() || "";
+    if (firstSql.startsWith("INSERT INTO bids") && statements[1]?.sql?.includes("SELECT COUNT(*) AS votes")) {
+      const [post_id, amount, voter_id, amount_minor] = statements[0].boundArgs;
+      if (this.bids.some(bid => bid.post_id === post_id && bid.voter_id === voter_id)) {
+        throw new Error("UNIQUE constraint failed: bids.post_id, bids.voter_id");
+      }
+      this.bids.push({post_id, amount, voter_id, amount_minor});
+      try {
+        if (this.failBidBatchAt === "aggregate") throw new Error("simulated estimate aggregate failure");
+        const postBids = this.bids.filter(bid => bid.post_id === post_id);
+        const results = [
+          {meta:{changes:1}},
+          {results:[{votes:postBids.length,average_minor:Math.round(postBids.reduce((sum,bid)=>sum+bid.amount_minor,0)/postBids.length)}]}
+        ];
+        if (statements[2]) {
+          if (this.failBidBatchAt === "notification") throw new Error("simulated reveal notification failure");
+          const [notificationId, ownerHash, notificationPostId, countedPostId, minimumVotes] = statements[2].boundArgs;
+          const count = this.bids.filter(bid => bid.post_id === countedPostId).length;
+          const exists = [...this.notifications.values()].some(row => row.type === "new_reveal" && row.post_id === notificationPostId);
+          const inserted = count >= minimumVotes && !exists;
+          if (inserted) this.notifications.set(notificationId, {id:notificationId,owner_hash:ownerHash,type:"new_reveal",post_id:notificationPostId,comment_id:null,message:"你的内容已达到 5 份有效估价，群体估价结果现已揭晓"});
+          results.push({meta:{changes:inserted?1:0}});
+        }
+        return results;
+      } catch (error) {
+        this.bids.pop();
+        throw error;
+      }
+    }
+
     const results = [];
     let changes = 0;
     for (const statement of statements) {
@@ -1382,6 +1413,62 @@ test("creator receives exactly one reveal notification when the fifth estimate a
   assert.equal(sixth.status,201);
   revealNotifications=[...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
   assert.equal(revealNotifications.length,1,"later estimates must not duplicate the reveal notification");
+});
+
+test("estimate aggregate failure rolls back the inserted bid so the visitor can retry", async () => {
+  const e = env();
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST", body:{title:"估价原子性测试",ask:1200,category:"闲置好物"}
+  }), e);
+  const post = await created.json();
+  e.DB.failBidBatchAt = "aggregate";
+  const failed = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST", body:{amount:800}, headers:{Cookie:"value_voter=atomic-retry"}
+  }), e);
+  assert.equal(failed.status,500);
+  assert.equal(e.DB.bids.filter(bid=>bid.post_id===post.id).length,0,"failed aggregate must roll back the inserted estimate");
+
+  e.DB.failBidBatchAt = null;
+  const retried = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST", body:{amount:800}, headers:{Cookie:"value_voter=atomic-retry"}
+  }), e);
+  assert.equal(retried.status,201);
+  assert.equal((await retried.json()).votes,1);
+  assert.equal(e.DB.bids.filter(bid=>bid.post_id===post.id).length,1);
+});
+
+test("reveal notification failure rolls back the fifth estimate and allows an atomic retry", async () => {
+  const e = env();
+  const owner = "423e4567-e89b-42d3-a456-426614174000";
+  const created = await worker.fetch(request("/api/posts", {
+    method:"POST", body:{title:"揭晓通知原子性",ask:1400,category:"闲置好物"},
+    headers:{Cookie:"value_owner="+owner}
+  }), e);
+  const post = await created.json();
+  for (let index=0; index<4; index++) {
+    const response = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+      method:"POST", body:{amount:700+index*10}, headers:{Cookie:`value_voter=atomic-prior-${index}`}
+    }), e);
+    assert.equal(response.status,201);
+  }
+
+  e.DB.failBidBatchAt = "notification";
+  const failed = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST", body:{amount:760}, headers:{Cookie:"value_voter=atomic-fifth"}
+  }), e);
+  assert.equal(failed.status,500);
+  assert.equal(e.DB.bids.filter(bid=>bid.post_id===post.id).length,4);
+  assert.equal([...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id).length,0);
+
+  e.DB.failBidBatchAt = null;
+  const retried = await worker.fetch(request(`/api/posts/${post.id}/bids`, {
+    method:"POST", body:{amount:760}, headers:{Cookie:"value_voter=atomic-fifth"}
+  }), e);
+  assert.equal(retried.status,201);
+  assert.equal((await retried.json()).revealed,true);
+  assert.equal(e.DB.bids.filter(bid=>bid.post_id===post.id).length,5);
+  const notices=[...e.DB.notifications.values()].filter(row=>row.type==="new_reveal"&&row.post_id===post.id);
+  assert.equal(notices.length,1);
 });
 
 test("concurrent estimates crossing the reveal threshold create one creator notification", async () => {
