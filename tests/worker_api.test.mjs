@@ -3754,6 +3754,12 @@ test("discovery recommendations expose only public creator profiles and viewer-s
 });
 
 
+test("concurrent new comments cannot create duplicate unread notifications for the same post", () => {
+  assert.match(source, /INSERT OR IGNORE INTO creator_notifications \(id, owner_hash, type, post_id, comment_id, message\)/);
+  assert.match(source, /WHERE NOT EXISTS \([\s\S]*?type = 'new_comment'[\s\S]*?read_at IS NULL/);
+  assert.match(source, /await env\.DB\.batch\(\[[\s\S]*?commentInsert[\s\S]*?INSERT OR IGNORE INTO creator_notifications/);
+});
+
 test("creator replies are owner-scoped, rate-limited, and only exposed on public comment threads", () => {
   assert.match(source, /creatorCommentReplyMatch = url\.pathname\.match\(\/\^\\\/api\\\/me\\\/comments\\\/\(\[\^\/\]\+\)\\\/reply\$\/\)/);
   assert.match(source, /p\.owner_hash = \?/);
