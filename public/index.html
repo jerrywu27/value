@@ -4833,7 +4833,9 @@ async function submitBid(event, id) {
   } catch {
     refreshed = false;
   }
-  render("detail", id);
+  // Submission may finish after the visitor has navigated to another page or post.
+  // Refresh the detail view only if this post is still the active route.
+  if (isCurrentDetail(id)) render("detail", id);
   const refreshedPost = posts.find(post => post.id === id);
   const voteCount = Number.isSafeInteger(Number(refreshedPost?.votes))
     ? Number(refreshedPost.votes)
