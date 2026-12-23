@@ -3795,6 +3795,7 @@ document.addEventListener("click", async event => {
       if (draftStatus) draftStatus.textContent = "回复已公开，本地草稿已清理";
       toast("作者回复已公开");
       await loadCreatorComments(true);
+      loadCreatorActionCenter();
     } catch (error) {
       toast(error.status === 409 ? "这条评论已不可见，请刷新列表" : error.status === 401 ? "创作者身份已失效" : "回复保存失败，请稍后重试");
       saveCreatorReply.disabled = false;
@@ -3810,6 +3811,7 @@ document.addEventListener("click", async event => {
       await api("/api/me/comments/" + encodeURIComponent(commentAction.dataset.commentId), {method:"POST", body:{action}});
       toast(action === "hide" ? "评论已隐藏" : "评论已恢复展示");
       await loadCreatorComments(true);
+      loadCreatorActionCenter();
     } catch (error) {
       toast(error.status === 409 ? "评论状态已变化，请刷新后重试" : "操作失败，请稍后重试");
       commentAction.disabled = false;
