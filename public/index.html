@@ -250,7 +250,35 @@
       h1 { font-size:clamp(38px,12vw,52px); }
     }
 
-  </style>
+  
+/* Homepage conversion layout */
+.eyebrow{display:block;color:var(--lime);font-size:.68rem;font-weight:800;letter-spacing:.14em;margin-bottom:9px}
+.hero-proof{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.hero-proof span{font-size:.78rem;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:7px 11px}
+.category-entry-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.category-entry{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);min-height:156px}
+.category-entry:hover{border-color:var(--lime);transform:translateY(-2px)}
+.category-entry-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--surface-2,var(--line));color:var(--lime);font-size:1.25rem}
+.category-entry strong{font-size:1rem}
+.category-entry small{color:var(--muted);line-height:1.5}
+.category-entry-link{margin-top:auto;color:var(--lime);font-size:.78rem;font-weight:700}
+.home-steps{list-style:none;padding:0;margin:8px 0 18px;display:grid;gap:15px}
+.home-steps li{display:flex;gap:12px;align-items:flex-start}
+.home-steps li>span{font-size:.75rem;font-weight:800;color:var(--lime);padding-top:2px}
+.home-steps strong{display:block}
+.home-steps p{margin:5px 0 0;line-height:1.55}
+.home-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.home-metrics>div{padding:12px 8px;border-radius:12px;background:var(--surface);display:flex;flex-direction:column;gap:5px;min-width:0}
+.home-metrics strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.home-metrics span{font-size:.72rem;color:var(--muted);line-height:1.4}
+.home-leader{width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 2px;color:var(--text);display:flex;justify-content:space-between;gap:12px}
+.home-leader:last-child{border-bottom:0}
+.home-leader b{white-space:nowrap;color:var(--lime)}
+.home-trust{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.home-trust h2{margin:0 0 8px}
+.home-trust p{margin:0;max-width:650px;line-height:1.6}
+@media(max-width:700px){.category-entry-grid{grid-template-columns:1fr}.category-entry{min-height:0}.home-trust{align-items:flex-start;flex-direction:column}.home-metrics strong{font-size:1.15rem}}
+</style>
 </head>
 <body>
 <a class="skip-link" href="#app" id="skip-link">跳转到主要内容</a>
@@ -1990,7 +2018,7 @@ function renderHome(sorted) {
   <section class="panel" style="margin-top:18px">
     <div class="section-title"><div><span class="eyebrow">EXPLORE BY INTEREST</span><h2>从你感兴趣的方向开始</h2></div><button class="secondary" data-go="discover">浏览全部 ↗</button></div>
     <div class="grid category-entry-grid">
-      ${categories.map(item => `<button class="category-entry" type="button" data-go="discover" data-discover-category="${esc(item.name)}"><span class="category-entry-icon" aria-hidden="true">${item.icon}</span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small><span class="category-entry-link">查看相关内容 →</span></button>`).join("")}
+      ${categories.map(item => `<button class="category-entry" type="button" data-go="discover" data-home-category="${esc(item.name)}"><span class="category-entry-icon" aria-hidden="true">${item.icon}</span><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small><span class="category-entry-link">查看相关内容 →</span></button>`).join("")}
     </div>
   </section>
   <section class="grid" style="margin-top:18px">
@@ -4781,6 +4809,17 @@ document.addEventListener("submit", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const homeCategoryButton = event.target.closest("[data-home-category]");
+  if (homeCategoryButton) {
+    go("discover");
+    const categoryFilter = document.querySelector("#filter");
+    if (categoryFilter) {
+      categoryFilter.value = homeCategoryButton.dataset.homeCategory;
+      categoryFilter.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return;
+  }
+
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     go(goButton.dataset.go);
