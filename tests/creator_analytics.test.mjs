@@ -588,7 +588,8 @@ test("creator content performance summary follows the active search and status f
   assert.match(frontend, /data-votes="\$\{Number\(item\.votes/);
   assert.match(frontend, /matchedCards\.reduce\(\(sum, card\) => sum \+ Math\.max\(0, Number\(card\.dataset\.views/);
   assert.match(frontend, /matchedCards\.reduce\(\(sum, card\) => sum \+ Math\.max\(0, Number\(card\.dataset\.votes/);
-  assert.match(frontend, /\(b\.dataset\.created \|\| ""\)\.localeCompare\(a\.dataset\.created \|\| ""\)/);\n  assert.match(frontend, /\(a\.dataset\.postId \|\| ""\)\.localeCompare\(b\.dataset\.postId \|\| ""\)/);
+  assert.match(frontend, /\(b\.dataset\.created \|\| ""\)\.localeCompare\(a\.dataset\.created \|\| ""\)/);
+  assert.match(frontend, /(a\.dataset\.postId \|\| ""\)\.localeCompare\(b\.dataset\.postId \|\| ""\)/);
   assert.match(readme, /创作者筛选内容表现汇总/);
 });
 
