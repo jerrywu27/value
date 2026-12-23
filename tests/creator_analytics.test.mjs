@@ -18,6 +18,12 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /Promise\.all/);
   assert.match(route, /creator-analytics-summary-v1/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'active' THEN 1 ELSE 0 END\) AS active/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'closed' THEN 1 ELSE 0 END\) AS paused/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'hidden' THEN 1 ELSE 0 END\) AS hidden/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'deleted' THEN 1 ELSE 0 END\) AS deleted/);
+  assert.match(route, /hidden: Number\(summary\?\.hidden \|\| 0\)/);
+  assert.match(route, /deleted: Number\(summary\?\.deleted \|\| 0\)/);
   assert.match(route, /creator-analytics-daily-views-v1/);
   assert.match(route, /COUNT\(DISTINCT v\.viewer_id\) AS visitors/);
   assert.match(route, /creator-analytics-current-visitors-v1/);
@@ -425,6 +431,10 @@ test("creator analytics refreshes on return to a visible workspace with a bounde
   assert.match(frontend, /document\.visibilityState !== "visible"/);
   assert.match(frontend, /Date\.now\(\) - creatorAnalyticsLastRefreshAt < 60_000/);
   assert.match(frontend, /creatorAnalyticsLastRefreshAt = Date\.now\(\)/);
+  assert.match(frontend, /"#creator-status-hidden": workspaceSummary\.hidden/);
+  assert.match(frontend, /"#creator-status-deleted": workspaceSummary\.deleted/);
+  assert.match(frontend, /"#creator-views": workspaceSummary\.views/);
+  assert.match(frontend, /"#creator-estimates": workspaceSummary\.estimates/);
   assert.match(frontend, /window\.addEventListener\("focus", refreshCreatorAnalyticsWhenVisible\)/);
   assert.match(frontend, /document\.addEventListener\("visibilitychange", refreshCreatorAnalyticsWhenVisible\)/);
   assert.match(frontend, /data-creator-analytics-refresh/);
