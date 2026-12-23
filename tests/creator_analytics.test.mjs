@@ -672,6 +672,13 @@ test("single-comment moderation rechecks creator ownership in the final conditio
   assert.ok(route.includes(".bind(nextStatus, commentId, expected, ownerHash).run()"));
 });
 
+test("visitor comment refresh uses the first-page endpoint and recovers after a stale in-flight render", () => {
+  assert.match(frontend, /await renderComments\(post\.id\);/);
+  assert.doesNotMatch(frontend, /await renderComments\(post\.id, 0\);/);
+  assert.match(frontend, /replacementList !== list && replacementList\.dataset\.postId === postId/);
+  assert.match(frontend, /Once the old request releases its lock/);
+});
+
 test("creator comment inbox search is debounced to protect rate limits while filters stay immediate", () => {
   assert.match(frontend, /let creatorCommentsSearchTimer = null/);
   assert.match(frontend, /event\.target\.matches\("#creator-comments-search"\)[\s\S]*?clearTimeout\(creatorCommentsSearchTimer\)[\s\S]*?setTimeout\(\(\) => loadCreatorComments\(true\), 280\)/);
