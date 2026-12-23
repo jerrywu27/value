@@ -350,6 +350,14 @@ test("creator feed preserves loaded content on pagination errors and safely retr
   assert.match(html, /if\(creatorFeedLoading&&!reset\)return/);
 });
 
+test("creator following list ignores stale responses and scopes search to its own panel", () => {
+  assert.match(html, /let creatorFollowingRequestId=0/);
+  assert.match(html, /requestId!==creatorFollowingRequestId\|\|currentPage!=="space"\|\|!panel\.isConnected/);
+  assert.match(html, /requestId===creatorFollowingRequestId&&panel\.isConnected/);
+  assert.match(html, /const search=panel\.querySelector\("#creator-following-search"\)/);
+  assert.match(html, /panel\.querySelectorAll\("#creator-following-cards article"\)/);
+});
+
 test("creator follow suggestions explain public activity ranking and are wired into the creator workspace", () => {
   assert.match(html, /id="creator-follow-suggestions"/);
   assert.match(html, /loadCreatorSuggestions\(\)/);
