@@ -374,6 +374,11 @@ test("creator suggestion follow actions expose inline pending and failure feedba
   assert.match(html, /button\.removeAttribute\("aria-busy"\)/);
 });
 
+test("discovery normalizes compatibility characters and bounds search query before API requests", () => {
+  assert.match(html, /const normalizedQuery=\(search\.value\|\|""\)\.normalize\("NFKC"\)\.trim\(\)\.slice\(0,100\)/);
+  assert.match(html, /const values=\{q:normalizedQuery,category:category\.value/);
+});
+
 test("creator suggestions can be searched and filtered by category with stale-request protection and retry", () => {
   assert.match(html, /id="creator-suggestion-search"/);
   assert.match(html, /id="creator-suggestion-category"/);
