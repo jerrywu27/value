@@ -2815,23 +2815,54 @@ function applyCreatorFeedFilters() {
   const panel = document.querySelector("#creator-feed-list");
   if (!panel) return;
   const query = document.querySelector("#creator-feed-search")?.value.trim().toLocaleLowerCase() || "";
-  const category = document.querySelector("#creator-feed-category")?.value || "";
+  const categorySelect = document.querySelector("#creator-feed-category");
+  const creatorSelect = document.querySelector("#creator-feed-creator");
+  const sortSelect = document.querySelector("#creator-feed-sort");
+  const category = categorySelect?.value || "";
+  const creator = creatorSelect?.value || "";
+  const sort = sortSelect?.value || "newest";
   const cards = [...panel.querySelectorAll("article[data-feed-search]")];
+
+  const categories = [...new Set(cards.map(item => item.dataset.feedCategory).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  if (categorySelect) {
+    const selected = categories.includes(categorySelect.value) ? categorySelect.value : "";
+    categorySelect.innerHTML = '<option value="">全部分类</option>' + categories.map(value => '<option value="' + esc(value) + '">' + esc(value) + '</option>').join("");
+    categorySelect.value = selected;
+  }
+  const creators = [...new Map(cards.map(item => [item.dataset.feedCreator, item.dataset.feedCreatorName])).entries()]
+    .filter(([id]) => id).sort((a,b) => String(a[1]).localeCompare(String(b[1])));
+  if (creatorSelect) {
+    const selected = creators.some(([id]) => id === creatorSelect.value) ? creatorSelect.value : "";
+    creatorSelect.innerHTML = '<option value="">全部创作者</option>' + creators.map(([id,name]) => '<option value="' + esc(id) + '">' + esc(name) + '</option>').join("");
+    creatorSelect.value = selected;
+  }
+
   let visible = 0;
   for (const item of cards) {
     const matches = (!query || item.dataset.feedSearch.includes(query)) &&
-      (!category || item.dataset.feedCategory === category);
+      (!category || item.dataset.feedCategory === category) &&
+      (!creator || item.dataset.feedCreator === creator);
     item.hidden = !matches;
     if (matches) visible++;
   }
+  cards.sort((a,b) => {
+    if (sort === "views") return Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0) ||
+      String(b.dataset.feedCreated || "").localeCompare(String(a.dataset.feedCreated || ""));
+    if (sort === "estimates") return Number(b.dataset.feedEstimates || 0) - Number(a.dataset.feedEstimates || 0) ||
+      Number(b.dataset.feedViews || 0) - Number(a.dataset.feedViews || 0);
+    return String(b.dataset.feedCreated || "").localeCompare(String(a.dataset.feedCreated || ""));
+  });
+  cards.forEach(item => panel.appendChild(item));
+  const count = document.querySelector("#creator-feed-count");
+  if (count) count.textContent = "显示 " + visible + " / " + cards.length + " 条已加载动态";
   const empty = document.querySelector("#creator-feed-filter-empty");
-  if (empty) empty.hidden = !(cards.length > 0 && visible === 0 && (query || category));
+  if (empty) empty.hidden = !(cards.length > 0 && visible === 0 && (query || category || creator));
 }
 document.addEventListener("input", event => {
   if (event.target.matches("#creator-feed-search")) applyCreatorFeedFilters();
 });
 document.addEventListener("change", event => {
-  if (event.target.matches("#creator-feed-category")) applyCreatorFeedFilters();
+  if (event.target.matches("#creator-feed-category, #creator-feed-creator, #creator-feed-sort")) applyCreatorFeedFilters();
 });
 
 function diversifyCreatorFeed(posts) {
@@ -2862,7 +2893,7 @@ async function loadCreatorFeed(reset=false) {
     const result=await api("/api/me/feed"+query);
     if(requestId!==creatorFeedRequestId||currentPage!=="space"||!panel.isConnected)return;
     const posts=diversifyCreatorFeed(result.posts||[]);
-    const markup=posts.map(post=>{const creatorName=post.creatorName||"创作者";const searchText=[post.title,creatorName].filter(Boolean).join(" ").toLocaleLowerCase();return card(post).replace('<article class="card"','<article class="card" data-feed-search="'+esc(searchText)+'" data-feed-category="'+esc(post.category||"")+'"').replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(creatorName)+"</p><h3>");}).join("");
+    const markup=posts.map(post=>{const creatorName=post.creatorName||"创作者";const creatorId=post.creatorPublicId||creatorName;const searchText=[post.title,creatorName,post.category||""].filter(Boolean).join(" ").toLocaleLowerCase();return card(post).replace('<article class="card"','<article class="card" data-feed-search="'+esc(searchText)+'" data-feed-category="'+esc(post.category||"")+'" data-feed-creator="'+esc(creatorId)+'" data-feed-creator-name="'+esc(creatorName)+'" data-feed-created="'+esc(post.createdAt||"")+'" data-feed-views="'+Number(post.views||0)+'" data-feed-estimates="'+Number(post.votes||0)+'"').replace("<h3>","<p class=\"muted\">来自创作者 · "+esc(creatorName)+"</p><h3>");}).join("");
     const emptyMarkup=!creatorFeedCursor&&!posts.length?'<div class="empty">关注的创作者还没有发布公开内容。去发现页看看，关注感兴趣的创作者吧。</div>':"";
     panel.innerHTML=(reset?"":panel.innerHTML)+(markup||emptyMarkup);
     panel.querySelector("[data-feed-load-error]")?.remove();
@@ -3868,8 +3899,8 @@ async function renderSpace() {
     </section>
     <section class="panel space-section">
       <div class="section-title"><h2>关注动态</h2><span class="muted">关注的创作者最新公开内容</span></div>
-      <div class="filters"><input id="creator-feed-search" type="search" placeholder="搜索已加载动态的标题或创作者…" aria-label="搜索已加载关注动态"><select id="creator-feed-category" aria-label="按分类筛选关注动态"><option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option></select></div>
-      <p class="muted">筛选仅作用于已加载动态；加载更多后会自动应用当前条件。</p>
+      <div class="filters"><input id="creator-feed-search" type="search" placeholder="搜索已加载动态的标题、创作者或分类…" aria-label="搜索已加载关注动态"><select id="creator-feed-category" aria-label="按分类筛选关注动态"><option value="">全部分类</option></select><select id="creator-feed-creator" aria-label="按创作者筛选关注动态"><option value="">全部创作者</option></select><select id="creator-feed-sort" aria-label="关注动态排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="estimates">估价最多</option></select></div>
+      <p class="muted" id="creator-feed-count" aria-live="polite">筛选仅作用于已加载动态；加载更多后会自动应用当前条件。</p>
       <div id="creator-feed-list"><div class="empty">正在整理关注动态…</div></div>
       <p class="empty" id="creator-feed-filter-empty" hidden>已加载的动态中没有符合条件的内容。</p>
       <div class="actions"><button class="secondary" type="button" id="load-more-feed" hidden>加载更多动态</button></div>
