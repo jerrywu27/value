@@ -1443,14 +1443,26 @@ export default {
         }
         const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : action === "restore" ? "closed" : "deleted";
         const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "status IN ('active', 'closed')";
-        const statements = ids.map(id => env.DB.prepare(`
-          UPDATE posts SET status = ?
-          WHERE owner_hash = ? AND ${eligibleStatuses} AND id = ?
-        `).bind(nextStatus, ownerHash, id));
+        const statements = [];
+        const statusResultIndexes = [];
+        for (const id of ids) {
+          statusResultIndexes.push(statements.length);
+          statements.push(env.DB.prepare(`
+            UPDATE posts SET status = ?
+            WHERE owner_hash = ? AND ${eligibleStatuses} AND id = ?
+          `).bind(nextStatus, ownerHash, id));
+          if (action === "delete") {
+            statements.push(env.DB.prepare(`
+              UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
+              WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL
+                AND EXISTS (SELECT 1 FROM posts p WHERE p.id = ? AND p.owner_hash = ? AND p.status = 'deleted')
+            `).bind(ownerHash, id, id, ownerHash));
+          }
+        }
         const results = await env.DB.batch(statements);
         const outcomes = ids.map((id, index) => ({
           id,
-          status: Number(results[index]?.meta?.changes || 0) > 0 ? "updated" : "skipped"
+          status: Number(results[statusResultIndexes[index]]?.meta?.changes || 0) > 0 ? "updated" : "skipped"
         }));
         const changed = outcomes.filter(item => item.status === "updated").length;
         return json({
@@ -1488,11 +1500,18 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-post-delete", 5, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const result = await env.DB.prepare(`
-          UPDATE posts SET status = 'deleted'
-          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
-        `).bind(postId, ownerHash).run();
-        if (!result.meta?.changes) {
+        const results = await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE posts SET status = 'deleted'
+            WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+          `).bind(postId, ownerHash),
+          env.DB.prepare(`
+            UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
+            WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = ? AND p.owner_hash = ? AND p.status = 'deleted')
+          `).bind(ownerHash, postId, postId, ownerHash)
+        ]);
+        if (!Number(results[0]?.meta?.changes || 0)) {
           return json({ error: "POST_NOT_FOUND_OR_NOT_DELETABLE" }, 404);
         }
         return json({ ok: true, id: postId, status: "deleted" });
@@ -3171,6 +3190,11 @@ const viewerId = getCookie(request, "value_owner");
           statements.push(env.DB.prepare(
             "UPDATE posts SET status = 'hidden' WHERE id = ? AND changes() = 1"
           ).bind(report.post_id));
+          statements.push(env.DB.prepare(`
+            UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
+            WHERE post_id = ? AND type = 'new_comment' AND read_at IS NULL
+              AND EXISTS (SELECT 1 FROM posts p WHERE p.id = creator_notifications.post_id AND p.status = 'hidden')
+          `).bind(report.post_id));
         }
 
         const results = await env.DB.batch(statements);
