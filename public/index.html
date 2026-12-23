@@ -4082,10 +4082,13 @@ async function loadCreatorActionCenter() {
   for (const item of (commentData?.items || []).slice(0, 4)) {
     tasks.push('<article class="card" style="padding:12px"><div class="card-top"><strong>待回复评论</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p class="muted">关联内容：' + esc(item.postTitle || "未命名内容") + '</p><p>' + esc(item.content || "") + '</p><button class="secondary" type="button" data-creator-action-center-nav="comments">前往回复</button></article>');
   }
-  const summary = '<div class="space-intro" style="margin:0 0 12px"><div class="space-stat"><span class="muted">未读通知</span><strong>' + unread + '</strong><span class="muted">条</span></div><div class="space-stat"><span class="muted">待回复评论</span><strong>' + unanswered + '</strong><span class="muted">条</span></div></div>';
   const failures = [notifications, comments].filter(item => item.status === "rejected").length;
-  panel.innerHTML = summary + (tasks.length ? '<div class="grid">' + tasks.join("") + '</div>' : '<div class="space-empty">当前没有待处理通知或未回复评论。继续发布优质内容，保持讨论活跃。</div>') +
-    (failures ? '<p class="muted" role="status">部分数据暂时无法读取；上方数字仅代表成功读取的项目，请稍后刷新。</p>' : '');
+  const summary = '<div class="space-intro" style="margin:0 0 12px"><div class="space-stat"><span class="muted">未读通知</span><strong>' + (notificationData ? unread : "暂不可用") + '</strong><span class="muted">' + (notificationData ? "条" : "") + '</span></div><div class="space-stat"><span class="muted">待回复评论</span><strong>' + (commentData ? unanswered : "暂不可用") + '</strong><span class="muted">' + (commentData ? "条" : "") + '</span></div></div>';
+  const emptyState = failures
+    ? '<div class="space-empty" role="status">暂时无法确认全部待办状态；当前没有可显示的已成功读取任务。请刷新重试，不能将读取失败视为零待办。</div>'
+    : '<div class="space-empty">当前没有待处理通知或未回复评论。继续发布优质内容，保持讨论活跃。</div>';
+  panel.innerHTML = summary + (tasks.length ? '<div class="grid">' + tasks.join("") + '</div>' : emptyState) +
+    (failures ? '<p class="muted" role="status">部分数据暂时无法读取；成功读取的一侧仍正常显示。 <button class="secondary" type="button" id="creator-action-center-retry">重试汇总</button></p>' : '');
   if (status) status.textContent = failures ? "部分数据未能更新" : "刚刚更新";
 }
 document.addEventListener("click", event => {
@@ -5374,7 +5377,7 @@ document.addEventListener("click", async event => {
     }
     return;
   }
-  const actionCenterRefresh = event.target.closest("#creator-action-center-refresh");
+  const actionCenterRefresh = event.target.closest("#creator-action-center-refresh, #creator-action-center-retry");
   if (actionCenterRefresh) { actionCenterRefresh.disabled = true; try { await loadCreatorActionCenter(); } finally { actionCenterRefresh.disabled = false; } return; }
   const analyticsRefreshButton = event.target.closest("[data-creator-analytics-refresh], [data-creator-analytics-retry]");
   if (analyticsRefreshButton) {
