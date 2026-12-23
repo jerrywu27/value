@@ -892,7 +892,11 @@ export default {
           env.DB.prepare(`
             SELECT COUNT(*) AS posts, COALESCE(SUM(p.views), 0) AS views,
               COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
-              COALESCE(SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END), 0) AS revealed
+              COALESCE(SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END), 0) AS revealed,
+              COALESCE(SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END), 0) AS active,
+              COALESCE(SUM(CASE WHEN p.status = 'closed' THEN 1 ELSE 0 END), 0) AS paused,
+              COALESCE(SUM(CASE WHEN p.status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+              COALESCE(SUM(CASE WHEN p.status = 'deleted' THEN 1 ELSE 0 END), 0) AS deleted
             FROM posts p WHERE p.owner_hash = ?
           `).bind(ownerHash).first()
         ]);
@@ -914,7 +918,11 @@ export default {
             posts: Number(aggregateRow?.posts || 0),
             views: Number(aggregateRow?.views || 0),
             estimates: Number(aggregateRow?.estimates || 0),
-            revealed: Number(aggregateRow?.revealed || 0)
+            revealed: Number(aggregateRow?.revealed || 0),
+            active: Number(aggregateRow?.active || 0),
+            paused: Number(aggregateRow?.paused || 0),
+            hidden: Number(aggregateRow?.hidden || 0),
+            deleted: Number(aggregateRow?.deleted || 0)
           },
           items,
           identity: "anonymous_device_cookie",
