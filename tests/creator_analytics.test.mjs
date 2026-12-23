@@ -543,3 +543,8 @@ test("creator action center refreshes after notification and comment mutations",
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("批量更新完成/);
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*if \(resultLine\)/);
 });
+
+test("creator action center refreshes after successful creator reply and comment moderation", () => {
+  assert.match(frontend, /await loadCreatorComments\(true\);\s*loadCreatorActionCenter\(\);\s*\} catch \(error\) \{\s*toast\(error\.status === 409 \? "这条评论已不可见/);
+  assert.match(frontend, /await loadCreatorComments\(true\);\s*loadCreatorActionCenter\(\);\s*\} catch \(error\) \{\s*toast\(error\.status === 409 \? "评论状态已变化/);
+});
