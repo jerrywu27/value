@@ -2147,7 +2147,7 @@ const viewerId = getCookie(request, "value_owner");
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
-            COALESCE((SELECT GROUP_CONCAT(pm.media_key, '|') FROM post_media pm WHERE pm.post_id = p.id ORDER BY pm.position), p.image_key) AS gallery_keys,
+            COALESCE((SELECT GROUP_CONCAT(ordered_media.media_key, '|') FROM (SELECT pm.media_key FROM post_media pm WHERE pm.post_id = p.id ORDER BY pm.position ASC) AS ordered_media), p.image_key) AS gallery_keys,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_name,
@@ -2165,9 +2165,10 @@ const viewerId = getCookie(request, "value_owner");
         const viewerOwnerId = getCookie(request, "value_owner");
         const viewerIsCreator = Boolean(viewerOwnerId && isValidOwnerId(viewerOwnerId) && post.owner_hash &&
           await sha256Hex(viewerOwnerId) === post.owner_hash);
+        const galleryKeys = (post.gallery_keys || post.image_key || "").split("|").filter(Boolean);
         return json({
-          id: post.id, title: post.title, category: post.category, imageUrl: post.image_key ? "/media/" + post.image_key : null,
-          imageUrls: (post.gallery_keys || post.image_key || "").split("|").filter(Boolean).map(key => "/media/" + key), currency: postCurrency,
+          id: post.id, title: post.title, category: post.category, imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
+          imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency,
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
           viewerHasEstimated: Boolean(post.viewer_has_estimated),
           viewerCanEstimate: !viewerIsCreator,
