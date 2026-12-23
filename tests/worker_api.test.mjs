@@ -2523,11 +2523,13 @@ test("discover API validates filter values and pagination offsets", async () => 
   assert.equal((await worker.fetch(request("/api/discover?offset=100001"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/discover?media=video"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/discover?minVotes=6"),e)).status,400);
-  const filtered = await worker.fetch(request("/api/discover?media=with-image&minVotes=10"),e);
+  assert.equal((await worker.fetch(request("/api/discover?age=90d"),e)).status,400);
+  const filtered = await worker.fetch(request("/api/discover?media=with-image&minVotes=10&age=7d"),e);
   assert.equal(filtered.status,200);
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
   assert.ok(query.includes("p.image_key IS NOT NULL"));
   assert.ok(query.includes("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?"));
+  assert.ok(query.includes("p.created_at >= datetime('now', '-7 days')"));
 });
 
 test("discovery UI delegates search, filtering, sorting, and pagination to the server", async () => {
@@ -2542,8 +2544,10 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
   assert.match(discover, /data-load-more/);
   assert.match(discover, /id="mediaFilter"/);
   assert.match(discover, /id="minVotesFilter"/);
+  assert.match(discover, /id="ageFilter"/);
   assert.ok(discover.includes("media:media.value"));
   assert.ok(discover.includes("minVotes:minVotes.value"));
+  assert.ok(discover.includes("age:age.value"));
   assert.match(discover, /requestId!==sequence/);
   assert.match(discover, /debounceHandle, snapshot=""/);
    assert.match(discover, /if\(snapshot\)values\.snapshot=snapshot/);
