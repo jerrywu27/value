@@ -437,3 +437,17 @@ test("creator workspace exports a privacy-bounded JSON analytics snapshot", () =
   assert.match(frontend, /不包含报价者或访客身份及个人报价明细/);
   assert.match(frontend, /value-analytics-\$\{Number\(analytics\.windowDays \|\| 14\)\}d\.json/);
 });
+
+test("creator following feed supports creator/category filters and popularity sorting", () => {
+  assert.match(frontend, /id="creator-feed-creator"/);
+  assert.match(frontend, /id="creator-feed-sort"/);
+  assert.match(frontend, /value="views">浏览最多/);
+  assert.match(frontend, /value="estimates">估价最多/);
+  assert.match(frontend, /data-feed-creator-name=/);
+  assert.match(frontend, /data-feed-views=/);
+  assert.match(frontend, /data-feed-estimates=/);
+  assert.match(frontend, /const creators = \[\.\.\.new Map\(cards\.map/);
+  assert.match(frontend, /显示 " \+ visible \+ " \/ " \+ cards\.length/);
+  assert.match(frontend, /加载更多后会自动应用当前条件/);
+  assert.match(readme, /关注动态筛选与排序/);
+});
