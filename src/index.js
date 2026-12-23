@@ -681,14 +681,19 @@ export default {
         );
         const keys = owned.map(object => object.key);
         let referenced = new Set();
+        let pendingDeletions = new Set();
         if (keys.length) {
           const placeholders = keys.map(() => "?").join(",");
-          const rows = await env.DB.prepare(`
-            SELECT media_key AS media_key FROM post_media WHERE media_key IN (${placeholders})
-            UNION
-            SELECT image_key AS media_key FROM posts WHERE image_key IN (${placeholders})
-          `).bind(...keys, ...keys).all();
-          referenced = new Set((rows.results || []).map(row => row.media_key).filter(Boolean));
+          const [references, tombstones] = await Promise.all([
+            env.DB.prepare(`
+              SELECT media_key AS media_key FROM post_media WHERE media_key IN (${placeholders})
+              UNION
+              SELECT image_key AS media_key FROM posts WHERE image_key IN (${placeholders})
+            `).bind(...keys, ...keys).all(),
+            env.DB.prepare(`SELECT media_key FROM media_deletions WHERE media_key IN (${placeholders})`).bind(...keys).all()
+          ]);
+          referenced = new Set((references.results || []).map(row => row.media_key).filter(Boolean));
+          pendingDeletions = new Set((tombstones.results || []).map(row => row.media_key).filter(Boolean));
         }
         const now = Date.now();
         return json({
@@ -699,6 +704,7 @@ export default {
               ? Math.max(0, (now - uploadedAtMs) / 3600000)
               : null;
             const isReferenced = referenced.has(object.key);
+            const deletionPending = pendingDeletions.has(object.key);
             return {
               key: object.key,
               imageUrl: "/media/" + object.key,
@@ -706,8 +712,9 @@ export default {
               uploadedAt,
               contentType: object.httpMetadata?.contentType || null,
               referenced: isReferenced,
+              deletionPending,
               orphanAgeHours,
-              cleanupEligible: !isReferenced && orphanAgeHours !== null && orphanAgeHours >= 24
+              cleanupEligible: !isReferenced && !deletionPending && orphanAgeHours !== null && orphanAgeHours >= 24
             };
           }),
           nextCursor: page.truncated ? page.cursor || null : null
