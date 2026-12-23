@@ -123,7 +123,9 @@ test("creator deletion soft-deletes only owned active or paused content", () => 
   assert.match(route, /value_owner/);
   assert.match(route, /sha256Hex\(ownerId\)/);
   assert.match(route, /creator-post-delete/);
-  assert.match(route, /SET status = 'deleted'/);
+  assert.match(route, /UPDATE posts SET status = \?/);
+  assert.match(route, /env\.DB\.batch\(\[/);
+  assert.match(route, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP/);
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /status IN \('active', 'closed'\)/);
   assert.match(frontend, /data-creator-delete/);
