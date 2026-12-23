@@ -3760,6 +3760,14 @@ test("concurrent new comments cannot create duplicate unread notifications for t
   assert.match(source, /await env\.DB\.batch\(\[[\s\S]*?commentInsert[\s\S]*?INSERT OR IGNORE INTO creator_notifications/);
 });
 
+test("hiding comments atomically resolves their unread creator notifications", () => {
+  assert.match(source, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = \? AND comment_id = \? AND type = 'new_comment' AND read_at IS NULL/);
+  assert.match(source, /c\.status = 'hidden' AND p\.owner_hash = \?/);
+  assert.match(source, /const results = statements\.length \? await env\.DB\.batch\(statements\) : \[\]/);
+  assert.match(source, /const results = await env\.DB\.batch\(statements\)/);
+  assert.match(source, /index \* \(action === "hide" \? 2 : 1\)/);
+});
+
 test("creator replies are owner-scoped, rate-limited, and only exposed on public comment threads", () => {
   assert.match(source, /creatorCommentReplyMatch = url\.pathname\.match\(\/\^\\\/api\\\/me\\\/comments\\\/\(\[\^\/\]\+\)\\\/reply\$\/\)/);
   assert.match(source, /p\.owner_hash = \?/);
