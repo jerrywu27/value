@@ -1,4 +1,5 @@
 import manifest from "./release-manifest.js";
+import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
 
 export function json(data, status = 200) {
   return Response.json(data, {
@@ -463,8 +464,8 @@ function marketPostStats(source) {
 }
 
 async function creatorBenchmarks(request, env, url) {
-  const owner = getCookie(request, "value_owner");
-  if (!isValidOwnerId(owner)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+  const owner = await resolveOwnerHash(request,env.DB);
+  if (!owner) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
   const days = url.searchParams.get("days") ?? "90";
   const category = url.searchParams.get("category") ?? "";
   const currency = url.searchParams.get("currency") ?? "";
@@ -478,7 +479,7 @@ async function creatorBenchmarks(request, env, url) {
   }
   const rate = await enforceRateLimit(env, request, "creator-benchmarks", 45, 15 * 60);
   if (!rate.allowed) return rateLimited(rate.retryAfter);
-  const ownerHash = await sha256Hex(owner);
+  const ownerHash = owner;
   const since = `-${days} days`;
   // Scope peer ranking to the currency/category pairs in this page. No other
   // work by the same creator can contribute to the comparison group.
@@ -562,13 +563,13 @@ async function outcomeApi(request, env, url, ownerRoute, id) {
     `).bind(id).first();
     return json({outcome: outcomeView(row)});
   }
-  const owner = getCookie(request,"value_owner");
-  if (!isValidOwnerId(owner)) return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  const owner = await resolveOwnerHash(request,env.DB);
+  if (!owner) return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
   if (id == null ? method !== "GET" : !["GET","PUT","DELETE"].includes(method)) return json({error:"METHOD_NOT_ALLOWED"},405);
   const read = method === "GET";
   const rate = await enforceRateLimit(env,request,read ? "outcome-owner-read" : "outcome-owner-write",read ? 90 : 30,15*60);
   if (!rate.allowed) return rateLimited(rate.retryAfter);
-  const hash = await sha256Hex(owner);
+  const hash = owner;
   if (id == null) {
     const before = url.searchParams.get("before");
     const split = before == null ? null : before.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\|([^|]{1,100})$/);
@@ -649,11 +650,11 @@ function evidenceSummary(row) {
 async function manageEvidence(request,env,id) {
   if(!validId(id))return json({error:"INVALID_POST_ID"},400);
   if(!["GET","PUT"].includes(request.method))return json({error:"METHOD_NOT_ALLOWED"},405);
-  const owner=getCookie(request,"value_owner");
-  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  const owner=await resolveOwnerHash(request,env.DB);
+  if(!owner)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
   const rate=await enforceRateLimit(env,request,request.method==="GET"?"evidence-read":"evidence-write",request.method==="GET"?90:20,15*60);
   if(!rate.allowed)return rateLimited(rate.retryAfter);
-  const hash=await sha256Hex(owner);
+  const hash=owner;
   const editable="(status='active' OR (status='hidden' AND creator_paused=1))";
   const post=await env.DB.prepare(`SELECT title,category,evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,evidence_prior_estimates FROM posts WHERE id=? AND owner_hash=? AND ${editable}`).bind(id,hash).first();
   if(!post)return json({error:"POST_NOT_FOUND_OR_NOT_EDITABLE"},404);
@@ -681,12 +682,12 @@ async function manageEvidence(request,env,id) {
 const watchProgress="(SELECT COUNT(*) FROM (SELECT 1 FROM bids b WHERE b.post_id=saved_posts.post_id LIMIT 5))";
 const validWatchToken=value=>typeof value==="string" && /^[a-f0-9]{32}$/.test(value);
 async function watchlistApi(request,env,url,action) {
-  const owner=getCookie(request,"value_owner");
-  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  const owner=await resolveOwnerHash(request,env.DB);
+  if(!owner)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
   if((action==="list"&&request.method!=="GET") || (action!=="list"&&request.method!=="POST"))return json({error:"METHOD_NOT_ALLOWED"},405);
   const rate=await enforceRateLimit(env,request,action==="list"?"watchlist-read":"watchlist-write",action==="list"?120:60,15*60);
   if(!rate.allowed)return rateLimited(rate.retryAfter);
-  const hash=await sha256Hex(owner);
+  const hash=owner;
   if(action==="list"){
     const summaryOnly=url.searchParams.get("summary");
     if(summaryOnly!==null&&summaryOnly!=="1")return json({error:"INVALID_WATCH_FILTER"},400);
@@ -763,7 +764,7 @@ async function intentCounts(db,hash) {
 }
 async function intakeApi(request,env,url,id,manage) {
   if(!validId(id))return json({error:"INVALID_POST_ID"},400);
-  const owner=getCookie(request,"value_owner"),hash=isValidOwnerId(owner)?await sha256Hex(owner):null;
+  const owner=await resolveOwnerHash(request,env.DB),hash=owner||null;
   if(manage&&!hash)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
   if(!["GET",...(manage?["PUT"]:["POST"])].includes(request.method))return json({error:"METHOD_NOT_ALLOWED"},405);
   const rate=await enforceRateLimit(env,request,request.method==="GET"?"intake-read":"intake-write",request.method==="GET"?120:40,15*60);
@@ -822,10 +823,10 @@ async function intakeApi(request,env,url,id,manage) {
   return row?json({intent:intentView(row)}):json({error:"INTENT_CHANGED"},409);
 }
 async function privateIntents(request,env,url,id,action) {
-  const owner=getCookie(request,"value_owner");
-  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  const owner=await resolveOwnerHash(request,env.DB);
+  if(!owner)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
   if(action==="list"?request.method!=="GET":request.method!==(action==="withdraw"?"DELETE":"POST"))return json({error:"METHOD_NOT_ALLOWED"},405);
-  const hash=await sha256Hex(owner);
+  const hash=owner;
   const rate=await enforceRateLimit(env,request,action==="list"?"intent-desk-read":"intent-desk-write",action==="list"?120:40,15*60);
   if(!rate.allowed)return rateLimited(rate.retryAfter);
   if(action==="list"){
@@ -899,10 +900,13 @@ export async function readinessState(env, guarded=false, hostname="") {
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers,
         (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
         (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at')) AS intents,
-        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers,
+        (SELECT COUNT(*) FROM pragma_table_info('owner_credentials') WHERE name IN ('owner_hash','session_hash','recovery_hash','session_expires_at','updated_at')) AS credentials,
+        (SELECT COUNT(*) FROM pragma_table_info('recovery_candidates') WHERE name IN ('key_hash','expires_at')) AS recovery_candidates,
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('owner_credential_consume_insert','owner_credential_consume_update')) AS credential_triggers
     `).first();
     const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-      estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5 };
+      estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
     const checksComplete = await completeSchema(env.DB);
     checks.complete=checksComplete;
     const ready=Object.values(checks).every(Boolean);
@@ -1036,25 +1040,9 @@ export default {
         return new Response(body, {headers:sitemapHeaders});
       }
 
-      if (url.pathname === "/api/me/recovery-code" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
-          return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        }
-        const rate = await enforceRateLimit(env, request, "creator-recovery-code", 3, 60 * 60);
-        if (!rate.allowed) return rateLimited(rate.retryAfter);
-        return json({ code: ownerId, warning: "Anyone with this code can manage your creator content. Store it privately and offline." });
-      }
-
-      if (url.pathname === "/api/me/recover" && method === "POST") {
-        const body = await readJson(request);
-        const code = typeof body?.code === "string" ? body.code.trim().toLowerCase() : "";
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(code)) {
-          return json({ error: "INVALID_RECOVERY_CODE" }, 400);
-        }
-        const rate = await enforceRateLimit(env, request, "creator-recovery", 5, 15 * 60);
-        if (!rate.allowed) return rateLimited(rate.retryAfter);
-        return setOwnerCookie(json({ restored: true }), code);
+      if (["/api/me/identity","/api/me/recovery-code","/api/me/recovery-code/prepare","/api/me/recover","/api/me/session/end"].includes(url.pathname)) {
+        try{return await ownerIdentityApi(request,env,url.pathname,{json,readJson,enforceRateLimit,rateLimited,setOwnerCookie})}
+        catch{return json({error:"IDENTITY_SERVICE_UNAVAILABLE"},503)}
       }
 
       if (method === "GET" && url.pathname === "/api/me/estimates/review") {
@@ -1068,15 +1056,14 @@ export default {
       }
 
       if (url.pathname === "/api/me/saved" && (method === "GET" || method === "PUT" || method === "POST")) {
-        const existingOwnerId = getCookie(request, "value_owner");
-        if (existingOwnerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingOwnerId)) return json({ error: "CREATOR_IDENTITY_INVALID" }, 401);
-        const ownerId = existingOwnerId || crypto.randomUUID();
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerIdentity = await ownerForCreation(request,env.DB);
+        if (!ownerIdentity.hash) return json({error:"CREATOR_IDENTITY_INVALID"},401);
+        const ownerHash = ownerIdentity.hash;
         if (method === "GET") {
           const rate = await enforceRateLimit(env, request, "saved-posts-read", 120, 15 * 60);
           if (!rate.allowed) return rateLimited(rate.retryAfter);
           const rows = await env.DB.prepare("SELECT s.post_id FROM saved_posts s INNER JOIN posts p ON p.id = s.post_id WHERE s.owner_hash = ? AND p.status = 'active' ORDER BY s.created_at DESC, s.post_id DESC LIMIT 30").bind(ownerHash).all();
-          return setOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerId);
+          return applyNewOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerIdentity,setOwnerCookie);
         }
         if (method === "POST") {
           const rate = await enforceRateLimit(env, request, "saved-posts-sync", 10, 15 * 60);
@@ -1111,13 +1098,13 @@ export default {
           }
         }
         const rows = await env.DB.prepare("SELECT s.post_id FROM saved_posts s INNER JOIN posts p ON p.id = s.post_id WHERE s.owner_hash = ? AND p.status = 'active' ORDER BY s.created_at DESC, s.post_id DESC LIMIT 30").bind(ownerHash).all();
-        return setOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerId);
+        return applyNewOwnerCookie(json({ savedIds: (rows.results || []).map(row => row.post_id), limit: 30 }), ownerIdentity,setOwnerCookie);
       }
 
       if (url.pathname === "/api/me/profile" && (method === "GET" || method === "PUT")) {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         if (method === "GET") {
           const profile = await env.DB.prepare("SELECT public_id, display_name, bio, is_public, created_at, updated_at FROM creator_profiles WHERE owner_hash = ?").bind(ownerHash).first();
           return json({ profile: profile ? { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } : null });
@@ -1132,9 +1119,9 @@ export default {
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "", isPublic: Boolean(profile.is_public), createdAt: profile.created_at, updatedAt: profile.updated_at } });
       }
       if (url.pathname === "/api/me/follow-suggestions" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-follow-suggestions-read", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const rows = await env.DB.prepare(`
@@ -1197,9 +1184,9 @@ export default {
       }
 
       if (url.pathname === "/api/me/feed" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) return json({ error: "INVALID_OFFSET" }, 400);
@@ -1260,9 +1247,9 @@ export default {
       }
 
       if (url.pathname === "/api/me/following" && (method === "GET" || method === "PUT")) {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         if (method === "GET") {
           const rate = await enforceRateLimit(env, request, "creator-following-read", 60, 15 * 60);
           if (!rate.allowed) return rateLimited(rate.retryAfter);
@@ -1293,9 +1280,9 @@ export default {
 
       const followingMuteMatch = url.pathname.match(/^\/api\/me\/following\/([0-9a-f-]{36})\/mute$/i);
       if (followingMuteMatch && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-following-mute", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const publicId = followingMuteMatch[1].toLowerCase();
@@ -1338,16 +1325,16 @@ export default {
           env.DB.prepare("SELECT COUNT(*) AS total FROM creator_follows WHERE creator_public_id = ?").bind(publicId).first(),
           env.DB.prepare("SELECT COUNT(*) AS total, COALESCE(SUM(views), 0) AS views FROM posts WHERE owner_hash = ? AND status = 'active'").bind(profile.owner_hash).first()
         ]);
-        const ownerId = getCookie(request, "value_owner");
-        const viewerHash = ownerId && isValidOwnerId(ownerId) ? await sha256Hex(ownerId) : "";
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        const viewerHash = ownerId || "";
         const isOwn = Boolean(viewerHash && viewerHash === profile.owner_hash);
         const followed = viewerHash && !isOwn ? await env.DB.prepare("SELECT 1 AS followed FROM creator_follows WHERE follower_hash = ? AND creator_public_id = ?").bind(viewerHash, publicId).first() : null;
         return json({ profile: { publicId: profile.public_id, displayName: profile.display_name, bio: profile.bio || "" }, stats: { publicPosts: Number(totals?.total ?? items.length), views: Number(totals?.views ?? items.reduce((sum, item) => sum + item.views, 0)), followers: Number(followerCount?.total || 0) }, viewer: { isOwn, isFollowing: Boolean(followed) }, posts: items, hasMore, nextCursor });
       }
 
       if (url.pathname === "/api/me/media" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
@@ -1360,7 +1347,7 @@ export default {
         }
         const rate = await enforceRateLimit(env, request, "creator-media-list", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const prefix = ownerHash.slice(0, 12) + "/";
         const page = await env.MEDIA.list({
           prefix, limit, ...(cursor ? { cursor } : {}),
@@ -1425,11 +1412,11 @@ export default {
       const mediaDeleteMatch = url.pathname.match(/^\/api\/media\/([0-9a-f]{12}\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif))$/i);
       if (mediaDeleteMatch && method === "DELETE") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const key = mediaDeleteMatch[1];
         if (!key.startsWith(ownerHash.slice(0, 12) + "/")) return json({ error: "MEDIA_NOT_FOUND" }, 404);
         const rate = await enforceRateLimit(env, request, "creator-media-delete", 20, 3600);
@@ -1473,9 +1460,8 @@ export default {
 
       if (url.pathname === "/api/media" && method === "POST") {
         if (!env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
-        const existingOwnerId = getCookie(request, "value_owner");
-        if (existingOwnerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existingOwnerId)) return json({ error: "CREATOR_IDENTITY_INVALID" }, 401);
-        const ownerId = existingOwnerId || crypto.randomUUID();
+        const ownerIdentity = await ownerForCreation(request,env.DB);
+        if (!ownerIdentity.hash) return json({error:"CREATOR_IDENTITY_INVALID"},401);
         const rate = await enforceRateLimit(env, request, "creator-media-upload", 10, 3600);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const maxMediaBytes = 5 * 1024 * 1024;
@@ -1494,10 +1480,10 @@ export default {
         else if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP") { mime = "image/webp"; extension = "webp"; }
         else if (bytes.length >= 6 && ["GIF87a", "GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) { mime = "image/gif"; extension = "gif"; }
         else return json({ error: "UNSUPPORTED_IMAGE_FORMAT" }, 415);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerIdentity.hash;
         const key = ownerHash.slice(0, 12) + "/" + crypto.randomUUID() + "." + extension;
         await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: mime, cacheControl: "public, max-age=31536000, immutable" }, customMetadata: { ownerHash } });
-        return setOwnerCookie(json({ key, imageUrl: "/media/" + key, contentType: mime, size: bytes.byteLength }, 201), ownerId);
+        return applyNewOwnerCookie(json({ key, imageUrl: "/media/" + key, contentType: mime, size: bytes.byteLength }, 201), ownerIdentity,setOwnerCookie);
       }
 
       if (url.pathname === "/api/config" && method === "GET") {
@@ -1514,11 +1500,11 @@ export default {
       }
 
       if (url.pathname === "/api/me/export" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-export", 5, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const format = url.searchParams.get("format") || "csv";
@@ -1583,8 +1569,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/posts" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rawLimit = url.searchParams.get("limit") || "100";
@@ -1595,7 +1581,7 @@ export default {
             !/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
           return json({ error: "INVALID_PAGINATION" }, 400);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-posts", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const rows = await env.DB.prepare(`
@@ -1657,17 +1643,17 @@ export default {
             deleted: Number(aggregateRow?.deleted || 0)
           },
           items,
-          identity: "anonymous_device_cookie",
-          recovery: "not_available"
+          identity: "anonymous_creator",
+          recovery: "optional_recovery_key"
         });
       }
 
       if (url.pathname === "/api/me/notifications/unread-count" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-count", 120, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         if (url.searchParams.get("home") === "1") {
           const counts = await env.DB.prepare(`
             SELECT (SELECT COUNT(*) FROM creator_notifications WHERE owner_hash=? AND read_at IS NULL) AS unreadCount,
@@ -1681,8 +1667,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/notifications" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const cursor = url.searchParams.get("cursor") || "";
         const status = url.searchParams.get("status") || "all";
         const type = url.searchParams.get("type") || "all";
@@ -1698,7 +1684,7 @@ export default {
         }
         const rate = await enforceRateLimit(env, request, "creator-notifications-read", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const readFilter = status === "unread" ? " AND n.read_at IS NULL" : status === "read" ? " AND n.read_at IS NOT NULL" : "";
         const typeFilter = type === "all" ? "" : " AND n.type = ?";
         const cursorFilter = cursor ? " AND (n.created_at < ? OR (n.created_at = ? AND n.id < ?))" : "";
@@ -1724,8 +1710,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/notifications/bulk" && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-bulk", 10, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const body = await readJson(request);
@@ -1735,7 +1721,7 @@ export default {
             ids.some(id => typeof id !== "string" || !validId(id) || id.includes("/") || /[\u0000-\u001f\u007f]/.test(id))) {
           return json({ error: "INVALID_BULK_NOTIFICATION_ACTION" }, 400);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const nextReadAt = action === "read" ? "CURRENT_TIMESTAMP" : "NULL";
         const expectedReadState = action === "read" ? "read_at IS NULL" : "read_at IS NOT NULL";
         const statements = ids.map(id => env.DB.prepare(
@@ -1747,35 +1733,35 @@ export default {
         return json({ ok: true, action, requested: ids.length, updated, unreadCount: Number(unread?.total || 0) });
       }
       if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 10, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const result = await env.DB.prepare("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).run();
         return json({ ok: true, markedRead: Number(result?.meta?.changes || 0) });
       }
 
       if (url.pathname === "/api/me/notifications/clear-read" && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 5, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const result = await env.DB.prepare("DELETE FROM creator_notifications WHERE owner_hash = ? AND read_at IS NOT NULL").bind(ownerHash).run();
         return json({ ok: true, deleted: Number(result?.meta?.changes || 0) });
       }
 
       const notificationUnreadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/unread$/);
       if (notificationUnreadMatch && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         let notificationId;
         try { notificationId = decodeURIComponent(notificationUnreadMatch[1]); } catch { return json({ error: "NOTIFICATION_NOT_FOUND" }, 404); }
         if (!validId(notificationId) || notificationId.includes("/") || /[\u0000-\u001f\u007f]/.test(notificationId)) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const existing = await env.DB.prepare("SELECT id, read_at FROM creator_notifications WHERE id = ? AND owner_hash = ?").bind(notificationId, ownerHash).first();
         if (!existing) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
         if (existing.read_at) {
@@ -1787,8 +1773,8 @@ export default {
 
       const notificationReadMatch = url.pathname.match(/^\/api\/me\/notifications\/([^/]+)\/read$/);
       if (notificationReadMatch && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         let notificationId;
@@ -1798,7 +1784,7 @@ export default {
         }
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const existing = await env.DB.prepare("SELECT id, read_at FROM creator_notifications WHERE id = ? AND owner_hash = ?")
           .bind(notificationId, ownerHash).first();
         if (!existing) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
@@ -1812,8 +1798,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/comments" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const status = url.searchParams.get("status") || "visible";
@@ -1828,7 +1814,7 @@ export default {
         }
         const rate = await enforceRateLimit(env, request, "creator-comments-read", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const filter = status === "all" ? "" : " AND c.status = ?";
         const replyFilter = reply === "all" ? "" : reply === "unanswered" ? " AND COALESCE(c.creator_reply, '') = ''" : " AND COALESCE(c.creator_reply, '') <> ''";
         const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
@@ -1851,8 +1837,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/comments/bulk" && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rate = await enforceRateLimit(env, request, "creator-comment-moderation-bulk", 10, 15 * 60);
@@ -1864,7 +1850,7 @@ export default {
             ids.some(id => typeof id !== "string" || !validId(id))) {
           return json({ error: "INVALID_BULK_COMMENT_ACTION" }, 400);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const placeholders = ids.map(() => "?").join(",");
         const rows = await env.DB.prepare(
           "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ? AND c.id IN (" + placeholders + ")"
@@ -1895,8 +1881,8 @@ export default {
 
       const creatorCommentReplyMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)\/reply$/);
       if (creatorCommentReplyMatch && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const commentId = creatorCommentReplyMatch[1];
@@ -1906,7 +1892,7 @@ export default {
         const body = await readJson(request);
         const content = typeof body?.content === "string" ? body.content.normalize("NFKC").trim() : "";
         if (!content || content.length > 500) return json({ error: "INVALID_CREATOR_REPLY" }, 400);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const existing = await env.DB.prepare(
           "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = ? AND p.owner_hash = ?"
         ).bind(commentId, ownerHash).first();
@@ -1928,8 +1914,8 @@ export default {
 
       const creatorCommentActionMatch = url.pathname.match(/^\/api\/me\/comments\/([^/]+)$/);
       if (creatorCommentActionMatch && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const commentId = creatorCommentActionMatch[1];
@@ -1938,7 +1924,7 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const body = await readJson(request), action = body?.action;
         if (!["hide", "restore"].includes(action)) return json({ error: "INVALID_ACTION" }, 400);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const existing = await env.DB.prepare(
           "SELECT c.id, c.status FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE c.id = ? AND p.owner_hash = ?"
         ).bind(commentId, ownerHash).first();
@@ -1966,8 +1952,8 @@ export default {
       }
 
       if (url.pathname === "/api/me/analytics" && method === "GET") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
         const rawWindowDays = url.searchParams.get("days") || "14";
@@ -1975,7 +1961,7 @@ export default {
         if (!["7", "14", "30", "90"].includes(rawWindowDays)) {
           return json({ error: "INVALID_ANALYTICS_WINDOW" }, 400);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-analytics", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
 
@@ -2197,11 +2183,11 @@ export default {
       }
 
       if (url.pathname === "/api/me/posts/bulk" && method === "POST") {
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-post-bulk", 8, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const body = await readJson(request);
@@ -2251,9 +2237,9 @@ export default {
         try { postId = decodeURIComponent(creatorRestoreMatch[1]); }
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-post-restore", 10, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const result = await env.DB.prepare("UPDATE posts SET status = 'hidden', creator_paused = 1 WHERE id = ? AND owner_hash = ? AND status = 'deleted'").bind(postId, ownerHash).run();
@@ -2267,11 +2253,11 @@ export default {
         try { postId = decodeURIComponent(creatorDeleteMatch[1]); }
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-post-delete", 5, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const results = await env.DB.batch([
@@ -2297,11 +2283,11 @@ export default {
         try { postId = decodeURIComponent(creatorEditMatch[1]); }
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-post-edit", 15, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const body = await readJson(request);
@@ -2325,9 +2311,9 @@ export default {
         try { postId = decodeURIComponent(creatorMediaMatch[1]); }
         catch { return json({ error: "INVALID_POST_ID" }, 400); }
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
-        const ownerId = getCookie(request, "value_owner");
-        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const ownerHash = ownerId;
         const post = await env.DB.prepare("SELECT id, image_key FROM posts WHERE id = ? AND owner_hash = ? AND (status = 'active' OR (status = 'hidden' AND creator_paused = 1))").bind(postId, ownerHash).first();
         if (!post) return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
         if (method === "GET") {
@@ -2367,11 +2353,11 @@ export default {
       if (creatorStatusMatch && method === "POST") {
         const postId = decodeURIComponent(creatorStatusMatch[1]);
         if (!validId(postId)) return json({ error: "INVALID_POST_ID" }, 400);
-        const ownerId = getCookie(request, "value_owner");
-        if (!isValidOwnerId(ownerId)) {
+        const ownerId = await resolveOwnerHash(request,env.DB);
+        if (!ownerId) {
           return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         }
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerHash = ownerId;
         const rate = await enforceRateLimit(env, request, "creator-post-status", 20, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const body = await readJson(request);
@@ -2589,9 +2575,8 @@ export default {
           snapshotId = latestPost?.id || "";
         }
 
-const viewerId = getCookie(request, "value_owner");
-        const viewerHash = viewerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerId)
-          ? await sha256Hex(viewerId) : "";
+        const viewerId = await resolveOwnerHash(request,env.DB);
+        const viewerHash = viewerId || "";
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
         // Treat space-separated terms as an AND query across title, category, currency and optional evidence.
         // This makes multi-word product searches useful without requiring a heavyweight search service.
@@ -2606,11 +2591,11 @@ const viewerId = getCookie(request, "value_owner");
         const sort = url.searchParams.get("sort") || "newest";
         let personalizationHash = "";
         if (sort === "for-you") {
-          const ownerId = getCookie(request, "value_owner");
-          if (!ownerId || !isValidOwnerId(ownerId)) {
+          const ownerId = await resolveOwnerHash(request,env.DB);
+          if (!ownerId) {
             return json({ error: "PERSONALIZATION_REQUIRES_IDENTITY" }, 401);
           }
-          personalizationHash = await sha256Hex(ownerId);
+          personalizationHash = ownerId;
         }
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
@@ -2941,14 +2926,14 @@ const viewerId = getCookie(request, "value_owner");
         let join = "";
         const voter = challenge ? getCookie(request, "value_voter") : null;
         if (challenge) {
-          const owner = getCookie(request, "value_owner");
+          const owner = await resolveOwnerHash(request,env.DB);
           if (voter) {
             conditions.push("NOT EXISTS (SELECT 1 FROM bids mine WHERE mine.post_id = p.id AND mine.voter_id = ?)");
             args.push(voter);
           }
-          if (isValidOwnerId(owner)) {
+          if (owner) {
             conditions.push("COALESCE(p.owner_hash, '') <> ?");
-            args.push(await sha256Hex(owner));
+            args.push(owner);
           }
           if (mode === "first") {
             conditions.push("NOT EXISTS (SELECT 1 FROM bids b WHERE b.post_id = p.id)");
@@ -3126,9 +3111,9 @@ const viewerId = getCookie(request, "value_owner");
         const votes = Number(post.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
         const postCurrency = post.currency || "CNY";
-        const viewerOwnerId = getCookie(request, "value_owner");
-        const viewerIsCreator = Boolean(viewerOwnerId && isValidOwnerId(viewerOwnerId) && post.owner_hash &&
-          await sha256Hex(viewerOwnerId) === post.owner_hash);
+        const viewerOwnerId = await resolveOwnerHash(request,env.DB);
+        const viewerIsCreator = Boolean(viewerOwnerId && post.owner_hash &&
+          viewerOwnerId === post.owner_hash);
         const galleryKeys = (post.gallery_keys || post.image_key || "").split("|").filter(Boolean);
         return json({
           id: post.id, title: post.title, category: post.category, imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
@@ -3175,8 +3160,9 @@ const viewerId = getCookie(request, "value_owner");
         }
 
         const id = crypto.randomUUID();
-        const ownerId = getCookie(request, "value_owner") || crypto.randomUUID();
-        const ownerHash = await sha256Hex(ownerId);
+        const ownerIdentity = await ownerForCreation(request,env.DB);
+        if (!ownerIdentity.hash) return json({error:"CREATOR_IDENTITY_INVALID"},401);
+        const ownerHash = ownerIdentity.hash;
         const mediaKeyPattern = /^[0-9a-f]{12}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i;
         if (!Array.isArray(imageKeys) || imageKeys.length > 6 || imageKeys.some(key => typeof key !== "string" || !mediaKeyPattern.test(key)) || new Set(imageKeys).size !== imageKeys.length) return json({ error: "INVALID_POST_MEDIA", limit: 6 }, 400);
         if (imageKeys.length && !env.MEDIA) return json({ error: "MEDIA_STORAGE_UNAVAILABLE" }, 503);
@@ -3207,7 +3193,7 @@ const viewerId = getCookie(request, "value_owner");
           throw error;
         }
 
-        return setOwnerCookie(json({
+        return applyNewOwnerCookie(json({
           id,
           title,
           category,
@@ -3218,7 +3204,7 @@ const viewerId = getCookie(request, "value_owner");
           votes: 0,
           revealed: false,
           average: null
-        }, 201), ownerId);
+        }, 201), ownerIdentity,setOwnerCookie);
       }
 
       const viewMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/view$/);
@@ -3294,9 +3280,9 @@ const viewerId = getCookie(request, "value_owner");
           "SELECT id, status, currency, category, owner_hash FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
-        const creatorId = getCookie(request, "value_owner");
-        if (creatorId && isValidOwnerId(creatorId) && post.owner_hash &&
-            await sha256Hex(creatorId) === post.owner_hash) {
+        const creatorId = await resolveOwnerHash(request,env.DB);
+        if (creatorId && post.owner_hash &&
+            creatorId === post.owner_hash) {
           return json({ error: "OWN_ESTIMATE_NOT_ALLOWED" }, 403);
         }
         const currency = post.currency || "CNY";

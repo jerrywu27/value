@@ -292,14 +292,14 @@ test("creator workspace uses anonymous device ownership and privacy-gated aggreg
   assert.match(worker, /creator-workspace-posts-v1/);
   assert.match(worker, /owner_hash/);
   assert.match(worker, /setOwnerCookie/);
-  assert.match(worker, /recovery: "not_available"/);
+  assert.match(worker, /recovery: "optional_recovery_key"/);
   assert.match(worker, /CASE WHEN COALESCE\(s\.votes, 0\) >= 5 THEN s\.median_minor ELSE NULL END/);
   assert.match(html, /创作者中心/);
   assert.match(html, /creator-views/);
   assert.match(html, /creator-estimates/);
   assert.match(html, /本设备发布记录/);
-  assert.match(html, /跨设备恢复创作者身份/);
-  assert.match(html, /恢复码可在换浏览器、换设备或清除 Cookie 后找回/);
+  assert.match(html, /id="identity-center"/);
+  assert.match(html, /ValueIdentity\?\.mount/);
   assert.match(worker, /\/api\/me\/recovery-code/);
   assert.match(worker, /\/api\/me\/recover/);
   assert.match(migration, /owner_hash TEXT/);

@@ -139,6 +139,52 @@ with sync_playwright() as pw:
     expect(h.locator('#rank-board [data-mode=day]')).to_have_attribute('aria-pressed','true')
     assert h.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2')
     print('BROWSER home, blind estimates, history, clean search, categories and ranking deep links')
+    # The independent identity center is reachable even when a legacy session
+    # has been revoked. Key values remain synthetic and are never printed.
+    q.locator('nav [data-page="space"]').click()
+    expect(q.locator('[data-identity-prepare="activate"]')).to_be_visible()
+    q.locator('[data-identity-prepare="activate"]').click()
+    expect(q.locator('[data-identity-code]')).to_be_visible()
+    first=q.locator('[data-identity-code]').text_content()
+    assert first.startswith("wr1_") and len(first)==68
+    expect(q.locator('[data-identity-commit]')).to_be_disabled()
+    q.locator('[data-identity-saved]').check()
+    with q.expect_response(lambda r:r.url.endswith('/api/me/recovery-code') and r.request.method=='POST') as enrolled:
+        q.locator('[data-identity-commit]').click()
+    assert enrolled.value.status==200
+    expect(q.locator('[data-identity-end]')).to_be_visible()
+    expect(q.locator('[data-identity-code]')).to_have_text('')
+    expect(q.locator('#creator-posts')).to_contain_text('纯文字发布测试物品')
+    assert q.evaluate("(key)=>!JSON.stringify(localStorage).includes(key)&&!JSON.stringify(sessionStorage).includes(key)",first)
+    cookie_row=next(c for c in q.context.cookies() if c["name"]=="value_owner")
+    assert cookie_row['httpOnly'] and cookie_row['secure'] and cookie_row['value'].startswith('ws1_')
+    m.locator('nav [data-page="space"]').click()
+    expect(m.locator('[data-identity-restore-panel]')).to_be_visible()
+    if m.locator('[data-identity-restore-panel]').get_attribute('open') is None:m.locator('[data-identity-restore-panel] summary').click()
+    m.locator('[data-identity-old]').fill(first)
+    m.locator('[data-identity-prepare="recover"]').click()
+    expect(m.locator('[data-identity-prepared]')).to_be_visible()
+    second=m.locator('[data-identity-code]').text_content()
+    assert second.startswith('wr1_') and second!=first
+    m.evaluate("localStorage.setItem('value_creator_comment_drafts_v1',JSON.stringify({'old':'private synthetic draft'}))")
+    m.locator('[data-identity-saved]').check()
+    m.once('dialog',lambda d:d.accept())
+    with m.expect_response(lambda r:r.url.endswith('/api/me/recover') and r.request.method=='POST') as recovered:
+        m.locator('[data-identity-commit]').click()
+    assert recovered.value.status==200
+    expect(m.locator('#creator-posts')).to_contain_text('纯文字发布测试物品')
+    expect(m.locator('[data-identity-code]')).to_have_text('')
+    assert m.evaluate("(keys)=>keys.every(key=>!JSON.stringify(localStorage).includes(key)&&!JSON.stringify(sessionStorage).includes(key))",[first,second])
+    assert m.evaluate("localStorage.getItem('value_creator_comment_drafts_v1')") is None
+    assert m.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2')
+    q.reload()
+    expect(q.locator('[data-identity-end]')).to_be_visible()
+    expect(q.locator('[data-identity-prepare="activate"]')).to_have_count(0)
+    expect(q.locator('[data-identity-restore-panel]')).to_be_visible()
+    assert not q.locator('#creator-posts').inner_text().count('纯文字发布测试物品')
+    m.locator('nav [data-go=estimates]').click()
+    expect(m.locator('[data-my-price]')).to_contain_text('90.5')
+    print('BROWSER independent recovery: explicit backup, mobile replacement, old session invalidation, no key persistence, separate estimates')
     assert not errors,errors
     assert not failures,failures
     print('BROWSER console: no unhandled errors or HTTP 5xx')

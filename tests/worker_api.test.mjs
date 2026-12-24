@@ -41,6 +41,8 @@ class FakeD1 {
       bind(...values) { args = values; this.boundArgs = values; return this; },
       async first() {
         const q = sql.replace(/\s+/g, " ").trim();
+        if (q === "SELECT 1 AS upgraded FROM owner_credentials WHERE owner_hash=?") return null;
+        if (q === "SELECT owner_hash FROM owner_credentials WHERE session_hash=? AND session_expires_at>?") return null;
         if (q === "SELECT COUNT(*) AS total FROM posts WHERE status = 'active'") return {total:db.sitemapCountOverrides.posts ?? [...db.posts.values()].filter(post=>post.status==="active").length};
         if (q === "SELECT COUNT(*) AS total FROM creator_profiles WHERE is_public = 1") return {total:db.sitemapCountOverrides.creators ?? [...db.creatorProfiles.values()].filter(profile=>profile.is_public===1).length};
         if (q.includes("SELECT created_at, id FROM posts WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 1")) {
@@ -949,42 +951,31 @@ test("saved posts establish anonymous identity and reject invalid or inactive po
   assert.equal(inactive.status,404);
 });
 
-test("creator recovery code can restore the anonymous owner cookie across browsers", async () => {
-  const e = env();
-  const code = "123e4567-e89b-42d3-a456-426614174000";
-  const shown = await worker.fetch(request("/api/me/recovery-code", {
-    headers:{Cookie:"value_owner=" + code}
-  }), e);
-  assert.equal(shown.status, 200);
-  assert.equal((await shown.json()).code, code);
-
-  const restored = await worker.fetch(request("/api/me/recover", {
-    method:"POST", body:{code:code.toUpperCase()}
-  }), e);
-  assert.equal(restored.status, 200);
-  assert.equal((await restored.json()).restored, true);
-  assert.match(restored.headers.get("Set-Cookie") || "", new RegExp("value_owner=" + code));
-
-  const verified = await worker.fetch(request("/api/me/recovery-code", {
-    headers:{Cookie:"value_owner=" + code}
-  }), e);
-  assert.equal(verified.status, 200);
-  assert.equal((await verified.json()).code, code);
+test("old recovery endpoint never returns the bearer cookie; identity status is uncached", async () => {
+  const e=env(),code="123e4567-e89b-42d3-a456-426614174000";
+  const legacy=await worker.fetch(request("/api/me/recovery-code",{headers:{Cookie:"value_owner="+code}}),e);
+  assert.equal(legacy.status,410);
+  assert.ok(!(await legacy.text()).includes(code));
+  const status=await worker.fetch(request("/api/me/identity",{headers:{Cookie:"value_owner="+code}}),e);
+  assert.equal(status.status,200);
+  assert.equal(status.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await status.json(),{state:"legacy",recoveryEnabled:false,voterRecovery:false});
+  const invalid=await worker.fetch(request("/api/me/identity",{headers:{Cookie:"value_owner=attacker-controlled"}}),e);
+  assert.deepEqual(await invalid.json(),{state:"invalid",recoveryEnabled:false,voterRecovery:false});
+  const missing=await worker.fetch(request("/api/me/identity"),e);
+  assert.equal((await missing.json()).state,"missing");
 });
 
-test("creator recovery endpoints reject missing or malformed credentials", async () => {
-  const e = env();
-  const missing = await worker.fetch(request("/api/me/recovery-code"), e);
-  assert.equal(missing.status, 401);
-  const malformed = await worker.fetch(request("/api/me/recover", {
-    method:"POST", body:{code:"not-a-recovery-code"}
-  }), e);
-  assert.equal(malformed.status, 400);
-  assert.equal((await malformed.json()).error, "INVALID_RECOVERY_CODE");
-  const invalidCookie = await worker.fetch(request("/api/me/recovery-code", {
-    headers:{Cookie:"value_owner=attacker-controlled"}
-  }), e);
-  assert.equal(invalidCookie.status, 401);
+test("creator identity endpoints require JSON, confirmation, and same-origin writes",async()=>{
+  const e=env();
+  const bad=await worker.fetch(request("/api/me/recover",{method:"POST",body:{code:"old"}}),e);
+  assert.equal(bad.status,400);
+  assert.equal((await bad.json()).error,"SAVE_REPLACEMENT_REQUIRED");
+  const cross=await worker.fetch(request("/api/me/recovery-code/prepare",{method:"POST",headers:{Origin:"https://other.example"},body:{}}),e);
+  assert.equal(cross.status,403);
+  const invalid=await worker.fetch(request("/api/me/recover",{method:"POST",body:{code:"not-a-code",replacement:"wr1_"+"a".repeat(64),saved:true,switchIdentity:true}}),e);
+  assert.equal(invalid.status,400);
+  assert.equal((await invalid.json()).error,"INVALID_RECOVERY_CODE");
 });
 
 test("creator analytics requires a valid owner and rejects unsupported reporting windows", async () => {

@@ -11,9 +11,9 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   const end = worker.indexOf("const creatorStatusMatch", start);
   assert.ok(start >= 0 && end > start, "analytics route must exist before creator mutations");
   const route = worker.slice(start, end);
-  assert.match(route, /value_owner/);
+  assert.match(route, /await resolveOwnerHash\(request,env\.DB\)/);
   assert.match(route, /CREATOR_IDENTITY_REQUIRED/);
-  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /ownerHash = ownerId/);
   assert.match(route, /creator-analytics/);
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /Promise\.all/);
@@ -102,8 +102,8 @@ test("creator title editing is owner-scoped, rate-limited, and excludes moderate
   const end = worker.indexOf("const creatorStatusMatch", start);
   assert.ok(start >= 0 && end > start, "creator edit route must exist before status route");
   const route = worker.slice(start, end);
-  assert.match(route, /value_owner/);
-  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /await resolveOwnerHash\(request,env\.DB\)/);
+  assert.match(route, /ownerHash = ownerId/);
   assert.match(route, /creator-post-edit/);
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /status = 'active' OR \(status = 'hidden' AND creator_paused = 1\)/);
@@ -120,8 +120,8 @@ test("creator deletion soft-deletes only owned active or paused content", () => 
   assert.ok(start >= 0 && end > start, "creator delete route must precede edit route");
   const route = worker.slice(start, end);
   assert.match(route, /method === "DELETE"/);
-  assert.match(route, /value_owner/);
-  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /await resolveOwnerHash\(request,env\.DB\)/);
+  assert.match(route, /ownerHash = ownerId/);
   assert.match(route, /creator-post-delete/);
   assert.match(route, /UPDATE posts SET status = \?/);
   assert.match(route, /env\.DB\.batch\(\[/);
@@ -138,8 +138,8 @@ test("creator export is private, owner-scoped, rate-limited, and protects low-sa
   const end = worker.indexOf('url.pathname === "/api/me/posts" && method === "GET"', start);
   assert.ok(start >= 0 && end > start, "creator export route must exist before creator workspace route");
   const route = worker.slice(start, end);
-  assert.match(route, /value_owner/);
-  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /await resolveOwnerHash\(request,env\.DB\)/);
+  assert.match(route, /ownerHash = ownerId/);
   assert.match(route, /creator-export/);
   assert.match(route, /owner_hash = \?/);
   assert.match(route, /LIMIT 5000/);
@@ -167,8 +167,8 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   const end = worker.indexOf("const creatorDeleteMatch", start);
   assert.ok(start >= 0 && end > start, "bulk route must exist before single-post mutations");
   const route = worker.slice(start, end);
-  assert.match(route, /value_owner/);
-  assert.match(route, /sha256Hex\(ownerId\)/);
+  assert.match(route, /await resolveOwnerHash\(request,env\.DB\)/);
+  assert.match(route, /ownerHash = ownerId/);
   assert.match(route, /creator-post-bulk/);
   assert.match(route, /rawIds\.length > 50/);
   assert.match(route, /\["pause", "reopen", "delete", "restore"\]/);

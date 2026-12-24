@@ -562,6 +562,7 @@
 <script src="/evidence.js"></script>
 <script src="/watchlist.js"></script>
 <script src="/intents.js"></script>
+<script src="/identity.js"></script>
 <script>
 "use strict";
 
@@ -807,7 +808,7 @@ const APP_EN = new Map(Object.entries({
   "最多保存 30 条":"Up to 30 saved posts","最近看过":"Recently viewed","清空记录":"Clear history",
   "还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。":"Nothing saved yet. Tap “☆ Save” while exploring to keep posts here.",
   "去发现内容":"Explore posts","这里会自动整理你最近打开过的内容。":"Posts you open will appear here automatically.",
-  "隐私说明：收藏与匿名创作者凭据关联并保存在服务端；保存恢复码可在其他设备恢复收藏。最近浏览记录仍仅保存在当前浏览器。":"Privacy: bookmarks belong to your anonymous server identity; restoring that same identity restores bookmarks. Recent history stays in this browser.",
+  "隐私说明：收藏与匿名创作者身份关联并保存在服务端；启用恢复码后可更换创作者会话。最近浏览记录仍仅保存在当前浏览器。":"Privacy: bookmarks belong to your anonymous creator identity. An enabled recovery key can replace your creator session. Recent history stays in this browser.",
   "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
   "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
   "初步样本":"Early sample","样本积累中":"Growing sample","样本量较多":"Larger sample count",
@@ -836,9 +837,10 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
+    if(node.parentElement?.closest("[data-identity-content]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content]")) continue;
+    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content], [data-identity-content]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -856,7 +858,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -4119,19 +4121,6 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       if (!actions.length) actions.push("当前没有明显的异常信号。保持稳定更新，并持续观察内容触达、估价与关注趋势。");
       const actionMarkup = actions.map((item, index) => '<p class="muted" style="margin:6px 0">' + esc((index + 1) + ". " + item) + '</p>').join("");
       document.querySelector("#creator-analytics").innerHTML = `
-        <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
-        <div class="section-title"><h3>跨设备恢复创作者身份</h3><button class="secondary" type="button" data-owner-recovery>显示本设备恢复码</button></div>
-        <p class="muted">恢复码可在换浏览器、换设备或清除 Cookie 后找回你发布的内容。它等同于管理凭证，请离线妥善保管，不要发送给任何人。</p>
-        <div id="owner-recovery-result" hidden style="margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px">
-          <code id="owner-recovery-code" style="display:block;overflow-wrap:anywhere;font-size:16px;user-select:all"></code>
-          <button class="secondary" type="button" data-copy-owner-recovery style="margin-top:10px">复制恢复码</button>
-        </div>
-        <div class="filters" style="margin-top:12px">
-          <input id="owner-recovery-input" type="text" maxlength="36" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴之前保存的 36 位恢复码" aria-label="创作者恢复码">
-          <button type="button" data-owner-restore>恢复我的内容</button>
-        </div>
-        <p class="muted" id="owner-recovery-status" role="status" aria-live="polite"></p>
-      </section>
       <div class="space-intro" style="margin:0 0 14px">
           ${metric("内容总数",s.posts,"件")}
           ${metric("当前粉丝",s.followers || 0,"位关注者")}
@@ -4969,6 +4958,7 @@ async function renderSpace() {
       <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
     </div>
+    <section class="panel space-section" id="identity-center" data-identity-content></section>
     <details id="creator-benchmarks"></details>
     <details id="creator-outcomes"></details>
     <details id="intent-hub" data-intent-content></details>
@@ -5015,7 +5005,7 @@ async function renderSpace() {
         <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
         <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
       </section>
-      <p class="muted" style="margin-top:12px">身份说明：系统使用 HttpOnly 匿名凭据识别创作者，不收集实名信息。请先保存上方恢复码；它可以在其他浏览器恢复创作者内容，但不提供账号密码找回或云端身份同步。</p>
+      <p class="muted" style="margin-top:12px">身份说明：在身份安全中心启用独立恢复码。恢复会替换原创作者会话；不提供实名账号找回，也不恢复估价设备身份。</p>
     </section>
     <section class="panel space-section" id="creator-profile-panel">
       <div class="section-title"><h2>公开创作者主页</h2><span class="muted">让社区认识你的内容</span></div>
@@ -5045,7 +5035,8 @@ async function renderSpace() {
       <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
-    <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
+    <p class="muted" style="margin-top:14px">隐私说明：收藏和关注保存在服务端。启用安全恢复码后可更换创作者会话；最近浏览记录仅存于当前浏览器；估价设备身份不随恢复迁移。</p>`;
+  window.ValueIdentity?.mount(app.querySelector("#identity-center"));
   window.ValueOutcomes?.ledger(app.querySelector("#creator-outcomes"));
   const bench = app.querySelector("#creator-benchmarks");
   if (history.state?.bench) app.prepend(bench);
@@ -6235,58 +6226,6 @@ document.addEventListener("click", async event => {
     return;
   }
 
-  const ownerRecoveryButton = event.target.closest("[data-owner-recovery]");
-  if (ownerRecoveryButton) {
-    ownerRecoveryButton.disabled = true;
-    try {
-      const result = await api("/api/me/recovery-code");
-      const panel = document.querySelector("#owner-recovery-result");
-      const code = document.querySelector("#owner-recovery-code");
-      if (panel && code) { code.textContent = result.code; panel.hidden = false; }
-      const status = document.querySelector("#owner-recovery-status");
-      if (status) status.textContent = "恢复码已显示。请保存到密码管理器或离线位置。";
-    } catch (error) {
-      toast(error.status === 401 ? "当前浏览器没有可用的创作者身份" : error.status === 429 ? "操作过于频繁，请稍后再试" : "恢复码暂时无法读取");
-    } finally { ownerRecoveryButton.disabled = false; }
-    return;
-  }
-  const copyRecoveryButton = event.target.closest("[data-copy-owner-recovery]");
-  if (copyRecoveryButton) {
-    const code = document.querySelector("#owner-recovery-code")?.textContent || "";
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      toast("恢复码已复制，请妥善保管");
-    } catch { toast("复制失败，请手动选择恢复码复制"); }
-    return;
-  }
-  const ownerRestoreButton = event.target.closest("[data-owner-restore]");
-  if (ownerRestoreButton) {
-    const input = document.querySelector("#owner-recovery-input");
-    const code = input?.value.trim() || "";
-    if (!code) { toast("请先输入恢复码"); input?.focus(); return; }
-    ownerRestoreButton.disabled = true;
-    try {
-      await api("/api/me/recover", {method:"POST",body:{code}});
-      writeLocalPostIds(SAVED_POSTS_KEY,[]);
-      window.ValueWatchlist?.invalidate();
-      window.ValueIntents?.invalidate();
-      await loadSavedState();
-      if (input) input.value = "";
-      const status = document.querySelector("#owner-recovery-status");
-      if (status) status.textContent = "身份恢复成功，正在重新读取你的创作者内容…";
-      toast("创作者身份恢复成功");
-      homeCreatorCounts = {};
-      globalNotificationCountRequest = null;
-      applyGlobalNotificationCount(0);
-      if (currentPage === "space") await renderSpace();
-      else void refreshGlobalNotificationCount(true);
-    } catch (error) {
-      toast(error.status === 400 ? "恢复码格式不正确，请检查后重试" : error.status === 429 ? "尝试次数过多，请稍后再试" : "恢复失败，请检查恢复码");
-      ownerRestoreButton.disabled = false;
-    }
-    return;
-  }
   const creatorLoadMore = event.target.closest("[data-creator-load-more]");
   if (creatorLoadMore) {
     if (creatorLoadMore.disabled) return;

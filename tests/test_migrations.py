@@ -77,9 +77,24 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0042_post_evidence.sql").read_text())
         self.db.executescript((MIGRATIONS / "0043_saved_watch_state.sql").read_text())
         self.db.executescript((MIGRATIONS / "0044_post_intents.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0045_owner_credentials.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_owner_credentials_hash_constraints_and_candidate_consumption(self):
+        owner,session,key,second=("a"*64,"b"*64,"c"*64,"d"*64)
+        self.db.execute("INSERT INTO recovery_candidates VALUES(?,9999999999)",(key,))
+        self.db.execute("INSERT INTO owner_credentials(owner_hash,session_hash,recovery_hash,session_expires_at) VALUES(?,?,?,9999999999)",(owner,session,key))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM recovery_candidates").fetchone()[0],0)
+        self.db.execute("INSERT INTO recovery_candidates VALUES(?,9999999999)",(second,))
+        self.db.execute("UPDATE owner_credentials SET recovery_hash=? WHERE owner_hash=?",(second,owner))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM recovery_candidates").fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT recovery_hash FROM owner_credentials WHERE owner_hash=?",(owner,)).fetchone()[0],second)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO recovery_candidates VALUES('plaintext',9999999999)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO owner_credentials(owner_hash,session_hash,recovery_hash,session_expires_at) VALUES(?,?,?,9999999999)",("e"*64,session,"f"*64))
 
     def test_intake_hidden_and_explicit_close_revoke_without_resurrection(self):
         self.assertEqual(self.db.execute("SELECT intake_open,intake_revision FROM posts WHERE id='post-1'").fetchone(),(0,None))
@@ -753,7 +768,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 44)
+        self.assertEqual(len(migration_files), 45)
 
 
 if __name__ == "__main__":

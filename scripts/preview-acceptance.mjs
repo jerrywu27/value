@@ -142,4 +142,21 @@ try {
     const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
+  // End with credential changes so prior browser fixtures can retain their
+  // unupgraded synthetic cookies until their tests have completed.
+  const prepared=(await api('me/recovery-code/prepare','POST',{})).code;
+  const response=await mf.dispatchFetch('http://localhost/api/me/recovery-code',{method:'POST',headers:{cookie:owner,'Content-Type':'application/json'},body:JSON.stringify({replacement:prepared,saved:true})});
+  assert.equal(response.status,200);
+  const session=response.headers.get('set-cookie').split(';')[0];
+  assert.match(session,/^value_owner=ws1_[a-f0-9]{64}$/);
+  assert.equal((await api('me/identity','GET',undefined,owner)).state,'invalid');
+  assert.equal((await api('me/posts','GET',undefined,session)).totalCount,2);
+  const next=(await api('me/recovery-code/prepare','POST',{})).code;
+  const res=await mf.dispatchFetch('http://localhost/api/me/recover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:prepared,replacement:next,saved:true,switchIdentity:true})});
+  assert.equal(res.status,200);
+  const restored=res.headers.get('set-cookie').split(';')[0];
+  assert.equal((await api('me/identity','GET',undefined,session)).state,'invalid');
+  assert.equal((await api('me/posts','GET',undefined,restored)).totalCount,2);
+  console.log('PASS isolated durable-object recovery, stable ownership and old session revocation');
+
 }finally{await mf.dispose()}

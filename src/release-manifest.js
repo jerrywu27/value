@@ -44,7 +44,8 @@ export default {
     "0041_creator_outcomes.sql",
     "0042_post_evidence.sql",
     "0043_saved_watch_state.sql",
-    "0044_post_intents.sql"
+    "0044_post_intents.sql",
+    "0045_owner_credentials.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -124,6 +125,13 @@ export default {
       "owner_hash",
       "requested_at"
     ],
+    "owner_credentials": [
+      "owner_hash",
+      "session_hash",
+      "recovery_hash",
+      "session_expires_at",
+      "updated_at"
+    ],
     "post_comments": [
       "id",
       "post_id",
@@ -189,6 +197,10 @@ export default {
       "intake_open",
       "intake_revision"
     ],
+    "recovery_candidates": [
+      "key_hash",
+      "expires_at"
+    ],
     "saved_posts": [
       "owner_hash",
       "post_id",
@@ -241,7 +253,8 @@ export default {
     "idx_saved_posts_owner_created",
     "idx_saved_posts_post",
     "post_intents_post_state",
-    "post_intents_visitor_recent"
+    "post_intents_visitor_recent",
+    "recovery_candidates_expiration"
   ],
   "triggers": [
     "creator_outcomes_revoke_after_hide",
@@ -250,6 +263,8 @@ export default {
     "intents_pending_cap",
     "intents_reopen_cap",
     "intents_visitor_cap",
+    "owner_credential_consume_insert",
+    "owner_credential_consume_update",
     "post_media_deletion_guard_insert",
     "post_media_deletion_guard_update",
     "post_media_limit_insert",
