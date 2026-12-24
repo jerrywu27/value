@@ -71,9 +71,22 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0036_creator_unread_comment_notification_unique.sql").read_text())
         self.db.executescript((MIGRATIONS / "0037_reusable_post_media_assets.sql").read_text())
         self.db.executescript((MIGRATIONS / "0038_media_deletion_tombstones.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0039_creator_pause_state.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_creator_pause_state_preserves_moderation_and_children(self):
+        self.assertEqual(self.db.execute("SELECT creator_paused FROM posts WHERE id='post-1'").fetchone(), (0,))
+        self.db.execute("UPDATE posts SET status='hidden', creator_paused=1 WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT status, creator_paused FROM posts WHERE id='post-1'").fetchone(), ('hidden', 1))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM bids WHERE post_id='post-1'").fetchone(), (2,))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_media WHERE post_id='post-1'").fetchone(), (1,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE posts SET status='active' WHERE id='post-1'")
+        self.db.execute("UPDATE posts SET status='hidden', creator_paused=0 WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM posts WHERE status='hidden' AND creator_paused=1").fetchone(), (0,))
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_existing_posts_default_to_cny_and_currency_is_validated(self):
         row = self.db.execute("SELECT currency FROM posts WHERE id = 'post-1'").fetchone()
@@ -667,7 +680,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 38)
+        self.assertEqual(len(migration_files), 39)
 
 
 if __name__ == "__main__":

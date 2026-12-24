@@ -19,8 +19,8 @@ test("creator analytics is a protected owner-scoped endpoint", () => {
   assert.match(route, /Promise\.all/);
   assert.match(route, /creator-analytics-summary-v1/);
   assert.match(route, /SUM\(CASE WHEN p\.status = 'active' THEN 1 ELSE 0 END\) AS active/);
-  assert.match(route, /SUM\(CASE WHEN p\.status = 'closed' THEN 1 ELSE 0 END\) AS paused/);
-  assert.match(route, /SUM\(CASE WHEN p\.status = 'hidden' THEN 1 ELSE 0 END\) AS hidden/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'hidden' AND p\.creator_paused = 1 THEN 1 ELSE 0 END\) AS paused/);
+  assert.match(route, /SUM\(CASE WHEN p\.status = 'hidden' AND p\.creator_paused = 0 THEN 1 ELSE 0 END\) AS hidden/);
   assert.match(route, /SUM\(CASE WHEN p\.status = 'deleted' THEN 1 ELSE 0 END\) AS deleted/);
   assert.match(route, /hidden: Number\(summary\?\.hidden \|\| 0\)/);
   assert.match(route, /deleted: Number\(summary\?\.deleted \|\| 0\)/);
@@ -106,7 +106,7 @@ test("creator title editing is owner-scoped, rate-limited, and excludes moderate
   assert.match(route, /sha256Hex\(ownerId\)/);
   assert.match(route, /creator-post-edit/);
   assert.match(route, /owner_hash = \?/);
-  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /status = 'active' OR \(status = 'hidden' AND creator_paused = 1\)/);
   assert.match(route, /title\.normalize\("NFKC"\)/);
   assert.match(route, /title\.length > 60/);
   assert.match(frontend, /data-creator-edit-toggle/);
@@ -127,7 +127,7 @@ test("creator deletion soft-deletes only owned active or paused content", () => 
   assert.match(route, /env\.DB\.batch\(\[/);
   assert.match(route, /UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP/);
   assert.match(route, /owner_hash = \?/);
-  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /status = 'active' OR \(status = 'hidden' AND creator_paused = 1\)/);
   assert.match(frontend, /data-creator-delete/);
   assert.match(frontend, /已有报价保留用于平台统计/);
 });
@@ -173,7 +173,7 @@ test("creator bulk management is owner-scoped, bounded, and only changes managea
   assert.match(route, /rawIds\.length > 50/);
   assert.match(route, /\["pause", "reopen", "delete", "restore"\]/);
   assert.match(route, /owner_hash = \?/);
-  assert.match(route, /status IN \('active', 'closed'\)/);
+  assert.match(route, /status = 'active' OR \(status = 'hidden' AND creator_paused = 1\)/);
   assert.match(route, /requested: ids\.length/);
   assert.match(frontend, /data-creator-select-all/);
   assert.match(frontend, /data-creator-select=/);
@@ -605,9 +605,11 @@ test("creator content workspace exposes owner-scoped lifecycle counts and one-cl
   const end = worker.indexOf('url.pathname === "/api/me/notifications/unread-count"', start);
   assert.ok(start >= 0 && end > start, "creator posts route must exist");
   const route = worker.slice(start, end);
-  for (const status of ["active", "closed", "hidden", "deleted"]) {
+  for (const status of ["active", "hidden", "deleted"]) {
     assert.ok(route.includes("p.status = '" + status + "'"), "missing status count for " + status);
   }
+  assert.match(route, /p\.creator_paused = 1 THEN 1 ELSE 0 END\), 0\) AS paused/);
+  assert.match(route, /p\.creator_paused = 0 THEN 1 ELSE 0 END\), 0\) AS hidden/);
   assert.match(route, /WHERE p\.owner_hash = \?/);
   assert.match(route, /active: Number\(aggregateRow\?\.active/);
   assert.match(route, /paused: Number\(aggregateRow\?\.paused/);

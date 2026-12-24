@@ -6,9 +6,11 @@
   "scripts": {
     "check:worker": "node --check src/index.js && wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
-    "preview": "wrangler dev"
+    "preview": "wrangler dev",
+    "test:acceptance": "node scripts/local-acceptance.mjs"
   },
   "devDependencies": {
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.0",
+    "miniflare": "5.20261216.0"
   }
 }

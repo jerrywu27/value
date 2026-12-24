@@ -740,7 +740,7 @@ test("successful publishing opens the new post so creators can immediately invit
   const start = html.indexOf('document.querySelector("#postForm").addEventListener("submit"');
   const end = html.indexOf("\n}\n\nfunction isCurrentDetail", start);
   const handler = html.slice(start, end);
-  assert.match(handler, /const createdPost = await api\("\/api\/posts"/);
+  assert.match(handler, /let createdPost;\s*try \{\s*createdPost = await api\("\/api\/posts"/);
   assert.match(handler, /现在可以分享给朋友，邀请更多人提交自己的估价/);
   assert.match(handler, /go\("detail", createdPost\.id\)/);
   assert.doesNotMatch(handler, /go\("discover"\)/);

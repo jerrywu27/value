@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 37 个迁移文件（0001–0037）
+- 数据库迁移：`migrations/`，当前共 39 个迁移文件（0001–0039）
 
 ## 发布前必须完成（阻断项）
 
@@ -78,7 +78,8 @@
 0035_creator_public_discovery_index.sql
 0036_creator_unread_comment_notification_unique.sql
 0037_reusable_post_media_assets.sql
-- `0038_media_deletion_tombstones.sql` — media deletion tombstones and reference-write guards.
+0038_media_deletion_tombstones.sql
+0039_creator_pause_state.sql
 ```
 
 执行规则：
@@ -147,10 +148,10 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 
 | 项目 | 状态 |
 |---|---|
-| 最新开发提交 CI | 2026-12-23：`3f77c0e507e2ae982b4b00197c8ad20959f86f0c` 的 PR CI run `51319693851` 全部成功（Wrangler dry-run、Worker 语法、365 项 Worker API 行为测试、数据库迁移/限流 SQL）；仅代表该 SHA 的自动化检查 |
-| Cloudflare Preview | **已部署当前 head，尚未完成端到端验收**。PR 机器人确认 `3f77c0e` 已部署至 Preview：`https://4467a079-value.2117162595.workers.dev`。尚未完成真实浏览器交互验收；Preview D1 隔离仍未证实。核对 D1 绑定并完成桌面/手机浏览器验收前，不得合并或生产部署 |
+| 最新开发提交 CI | 2026-12-23：`0a3eec5b919f15db5e73fb6dad7cc2ea466b838a` 的 [PR CI run 51334542458](https://github.com/jerrywu27/value/actions/runs/51334542458) 全部成功；仅代表该基线 SHA，修复批次的 CI 须另行确认 |
+| Cloudflare Preview | **已部署基线 SHA，尚未完成远端端到端验收**。PR 机器人确认 `0a3eec5` 部署记录：[Preview](https://81753b0d-value.2117162595.workers.dev)。2026-12-24 UTC 对该 URL 的 `/api/health` 只读请求返回 200，D1 连通；并不证明绑定隔离、完整迁移或新修复批次已部署。真实远端浏览器验收仍需进行 |
 | Preview D1 绑定 | `wrangler.jsonc` 当前只有 DB 的 database_id，`previews` 为空；没有证据证明 PR Preview 使用独立 D1。未确认前禁止写入型验收和迁移 |
-| 真实浏览器 E2E | 尚待执行并记录；必须覆盖桌面/手机、中英文、键盘、Console、Network 与关键业务链路 |
+| 真实浏览器 E2E | 本地浏览器已验证桌面发布、图片、移动端英文分享/估价及键盘搜索；远端仍待执行，须覆盖 Console、Network、实际资源和关键业务链路 |
 | Preview D1 全量迁移 | 尚待执行；先确认独立数据库及已应用迁移记录 |
 | 生产 D1 迁移 | 尚未确认执行；禁止跳过 Preview 直接迁移 |
 | Turnstile 正式配置 | 尚待 Dashboard 核实；未确认 Secret/hostname/强制模式前不得宣称反机器人挑战已正式启用 |
@@ -166,3 +167,19 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 - 迁移 0037 支持同一资产跨内容复用；删除某条内容不会删除仍被其他内容引用的 R2 对象。
 - Preview 验收需覆盖：旧封面回填、跨内容复用、同内容图片顺序、封面切换、删除/恢复内容后图片保留，以及仅删除未引用资产。
 - R2 对象删除与 D1 引用检查并非跨服务事务；服务端 409 引用保护可防止普通误删，但不能宣称跨服务操作具备原子性。
+
+## 本地隔离发布验收（新增 CI 门禁）
+
+执行 `npm install --ignore-scripts --no-audit --no-fund` 后，运行 `npm run test:acceptance`。脚本新建一次性目录与纯本地 D1/R2 绑定（不读取生产 Wrangler 配置，不使用真实资源 ID），通过 Wrangler `--local` 应用迁移清单，并在 Cloudflare 的 workerd/Miniflare 运行时通过真实 D1/R2 请求跑通关键业务，结束时删除所有合成数据。自动化 CI 同样执行该测试；任一断言失败会使 CI 失败。
+
+验收内容包括数据库迁移账本、原图上传及字节一致性、跨帖子复用与删除保护、暂停/软删除/恢复/重新公开以及平台审核不可绕过、五份估价揭晓与重复报价保护、讨论和回复分页、关注/收藏/通知、经营数据、发现搜索与审核审计、外键完整性。
+
+真实浏览器可选验收：安装 Python Playwright 与 Chromium 后运行 `RUN_BROWSER=1 npm run test:acceptance`；如使用已安装的 Chromium，可通过 `CHROMIUM_EXECUTABLE` 指定可执行文件。浏览器测试同样只连接脚本创建的 localhost 实例，会检查桌面发布图片并跳详情、移动端英文分享入口与估价、搜索快捷键、页面横向溢出和未处理 JS/HTTP 5xx。
+
+本轮本地验收暴露并修复：
+- 真实 D1 的 `bids.id` 是非空主键，提交估价时必须生成 UUID；旧代码遗漏此列，导致核心估价接口 500。
+- 原始 `posts.status` 只接受 `active/hidden/deleted`，旧版暂停/恢复写入 `closed` 会报 500。迁移 0039 用新增的 `creator_paused` 标记区分创作者暂停与平台审核隐藏；不重建帖子表，不触发外键级联删除。保留对外创作者 API `closed` 状态。平台隐藏清除暂停标记，创作者不能自行解禁。
+- 发布成功处理器把新内容 ID 声明在 try 块内部、在块外使用，导致真实浏览器成功写入后无法跳转；已修复并增加回归覆盖。
+- 讨论分页和 100 项媒体资产列表复用编号绑定参数，评论举报状态按批查询，不会因重复绑定或高回复量超出 D1 参数上限。
+
+**重要：** 以上是本地验收。真实 Cloudflare Preview 的 D1/R2 资源隔离、迁移 0039、Turnstile 正式配置、真实网络及远程浏览器验收仍需在 Cloudflare 控制台核实；生产资源未经核实，不执行任何写入或迁移。

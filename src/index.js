@@ -683,13 +683,15 @@ export default {
         let referenced = new Set();
         let pendingDeletions = new Set();
         if (keys.length) {
-          const placeholders = keys.map(() => "?").join(",");
+          // The same keys occur in both UNION branches. Numbered parameters
+          // keep a 100-object page within the D1 bind limit.
+          const placeholders = keys.map((_, index) => "?" + (index + 1)).join(",");
           const [references, tombstones] = await Promise.all([
             env.DB.prepare(`
               SELECT media_key AS media_key FROM post_media WHERE media_key IN (${placeholders})
               UNION
               SELECT image_key AS media_key FROM posts WHERE image_key IN (${placeholders})
-            `).bind(...keys, ...keys).all(),
+            `).bind(...keys).all(),
             env.DB.prepare(`SELECT media_key FROM media_deletions WHERE media_key IN (${placeholders})`).bind(...keys).all()
           ]);
           referenced = new Set((references.results || []).map(row => row.media_key).filter(Boolean));
@@ -844,7 +846,7 @@ export default {
                 THEN amount_minor END)) AS median_minor
             FROM ranked_bids GROUP BY post_id
           )
-          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+          SELECT p.id, p.title, p.category, p.currency, CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 'closed' ELSE p.status END AS status, p.views, p.created_at,
             COALESCE(s.estimates, 0) AS estimates,
             CASE WHEN COALESCE(s.estimates, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
           FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
@@ -919,7 +921,7 @@ export default {
                 THEN amount_minor END)) AS median_minor
             FROM ranked_bids GROUP BY post_id
           )
-          SELECT p.id, p.title, p.category, p.currency, p.status, p.views, p.created_at,
+          SELECT p.id, p.title, p.category, p.currency, CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 'closed' ELSE p.status END AS status, p.views, p.created_at,
             COALESCE(s.votes, 0) AS votes,
             CASE WHEN COALESCE(s.votes, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
           FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
@@ -933,8 +935,8 @@ export default {
               COALESCE(SUM((SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)), 0) AS estimates,
               COALESCE(SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END), 0) AS revealed,
               COALESCE(SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END), 0) AS active,
-              COALESCE(SUM(CASE WHEN p.status = 'closed' THEN 1 ELSE 0 END), 0) AS paused,
-              COALESCE(SUM(CASE WHEN p.status = 'hidden' THEN 1 ELSE 0 END), 0) AS hidden,
+              COALESCE(SUM(CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 1 ELSE 0 END), 0) AS paused,
+              COALESCE(SUM(CASE WHEN p.status = 'hidden' AND p.creator_paused = 0 THEN 1 ELSE 0 END), 0) AS hidden,
               COALESCE(SUM(CASE WHEN p.status = 'deleted' THEN 1 ELSE 0 END), 0) AS deleted
             FROM posts p WHERE p.owner_hash = ?
           `).bind(ownerHash).first()
@@ -1254,8 +1256,8 @@ export default {
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 1 THEN 1 ELSE 0 END) AS posts_with_estimates,
               SUM(CASE WHEN (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 5 THEN 1 ELSE 0 END) AS revealed,
               SUM(CASE WHEN p.status = 'active' THEN 1 ELSE 0 END) AS active,
-              SUM(CASE WHEN p.status = 'closed' THEN 1 ELSE 0 END) AS paused,
-              SUM(CASE WHEN p.status = 'hidden' THEN 1 ELSE 0 END) AS hidden,
+              SUM(CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 1 ELSE 0 END) AS paused,
+              SUM(CASE WHEN p.status = 'hidden' AND p.creator_paused = 0 THEN 1 ELSE 0 END) AS hidden,
               SUM(CASE WHEN p.status = 'deleted' THEN 1 ELSE 0 END) AS deleted,
               (SELECT COUNT(*) FROM creator_follows f JOIN creator_profiles cp ON cp.public_id = f.creator_public_id WHERE cp.owner_hash = ? AND cp.is_public = 1) AS followers
             FROM posts p WHERE owner_hash = ?
@@ -1324,7 +1326,7 @@ export default {
           `).bind(ownerHash, windowDays, windowDays).first(),
           env.DB.prepare(`
             /* creator-analytics-leaders-v1 */
-            SELECT p.id, p.title, p.category, p.status, p.views,
+            SELECT p.id, p.title, p.category, CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 'closed' ELSE p.status END AS status, p.views,
               (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
             FROM posts p WHERE p.owner_hash = ?
             ORDER BY estimates DESC, p.views DESC, p.created_at DESC LIMIT 5
@@ -1334,7 +1336,7 @@ export default {
             SELECT p.id, p.title, p.category, p.views,
               (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) AS estimates
             FROM posts p
-            WHERE p.owner_hash = ? AND p.status IN ('active', 'closed') AND p.views >= 20
+            WHERE p.owner_hash = ? AND (p.status = 'active' OR (p.status = 'hidden' AND p.creator_paused = 1)) AND p.views >= 20
               AND (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id) >= 3
             ORDER BY (1.0 * (SELECT COUNT(*) FROM bids b WHERE b.post_id = p.id)) / MAX(p.views, 1) DESC,
               estimates DESC, p.created_at DESC
@@ -1481,15 +1483,15 @@ export default {
           return json({ error: "INVALID_BULK_ACTION" }, 400);
         }
         const nextStatus = action === "pause" ? "closed" : action === "reopen" ? "active" : action === "restore" ? "closed" : "deleted";
-        const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "status IN ('active', 'closed')";
+        const eligibleStatuses = action === "restore" ? "status = 'deleted'" : "(status = 'active' OR (status = 'hidden' AND creator_paused = 1))";
         const statements = [];
         const statusResultIndexes = [];
         for (const id of ids) {
           statusResultIndexes.push(statements.length);
           statements.push(env.DB.prepare(`
-            UPDATE posts SET status = ?
+            UPDATE posts SET status = ?, creator_paused = ?
             WHERE owner_hash = ? AND ${eligibleStatuses} AND id = ?
-          `).bind(nextStatus, ownerHash, id));
+          `).bind(nextStatus === "closed" ? "hidden" : nextStatus, nextStatus === "closed" ? 1 : 0, ownerHash, id));
           if (action === "delete") {
             statements.push(env.DB.prepare(`
               UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
@@ -1521,7 +1523,7 @@ export default {
         const ownerHash = await sha256Hex(ownerId);
         const rate = await enforceRateLimit(env, request, "creator-post-restore", 10, 60 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
-        const result = await env.DB.prepare("UPDATE posts SET status = 'closed' WHERE id = ? AND owner_hash = ? AND status = 'deleted'").bind(postId, ownerHash).run();
+        const result = await env.DB.prepare("UPDATE posts SET status = 'hidden', creator_paused = 1 WHERE id = ? AND owner_hash = ? AND status = 'deleted'").bind(postId, ownerHash).run();
         if (!result.meta?.changes) return json({ error: "POST_NOT_FOUND_OR_NOT_RESTORABLE" }, 404);
         return json({ ok: true, id: postId, status: "closed", restored: true });
       }
@@ -1541,9 +1543,9 @@ export default {
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const results = await env.DB.batch([
           env.DB.prepare(`
-            UPDATE posts SET status = ?
-            WHERE owner_hash = ? AND status IN ('active', 'closed') AND id = ?
-          `).bind('deleted', ownerHash, postId),
+            UPDATE posts SET status = ?, creator_paused = ?
+            WHERE owner_hash = ? AND (status = 'active' OR (status = 'hidden' AND creator_paused = 1)) AND id = ?
+          `).bind('deleted', 0, ownerHash, postId),
           env.DB.prepare(`
             UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP
             WHERE owner_hash = ? AND post_id = ? AND type = 'new_comment' AND read_at IS NULL
@@ -1576,7 +1578,7 @@ export default {
         }
         const result = await env.DB.prepare(`
           UPDATE posts SET title = ?
-          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
+          WHERE id = ? AND owner_hash = ? AND (status = 'active' OR (status = 'hidden' AND creator_paused = 1))
         `).bind(title, postId, ownerHash).run();
         if (!result.meta?.changes) {
           return json({ error: "POST_NOT_FOUND_OR_NOT_EDITABLE" }, 404);
@@ -1593,7 +1595,7 @@ export default {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         const ownerHash = await sha256Hex(ownerId);
-        const post = await env.DB.prepare("SELECT id, image_key FROM posts WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')").bind(postId, ownerHash).first();
+        const post = await env.DB.prepare("SELECT id, image_key FROM posts WHERE id = ? AND owner_hash = ? AND (status = 'active' OR (status = 'hidden' AND creator_paused = 1))").bind(postId, ownerHash).first();
         if (!post) return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
         if (method === "GET") {
           const rows = await env.DB.prepare("SELECT media_key, position FROM post_media WHERE post_id = ? ORDER BY position ASC").bind(postId).all();
@@ -1644,9 +1646,9 @@ export default {
           return json({ error: "INVALID_CREATOR_STATUS" }, 400);
         }
         const result = await env.DB.prepare(`
-          UPDATE posts SET status = ?
-          WHERE id = ? AND owner_hash = ? AND status IN ('active', 'closed')
-        `).bind(body.status, postId, ownerHash).run();
+          UPDATE posts SET status = ?, creator_paused = ?
+          WHERE id = ? AND owner_hash = ? AND (status = 'active' OR (status = 'hidden' AND creator_paused = 1))
+        `).bind(body.status === "closed" ? "hidden" : body.status, body.status === "closed" ? 1 : 0, postId, ownerHash).run();
         if (!result.meta?.changes) {
           return json({ error: "POST_NOT_FOUND_OR_NOT_MANAGEABLE" }, 404);
         }
@@ -2387,8 +2389,8 @@ const viewerId = getCookie(request, "value_owner");
         // so a retry cannot be stranded behind an already-inserted estimate.
         const statements = [
           env.DB.prepare(
-            "INSERT INTO bids (post_id, amount, voter_id, amount_minor) VALUES (?, ?, ?, ?)"
-          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor),
+            "INSERT INTO bids (post_id, amount, voter_id, amount_minor, id) VALUES (?, ?, ?, ?, ?)"
+          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor, crypto.randomUUID()),
           env.DB.prepare(`
             SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
             FROM bids
@@ -2789,7 +2791,9 @@ const viewerId = getCookie(request, "value_owner");
           nextCursor = hasMore && lastRoot ? lastRoot.created_at + "|" + lastRoot.id : null;
           if (pageRoots.length) {
             const rootIds = pageRoots.map(root => root.id);
-            const placeholders = rootIds.map(() => "?").join(",");
+            // Reuse bound root IDs in both predicates; at 50 roots the old
+            // duplicate placeholders exceeded D1's 100-parameter limit.
+            const placeholders = rootIds.map((_, index) => "?" + (index + 6)).join(",");
             const threadSql = `
               SELECT c.id, c.parent_id, c.author_hash, c.content, c.created_at,
                 c.creator_reply, c.creator_replied_at, cp.display_name AS creator_reply_author,
@@ -2805,7 +2809,7 @@ const viewerId = getCookie(request, "value_owner");
                 AND (c.id IN (${placeholders}) OR c.parent_id IN (${placeholders}))
               ORDER BY c.created_at ASC, c.id ASC
             `;
-            const threadArgs = [viewerHash, viewerHash, viewerHash, viewerHash, id, ...rootIds, ...rootIds];
+            const threadArgs = [viewerHash, viewerHash, viewerHash, viewerHash, id, ...rootIds];
             const threadResult = await env.DB.prepare(threadSql).bind(...threadArgs).all();
             const rows = threadResult.results || [];
             const byRoot = new Map(pageRoots.map(root => [root.id, []]));
@@ -2843,11 +2847,16 @@ const viewerId = getCookie(request, "value_owner");
         const reportedCommentIds = new Set();
         if (reporterHash && pageRows.length) {
           const commentIds = pageRows.map(comment => comment.id);
-          const placeholders = commentIds.map(() => "?").join(",");
-          const reportedRows = await env.DB.prepare(
-            `SELECT comment_id FROM comment_reports WHERE reporter_hash = ? AND comment_id IN (${placeholders})`
-          ).bind(reporterHash, ...commentIds).all();
-          for (const row of reportedRows.results || []) reportedCommentIds.add(row.comment_id);
+          // A root page may include more than 100 replies; cap each lookup
+          // at 99 comment IDs plus the reporter identity.
+          for (let start = 0; start < commentIds.length; start += 99) {
+            const chunk = commentIds.slice(start, start + 99);
+            const placeholders = chunk.map(() => "?").join(",");
+            const reportedRows = await env.DB.prepare(
+              `SELECT comment_id FROM comment_reports WHERE reporter_hash = ? AND comment_id IN (${placeholders})`
+            ).bind(reporterHash, ...chunk).all();
+            for (const row of reportedRows.results || []) reportedCommentIds.add(row.comment_id);
+          }
         }
         return json({
           comments: pageRows.map(comment => ({
@@ -3242,7 +3251,7 @@ const viewerId = getCookie(request, "value_owner");
         ];
         if (hidePost) {
           statements.push(env.DB.prepare(
-            "UPDATE posts SET status = 'hidden' WHERE id = ? AND changes() = 1"
+            "UPDATE posts SET status = 'hidden', creator_paused = 0 WHERE id = ? AND changes() = 1"
           ).bind(report.post_id));
           statements.push(env.DB.prepare(`
             UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP

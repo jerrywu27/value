@@ -32,3 +32,5 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Test database migrations and rate-limit SQL
         run: python -m unittest discover -s tests -v
+      - name: Rehearse core business journeys on disposable D1 and R2
+        run: npm run test:acceptance

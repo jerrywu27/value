@@ -268,7 +268,7 @@ class FakeD1 {
             .map(row => ({comment_id:row.comment_id}))};
         }
         if (sql.includes("SELECT media_key AS media_key FROM post_media") && sql.includes("UNION")) {
-          const keys = new Set(args.slice(0, args.length / 2));
+          const keys = new Set(args);
           const used = [];
           for (const key of keys) {
             if ([...db.postMedia.values()].some(row => row.media_key === key) || [...db.posts.values()].some(post => post.image_key === key)) {
@@ -446,8 +446,7 @@ class FakeD1 {
           const viewerHash = args[0], authorHash = args[2], postId = args[4];
           let rows = [...db.comments.values()].filter(row => row.post_id === postId && row.status === "visible");
           if (sql.includes("c.id IN (")) {
-            const n = (args.length - 5) / 2;
-            const ids = new Set(args.slice(5, 5 + n));
+            const ids = new Set(args.slice(5));
             rows = rows.filter(row => ids.has(row.id) || ids.has(row.parent_id));
             const roots = new Map([...db.comments.values()].filter(row => ids.has(row.id)).map(row=>[row.id,row]));
             rows.sort((a,b) => {
@@ -650,7 +649,7 @@ class FakeD1 {
           post.status = "deleted";
           return {meta:{changes:1}};
         }
-        if (q.startsWith("UPDATE posts SET status = 'closed' WHERE id = ? AND owner_hash = ? AND status = 'deleted'")) {
+        if (q.startsWith("UPDATE posts SET status = 'hidden', creator_paused = 1 WHERE id = ? AND owner_hash = ? AND status = 'deleted'")) {
           const [postId, ownerHash] = args;
           const post = db.posts.get(postId);
           if (!post || post.owner_hash !== ownerHash || post.status !== "deleted") return {meta:{changes:0}};
@@ -668,7 +667,8 @@ class FakeD1 {
           return {meta:{changes}};
         }
         if (q.startsWith("UPDATE posts SET status = ?")) {
-          const [status, postId, ownerHash] = args;
+          const [storedStatus, creatorPaused, postId, ownerHash] = args;
+          const status = creatorPaused ? "closed" : storedStatus;
           const post = db.posts.get(postId);
           const canRestore = q.includes("status = 'deleted'") && post?.status === "deleted";
           if (!post || post.owner_hash !== ownerHash || (!canRestore && !["active","closed"].includes(post.status))) {
@@ -720,11 +720,12 @@ class FakeD1 {
           return {meta:{changes:1}};
         }
         if (q.startsWith("INSERT INTO bids")) {
-          const [post_id,amount,voter_id,amount_minor] = args;
+          const [post_id,amount,voter_id,amount_minor,id] = args;
+          assert.match(id, /^[0-9a-f-]{36}$/i, "bid must supply a database primary key");
           if (db.bids.some(b => b.post_id === post_id && b.voter_id === voter_id)) {
             throw new Error("UNIQUE constraint failed: bids.post_id, bids.voter_id");
           }
-          db.bids.push({post_id,amount,voter_id,amount_minor});
+          db.bids.push({post_id,amount,voter_id,amount_minor,id});
           return { meta:{changes:1} };
         }
         if (q.startsWith("INSERT OR IGNORE INTO post_views")) {
@@ -753,11 +754,12 @@ class FakeD1 {
     // Model D1's transactional batch behavior for estimate acceptance.
     const firstSql = statements[0]?.sql?.replace(/\\s+/g, " ").trim() || "";
     if (firstSql.startsWith("INSERT INTO bids") && statements[1]?.sql?.includes("SELECT COUNT(*) AS votes")) {
-      const [post_id, amount, voter_id, amount_minor] = statements[0].boundArgs;
+      const [post_id, amount, voter_id, amount_minor, id] = statements[0].boundArgs;
+      assert.match(id, /^[0-9a-f-]{36}$/i, "bid must supply a database primary key");
       if (this.bids.some(bid => bid.post_id === post_id && bid.voter_id === voter_id)) {
         throw new Error("UNIQUE constraint failed: bids.post_id, bids.voter_id");
       }
-      this.bids.push({post_id, amount, voter_id, amount_minor});
+      this.bids.push({post_id, amount, voter_id, amount_minor, id});
       try {
         if (this.failBidBatchAt === "aggregate") throw new Error("simulated estimate aggregate failure");
         const postBids = this.bids.filter(bid => bid.post_id === post_id);
@@ -870,8 +872,9 @@ class FakeD1 {
         const applied = changes === 1 && post ? 1 : 0;
         if (applied) post.views++;
         changes = applied;
-      } else if (q.startsWith("UPDATE posts SET status = ? WHERE owner_hash = ? AND")) {
-        const [nextStatus, ownerHash, postId] = a;
+      } else if (q.startsWith("UPDATE posts SET status = ?, creator_paused = ? WHERE owner_hash = ? AND")) {
+        const [storedStatus, creatorPaused, ownerHash, postId] = a;
+        const nextStatus = creatorPaused ? "closed" : storedStatus;
         const post = this.posts.get(postId);
         const eligible = q.includes("status = 'deleted'")
           ? post?.status === "deleted"
@@ -2307,7 +2310,7 @@ test("startup network failure offers an in-app retry action", async () => {
 
 test("successful publish and bid writes keep success independent from optional feed refresh", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  const publishStart = html.indexOf('const createdPost = await api("/api/posts", {');
+  const publishStart = html.indexOf('let createdPost;');
   const publishEnd = html.indexOf('go("detail", createdPost.id);', publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const publishFlow = html.slice(publishStart, publishEnd);
@@ -4138,7 +4141,7 @@ test("bulk post deletion resolves comment notifications only for successfully de
 });
 
 test("platform post hiding resolves unread comment notifications in the same moderation batch", () => {
-  assert.match(source, /UPDATE posts SET status = 'hidden' WHERE id = \? AND changes\(\) = 1/);
+  assert.match(source, /UPDATE posts SET status = 'hidden', creator_paused = 0 WHERE id = \? AND changes\(\) = 1/);
   assert.ok(source.includes("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP"));
   assert.ok(source.includes("type = 'new_comment' AND read_at IS NULL AND changes() = 1"));
   assert.ok(source.includes("p.status = 'hidden'"));
