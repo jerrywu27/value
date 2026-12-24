@@ -1361,7 +1361,24 @@ function card(post) {
     : "";
   const recommendation = post.recommendation && typeof post.recommendation === "object" ? post.recommendation : null;
   const recommendationHtml = recommendation
-    ? '<p class="sub recommendation-summary">' + (Number(recommendation.followedCreators || 0) > 0 ? '与你关注的 ' + Number(recommendation.followedCreators) + ' 位创作者的内容类别相关' : '根据社区质量与内容新鲜度推荐') + '</p>'
+    ? (() => {
+        const followed = Math.max(0, Number(recommendation.followedCreators || 0));
+        const estimated = Math.max(0, Number(recommendation.estimatedCategoryActivity || 0));
+        const basis = recommendation.basis;
+        const reason = basis === "followed-and-estimate-history"
+          ? "结合你关注的创作者和近期估价兴趣推荐"
+          : basis === "estimate-history"
+            ? "根据你近期参与估价的内容类别推荐"
+            : basis === "followed-category"
+              ? "与你关注的创作者发布类别相关"
+              : "根据社区质量、内容新鲜度与探索机会推荐";
+        const detail = [
+          followed > 0 ? "关注类别匹配" : "",
+          estimated > 0 ? "近期估价类别匹配" : ""
+        ].filter(Boolean).join(" · ");
+        return '<p class="sub recommendation-summary" aria-label="推荐理由">' + reason +
+          (detail ? '<span class="recommendation-detail"> · ' + detail + '</span>' : '') + '</p>';
+      })()
     : "";
   const trend = post.trend && typeof post.trend === "object" ? post.trend : null;
   const trendHtml = trend
