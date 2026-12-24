@@ -2000,6 +2000,9 @@ const viewerId = getCookie(request, "value_owner");
         const viewerHash = viewerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerId)
           ? await sha256Hex(viewerId) : "";
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
+        // Treat space-separated search terms as an AND query across title, category, and currency.
+        // This makes multi-word product searches useful without requiring a heavyweight search service.
+        const searchTerms = [...new Set(query.split(/\\s+/).filter(Boolean))].slice(0, 5);
         const category = url.searchParams.get("category") || "";
         const currency = url.searchParams.get("currency") || "";
         const reveal = url.searchParams.get("reveal") || "all";
@@ -2032,11 +2035,11 @@ const viewerId = getCookie(request, "value_owner");
           filterClauses.push("(p.created_at < ? OR (p.created_at = ? AND p.id <= ?))");
           filterArgs.push(snapshotCreatedAt, snapshotCreatedAt, snapshotId);
         }
-        if (query) {
+        for (const term of searchTerms) {
           filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
             OR instr(lower(p.category), lower(?)) > 0
             OR instr(lower(p.currency), lower(?)) > 0)`);
-          filterArgs.push(query, query, query);
+          filterArgs.push(term, term, term);
         }
         if (category) {
           filterClauses.push("p.category = ?");
@@ -2099,14 +2102,21 @@ const viewerId = getCookie(request, "value_owner");
         const needsCreatorDiversity = ["for-you", "trending", "quality"].includes(sort);
         const estimateVoterId = getCookie(request, "value_voter");
         const hasEstimateIdentity = isValidOwnerId(estimateVoterId);
-        const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
+        const orderByArgs = sort === "relevance" && query
+          ? [query, query, query, query, ...searchTerms.flatMap(term => [term, term, term])]
+          : [];
+        const relevanceTermScore = searchTerms.length
+          ? searchTerms.map(() => `CASE WHEN instr(lower(p.title), lower(?)) > 0 THEN 3
+              WHEN instr(lower(p.category), lower(?)) > 0 THEN 2
+              WHEN instr(lower(p.currency), lower(?)) > 0 THEN 1 ELSE 0 END`).join(" + ")
+          : "0";
         const orderBy = {
           relevance: query
             ? `CASE WHEN lower(p.title) = lower(?) THEN 0
                 WHEN instr(lower(p.title), lower(?)) > 0 THEN 1
                 WHEN instr(lower(p.category), lower(?)) > 0 THEN 2
                 WHEN instr(lower(p.currency), lower(?)) > 0 THEN 3 ELSE 4 END,
-                p.created_at DESC, p.id DESC`
+                (${relevanceTermScore}) DESC, p.created_at DESC, p.id DESC`
             : "p.created_at DESC, p.id DESC",
           newest: "p.created_at DESC, p.id DESC",
           "near-reveal": `CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN 0
