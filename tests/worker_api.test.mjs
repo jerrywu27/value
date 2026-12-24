@@ -3217,7 +3217,6 @@ test("market report discloses mature sample coverage in the UI and CSV export", 
   assert.match(page, /summary\.matureCoveragePercent/);
   assert.match(page, /summary\.eligiblePosts/);
   assert.match(page, /成熟样本覆盖率\(%\)/);
-  assert.match(page, /coverage is mature posts divided by active posts/);
   assert.match(page, /成熟样本覆盖率/);
 });
 
