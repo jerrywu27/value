@@ -2784,6 +2784,20 @@ test("discovery relevance ranking prioritizes exact title, title match, category
   assert.ok(query.includes("p.created_at DESC, p.id DESC"));
 });
 
+test("discovery search requires every normalized word and ranks title matches above category or currency matches", async () => {
+  const e = env();
+  const response = await worker.fetch(request("/api/discover?q=Sony%20Camera&sort=relevance"), e);
+  assert.equal(response.status, 200);
+  const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));
+  assert.ok(query);
+  assert.equal((query.match(/instr\(lower\(p\.title\), lower\(\?\)\) > 0/g) || []).length >= 2, true,
+    "each search word should be matched independently");
+  assert.match(query, /instr\(lower\(p\.category\), lower\(\?\)\) > 0/);
+  assert.match(query, /instr\(lower\(p\.currency\), lower\(\?\)\) > 0/);
+  assert.match(query, /THEN 3[\s\S]*THEN 2[\s\S]*THEN 1/);
+  assert.match(query, /\) DESC, p\.created_at DESC, p\.id DESC/);
+});
+
 test("discovery price sorts interpolate the reveal threshold into executable SQL", async () => {
   for (const sort of ["price-low", "price-high", "disagreement"]) {
     const e = env();
