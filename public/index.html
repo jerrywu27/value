@@ -3250,6 +3250,7 @@ document.addEventListener("click", async event => {
       toast("批量更新完成：成功 " + changed + " 条" + (skipped ? "，未变化或不可用 " + skipped + " 条" : ""));
     } catch (error) {
       toast(error.status === 429 ? "操作过于频繁，请稍后重试" : "批量更新失败，请刷新后重试");
+      updateCreatorNotificationBulkControls();
     }
     return;
   }
