@@ -369,7 +369,7 @@
   .home-start .hero-actions button { padding:9px; font-size:14px }
   .board-row { font-size:14px }
 }
-#sandbox-info[hidden], nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
+[data-try-estimate][hidden], #sandbox-info[hidden], nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
 </style>
 </head>
 <body>
@@ -2206,6 +2206,11 @@ function communityBoard(root, kind) {
   let rows = [];
   let index = 0;
   function paint() {
+    const shortcut = waiting && document.querySelector("[data-try-estimate]");
+    if (shortcut) {
+      shortcut.hidden = !rows.length;
+      shortcut.onclick = () => { if (rows[index]) openPost(rows[index].id); };
+    }
     if (!rows.length) {
       list.innerHTML = `<div class="space-empty">${waiting ? t("暂时没有符合条件的内容。", "No matching posts right now.") : t("这个范围还没有参与记录。", "No activity for this selection.")}
         <div class="actions"><button type="button" class="secondary" data-board-explore>${t("去逛逛", "Explore")}</button></div></div>`;
@@ -2311,7 +2316,17 @@ function renderHome(sorted) {
     {name:"技能服务",description:"设计、维修、咨询与专业服务",icon:"↗"},
     {name:"奇怪需求",description:"脑洞问题、特别需求与新鲜点子",icon:"✦"}
   ];
-  app.innerHTML = `<div class="home-start"><section class="hero">
+  const practice = sorted.find(post => hasRevealedPrice(post) && post.title.startsWith("【示例】"));
+  const guide = document.querySelector("#sandbox-info")?.hidden === false
+    ? `<section class="panel" style="margin-top:14px" data-practice>
+        <strong>${en ? "Try a community valuation" : "体验一次社区估价"}</strong>
+        <p class="muted">${en ? "Submit your own price. Five estimates unlock the group result. Track your difference in My estimates." : "先报出自己的价格。凑齐 5 份估价后，去「我的估价」看你和大家差多少。"}</p>
+        <div class="actions">
+          <button type="button" data-try-estimate hidden>${en ? "Try an estimate" : "试着估一次"}</button>
+          ${practice ? `<button type="button" class="secondary" data-open-post="${esc(practice.id)}">${en ? "View a sample result" : "查看已揭晓示例"}</button>` : ""}
+          <button type="button" class="secondary" data-go="estimates">${en ? "My estimates" : "我的估价"}</button>
+        </div></section>` : "";
+  app.innerHTML = `${guide}<div class="home-start"><section class="hero">
     <div class="eyebrow">VALUE COMMUNITY</div>
     <h1>${en ? "What’s it worth?" : "一件东西值不值，"}<br><em>${en ? "Ask the community." : "让大家来估价。"}</em></h1>
     <p>${en ? "Estimate independently. Five estimates unlock the community median." : "先给出自己的判断。集齐 5 份估价，就能看到大家的报价中位数。"}</p>

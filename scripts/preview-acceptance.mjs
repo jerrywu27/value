@@ -45,10 +45,10 @@ try {
   assert.ok(!(await api('me/saved','GET',undefined,owner)).savedIds.includes(id));
   assert.equal((await api('discover?q='+encodeURIComponent('隔离测试键盘'))).total,1);
   console.log('PASS isolated preview community, voting, history, discussion, search and private saves');
-  if(process.env.SANDBOX_BROWSER) {
+  if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
-    const child=spawn("node",[process.env.SANDBOX_BROWSER,String(await mf.ready)],{stdio:"inherit"});
+    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
 }finally{await mf.dispose()}
