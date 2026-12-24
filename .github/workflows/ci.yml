@@ -28,9 +28,9 @@ jobs:
         run: npm exec -- wrangler deploy --dry-run
       - name: Check Worker syntax
         run: node --check src/index.js
-      - name: Test Worker API behavior
-        run: node --test tests/*.test.mjs
+      - name: Test Worker API and frontend contracts
+        run: npm test
       - name: Test database migrations and rate-limit SQL
-        run: python -m unittest discover -s tests -v
+        run: npm run test:migrations
       - name: Rehearse core business journeys on disposable D1 and R2
         run: npm run test:acceptance
