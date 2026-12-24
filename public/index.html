@@ -517,6 +517,13 @@
 .evidence-body p {white-space:pre-wrap;margin:0;max-width:100%}
 .evidence-warning {padding:10px;border:1px solid #b79d61;border-radius:8px}
 .evidence-snippet {display:flex;flex-direction:column;align-items:flex-start;gap:5px;overflow-wrap:anywhere;font-size:.9em}
+ .watch-entry {border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;min-width:0;overflow-wrap:anywhere}
+.watch-entry h3 {margin:8px 0}
+.watch-entry progress {width:100%;accent-color:var(--lime)}
+.watch-stats {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.watch-stats span {padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:.9em}
+.watch-new {color:var(--lime);font-weight:600}
+#saved-posts .filters label {max-width:100%}
 </style>
 </head>
 <body>
@@ -547,6 +554,7 @@
 <script src="/market-tools.js"></script>
 <script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
+<script src="/watchlist.js"></script>
 <script>
 "use strict";
 
@@ -617,16 +625,14 @@ function writeLocalPostIds(key, ids) {
 
 function savedPostIds() { return readLocalPostIds(SAVED_POSTS_KEY); }
 async function loadSavedState() {
-  const localIds = savedPostIds();
   try {
     const remote = await api("/api/me/saved");
-    const merged = [...new Set([...localIds, ...(remote.savedIds || [])])].slice(0, 30);
-    if (merged.some((id, index) => id !== (remote.savedIds || [])[index]) || merged.length !== (remote.savedIds || []).length) {
-      const synced = await api("/api/me/saved", {method:"POST", body:{postIds:merged}});
-      writeLocalPostIds(SAVED_POSTS_KEY, synced.savedIds || []);
-    } else writeLocalPostIds(SAVED_POSTS_KEY, remote.savedIds || []);
-  } catch {
-    // Preserve the previous browser cache when the API is temporarily unavailable.
+    // A successful server response for the current cookie is authoritative.
+    // Never re-upload old cache entries after another recovered device removed them.
+    writeLocalPostIds(SAVED_POSTS_KEY, remote.savedIds || []);
+  } catch (error) {
+    if(error.status===401)writeLocalPostIds(SAVED_POSTS_KEY,[]);
+    // Preserve saved indicators during a transient outage, not the private watchlist.
   }
 }
 function recentPostIds() { return readLocalPostIds(RECENT_POSTS_KEY); }
@@ -639,6 +645,7 @@ async function toggleSavedPost(id) {
   try {
     const result = await api("/api/me/saved", {method:"PUT", body:{postId:id, saved:!exists}});
     writeLocalPostIds(SAVED_POSTS_KEY, result.savedIds || []);
+    window.ValueWatchlist?.refreshBadge(true);
     toast(exists
       ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
       : (uiLocale === "en" ? "Saved to My space · synced" : "已收藏，已同步到云端"));
@@ -656,16 +663,15 @@ function recordRecentPost(id) {
 }
 
 async function resolveLocalPosts(ids) {
-  const known = new Map(posts.map(post => [post.id, post]));
-  const missing = ids.filter(id => !known.has(id));
-  const fetched = await Promise.allSettled(missing.map(id => api("/api/posts/" + encodeURIComponent(id))));
-  for (const result of fetched) {
-    if (result.status === "fulfilled" && result.value && result.value.id) {
-      known.set(result.value.id, result.value);
-      if (!posts.some(post => post.id === result.value.id)) posts.push(result.value);
-    }
-  }
-  return ids.map(id => known.get(id)).filter(Boolean);
+  // Recent items must still be public. Do not show a stale cached title or
+  // content after the post has become unavailable or the check fails.
+  const checked=await Promise.allSettled(ids.map(id=>api("/api/posts/"+encodeURIComponent(id))));
+  const visible=[];
+  checked.forEach((result,index)=>{
+    if(result.status==="fulfilled" && result.value?.id===ids[index])visible.push(result.value);
+    else if(result.status==="rejected" && result.reason?.status===404)posts=posts.filter(p=>p.id!==ids[index]);
+  });
+  return visible;
 }
 
 const app = document.querySelector("#app");
@@ -794,7 +800,7 @@ const APP_EN = new Map(Object.entries({
   "最多保存 30 条":"Up to 30 saved posts","最近看过":"Recently viewed","清空记录":"Clear history",
   "还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。":"Nothing saved yet. Tap “☆ Save” while exploring to keep posts here.",
   "去发现内容":"Explore posts","这里会自动整理你最近打开过的内容。":"Posts you open will appear here automatically.",
-  "隐私说明：收藏与匿名创作者凭据关联并保存在服务端；保存恢复码可在其他设备恢复收藏。最近浏览记录仍仅保存在当前浏览器。":"Privacy: saved posts and history stay in this browser. They are not uploaded or synced across devices and may be lost when browser data is cleared.",
+  "隐私说明：收藏与匿名创作者凭据关联并保存在服务端；保存恢复码可在其他设备恢复收藏。最近浏览记录仍仅保存在当前浏览器。":"Privacy: bookmarks belong to your anonymous server identity; restoring that same identity restores bookmarks. Recent history stays in this browser.",
   "☆ 收藏":"☆ Save","★ 已收藏":"★ Saved","已收藏，可在我的空间查看":"Saved to My space","已从收藏移除":"Removed from saved posts",
   "深度估价报告":"Deep valuation report","不只看平均数，进一步识别价格分布和极端报价":"Go beyond averages: inspect price distribution and outliers",
   "初步样本":"Early sample","样本积累中":"Growing sample","样本量较多":"Larger sample count",
@@ -825,7 +831,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy]")) continue;
+    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -910,6 +916,8 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   if (catalogOnly) return renderCatalog();
   window.ValueOutcomes?.refreshLocale();
   window.ValueEvidence?.refreshLocale();
+  window.ValueWatchlist?.refreshLocale();
+  paintHomeUpdates();
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
@@ -2383,6 +2391,7 @@ function exploreFromHome(filters = {}) {
 
 let homeEstimateCounts = {};
 let homeCreatorCounts = {};
+let homeWatchCounts = {};
 function paintHomeUpdates() {
   const panel = document.querySelector("#home-updates");
   if (!panel) return;
@@ -2395,7 +2404,8 @@ function paintHomeUpdates() {
     ["waiting", !almost ? waiting : 0, en ? "Waiting" : "待揭晓"],
     ["all", !waiting && !unread ? total : 0, en ? "My estimates" : "我的估价"],
     ["comments", unanswered, en ? "Awaiting reply" : "待回复评论"],
-    ["notifications", unreadCount, en ? "Unread notices" : "未读通知"]
+    ["notifications", unreadCount, en ? "Unread notices" : "未读通知"],
+    ["watchlist", homeWatchCounts.unread, en ? "Saved updates" : "收藏新动态"]
   ].filter(([,n]) => Number.isSafeInteger(n) && n > 0);
   panel.hidden = !items.length;
   panel.innerHTML = items.map(([view,n,label]) =>
@@ -2403,13 +2413,17 @@ function paintHomeUpdates() {
   panel.onclick = event => {
     const view = event.target.closest("[data-resume]")?.dataset.resume;
     if (!view) return;
-    const creator = ["notifications","comments"].includes(view);
+    const creator = ["notifications","comments","watchlist"].includes(view);
     const page = creator ? "space" : "estimates";
     history.pushState({resume:view},"","#"+page);
     render(page);
     if (!creator) window.scrollTo({top:0});
   };
 }
+window.addEventListener("watchlist-counts", event => {
+  homeWatchCounts=event.detail;
+  paintHomeUpdates();
+});
 window.addEventListener("estimate-counts", event => {
   homeEstimateCounts = event.detail;
   paintHomeUpdates();
@@ -2673,6 +2687,7 @@ function renderHome(sorted) {
   paintHomeUpdates();
   void estimateHistory.refreshBadge();
   void refreshGlobalNotificationCount(true);
+  void window.ValueWatchlist?.refreshBadge(true);
   communityBoard(app.querySelector("#home-pick"),"waiting");
   communityBoard(app.querySelector("#home-week"),"summary");
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
@@ -5007,9 +5022,8 @@ async function renderSpace() {
       <div class="section-title"><h2>我关注的创作者</h2><span class="muted">最多展示 100 位公开创作者</span></div>
       <div id="creator-following-list"><div class="empty">正在读取关注列表…</div></div>
     </section>
-    <section class="panel space-section">
-      <div class="section-title"><h2>我的收藏</h2><span class="muted">最多保存 30 条</span></div>
-      <div id="saved-posts"><div class="empty">正在整理收藏…</div></div>
+    <section class="panel space-section" id="watchlist-section">
+      <div id="saved-posts" data-watchlist><div class="empty">正在整理收藏…</div></div>
     </section>
     <section class="panel space-section">
       <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
@@ -5022,6 +5036,14 @@ async function renderSpace() {
   if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);
   else bench.hidden = true;
   const resume = history.state?.resume;
+  const watchRoot=app.querySelector("#saved-posts");
+  window.ValueWatchlist?.mount(watchRoot,resume==="watchlist"?"updates":"all");
+  if(!window.ValueWatchlist && watchRoot)watchRoot.textContent="收藏动态暂时无法加载，请刷新。";
+  if(resume==="watchlist"){
+    const section=app.querySelector("#watchlist-section");
+    app.prepend(section);
+    requestAnimationFrame(()=>{if(section.isConnected)section.scrollIntoView({block:"start"})});
+  }
   if (resume === "comments" || resume === "notifications") {
     const comments = resume === "comments";
     const filter = app.querySelector(comments ? "#creator-comments-reply" : "#creator-notifications-status");
@@ -5123,19 +5145,11 @@ async function renderSpace() {
   if (!creatorContainer?.isConnected) return;
   loadCreatorAnalytics();
   if (resume !== "comments") loadCreatorComments(true);
-  let savedIds = savedPostIds();
-  try { const remote = await api("/api/me/saved"); savedIds = remote.savedIds || []; writeLocalPostIds(SAVED_POSTS_KEY, savedIds); } catch { /* keep local cache visible */ }
-  if (!creatorContainer?.isConnected) return;
   const recentIds = recentPostIds();
-  document.querySelector("#saved-count").textContent = String(savedIds.length);
   document.querySelector("#recent-count").textContent = String(recentIds.length);
-  const [saved, recent] = await Promise.all([resolveLocalPosts(savedIds), resolveLocalPosts(recentIds)]);
-  if (currentPage !== "space") return;
-  const savedContainer = document.querySelector("#saved-posts");
+  const recent = await resolveLocalPosts(recentIds);
+  if (currentPage !== "space" || !creatorContainer?.isConnected) return;
   const recentContainer = document.querySelector("#recent-posts");
-  if (savedContainer) savedContainer.innerHTML = saved.length
-    ? `<div class="grid">${saved.map(card).join("")}</div>`
-    : `<div class="space-empty">还没有收藏。逛逛时点击“☆ 收藏”，把想比较的内容放进这里。<br><button type="button" data-go="discover" style="margin-top:12px">去发现内容</button></div>`;
   if (recentContainer) recentContainer.innerHTML = recent.length
     ? `<div class="grid">${recent.map(card).join("")}</div>`
     : `<div class="space-empty">这里会自动整理你最近打开过的内容。</div>`;
@@ -6233,6 +6247,9 @@ document.addEventListener("click", async event => {
     ownerRestoreButton.disabled = true;
     try {
       await api("/api/me/recover", {method:"POST",body:{code}});
+      writeLocalPostIds(SAVED_POSTS_KEY,[]);
+      window.ValueWatchlist?.invalidate();
+      await loadSavedState();
       if (input) input.value = "";
       const status = document.querySelector("#owner-recovery-status");
       if (status) status.textContent = "身份恢复成功，正在重新读取你的创作者内容…";

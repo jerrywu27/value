@@ -673,12 +673,76 @@ async function manageEvidence(request,env,id) {
   return next?json({evidence:evidenceView(next,true)}):json({error:"EVIDENCE_CHANGED"},409);
 }
 
+// Watchlist rows are scoped exclusively to the recoverable owner cookie.
+// Acknowledgements identify a saved incarnation and the actually displayed
+// progress/revision; acknowledging stale UI cannot consume a later update.
+const watchProgress="(SELECT COUNT(*) FROM (SELECT 1 FROM bids b WHERE b.post_id=saved_posts.post_id LIMIT 5))";
+const validWatchToken=value=>typeof value==="string" && /^[a-f0-9]{32}$/.test(value);
+async function watchlistApi(request,env,url,action) {
+  const owner=getCookie(request,"value_owner");
+  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  if((action==="list"&&request.method!=="GET") || (action!=="list"&&request.method!=="POST"))return json({error:"METHOD_NOT_ALLOWED"},405);
+  const rate=await enforceRateLimit(env,request,action==="list"?"watchlist-read":"watchlist-write",action==="list"?120:60,15*60);
+  if(!rate.allowed)return rateLimited(rate.retryAfter);
+  const hash=await sha256Hex(owner);
+  if(action==="list"){
+    const summaryOnly=url.searchParams.get("summary");
+    if(summaryOnly!==null&&summaryOnly!=="1")return json({error:"INVALID_WATCH_FILTER"},400);
+    // No hidden post text, version or progress crosses the API boundary.
+    const rows=(await env.DB.prepare(`SELECT s.post_id,s.created_at,s.watch_progress,s.watch_revision,s.watch_generation,
+      CASE WHEN p.status='active' THEN 1 ELSE 0 END AS available,
+      CASE WHEN p.status='active' THEN p.title END AS title,
+      CASE WHEN p.status='active' THEN p.category END AS category,
+      CASE WHEN p.status='active' THEN p.currency END AS currency,
+      CASE WHEN p.status='active' THEN p.evidence_revision END AS revision,
+      CASE WHEN p.status='active' THEN (SELECT COUNT(*) FROM (SELECT 1 FROM bids b WHERE b.post_id=s.post_id LIMIT 5)) END AS progress
+      FROM saved_posts s LEFT JOIN posts p ON p.id=s.post_id WHERE s.owner_hash=?
+      ORDER BY s.created_at DESC,s.post_id DESC LIMIT 101`).bind(hash).all()).results||[];
+    const items=rows.slice(0,100).map(r=>{
+      if(!r.available)return {id:r.post_id,savedAt:r.created_at,available:false};
+      const progress=Number(r.progress),revealed=progress===5;
+      const updates={near:progress===4 && r.watch_progress<4,
+        revealed:revealed && r.watch_progress<5,evidence:(r.revision||null)!==(r.watch_revision||null)};
+      return {id:r.post_id,savedAt:r.created_at,available:true,title:r.title,category:r.category,currency:r.currency,
+        progress,revealed,updates,unread:Object.values(updates).some(Boolean),
+        receipt:{id:r.post_id,generation:r.watch_generation,progress,revision:r.revision||null}};
+    });
+    const summary={total:items.length,available:0,unavailable:0,unread:0,near:0,revealed:0};
+    for(const row of items){if(row.available){summary.available++;if(row.unread)summary.unread++;if(row.progress===4)summary.near++;if(row.revealed)summary.revealed++}else summary.unavailable++}
+    return json({summary,limit:30,truncated:rows.length>100,...(!summaryOnly?{items}:{})});
+  }
+  if(action==="clear-unavailable") {
+    const body=await readJson(request);
+    if(body?.confirm!==true)return json({error:"CONFIRM_CLEANUP"},400);
+    const changed=await env.DB.prepare(`DELETE FROM saved_posts WHERE owner_hash=?
+      AND NOT EXISTS(SELECT 1 FROM posts p WHERE p.id=saved_posts.post_id AND p.status='active')`).bind(hash).run();
+    return json({removed:Number(changed.meta?.changes||0)});
+  }
+  const receipts=(await readJson(request))?.receipts;
+  if(!Array.isArray(receipts)||!receipts.length||receipts.length>30||receipts.some(r=>!validId(r?.id)||
+      !validWatchToken(r.generation)||!Number.isInteger(r.progress)||r.progress<0||r.progress>5||
+      !(r.revision===null||validWatchToken(r.revision)))||new Set(receipts.map(r=>r.id)).size!==receipts.length)return json({error:"INVALID_WATCH_RECEIPTS"},400);
+  const writes=receipts.map(r=>env.DB.prepare(`UPDATE saved_posts SET watch_progress=MAX(watch_progress,?),
+      watch_revision=CASE WHEN EXISTS(SELECT 1 FROM posts p WHERE p.id=saved_posts.post_id AND p.evidence_revision IS ?) THEN ? ELSE watch_revision END
+      WHERE owner_hash=? AND post_id=? AND watch_generation=?
+      AND EXISTS(SELECT 1 FROM posts p WHERE p.id=saved_posts.post_id AND p.status='active')
+      AND ? <= ${watchProgress}
+      AND (watch_progress<? OR (watch_revision IS NOT ? AND EXISTS(
+        SELECT 1 FROM posts p WHERE p.id=saved_posts.post_id AND p.evidence_revision IS ?)))`)
+    .bind(r.progress,r.revision,r.revision,hash,r.id,r.generation,r.progress,r.progress,r.revision,r.revision));
+  const results=await env.DB.batch(writes);
+  return json({updated:results.reduce((n,r)=>n+Number(r.meta?.changes||0),0)});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
 
     try {
+      if(url.pathname==="/api/me/watchlist")return await watchlistApi(request,env,url,"list");
+      if(url.pathname==="/api/me/watchlist/read")return await watchlistApi(request,env,url,"read");
+      if(url.pathname==="/api/me/watchlist/clear-unavailable")return await watchlistApi(request,env,url,"clear-unavailable");
       const evidencePath=url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/evidence$/);
       if(evidencePath) {
         let id;try{id=decodeURIComponent(evidencePath[1])}catch{return json({error:"INVALID_POST_ID"},400)}
@@ -799,10 +863,13 @@ export default {
           if (!rate.allowed) return rateLimited(rate.retryAfter);
           const body = await readJson(request);
           if (!Array.isArray(body?.postIds) || body.postIds.length > 30 || body.postIds.some(id => !validId(id))) return json({ error: "INVALID_SAVED_POSTS" }, 400);
-          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?").bind(ownerHash).first();
-          const slots = Math.max(0, 30 - Number(count?.total || 0));
-          for (const postId of [...new Set(body.postIds)].slice(0, slots)) {
-            await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) SELECT ?, id FROM posts WHERE id = ? AND status = 'active'").bind(ownerHash, postId).run();
+          for (const postId of [...new Set(body.postIds)]) {
+            try {
+              await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) SELECT ?, id FROM posts WHERE id = ? AND status = 'active'").bind(ownerHash, postId).run();
+            } catch(error) {
+              if(String(error?.message||"").includes("SAVED_POST_LIMIT")) break;
+              throw error;
+            }
           }
         } else {
           const rate = await enforceRateLimit(env, request, "saved-posts-write", 60, 15 * 60);
@@ -812,9 +879,13 @@ export default {
           if (body.saved) {
             const post = await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(body.postId).first();
             if (!post) return json({ error: "POST_NOT_FOUND" }, 404);
-            const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM saved_posts WHERE owner_hash = ?").bind(ownerHash).first();
-            if (Number(count?.total || 0) >= 30) return json({ error: "SAVED_POST_LIMIT", limit: 30 }, 409);
-            await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) VALUES (?, ?)").bind(ownerHash, body.postId).run();
+            try {
+              await env.DB.prepare("INSERT OR IGNORE INTO saved_posts (owner_hash, post_id) SELECT ?, id FROM posts WHERE id = ? AND status = 'active'").bind(ownerHash, body.postId).run();
+            } catch(error) {
+              if(String(error?.message||"").includes("SAVED_POST_LIMIT"))return json({error:"SAVED_POST_LIMIT",limit:30},409);
+              throw error;
+            }
+            if(!await env.DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").bind(body.postId).first())return json({error:"POST_NOT_FOUND"},404);
           } else {
             await env.DB.prepare("DELETE FROM saved_posts WHERE owner_hash = ? AND post_id = ?").bind(ownerHash, body.postId).run();
           }
@@ -2114,10 +2185,12 @@ export default {
                 ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
               EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes,
               (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
-                ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence
+                ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence,
+              (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN ('watch_progress','watch_revision','watch_generation')) AS watchlist,
+              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers
           `).first();
           const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6 };
+            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2 };
           return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
         } catch {
           return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);

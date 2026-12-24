@@ -75,9 +75,33 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0040_voter_estimate_history.sql").read_text())
         self.db.executescript((MIGRATIONS / "0041_creator_outcomes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0042_post_evidence.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0043_saved_watch_state.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_watch_baseline_and_database_cap(self):
+        with sqlite3.connect(":memory:") as db:
+            db.execute("PRAGMA foreign_keys=ON")
+            for migration in sorted(MIGRATIONS.glob("*.sql"))[:-1]:
+                db.executescript(migration.read_text())
+            db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,currency,evidence_revision) VALUES ('old','Legacy','闲置好物',100,10000,'CNY','old-rev')")
+            for i in range(4):
+                db.execute("INSERT INTO bids(id,post_id,voter_id,amount,amount_minor) VALUES (?,'old',?,100,10000)",(str(i),'v'+str(i)))
+            db.execute("INSERT INTO saved_posts(owner_hash,post_id,created_at) VALUES ('owner','old','2026-01-01 00:00:00')")
+            db.executescript((MIGRATIONS/"0043_saved_watch_state.sql").read_text())
+            row=db.execute("SELECT created_at,watch_progress,watch_revision,length(watch_generation) FROM saved_posts").fetchone()
+            self.assertEqual(row,('2026-01-01 00:00:00',4,'old-rev',32))
+            for i in range(30):
+                db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,currency) VALUES (?,?, '闲置好物',100,10000,'CNY')",(f'new{i}',f'New {i}'))
+            for i in range(29):
+                db.execute("INSERT INTO saved_posts(owner_hash,post_id) VALUES ('owner',?)",(f'new{i}',))
+            db.execute("INSERT OR IGNORE INTO saved_posts(owner_hash,post_id) VALUES ('owner','old')")
+            with self.assertRaisesRegex(sqlite3.IntegrityError,"SAVED_POST_LIMIT"):
+                db.execute("INSERT OR IGNORE INTO saved_posts(owner_hash,post_id) VALUES ('owner','new29')")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM saved_posts WHERE owner_hash='owner'").fetchone()[0],30)
+            db.execute("INSERT INTO saved_posts(owner_hash,post_id) VALUES ('other','new29')")
+            self.assertEqual(db.execute("SELECT watch_progress,length(watch_generation) FROM saved_posts WHERE owner_hash='other'").fetchone(),(0,32))
 
     def test_optional_evidence_migration_preserves_legacy_posts_and_checks_category(self):
         v=self.db.execute("SELECT evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_prior_estimates FROM posts WHERE id='post-1'").fetchone()
@@ -570,7 +594,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_saved_posts_are_unique_and_cascade_with_posts(self):
         columns = {row[1] for row in self.db.execute("PRAGMA table_info('saved_posts')")}
-        self.assertEqual(columns, {"owner_hash", "post_id", "created_at"})
+        self.assertEqual(columns, {"owner_hash", "post_id", "created_at", "watch_progress", "watch_revision", "watch_generation"})
         owner = "a" * 64
         self.db.execute("INSERT INTO saved_posts (owner_hash, post_id) VALUES (?, ?)", (owner, "post-1"))
         with self.assertRaises(sqlite3.IntegrityError):
@@ -711,7 +735,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 42)
+        self.assertEqual(len(migration_files), 43)
 
 
 if __name__ == "__main__":

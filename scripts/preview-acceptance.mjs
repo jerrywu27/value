@@ -110,10 +110,21 @@ try {
   await api(op,'DELETE',{revision:optIn.revision},owner);
   assert.equal((await api(post+'/outcome')).outcome,null);
   console.log('PASS durable-object journal create, visibility, snapshot and withdrawal');
+  await api('me/watchlist','GET',undefined,'',401);
+  const beforeWatch=await api('me/watchlist','GET',undefined,viewer);
+  assert.equal(beforeWatch.summary.unread,0);
+  await api('me/saved','PUT',{postId:extra.id,saved:true},viewer);
+  await api('me/posts/'+extra.id+'/evidence','PUT',{revision:null,evidence:{description:'更新的合成音箱规格',context:'used'}},owner);
+  const watch=await api('me/watchlist','GET',undefined,viewer);
+  assert.equal(watch.summary.unread,1);
+  assert.equal(watch.items.find(r=>r.id===extra.id).updates.evidence,true);
+  assert.equal((await api('me/watchlist','GET',undefined,owner)).summary.total,0);
+  assert.ok(!('items' in await api('me/watchlist?summary=1','GET',undefined,viewer)));
+  console.log('PASS private durable-object watchlist snapshots, evidence updates and identity isolation');
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
-    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1]}});
+    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
 }finally{await mf.dispose()}

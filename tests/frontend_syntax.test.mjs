@@ -134,7 +134,7 @@ test("older parent threads do not cause paginated replies to disappear", async (
 });
 
 
-test("personal space keeps saved posts and recent history local, bounded, and navigable", async () => {
+test("personal space keeps authoritative saved state and validated bounded recent history", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /const SAVED_POSTS_KEY = "value_saved_posts_v1"/);
   assert.match(html, /const RECENT_POSTS_KEY = "value_recent_posts_v1"/);
@@ -146,7 +146,10 @@ test("personal space keeps saved posts and recent history local, bounded, and na
   assert.match(html, /function toggleSavedPost\(id\)/);
   assert.match(html, /function recordRecentPost\(id\)/);
   assert.match(html, /async function resolveLocalPosts\(ids\)/);
-  assert.match(html, /Promise\.allSettled\(missing\.map/);
+  assert.match(html, /Promise\.allSettled\(ids\.map/);
+  const savedLoader=html.slice(html.indexOf("async function loadSavedState()"),html.indexOf("function recentPostIds()"));
+  assert.match(savedLoader,/writeLocalPostIds\(SAVED_POSTS_KEY, remote.savedIds/);
+  assert.doesNotMatch(savedLoader,/method:"POST"/,"a stale local cache must never resurrect removed bookmarks");
   assert.match(html, /async function renderSpace\(\)/);
   assert.match(html, /id="saved-posts"/);
   assert.match(html, /id="creator-feed-list"/);
