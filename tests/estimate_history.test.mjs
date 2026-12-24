@@ -48,3 +48,35 @@ test("estimate filters and read receipts validate inputs before database access"
     assert.deepEqual(await response.json(), { error: "INVALID_IDS" });
   }
 });
+
+test("the review needs the voter's cookie, never a supplied ID or creator code", async () => {
+  for (const cookie of ["", "value_owner=" + id, "value_voter=invalid"]) {
+    const response = await worker.fetch(new Request(base + "/review?voter_id=" + id, { headers: { cookie } }), {});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.has("set-cookie"), false);
+    assert.deepEqual(await response.json(), {
+      limit: 30, summary: { total: 0, lower: 0, close: 0, higher: 0 }, categories: []
+    });
+  }
+});
+
+test("review bands include both 10% boundaries, reject missing medians and return counts only", async () => {
+  const rows = [
+    [90, 100], [110, 100], [89, 100], [111, 100], [11, 12], [13, 12],
+    [9, 9], [10, 9], [12, 0], [1, null], [null, 120]
+  ].map(([amount_minor, median_minor]) => ({amount_minor, median_minor, category:"技能服务", post_id:id}));
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /p\.status = 'active'/);
+      return { bind(voter, limit) {
+        assert.equal(voter, id);
+        assert.equal(limit, 30);
+        return { all: async () => ({results: rows}) };
+      }};
+    }
+  };
+  const response = await worker.fetch(new Request(base + "/review", {headers:{cookie:"value_voter=" + id}}), { DB });
+  const summary = { total: 8, lower: 1, close: 5, higher: 2 };
+  assert.deepEqual(await response.json(), {limit:30, summary, categories:[{category:"技能服务", ...summary}]});
+});

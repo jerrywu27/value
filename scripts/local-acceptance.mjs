@@ -229,6 +229,25 @@ try {
   assert.equal((await bulkNotice('unread', noticeIds)).updated, 0);
   assert.equal((await call('/api/me/notifications/unread-count', { cookie: owner })).unreadCount, notices.unreadCount);
   pass('real D1 bulk notification updates, owner isolation, counts and idempotent retries');
+  const homeCounts = () => call('/api/me/notifications/unread-count?home=1', { cookie: owner });
+  const replyPath = '/api/me/comments/' + c.comment.id + '/reply';
+  const sendReply = { method: 'POST', body: { content: 'Thank you for the question' } };
+  const beforeReply = await homeCounts();
+  assert.equal(beforeReply.unanswered, 2);
+  await call(replyPath, { ...sendReply, cookie: other, expect: 404 });
+  assert.deepEqual(await homeCounts(), beforeReply);
+  await call(replyPath, { ...sendReply, cookie: owner });
+  const afterReply = { unanswered: 1, unreadCount: beforeReply.unreadCount - 1 };
+  assert.deepEqual(await homeCounts(), afterReply);
+  await call(replyPath, { ...sendReply, cookie: owner });
+  assert.deepEqual(await homeCounts(), afterReply);
+  const resolved = (await call('/api/me/notifications?status=read', { cookie: owner })).items;
+  assert.deepEqual(resolved.map(item => item.commentId), [c.comment.id]);
+  const unreadPath = '/api/me/notifications/' + resolved[0].id + '/unread';
+  await call(unreadPath, { cookie: other, method: 'POST', body: {}, expect: 404 });
+  await call(unreadPath, { cookie: owner, method: 'POST', body: {} });
+  assert.deepEqual(await homeCounts(), { unanswered: 1, unreadCount: beforeReply.unreadCount });
+  pass('creator reply clears only its own notice, refreshes home totals and supports restoring unread');
 
   const marketFilter = '/api/market/overview?currency=CNY&days=90&category=' + encodeURIComponent('闲置好物');
   const immatureMarket = await call(marketFilter);
@@ -320,6 +339,10 @@ try {
   assert.ok((await counts('all')).some(item => item.id === 'history-13'));
   assert.ok(!(await counts('all')).some(item => ['history-15','history-16'].includes(item.id)));
   assert.ok(!(await counts('waiting')).some(item => item.id.startsWith('history-')));
+  assert.ok(!(await counts('suggested')).some(item => item.id.startsWith('history-')));
+  const suggested = (await board('suggested', owner, '&category=技能服务')).items;
+  assert.equal(suggested.length, 6);
+  assert.ok(suggested.every(item => item.count < 5 && Number(item.id.split('-')[1]) < 15));
   assert.equal((await board('waiting', owner, '&category=技能服务')).items[0].id, 'history-14');
   pass('historical bids, hidden posts and previous participation excluded from live recommendations');
   const first = await historyPage('');
@@ -347,6 +370,14 @@ try {
   assert.deepEqual(second.items.map(item => item.id), ['history-02','history-01','history-00']);
   assert.equal(new Set(first.items.concat(second.items).map(row => row.id)).size, 15);
   pass('private history covers same-second pagination, active-only filtering, JPY and exact decimal differences');
+  const review = await historyPage('/review');
+  assert.deepEqual(review, {
+    limit: 30, summary: { total: 2, lower: 1, close: 0, higher: 1 },
+    categories: [{ category: '技能服务', total: 2, lower: 1, close: 0, higher: 1 }]
+  });
+  assert.equal((await call(myResults + '/review', { cookie: owner })).summary.total, 0);
+  assert.equal((await historyPage('/summary')).unread, 2);
+  pass('private review counts each revealed estimate once across JPY and CNY without changing read receipts');
 
   await call(myResults + '?before=invalid', { cookie: voterCookie, expect: 400 });
   await call(myResults + '?state=constructor', { cookie: voterCookie, expect: 400 });

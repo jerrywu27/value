@@ -252,7 +252,7 @@ test("trending discovery cards explain recent activity signals", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /const trend = post\.trend/);
   assert.match(html, /value="for-you"/);
-  assert.match(html, /followedCreators/);
+  assert.match(html, /basis === "followed-category"/);
   assert.match(html, /近 7 天：/);
   assert.match(html, /新报价/);
   assert.match(html, /条讨论/);

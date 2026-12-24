@@ -881,6 +881,7 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 
 - `GET /api/me/estimates?state=all|unread|waiting|almost|revealed` 每页返回 12 条及 `nextCursor`。将游标按 URL 参数编码为 `before` 读取下一页。同一秒的记录用内容 ID 决定顺序。
 - `GET /api/me/estimates/summary` 只返回各状态数量。状态统计最多检查每条内容的前五份报价。列表只为当前分页窗口计算中位数。
+- 展开「估价复盘」时才调用 `GET /api/me/estimates/review`。按本浏览器的估价时间，选取最多 30 件仍公开且已揭晓的内容。每件按原币种最小单位与当下中位数比较，差额在 ±10% 以内（含边界）计为接近，其余分为偏低和偏高。接口只返回总计及各分类计数，查看复盘不会改变已读状态。中位数含自己的报价，复盘不能用来判断准确率。
 - `POST /api/me/estimates/read` 接受 JSON 对象，`ids` 为 1 至 50 个内容 ID。只更新该访客已参与、仍公开且已揭晓的内容。重复提交不会重复记录。历史结果首次上线时默认为未读。
 - `GET /api/discover?reveal=eligible&sort=near-reveal` 排除当前创作者自己的内容、本浏览器已估和已揭晓的内容。复制筛选链接后，接收者看到的是按自己身份筛选的结果。
 
@@ -897,5 +898,16 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 `GET /api/community` 接受可选的 `category` 和以下 `mode`。所有模式只展示当前公开的帖子，不返回心理价或单人报价。
 
 - `waiting` 按距离五份报价的远近推荐，`first` 仅推荐零报价内容。两者各最多六条，并按当前浏览器身份排除自己发布或已经估过的内容。
+- `suggested` 同样排除自己发布、已估过及已揭晓的内容。取最近 30 次仍公开的估价所属分类，优先熟悉的类别，各分类轮流出一件，每类内先展示接近揭晓的内容。最多六件，每件只附推荐理由代码。浏览器本地只记住手动选择的模式和分类。详情页估价后，优先推荐同类的下一件。
 - `day`、`week`（默认）、`month` 按过去 24 小时、7 天、30 天实际收到的估价份数排行。老帖子在窗口内收到的新估价也计入。
 - `all` 按累计估价份数，`views` 按累计浏览量。榜单只显示有对应活动的前 30 条，数量相同按发布时间和 ID 倒序。分享链接保留榜单类型与分类，打开时重新计算。
+
+「逛逛」的 `sort=for-you` 排序独立使用近 90 天的估价分类与关注分类。接口只返回 `recommendation.basis`，不再下发分类参与次数或关注人数。
+
+## 首页待办与评论回复
+
+首页的估价入口使用当前浏览器的估价记录。创作者入口单独通过 `GET /api/me/notifications/unread-count?home=1` 读取当前创作者的未读通知及可见未回复评论数量。点击入口直接进入相应筛选，导航状态不包含报价或凭据。
+
+工作台把同一条待回复评论及其提醒合并展示，点击时定位对应的输入框。发布回复与标记该评论对应的通知为已读在同一批事务中执行，不影响同一帖子上的其他评论。仍可手动恢复未读。
+
+运行 `RUN_BROWSER=1 npm run test:acceptance` 可额外验证手机和桌面端的推荐、揭晓、复盘、发布、回复和通知。需本地 Python Playwright 与 Chromium，可用 `CHROMIUM_EXECUTABLE` 指定浏览器路径。

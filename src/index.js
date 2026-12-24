@@ -332,6 +332,59 @@ function privateEstimate(row) {
   };
 }
 
+function estimatePage(db, voter, filter, cursor, limit) {
+  return db.prepare(`
+    WITH page AS MATERIALIZED (
+      SELECT mine.post_id, mine.created_at, mine.reveal_seen_at, p.title, p.category, p.currency,
+        COALESCE(mine.amount_minor, mine.amount * CASE WHEN p.currency = 'JPY' THEN 1 ELSE 100 END) AS amount_minor
+      FROM bids mine JOIN posts p ON p.id = mine.post_id
+      WHERE mine.voter_id = ? AND p.status = 'active'
+        ${cursor ? "AND (mine.created_at, mine.post_id) < (?, ?)" : ""}
+        AND ${filter}
+      ORDER BY mine.created_at DESC, mine.post_id DESC LIMIT ?
+    ), ranked AS (
+      SELECT b.post_id, b.amount_minor,
+        ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
+        COUNT(*) OVER (PARTITION BY b.post_id) AS votes
+      FROM page JOIN bids b ON b.post_id = page.post_id
+    ), stats AS (
+      SELECT post_id, COUNT(*) AS votes,
+        CASE WHEN COUNT(*) >= ${MIN_REVEAL_VOTES} THEN ROUND(AVG(CASE
+          WHEN position IN ((votes + 1) / 2, (votes + 2) / 2) THEN amount_minor END)) END AS median_minor
+      FROM ranked GROUP BY post_id
+    )
+    SELECT page.*, stats.votes, stats.median_minor
+    FROM page JOIN stats USING (post_id)
+    ORDER BY page.created_at DESC, page.post_id DESC
+  `).bind(voter, ...(cursor ? [cursor[1], cursor[2]] : []), limit);
+}
+
+const REVIEW_LIMIT = 30;
+async function reviewEstimates(request, db) {
+  const voter = getCookie(request, "value_voter");
+  // Rank bids only for this bounded selection. Never add prices across currencies.
+  const rows = isValidOwnerId(voter)
+    ? (await estimatePage(db, voter, `${estimateProgress} = ${MIN_REVEAL_VOTES}`, null, REVIEW_LIMIT).all()).results
+    : [];
+  const bucket = () => ({ total: 0, lower: 0, close: 0, higher: 0 });
+  const summary = bucket();
+  const categories = new Map();
+  for (const row of rows) {
+    const mine = Number(row.amount_minor);
+    const median = Number(row.median_minor);
+    if (!Number.isSafeInteger(mine) || mine <= 0 || !Number.isSafeInteger(median) || median <= 0) continue;
+    // Inclusive 10% band, calculated in minor units before display rounding.
+    const group = Math.abs(mine - median) <= Math.floor(median / 10) ? "close"
+      : mine < median ? "lower" : "higher";
+    if (!categories.has(row.category)) categories.set(row.category, { category: row.category, ...bucket() });
+    for (const counts of [summary, categories.get(row.category)]) {
+      counts.total++;
+      counts[group]++;
+    }
+  }
+  return json({ limit: REVIEW_LIMIT, summary, categories: [...categories.values()] });
+}
+
 async function listEstimates(request, db, url, summaryOnly) {
   const state = url.searchParams.get("state") ?? "all";
   const filters = {
@@ -353,30 +406,7 @@ async function listEstimates(request, db, url, summaryOnly) {
   const summaryQuery = estimateSummary(db, voter);
   if (summaryOnly) return json(await summaryQuery.first());
 
-  const pageQuery = db.prepare(`
-    WITH page AS MATERIALIZED (
-      SELECT mine.post_id, mine.created_at, mine.reveal_seen_at, p.title, p.category, p.currency,
-        COALESCE(mine.amount_minor, mine.amount * CASE WHEN p.currency = 'JPY' THEN 1 ELSE 100 END) AS amount_minor
-      FROM bids mine JOIN posts p ON p.id = mine.post_id
-      WHERE mine.voter_id = ? AND p.status = 'active'
-        ${cursor ? "AND (mine.created_at, mine.post_id) < (?, ?)" : ""}
-        AND ${filters[state]}
-      ORDER BY mine.created_at DESC, mine.post_id DESC LIMIT ${ESTIMATE_PAGE_SIZE + 1}
-    ), ranked AS (
-      SELECT b.post_id, b.amount_minor,
-        ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
-        COUNT(*) OVER (PARTITION BY b.post_id) AS votes
-      FROM page JOIN bids b ON b.post_id = page.post_id
-    ), stats AS (
-      SELECT post_id, COUNT(*) AS votes,
-        CASE WHEN COUNT(*) >= ${MIN_REVEAL_VOTES} THEN ROUND(AVG(CASE
-          WHEN position IN ((votes + 1) / 2, (votes + 2) / 2) THEN amount_minor END)) END AS median_minor
-      FROM ranked GROUP BY post_id
-    )
-    SELECT page.*, stats.votes, stats.median_minor
-    FROM page JOIN stats USING (post_id)
-    ORDER BY page.created_at DESC, page.post_id DESC
-  `).bind(voter, ...(cursor ? [cursor[1], cursor[2]] : []));
+  const pageQuery = estimatePage(db, voter, filters[state], cursor, ESTIMATE_PAGE_SIZE + 1);
   const [counts, page] = await db.batch([summaryQuery, pageQuery]);
   const items = page.results.slice(0, ESTIMATE_PAGE_SIZE).map(privateEstimate);
   const last = items.at(-1);
@@ -501,6 +531,9 @@ export default {
         return setOwnerCookie(json({ restored: true }), code);
       }
 
+      if (method === "GET" && url.pathname === "/api/me/estimates/review") {
+        return await reviewEstimates(request, env.DB);
+      }
       if (method === "GET" && ["/api/me/estimates", "/api/me/estimates/summary"].includes(url.pathname)) {
         return await listEstimates(request, env.DB, url, url.pathname.endsWith("/summary"));
       }
@@ -1102,6 +1135,14 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-notifications-count", 120, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
+        if (url.searchParams.get("home") === "1") {
+          const counts = await env.DB.prepare(`
+            SELECT (SELECT COUNT(*) FROM creator_notifications WHERE owner_hash=? AND read_at IS NULL) AS unreadCount,
+              (SELECT COUNT(*) FROM post_comments c JOIN posts p ON p.id=c.post_id
+               WHERE p.owner_hash=? AND c.status='visible' AND COALESCE(c.creator_reply,'')='') AS unanswered
+          `).bind(ownerHash,ownerHash).first();
+          return json(counts);
+        }
         const unread = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first();
         return json({ unreadCount: Math.max(0, Number(unread?.total || 0)) });
       }
@@ -1198,7 +1239,7 @@ export default {
         if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
         let notificationId;
         try { notificationId = decodeURIComponent(notificationUnreadMatch[1]); } catch { return json({ error: "NOTIFICATION_NOT_FOUND" }, 404); }
-        if (!validId(notificationId) || notificationId.includes("/") || /[\\u0000-\\u001f\\u007f]/.test(notificationId)) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
+        if (!validId(notificationId) || notificationId.includes("/") || /[\u0000-\u001f\u007f]/.test(notificationId)) return json({ error: "NOTIFICATION_NOT_FOUND" }, 404);
         const rate = await enforceRateLimit(env, request, "creator-notifications-write", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = await sha256Hex(ownerId);
@@ -1338,9 +1379,16 @@ export default {
         ).bind(commentId, ownerHash).first();
         if (!existing) return json({ error: "NOT_FOUND" }, 404);
         if (existing.status !== "visible") return json({ error: "COMMENT_NOT_VISIBLE", status: existing.status }, 409);
-        const updated = await env.DB.prepare(
-          "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
-        ).bind(content, commentId, ownerHash).run();
+        // Resolve only the notification tied to this exact reply. A concurrent
+        // hide or owner change must leave the inbox untouched.
+        const [updated] = await env.DB.batch([
+          env.DB.prepare(
+            "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+          ).bind(content, commentId, ownerHash),
+          env.DB.prepare(
+            "UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND comment_id = ? AND type = 'new_comment' AND read_at IS NULL AND changes() = 1"
+          ).bind(ownerHash, commentId)
+        ]);
         if (Number(updated?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
         return json({ ok: true, id: commentId, creatorReply: content });
       }
@@ -2324,8 +2372,6 @@ const viewerId = getCookie(request, "value_owner");
               comments: Number(post.recent_comments || 0)
             } : null,
             recommendation: sort === "for-you" ? {
-              followedCreators: Number(post.followed_creators || 0),
-              estimatedCategoryActivity: Number(post.own_estimates || 0),
               basis: Number(post.followed_creators || 0) > 0 && Number(post.own_estimates || 0) > 0
                 ? "followed-and-estimate-history"
                 : Number(post.own_estimates || 0) > 0
@@ -2351,19 +2397,20 @@ const viewerId = getCookie(request, "value_owner");
         const category = url.searchParams.get("category") ?? "";
         const windows = { day: "-1 day", week: "-7 days", month: "-30 days" };
         const windowed = Object.hasOwn(windows, mode);
-        if ((!windowed && !["all", "views", "waiting", "first"].includes(mode)) ||
+        if ((!windowed && !["all", "views", "waiting", "first", "suggested"].includes(mode)) ||
             !["", ...ALLOWED_CATEGORIES].includes(category)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
-        const challenge = mode === "waiting" || mode === "first";
+        const suggested = mode === "suggested";
+        const challenge = suggested || mode === "waiting" || mode === "first";
         const limit = challenge ? 6 : 30;
         const args = [];
         const conditions = ["p.status = 'active'"];
         let score;
         let aggregate = "";
         let join = "";
+        const voter = challenge ? getCookie(request, "value_voter") : null;
         if (challenge) {
-          const voter = getCookie(request, "value_voter");
           const owner = getCookie(request, "value_owner");
           if (voter) {
             conditions.push("NOT EXISTS (SELECT 1 FROM bids mine WHERE mine.post_id = p.id AND mine.voter_id = ?)");
@@ -2397,18 +2444,35 @@ const viewerId = getCookie(request, "value_owner");
           conditions.push("p.category = ?");
           args.push(category);
         }
+        // Use categories only. No prices or participation history leave this query.
+        if (suggested) {
+          args.unshift(isValidOwnerId(voter) ? voter : null);
+          aggregate = `recent AS (
+            SELECT p.category FROM bids b JOIN posts p ON p.id = b.post_id
+            WHERE b.voter_id = ? AND p.status = 'active'
+            ORDER BY b.created_at DESC, b.post_id DESC LIMIT 30
+          ), interests AS (SELECT category, COUNT(*) AS hits FROM recent GROUP BY category),`;
+        }
         const { results } = await env.DB.prepare(`
           WITH ${aggregate} candidates AS (
             SELECT p.id, p.title, p.category, p.currency, p.image_key, p.created_at, ${score} AS score
             FROM posts p ${join} WHERE ${conditions.join(" AND ")}
           )
-          SELECT * FROM candidates
+          ${suggested ? `, diversified AS (
+            SELECT c.*, COALESCE(i.hits,0) AS affinity,
+              ROW_NUMBER() OVER (PARTITION BY c.category ORDER BY c.score DESC, c.created_at DESC, c.id DESC) AS position
+            FROM candidates c LEFT JOIN interests i ON i.category = c.category
+            WHERE c.score < ${MIN_REVEAL_VOTES}
+          )
+          SELECT * FROM diversified ORDER BY position, affinity DESC, score DESC, created_at DESC, id DESC`
+          : `SELECT * FROM candidates
           ${mode === "waiting" ? "WHERE score < " + MIN_REVEAL_VOTES : ""}
-          ORDER BY score DESC, created_at DESC, id DESC LIMIT ${limit}
+          ORDER BY score DESC, created_at DESC, id DESC`} LIMIT ${limit}
         `).bind(...args).all();
         return json({ mode, category, items: results.map(row => ({
           id: row.id, title: row.title, category: row.category, currency: row.currency,
           imageUrl: row.image_key ? "/media/" + row.image_key : null,
+          ...(suggested ? {reason:row.affinity > 0 ? "recent" : row.score === MIN_REVEAL_VOTES - 1 ? "almost" : "explore"} : {}),
           count: Number(row.score)
         })) });
       }

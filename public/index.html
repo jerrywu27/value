@@ -323,6 +323,23 @@
 .estimate-progress progress { flex:1; width:0; accent-color:var(--lime); height:10px }
 .estimate-row .actions { font-size:14px }
 .estimate-bottom { margin:16px auto; text-align:center }
+.estimate-review {margin-top:20px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.estimate-review summary {cursor:pointer;color:var(--lime);font-weight:700}
+.estimate-review [data-review-body] {margin-top:16px}
+.review-strip,.review-key,.review-heading {display:flex;align-items:center}
+.review-strip {gap:3px;overflow:hidden;border-radius:8px;height:12px;margin:14px 0 9px;background:var(--line)}
+.review-strip i {height:100%}
+.review-key,.review-heading {justify-content:space-between;gap:6px;flex-wrap:wrap}
+.review-key,.estimate-review p {font-size:13px;color:var(--muted)}
+.review-key b {color:var(--text)}
+.review-key i {display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
+.estimate-review .lower {background:#89c5ff}
+.estimate-review .close {background:var(--lime)}
+.estimate-review .higher {background:#ffb275}
+.review-categories {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr));gap:12px}
+.review-categories section {padding:12px;border-radius:12px;background:var(--panel2)}
+.review-categories .review-strip {height:6px}
+.review-heading button {font-size:13px;padding:7px 10px}
 @media(max-width:700px) {
   .estimate-page { margin:24px 0 }
   .estimate-list { grid-template-columns:minmax(0,1fr) }
@@ -370,6 +387,61 @@
   .board-row { font-size:14px }
 }
 [data-try-estimate][hidden], #sandbox-info[hidden], nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
+#home-updates[hidden] {display:none}
+#home-updates {display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#home-updates button {display:flex;align-items:center;gap:9px;padding:8px 14px;font-size:14px}
+#home-updates b {font-size:21px;color:var(--lime);font-variant-numeric:tabular-nums}
+#home-pick {position:relative;overflow:hidden;background:radial-gradient(ellipse at 100% 0%,#39472c,transparent 58%),linear-gradient(145deg,#22271f,#171a16)}
+#home-pick select {width:auto;max-width:100%;font-size:13px;padding:8px 10px}
+#home-pick .board-tabs {gap:5px;margin-bottom:10px}
+#home-pick .board-tabs button {font-size:13px;flex:auto;padding:7px;min-height:38px}
+#home-pick .pick-meter i {height:9px}
+#home-pick .pick-meter i.filled {background:linear-gradient(105deg,#a4df47,#d9ff87)}
+#home-pick .pick-meta {row-gap:2px}
+#home-pick .actions {display:flex;gap:8px;flex-wrap:wrap}
+#home-pick [data-open-post] {flex:1}
+#home-pick .pick-reason {font-size:13px;color:var(--lime);margin:10px 0}
+[data-practice] {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-block:1px solid var(--line);padding:16px 0}
+[data-practice] p {margin:4px 0;font-size:13px}
+[data-practice] .actions {display:flex;gap:6px;flex-wrap:wrap;margin:0}
+[data-practice] button {font-size:13px;padding:8px 10px}
+#sandbox-info {font-size:13px;padding:9px 14px;border:1px solid #494d3f;border-radius:12px}
+.toast {width:max-content;pointer-events:none}
+:is(#creator-notifications,#creator-comment-management) input[type=checkbox] {
+  width:18px;height:18px;accent-color:var(--lime);flex:none;margin:0;vertical-align:middle
+}
+:is(#creator-notifications,#creator-comment-management) .section-title {align-items:flex-start;flex-wrap:wrap;gap:8px}
+:is(#creator-notifications,#creator-comment-management) .section-title .actions {margin:0;align-items:center}
+:is(#creator-notifications,#creator-comment-management) :is(.actions,label,.muted) {font-size:13px}
+:is(#creator-notifications,#creator-comment-management) :is(select,button) {width:auto;max-width:100%;padding:8px 10px;min-height:38px}
+:is(#creator-notifications,#creator-comment-management) .row {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+:is([data-creator-comment],[data-notification-card]) {overflow-wrap:anywhere}
+:is([data-creator-comment],[data-notification-card]):focus-within {border-color:var(--lime)}
+.creator-template-manager summary {cursor:pointer;font-size:14px;color:var(--lime)}
+#creator-notifications-list label {display:inline-flex;align-items:center;gap:7px;min-height:32px}
+#creator-notifications .section-title label {white-space:nowrap}
+#creator-notifications .section-title select {min-width:0;flex:1;width:auto}
+@media(max-width:580px) {
+  :is(#creator-notifications,#creator-comment-management) {padding:14px}
+  :is(#creator-notifications,#creator-comment-management) .section-title .actions {gap:6px}
+  :is(#creator-notifications,#creator-comment-management) .section-title :is(button,label,select) {flex:auto}
+  :is(#creator-notifications,#creator-comment-management) .section-title > .actions > span {flex:1 0 40%}
+  #creator-notifications [data-notification-card] .row {justify-content:flex-start!important}
+  #creator-notifications .actions :is(#creator-notifications-bulk-read,#creator-notifications-bulk-unread):disabled,
+  .creator-comment-bulk button:disabled {display:none}
+  #creator-comment-management .creator-comment-bulk {font-size:13px}
+  :is(#creator-notifications,#creator-comment-management) > p.muted {line-height:1.55}
+  #creator-comment-management #creator-comments-search {width:100%!important}
+}
+@media(max-width:480px) {
+  #home-pick {padding:15px}
+  #home-pick h3 {font-size:20px;margin:12px 0}
+  #home-pick .section-title {gap:6px;flex-wrap:wrap}
+  #home-pick .section-title h2 {font-size:17px}
+  #home-pick .board-tabs button {padding:6px 4px;font-size:12px}
+  #home-updates button {padding:5px 9px;flex:auto;justify-content:space-between}
+  .home-start {padding-top:12px}
+}
 </style>
 </head>
 <body>
@@ -1362,8 +1434,6 @@ function card(post) {
   const recommendation = post.recommendation && typeof post.recommendation === "object" ? post.recommendation : null;
   const recommendationHtml = recommendation
     ? (() => {
-        const followed = Math.max(0, Number(recommendation.followedCreators || 0));
-        const estimated = Math.max(0, Number(recommendation.estimatedCategoryActivity || 0));
         const basis = recommendation.basis;
         const reason = basis === "followed-and-estimate-history"
           ? "结合你关注的创作者和近期估价兴趣推荐"
@@ -1372,12 +1442,7 @@ function card(post) {
             : basis === "followed-category"
               ? "与你关注的创作者发布类别相关"
               : "根据社区质量、内容新鲜度与探索机会推荐";
-        const detail = [
-          followed > 0 ? "关注类别匹配" : "",
-          estimated > 0 ? "近期估价类别匹配" : ""
-        ].filter(Boolean).join(" · ");
-        return '<p class="sub recommendation-summary" aria-label="推荐理由">' + reason +
-          (detail ? '<span class="recommendation-detail"> · ' + detail + '</span>' : '') + '</p>';
+        return '<p class="sub recommendation-summary" aria-label="推荐理由">' + reason + '</p>';
       })()
     : "";
   const trend = post.trend && typeof post.trend === "object" ? post.trend : null;
@@ -1778,7 +1843,7 @@ async function renderDetail(id) {
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     ${post.viewerHasEstimated
-      ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button></div>`
+      ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button><div data-next-pick aria-live="polite"></div></div>`
       : post.viewerCanEstimate === false
         ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "This is your post." : "这是你发布的内容。"}</strong><p>${uiLocale === "en" ? "To keep community estimates independent, you cannot estimate your own post." : "为保证群体估价独立，你不能给自己的内容估价。"}</p></div>`
         : `    <h2 style="margin-top:24px">你觉得值多少？</h2>
@@ -1832,6 +1897,19 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
+  const next = app.querySelector("[data-next-pick]");
+  if (next) {
+    const english = uiLocale === "en";
+    api("/api/community?mode=suggested").then(({items}) => {
+      if (!next.isConnected) return;
+      const item = items.find(row => row.id !== post.id && row.category === post.category) ||
+        items.find(row => row.id !== post.id);
+      if (!item) return;
+      const label = item.category === post.category
+        ? (english ? "Next in this category" : "同类待估") : (english ? "Try another" : "再估一件");
+      next.innerHTML = `<button type="button" style="margin-top:12px;max-width:100%;overflow-wrap:anywhere" data-open-post="${esc(item.id)}">${label} · ${esc(item.title)} ↗</button>`;
+    }).catch(() => { /* An optional suggestion must never block the receipt. */ });
+  }
   mountTurnstile("bidTurnstile", "create_bid");
   const bidEvidenceChecklist = document.querySelector("#bidEvidenceChecklist");
   const bidEvidenceProgress = document.querySelector("#bidEvidenceProgress");
@@ -2198,12 +2276,46 @@ function exploreFromHome(filters = {}) {
   window.scrollTo({ top: 0 });
 }
 
+let homeEstimateCounts = {};
+let homeCreatorCounts = {};
+function paintHomeUpdates() {
+  const panel = document.querySelector("#home-updates");
+  if (!panel) return;
+  const en = uiLocale === "en";
+  const {unread, almost, waiting, total} = homeEstimateCounts;
+  const {unreadCount, unanswered} = homeCreatorCounts;
+  const items = [
+    ["unread", unread, en ? "New results" : "新揭晓"],
+    ["almost", almost, en ? "One away" : "只差一份"],
+    ["waiting", !almost ? waiting : 0, en ? "Waiting" : "待揭晓"],
+    ["all", !waiting && !unread ? total : 0, en ? "My estimates" : "我的估价"],
+    ["comments", unanswered, en ? "Awaiting reply" : "待回复评论"],
+    ["notifications", unreadCount, en ? "Unread notices" : "未读通知"]
+  ].filter(([,n]) => Number.isSafeInteger(n) && n > 0);
+  panel.hidden = !items.length;
+  panel.innerHTML = items.map(([view,n,label]) =>
+    `<button type="button" class="secondary" data-resume="${view}"><b>${n}</b> ${label} ↗</button>`).join("");
+  panel.onclick = event => {
+    const view = event.target.closest("[data-resume]")?.dataset.resume;
+    if (!view) return;
+    const creator = ["notifications","comments"].includes(view);
+    const page = creator ? "space" : "estimates";
+    history.pushState({resume:view},"","#"+page);
+    render(page);
+    if (!creator) window.scrollTo({top:0});
+  };
+}
+window.addEventListener("estimate-counts", event => {
+  homeEstimateCounts = event.detail;
+  paintHomeUpdates();
+});
+
 function communityBoard(root, kind) {
   const ranking = kind === "rank";
   const waiting = kind === "waiting";
   const en = uiLocale === "en";
   const t = (zh, english) => en ? english : zh;
-  const labels = waiting ? { waiting:t("快揭晓", "Close to reveal"), first:t("等第一份", "First estimate") }
+  const labels = waiting ? { waiting:t("快揭晓", "Close to reveal"), first:t("等第一份", "First estimate"), suggested:t("为你推荐","For you") }
     : { day:t("24 小时", "24 hours"), week:t("近 7 天", "7 days"), month:t("近 30 天", "30 days"),
         all:t("累计估价", "All bids"), views:t("累计围观", "All views") };
   const categories = ["闲置好物", "技能服务", "奇怪需求"];
@@ -2215,6 +2327,13 @@ function communityBoard(root, kind) {
   const note = root.querySelector("[data-board-note]");
   if (group) {
     for (const name of categories) group.add(new Option(en ? APP_EN.get(name) : name, name));
+    if (waiting) {
+      try {
+        const pref = JSON.parse(localStorage.getItem("value_pick_preferences") || "{}");
+        if (categories.includes(pref?.category)) group.value = pref.category;
+        if (Object.hasOwn(labels, pref?.mode)) mode = pref.mode;
+      } catch {}
+    }
     if (ranking && categories.includes(query.get("scope"))) group.value = query.get("scope");
   }
   if (tabs) tabs.innerHTML = Object.entries(labels).map(([key, label]) =>
@@ -2230,15 +2349,21 @@ function communityBoard(root, kind) {
     }
     if (!rows.length) {
       list.innerHTML = `<div class="space-empty">${waiting ? t("暂时没有符合条件的内容。", "No matching posts right now.") : t("这个范围还没有参与记录。", "No activity for this selection.")}
-        <div class="actions"><button type="button" class="secondary" data-board-explore>${t("去逛逛", "Explore")}</button></div></div>`;
+        <div class="actions">
+          ${waiting && group?.value ? `<button type="button" data-board-reset>${t("查看全部分类", "All categories")}</button>` : ""}
+          <button type="button" class="secondary" data-board-explore>${t("去逛逛", "Explore")}</button></div></div>`;
       return;
     }
     if (waiting) {
       const row = rows[index];
       const remaining = MIN_REVEAL_VOTES - row.count;
+      const reason = row.reason === "recent" ? t("来自你最近估过的分类","From your recent categories")
+        : row.reason === "almost" ? t("再来一份就揭晓","One estimate away")
+        : t("探索不同分类的待估内容","Explore open posts across categories");
       list.innerHTML = `<div class="pick-meta"><span>${esc(en ? APP_EN.get(row.category) : row.category)} · ${esc(row.currency)}</span>
         <span>${index + 1} / ${rows.length}</span></div>
         ${row.imageUrl?.startsWith("/media/") ? `<img class="pick-photo" src="${esc(row.imageUrl)}" alt="">` : ""}
+        ${mode === "suggested" ? `<div class="pick-reason">${reason}</div>` : ""}
         <h3 data-board-title>${esc(row.title)}</h3>
         <div class="pick-meter" role="progressbar" aria-label="${t("揭晓进度","Reveal progress")}" aria-valuenow="${row.count}" aria-valuemin="0" aria-valuemax="5">
           ${Array.from({length:5}, (_, i) => `<i class="${i < row.count ? "filled" : ""}"></i>`).join("")}</div>
@@ -2256,6 +2381,13 @@ function communityBoard(root, kind) {
   async function load() {
     const seq = ++request;
     const category = group?.value || "";
+    if (waiting) {
+      const shortcut = document.querySelector("[data-try-estimate]");
+      if (shortcut) shortcut.hidden = true;
+      if (seq > 1) {
+        try { localStorage.setItem("value_pick_preferences",JSON.stringify({category,mode})); } catch {}
+      }
+    }
     tabs?.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
     if (ranking) {
       const url = new URL(location.href);
@@ -2285,6 +2417,7 @@ function communityBoard(root, kind) {
     const button = event.target.closest("button");
     if (!button) return;
     if (button.dataset.mode) { mode = button.dataset.mode; void load(); }
+    else if (button.hasAttribute("data-board-reset")) { group.value = ""; void load(); }
     else if (button.hasAttribute("data-board-next")) {
       index = (index + 1) % rows.length;
       paint();
@@ -2358,15 +2491,15 @@ function renderHome(sorted) {
   ];
   const practice = sorted.find(post => hasRevealedPrice(post) && post.title.startsWith("【示例】"));
   const guide = document.querySelector("#sandbox-info")?.hidden === false
-    ? `<section class="panel" style="margin-top:14px" data-practice>
+    ? `<section data-practice><div>
         <strong>${en ? "Try a community valuation" : "体验一次社区估价"}</strong>
-        <p class="muted">${en ? "Submit your own price. Five estimates unlock the group result. Track your difference in My estimates." : "先报出自己的价格。凑齐 5 份估价后，去「我的估价」看你和大家差多少。"}</p>
+        <p class="muted">${en ? "Submit your own price. Five estimates unlock the group result. Track your difference in My estimates." : "先报出自己的价格。凑齐 5 份估价后，去「我的估价」看你和大家差多少。"}</p></div>
         <div class="actions">
           <button type="button" data-try-estimate hidden>${en ? "Try an estimate" : "试着估一次"}</button>
           ${practice ? `<button type="button" class="secondary" data-open-post="${esc(practice.id)}">${en ? "View a sample result" : "查看已揭晓示例"}</button>` : ""}
           <button type="button" class="secondary" data-go="estimates">${en ? "My estimates" : "我的估价"}</button>
         </div></section>` : "";
-  app.innerHTML = `${guide}<div class="home-start"><section class="hero">
+  app.innerHTML = `<section id="home-updates" aria-label="${en ? "Your updates" : "与你有关"}" hidden></section><div class="home-start"><section class="hero">
     <div class="eyebrow">VALUE COMMUNITY</div>
     <h1>${en ? "What’s it worth?" : "一件东西值不值，"}<br><em>${en ? "Ask the community." : "让大家来估价。"}</em></h1>
     <p>${en ? "Estimate independently. Five estimates unlock the community median." : "先给出自己的判断。集齐 5 份估价，就能看到大家的报价中位数。"}</p>
@@ -2381,10 +2514,12 @@ function renderHome(sorted) {
     <div class="hero-proof"><span>独立估价</span><span>达到门槛再揭晓</span><span>个人报价保持私密</span></div>
   </section>
   <section class="panel" id="home-pick">
-    <div class="section-title"><h2>${en ? "Your turn" : "等你来估"}</h2><button class="secondary" type="button" data-home-more>${en ? "See all" : "更多待估"}</button></div>
+    <div class="section-title"><h2>${en ? "Your turn" : "等你来估"}</h2><select aria-label="${en ? "Estimate category" : "待估分类"}" data-board-category><option value="">${en ? "All categories" : "全部分类"}</option></select></div>
     <div class="board-tabs" data-board-tabs></div>
     <div data-board-list aria-live="polite"></div>
+    <button class="secondary" type="button" data-home-more style="width:100%;margin-top:12px">${en ? "See all eligible posts" : "更多待估 ↗"}</button>
   </section></div>
+  ${guide}
   <section class="panel" style="margin-top:18px">
     <div class="section-title"><div><span class="eyebrow">EXPLORE BY INTEREST</span><h2>从你感兴趣的方向开始</h2></div><button class="secondary" data-go="discover">浏览全部 ↗</button></div>
     <div class="grid category-entry-grid">
@@ -2429,9 +2564,13 @@ function renderHome(sorted) {
     <button class="secondary" data-go="discover">看看社区如何判断 ↗</button>
   </section>`;
   bindQuoteTool();
+  homeCreatorCounts = {};
+  paintHomeUpdates();
+  void estimateHistory.refreshBadge();
+  void refreshGlobalNotificationCount(true);
   communityBoard(app.querySelector("#home-pick"),"waiting");
   communityBoard(app.querySelector("#home-week"),"summary");
-  app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal"});
+  app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
   const form = app.querySelector("#home-find");
   form.onsubmit = event => {
     event.preventDefault();
@@ -2560,7 +2699,7 @@ function renderDiscover() {
   const sortHints={
     "newest":"按发布时间排序，适合查看刚刚发布的内容。",
     "near-reveal":"先展示已有 1–4 份报价、最接近揭晓门槛的内容；随后展示尚无报价的新内容，最后展示已揭晓内容。适合帮助社区补齐真实样本，也给零报价内容获得首次曝光的机会；不代表估价质量或真实性。",
-    "for-you":"参考你关注的公开创作者近期发布的内容类别，并结合社区参与、讨论反馈与新鲜度；也为活跃作品较少的公开创作者保留有限探索机会。不会展示你自己的作品。尚无关注偏好时，会退回质量与新鲜度排序。这不是个人兴趣画像或真实性认证。",
+    "for-you":"参考近 90 天你估过的分类和你关注的公开创作者发布的分类，结合社区参与、讨论反馈与发布时间排序。也会推荐作品较少的创作者。这里不展示自己的作品。",
     "trending":"依据近 7 天新增的独立访客内容触达、报价和讨论活动排序；同一访客重复打开同一内容不会重复计入。并为活跃作品较少的公开创作者保留有限探索机会。热度不等于估价准确度，也不代表真实成交。",
     "quality":"优先展示达到揭晓门槛的内容，并综合报价参与、有效浏览后的估价互动效率、讨论反馈、近期新鲜度和价格分布；前 10 份报价权重较高，之后新增报价采用递减权重，避免单纯堆积数量长期霸榜；为活跃作品较少的公开创作者保留有限探索机会。互动效率仅在至少 20 次内容触达后计入，排序不代表真实性或成交保证。",
     "relevance":"优先匹配标题，其次匹配分类和币种；没有关键词时按最新发布排序。",
@@ -3226,7 +3365,7 @@ document.addEventListener("click", async event => {
   const selectPage = event.target.closest("#creator-notifications-select-page");
   if (selectPage) {
     const boxes = [...document.querySelectorAll("#creator-notifications-list [data-notification-select]")];
-    const shouldSelect = boxes.some(box => !box.checked);
+    const shouldSelect = !boxes.some(box => box.checked);
     boxes.forEach((box, index) => { box.checked = shouldSelect && index < 10; });
     if (shouldSelect && boxes.length > 10) toast("已选择当前已加载通知中的前 10 条；完成当前批次后可继续选择。");
     updateCreatorNotificationBulkControls();
@@ -3238,8 +3377,7 @@ document.addEventListener("click", async event => {
     const action = bulkRead ? "read" : "unread";
     const selected = [...document.querySelectorAll("#creator-notifications-list [data-notification-select]:checked")].slice(0, 10);
     if (!selected.length) return;
-    bulkRead && (bulkRead.disabled = true);
-    bulkUnread && (bulkUnread.disabled = true);
+    document.querySelectorAll("#creator-notifications-bulk-read, #creator-notifications-bulk-unread").forEach(button => button.disabled = true);
     const ids = selected.map(checkbox => checkbox.closest("[data-notification-card]")?.dataset.notificationId).filter(Boolean);
     try {
       const result = await api("/api/me/notifications/bulk", { method: "POST", body: { action, ids } });
@@ -4085,19 +4223,31 @@ function applyGlobalNotificationCount(value) {
 async function refreshGlobalNotificationCount(force = false) {
   if (catalogOnly) return;
   if (!force && Date.now() - globalNotificationCountCheckedAt < 60000) return;
-  if (globalNotificationCountRequest) return globalNotificationCountRequest;
-  globalNotificationCountRequest = (async () => {
+  if (!force && globalNotificationCountRequest) return globalNotificationCountRequest;
+  // A home refresh includes the comment count. A pending nav-only response
+  // must not overwrite it, including after restoring another creator.
+  const request = (async () => {
     try {
-      const result = await api('/api/me/notifications/unread-count');
+      const home = currentPage === 'home';
+      const result = home ? await api('/api/me/notifications/unread-count?home=1') : await api('/api/me/notifications/unread-count');
+      if (globalNotificationCountRequest !== request) return;
+      if (home) {
+        homeCreatorCounts = result;
+        paintHomeUpdates();
+      }
       globalNotificationCountCheckedAt = Date.now();
       applyGlobalNotificationCount(result.unreadCount);
     } catch (error) {
+      if (globalNotificationCountRequest !== request) return;
       if (error.status === 401) applyGlobalNotificationCount(0);
+      homeCreatorCounts = {};
+      paintHomeUpdates();
     } finally {
-      globalNotificationCountRequest = null;
+      if (globalNotificationCountRequest === request) globalNotificationCountRequest = null;
     }
   })();
-  return globalNotificationCountRequest;
+  globalNotificationCountRequest = request;
+  return request;
 }
 window.addEventListener('focus', () => refreshGlobalNotificationCount());
 window.addEventListener("focus", () => !catalogOnly && estimateHistory.refreshBadge());
@@ -4409,6 +4559,8 @@ document.addEventListener("click", async event => {
       const draftStatus = card?.querySelector("[data-comment-draft-status]");
       if (draftStatus) draftStatus.textContent = "回复已公开，本地草稿已清理";
       toast("作者回复已公开");
+      if (!card.isConnected) { void refreshGlobalNotificationCount(true); return; }
+      void loadCreatorNotifications(true);
       await loadCreatorComments(true);
       loadCreatorActionCenter();
     } catch (error) {
@@ -4611,13 +4763,26 @@ async function loadCreatorActionCenter() {
   const unread = Math.max(0, Number(notificationData?.unreadCount || 0));
   const unanswered = Math.max(0, Number(commentData?.total || 0));
   const tasks = [];
-  for (const item of (notificationData?.items || []).slice(0, 4)) {
-    const label = item.type === "new_comment" ? "新评论通知" : item.type === "new_reveal" ? "估价结果已揭晓" : "新增主页关注";
-    const target = item.type === "new_comment" ? "comments" : "notifications";
-    tasks.push('<article class="card" style="padding:12px"><div class="card-top"><strong>' + label + '</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p>' + esc(item.message || "") + '</p>' + (item.postTitle ? '<p class="muted">关联内容：' + esc(item.postTitle) + '</p>' : '') + '<button class="secondary" type="button" data-creator-action-center-nav="' + target + '">前往处理</button></article>');
+  const commentsToShow = (commentData?.items || []).slice(0, 4);
+  const replyIds = new Set(commentsToShow.map(item => item.id));
+  const notificationsToShow = (notificationData?.items || [])
+    .filter(item => item.type !== "new_comment" || !replyIds.has(item.commentId)).slice(0, 4);
+  for (const item of commentsToShow) {
+    tasks.push(`<article class="card" style="padding:12px">
+      <div class="card-top"><strong>待回复评论</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
+      <p class="muted">关联内容：${esc(item.postTitle || "未命名内容")}</p>
+      <p style="overflow-wrap:anywhere">${esc(item.content || "")}</p>
+      <button class="secondary" type="button" data-creator-action-center-nav="comments" data-task-id="${esc(item.id)}">前往回复</button>
+    </article>`);
   }
-  for (const item of (commentData?.items || []).slice(0, 4)) {
-    tasks.push('<article class="card" style="padding:12px"><div class="card-top"><strong>待回复评论</strong><span class="muted">' + esc(item.createdAt || "") + '</span></div><p class="muted">关联内容：' + esc(item.postTitle || "未命名内容") + '</p><p>' + esc(item.content || "") + '</p><button class="secondary" type="button" data-creator-action-center-nav="comments">前往回复</button></article>');
+  for (const item of notificationsToShow) {
+    const label = item.type === "new_comment" ? "新评论通知" : item.type === "new_reveal" ? "估价结果已揭晓" : "新增主页关注";
+    tasks.push(`<article class="card" style="padding:12px">
+      <div class="card-top"><strong>${label}</strong><span class="muted">${esc(item.createdAt || "")}</span></div>
+      <p>${esc(item.message || "")}</p>
+      ${item.postTitle ? `<p class="muted">关联内容：${esc(item.postTitle)}</p>` : ""}
+      <button class="secondary" type="button" data-creator-action-center-nav="notifications" data-task-id="${esc(item.id)}">前往处理</button>
+    </article>`);
   }
   const failures = [notifications, comments].filter(item => item.status === "rejected").length;
   const summary = '<div class="space-intro" style="margin:0 0 12px"><div class="space-stat"><span class="muted">未读通知</span><strong>' + (notificationData ? unread : "暂不可用") + '</strong><span class="muted">' + (notificationData ? "条" : "") + '</span></div><div class="space-stat"><span class="muted">待回复评论</span><strong>' + (commentData ? unanswered : "暂不可用") + '</strong><span class="muted">' + (commentData ? "条" : "") + '</span></div></div>';
@@ -4628,23 +4793,35 @@ async function loadCreatorActionCenter() {
     (failures ? '<p class="muted" role="status">部分数据暂时无法读取；成功读取的一侧仍正常显示。 <button class="secondary" type="button" id="creator-action-center-retry">重试汇总</button></p>' : '');
   if (status) status.textContent = failures ? "部分数据未能更新" : "刚刚更新";
 }
-document.addEventListener("click", event => {
+let creatorTaskRequest = 0;
+document.addEventListener("click", async event => {
   const button = event.target.closest("[data-creator-action-center-nav]");
   if (!button) return;
-  const target = button.dataset.creatorActionCenterNav;
-  if (target === "comments") {
-    const reply = document.querySelector("#creator-comments-reply");
-    const state = document.querySelector("#creator-comments-status");
-    if (reply) reply.value = "unanswered";
-    if (state) state.value = "visible";
-    loadCreatorComments(true);
-    document.querySelector("#creator-comment-management")?.scrollIntoView({behavior:"smooth",block:"start"});
+  const request = ++creatorTaskRequest;
+  const comments = button.dataset.creatorActionCenterNav === "comments";
+  const section = document.querySelector(comments ? "#creator-comment-management" : "#creator-notifications");
+  if (!section) return;
+  if (comments) {
+    clearTimeout(creatorCommentsSearchTimer);
+    section.querySelector("#creator-comments-search").value = "";
+    section.querySelector("#creator-comments-sort").value = "newest";
+    section.querySelector("#creator-comments-reply").value = "unanswered";
+    section.querySelector("#creator-comments-status").value = "visible";
+    await loadCreatorComments(true);
   } else {
-    const state = document.querySelector("#creator-notifications-status");
-    if (state) state.value = "unread";
-    loadCreatorNotifications(true);
-    document.querySelector("#creator-notifications")?.scrollIntoView({behavior:"smooth",block:"start"});
+    section.querySelector("#creator-notifications-type").value = "all";
+    section.querySelector("#creator-notifications-status").value = "unread";
+    await loadCreatorNotifications(true);
   }
+  if (!section.isConnected || request !== creatorTaskRequest || !button.isConnected) return;
+  const id = CSS.escape(button.dataset.taskId);
+  const card = section.querySelector(comments ? `[data-creator-comment="${id}"]` : `[data-notification-id="${id}"]`);
+  if (card) {
+    card.querySelector(comments ? "[data-creator-comment-reply]" : "[data-notification-read-one]")?.focus({preventScroll:true});
+  } else {
+    toast("任务列表已更新，请查看当前待办");
+  }
+  (card || section).scrollIntoView({block:"center"});
 });
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
@@ -4673,7 +4850,7 @@ async function renderSpace() {
       </section>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-notifications">
         <div class="section-title"><h3>消息通知</h3><div class="actions"><span class="muted" id="creator-notifications-unread">未读 0 条</span><span class="muted" id="creator-notifications-selection-count" role="status" aria-live="polite">已选 0 条</span><button class="secondary" type="button" id="creator-notifications-select-page">选择当前批次（最多 10 条）</button><button class="secondary" type="button" id="creator-notifications-bulk-read" disabled>所选标为已读</button><button class="secondary" type="button" id="creator-notifications-bulk-unread" disabled>所选标为未读</button><label class="muted" style="display:flex;align-items:center;gap:6px">筛选 <select id="creator-notifications-status" aria-label="通知状态"><option value="all">全部</option><option value="unread">仅未读</option><option value="read">仅已读</option></select></label><label class="muted" style="display:flex;align-items:center;gap:6px">类型 <select id="creator-notifications-type" aria-label="通知类型"><option value="all">全部类型</option><option value="new_comment">新评论</option><option value="new_follower">新关注</option><option value="new_reveal">估价已揭晓</option></select></label><button class="secondary" type="button" id="creator-notifications-refresh">刷新</button><button class="secondary" type="button" id="creator-notifications-read-all">全部标为已读</button><button class="secondary" type="button" id="creator-notifications-clear-read">清理已读</button></div></div>
-        <p class="muted">及时了解新评论、主页关注和群体估价揭晓。通知只对对应创作者本人可见。</p>
+        <p class="muted">回复评论后，对应通知会自动标为已读。</p>
         <div id="creator-notifications-list"><div class="empty">正在读取消息…</div></div>
         <div class="actions" style="justify-content:center"><button class="secondary" type="button" id="creator-notifications-more" hidden>加载更多通知</button></div>
       </section>
@@ -4684,7 +4861,9 @@ async function renderSpace() {
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
         <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><select id="creator-comments-reply" aria-label="回复状态"><option value="all">全部回复状态</option><option value="unanswered">仅未回复</option><option value="replied">已回复</option></select><select id="creator-comments-sort" aria-label="评论排序"><option value="newest">最新评论</option><option value="helpful">最有帮助</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
         <p class="muted">管理你发布内容下的讨论。可按评论内容或内容标题搜索；隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
-        <div class="creator-reply-template-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="creator-reply-template-input" maxlength="160" placeholder="保存一条常用回复（最多 160 字）" aria-label="常用回复内容" style="width:min(320px,100%)"><button class="secondary" type="button" id="creator-reply-template-save">保存模板</button><select id="creator-reply-template-manage" aria-label="选择要删除的常用回复"><option value="">选择要删除的模板…</option></select><button class="secondary" type="button" id="creator-reply-template-delete">删除模板</button><span class="muted">最多保存 10 条，仅保存在本浏览器</span></div>
+        <details class="creator-template-manager"><summary>管理常用回复</summary>
+          <div class="creator-reply-template-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="creator-reply-template-input" maxlength="160" placeholder="保存一条常用回复（最多 160 字）" aria-label="常用回复内容" style="width:min(320px,100%)"><button class="secondary" type="button" id="creator-reply-template-save">保存模板</button><select id="creator-reply-template-manage" aria-label="选择要删除的常用回复"><option value="">选择要删除的模板…</option></select><button class="secondary" type="button" id="creator-reply-template-delete">删除模板</button><span class="muted">最多保存 10 条，仅保存在本浏览器</span></div>
+        </details>
         <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 / 10 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏（0）</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复（0）</button></div><p class="muted" id="creator-comments-bulk-result" role="status" aria-live="polite" hidden></p>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
@@ -4726,6 +4905,16 @@ async function renderSpace() {
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
+  const resume = history.state?.resume;
+  if (resume === "comments" || resume === "notifications") {
+    const comments = resume === "comments";
+    const filter = app.querySelector(comments ? "#creator-comments-reply" : "#creator-notifications-status");
+    filter.value = comments ? "unanswered" : "unread";
+    const section = app.querySelector(comments ? "#creator-comment-management" : "#creator-notifications");
+    app.prepend(section);
+    requestAnimationFrame(() => { if (section.isConnected) { filter.focus({preventScroll:true}); section.scrollIntoView({block:"start"}); } });
+  }
+  if (resume === "comments") loadCreatorComments(true);
   loadCreatorMediaLibrary(true);
   loadCreatorActionCenter();
   loadCreatorNotifications(true);
@@ -4736,7 +4925,7 @@ async function renderSpace() {
   const creatorContainer = document.querySelector("#creator-posts");
   try {
     const creator = await api("/api/me/posts");
-    if (currentPage === "space" && creatorContainer) {
+    if (currentPage === "space" && creatorContainer?.isConnected) {
       document.querySelector("#creator-views").textContent = String(creator.totals?.views || 0);
       document.querySelector("#creator-estimates").textContent = String(creator.totals?.estimates || 0);
       document.querySelector("#creator-revealed").textContent = String(creator.totals?.revealed || 0);
@@ -4809,16 +4998,18 @@ async function renderSpace() {
       applyCreatorFilters();
     }
   } catch (error) {
-    if (currentPage === "space" && creatorContainer) {
+    if (currentPage === "space" && creatorContainer?.isConnected) {
       creatorContainer.innerHTML = error.status === 401
         ? '<div class="space-empty">本设备还没有创作者身份。发布第一条内容后，系统会建立匿名设备凭据。</div>'
         : '<div class="space-empty">创作者数据暂时无法读取，请稍后重试。</div>';
     }
   }
+  if (!creatorContainer?.isConnected) return;
   loadCreatorAnalytics();
-  loadCreatorComments(true);
+  if (resume !== "comments") loadCreatorComments(true);
   let savedIds = savedPostIds();
   try { const remote = await api("/api/me/saved"); savedIds = remote.savedIds || []; writeLocalPostIds(SAVED_POSTS_KEY, savedIds); } catch { /* keep local cache visible */ }
+  if (!creatorContainer?.isConnected) return;
   const recentIds = recentPostIds();
   document.querySelector("#saved-count").textContent = String(savedIds.length);
   document.querySelector("#recent-count").textContent = String(recentIds.length);
@@ -5285,6 +5476,7 @@ function render(page = currentPage, id) {
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
+  if (page === "estimates" && history.state?.resume) return estimateHistory.render(history.state.resume);
   if (page === "estimates") return estimateHistory.render();
   if (page === "creator") return renderPublicCreator(id);
   if (page === "detail") return renderDetail(id);
@@ -5426,7 +5618,7 @@ async function submitBid(event, id) {
   // Refresh only the still-active detail route; never reload/reset the discovery feed.
   if (isCurrentDetail(id)) render("detail", id);
   if (currentPage === "estimates") estimateHistory.render(app.querySelector(".estimate-page")?.dataset.state);
-  else if (revealed) void estimateHistory.refreshBadge(true);
+  else void estimateHistory.refreshBadge(true);
   const remaining = Math.max(0, MIN_REVEAL_VOTES - voteCount);
   const progressMessage = revealed
     ? `估价已提交！群体结果已达到揭晓门槛（${voteCount} 份报价）。`
@@ -5893,7 +6085,11 @@ document.addEventListener("click", async event => {
       const status = document.querySelector("#owner-recovery-status");
       if (status) status.textContent = "身份恢复成功，正在重新读取你的创作者内容…";
       toast("创作者身份恢复成功");
-      await renderSpace();
+      homeCreatorCounts = {};
+      globalNotificationCountRequest = null;
+      applyGlobalNotificationCount(0);
+      if (currentPage === "space") await renderSpace();
+      else void refreshGlobalNotificationCount(true);
     } catch (error) {
       toast(error.status === 400 ? "恢复码格式不正确，请检查后重试" : error.status === 429 ? "尝试次数过多，请稍后再试" : "恢复失败，请检查恢复码");
       ownerRestoreButton.disabled = false;
@@ -6375,8 +6571,8 @@ async function startApp() {
     await loadSavedState();
     await loadPosts();
     routeFromHash();
-    if (currentPage !== "estimates") void estimateHistory.refreshBadge(true);
-    refreshGlobalNotificationCount(true);
+    if (!["home","estimates"].includes(currentPage)) void estimateHistory.refreshBadge(true);
+    if (currentPage !== "home") refreshGlobalNotificationCount(true);
   } catch {
     app.innerHTML = `<div class="empty">
       内容暂时加载失败，请检查网络后重试。

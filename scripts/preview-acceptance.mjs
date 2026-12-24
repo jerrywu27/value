@@ -44,11 +44,39 @@ try {
   assert.ok((await api('me/saved','PUT',{postId:id,saved:true},viewer)).savedIds.includes(id));
   assert.ok(!(await api('me/saved','GET',undefined,owner)).savedIds.includes(id));
   assert.equal((await api('discover?q='+encodeURIComponent('隔离测试键盘'))).total,1);
+  const counts = await api('me/notifications/unread-count?home=1','GET',undefined,owner);
+  assert.deepEqual(Object.keys(counts).sort(),['unanswered','unreadCount']);
+  assert.equal(counts.unanswered,1);
+  assert.equal((await api('me/notifications/unread-count?home=1','GET',undefined,viewer)).unanswered,0);
+  await api('me/notifications/unread-count?home=1','GET',undefined,'',401);
+  const picks=async (cookie,category='')=>(await api('community?mode=suggested&category='+encodeURIComponent(category),'GET',undefined,cookie)).items;
+  const personal=await picks(voters[0]);
+  assert.equal(personal[0].reason,'recent');
+  assert.equal(personal[0].category,'闲置好物');
+  assert.equal(personal[1].category,'奇怪需求');
+  assert.equal((await picks(viewer))[0].reason,'almost');
+  assert.ok(personal.every(row=>!('affinity' in row || 'voter_id' in row || 'ask' in row || 'median' in row)));
+  assert.equal((await picks(viewer,'奇怪需求')).length,1);
+  const discover = await api('discover?sort=for-you','GET',undefined,viewer+'; '+voters[0]);
+  assert.ok(discover.posts.some(item=>item.recommendation?.basis==='estimate-history'));
+  assert.ok(discover.posts.every(item=>Object.keys(item.recommendation).join(',')==='basis'));
+  const newViewer = await api('discover?sort=for-you','GET',undefined,viewer);
+  assert.ok(newViewer.posts.every(item=>item.recommendation.basis==='quality-and-recency'));
+  const privateReview = await api('me/estimates/review','GET',undefined,voters[1]);
+  assert.deepEqual(privateReview.summary,{total:1,lower:0,close:1,higher:0});
+  assert.equal((await api('me/estimates/review','GET',undefined,owner)).summary.total,0);
+  await api('community?mode=suggested&category=bad','GET',undefined,'',400);
+  const extra=await api('posts','POST',{title:'隔离测试音箱',ask:'200',category:'闲置好物',currency:'CNY'},owner,201);
+  assert.ok(!(await picks(owner)).some(item=>item.id===extra.id));
+  assert.equal((await picks(voters[0]))[1].category,'奇怪需求');
+  await api('posts/'+extra.id+'/bids','POST',{amount:'80'},voters[0],201);
+  assert.ok(!(await picks(voters[0])).some(item=>item.id===extra.id));
+  console.log('PASS personalized ranking, diversity, privacy and owner-scoped tasks');
   console.log('PASS isolated preview community, voting, history, discussion, search and private saves');
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
-    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1]}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
 }finally{await mf.dispose()}

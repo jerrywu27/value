@@ -551,7 +551,8 @@ test("creator action center aggregates owner-scoped unread notifications and una
   assert.match(frontend, /api\("\/api\/me\/notifications\?status=unread&type=all"\)/);
   assert.match(frontend, /api\("\/api\/me\/comments\?status=visible&reply=unanswered&sort=newest&offset=0"\)/);
   assert.match(frontend, /data-creator-action-center-nav="comments"/);
-  assert.match(frontend, /const target = item\.type === "new_comment" \? "comments" : "notifications"/);
+  assert.match(frontend, /data-creator-action-center-nav="notifications" data-task-id=/);
+  assert.match(frontend, /!replyIds\.has\(item\.commentId\)/);
   assert.match(frontend, /data-creator-action-center-nav=/);
   assert.match(frontend, /loadCreatorActionCenter\(\)/);
   assert.match(frontend, /部分数据暂时无法读取/);
@@ -720,7 +721,8 @@ test("creator comment replies remain owner-scoped during the final conditional u
   const route = worker.slice(start, end);
   assert.ok(route.includes("WHERE c.id = ? AND p.owner_hash = ?"), "initial lookup must be owner-scoped");
   assert.ok(route.includes("AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"), "final write must re-check ownership");
-  assert.ok(route.includes(".bind(content, commentId, ownerHash).run()"), "final write must bind the verified owner hash");
+  assert.ok(route.includes(".bind(content, commentId, ownerHash)"), "final write must bind the verified owner hash");
+  assert.match(route, /env\.DB\.batch\(\[[\s\S]*?UPDATE post_comments SET creator_reply[\s\S]*?UPDATE creator_notifications SET read_at[\s\S]*?changes\(\) = 1/);
   assert.match(route, /COMMENT_STATE_CONFLICT/);
   assert.match(route, /COMMENT_NOT_VISIBLE/);
 });

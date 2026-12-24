@@ -11,6 +11,8 @@ window.ValueEstimates = (() => {
   function updateBadge(summary) {
     ++badgeVersion;
     lastCheck = Date.now();
+    const {unread, almost, waiting, total} = summary;
+    window.dispatchEvent(new CustomEvent("estimate-counts", {detail:{unread, almost, waiting, total}}));
     const count = Number(summary.unread);
     const badge = document.querySelector("#estimate-unread");
     badge.hidden = !(count > 0);
@@ -66,6 +68,29 @@ window.ValueEstimates = (() => {
     </article>`;
   }
 
+  function reviewMarkup({summary, categories, limit}) {
+    if (!summary.total) return t("有已揭晓的估价后，就能在这里复盘。", "Come back when a result is available.");
+    const groups = [
+      ["lower", t("偏低", "Lower")],
+      ["close", t("接近", "Close")],
+      ["higher", t("偏高", "Higher")]
+    ];
+    const breakdown = counts => `<div class="review-strip" aria-hidden="true">${groups.map(([key]) =>
+      counts[key] ? `<i class="${key}" style="flex:${Number(counts[key])}"></i>` : "").join("")}</div>
+      <div class="review-key">${groups.map(([key,label]) =>
+        `<span><i class="${key}"></i>${label} <b>${Number(counts[key])}</b></span>`).join("")}</div>`;
+    return `<div class="review-heading">
+        <strong>${t("最近参与的 " + summary.total + " 件已揭晓内容", "Your last " + summary.total + " estimates with results")}</strong>
+        <button type="button" class="secondary" data-estimate-filter="revealed">${t("逐条查看", "View results")} ↓</button>
+      </div>${breakdown(summary)}
+      <p class="muted">${t("差额在群体中位数的 ±10% 以内算接近。每件按原币种单独比较，最多统计最近 " + limit + " 件。中位数含你的报价，不能用来判定对错。",
+        "Close means within ±10% of the median. Each post uses its own currency, up to " + limit + " results. The median includes your estimate and does not measure accuracy.")}</p>
+      <div class="review-categories">${categories.map(row => `<section>
+        <div class="review-heading"><strong>${esc(t(row.category, APP_EN.get(row.category) || row.category))} · ${Number(row.total)}</strong>
+          <button type="button" class="secondary" data-estimate-category="${esc(row.category)}">${t("同类待估", "Try similar")} ↗</button>
+        </div>${breakdown(row)}</section>`).join("")}</div>`;
+  }
+
   function render(initialState = "all") {
     const filters = {
       all: t("全部", "All"), unread: t("未读结果", "Unread"), waiting: t("待揭晓", "Waiting"),
@@ -81,6 +106,10 @@ window.ValueEstimates = (() => {
         </div>
         <button type="button" data-estimate-next>${t("去帮人揭晓 ↗", "Help reveal a price")}</button>
       </div>
+      <details class="estimate-review" hidden>
+        <summary>${t("估价复盘 · 我与群体的判断差多少？", "My estimates compared with the crowd")}</summary>
+        <div data-review-body aria-live="polite"></div>
+      </details>
       <div class="estimate-filters" role="group" aria-label="${t("按揭晓进度筛选", "Filter by reveal status")}">
         ${Object.entries(filters).map(([key, label]) => `<button class="secondary" type="button" data-estimate-filter="${key}">${label}<strong>—</strong></button>`).join("")}
       </div>
@@ -108,6 +137,22 @@ window.ValueEstimates = (() => {
     const retry = root.querySelector("[data-estimate-retry]");
     const refresh = root.querySelector("[data-estimate-refresh]");
     const active = () => currentPage === "estimates" && root.isConnected;
+    const review = root.querySelector(".estimate-review");
+    const reviewBody = root.querySelector("[data-review-body]");
+    let reviewVersion = 0;
+    async function loadReview() {
+      const request = ++reviewVersion;
+      if (!review.open || review.hidden) return;
+      reviewBody.textContent = t("正在汇总…", "Loading…");
+      try {
+        const data = await api(path + "/review");
+        if (active() && request === reviewVersion) reviewBody.innerHTML = reviewMarkup(data);
+      } catch {
+        if (active() && request === reviewVersion) reviewBody.innerHTML =
+          `<button type="button" class="secondary" data-review-retry>${t("暂时无法读取，点此重试", "Could not load. Retry")}</button>`;
+      }
+    }
+    review.addEventListener("toggle", loadReview);
     const unreadIds = () => items.filter(item => item.unread && item.votes >= MIN_REVEAL_VOTES).slice(0, 50).map(item => item.id);
     function controls() {
       list.setAttribute("aria-busy", String(loading || writing));
@@ -126,6 +171,11 @@ window.ValueEstimates = (() => {
     }
     function draw(summary) {
       updateBadge(summary);
+      review.hidden = !summary.revealed;
+      if (review.hidden) {
+        review.open = false;
+        reviewBody.replaceChildren();
+      }
       for (const button of buttons) {
         const key = button.dataset.estimateFilter;
         button.querySelector("strong").textContent = String(summary[key === "all" ? "total" : key]);
@@ -199,8 +249,10 @@ window.ValueEstimates = (() => {
     root.addEventListener("click", event => {
       const control = event.target.closest("button, a");
       if (!control) return;
-      if (control.hasAttribute("data-estimate-next")) {
+      if (control.hasAttribute("data-review-retry")) return void loadReview();
+      if (control.hasAttribute("data-estimate-next") || control.dataset.estimateCategory) {
         const params = new URLSearchParams({ reveal: "eligible", sort: "near-reveal", lang: uiLocale });
+        if (control.dataset.estimateCategory) params.set("cat", control.dataset.estimateCategory);
         history.pushState(null, "", "/?" + params + "#discover");
         routeFromHash();
         window.scrollTo({ top: 0 });
@@ -209,12 +261,16 @@ window.ValueEstimates = (() => {
         void openPost(control.dataset.estimateOpen);
       } else if (control.dataset.estimateFilter && !writing) {
         state = control.dataset.estimateFilter;
+        if (review.contains(control)) {
+          review.open = false;
+          buttons.find(button => button.dataset.estimateFilter === state)?.focus();
+        }
         void load(false, true);
       } else if (control.dataset.estimateRead) {
         void markRead([control.dataset.estimateRead]);
       } else if (control === bulk) void markRead(unreadIds());
       else if (control === more) void load(true);
-      else if (control === refresh) void load();
+      else if (control === refresh) { void load(); void loadReview(); }
     });
     void load();
   }
