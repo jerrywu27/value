@@ -1917,9 +1917,12 @@ export default {
             SELECT COUNT(*) AS mature_posts, COALESCE(SUM(votes), 0) AS quote_count,
               CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(median_minor)) ELSE NULL END AS average_post_median_minor,
               CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN median_minor END)) ELSE NULL END AS market_median_minor
+                THEN median_minor END)) ELSE NULL END AS market_median_minor,
+              (SELECT COUNT(*) FROM posts eligible
+                WHERE eligible.status = 'active' AND eligible.currency = ?
+                  AND eligible.created_at >= datetime('now', ?)${category ? " AND eligible.category = ?" : ""}) AS eligible_posts
             FROM ranked
-          `).bind(...args).first(),
+          `).bind(...args, currency, modifier${category ? ", category" : ""}).first(),
           env.DB.prepare(`
             /* market-trends-v1 */
             WITH weekly_bids AS (
@@ -1960,9 +1963,23 @@ export default {
         }));
         return json({
           currency, category: category || null, days, minimumPostVotes: 5, minimumBucketPosts: 3,
-          summary: { maturePosts: Number(summaryRow?.mature_posts || 0), quotes: Number(summaryRow?.quote_count || 0),
-            average: summaryRow?.average_post_median_minor == null ? null : Number(summaryRow.average_post_median_minor) / scale,
-            median: summaryRow?.market_median_minor == null ? null : Number(summaryRow.market_median_minor) / scale },
+          summary: (() => {
+            const maturePosts = Number(summaryRow?.mature_posts || 0);
+            const eligiblePosts = Number(summaryRow?.eligible_posts || 0);
+            return {
+              maturePosts, eligiblePosts,
+              matureCoveragePercent: eligiblePosts ? Math.round(maturePosts / eligiblePosts * 1000) / 10 : 0,
+              quotes: Number(summaryRow?.quote_count || 0),
+              average: summaryRow?.average_post_median_minor == null ? null : Number(summaryRow.average_post_median_minor) / scale,
+              median: summaryRow?.market_median_minor == null ? null : Number(summaryRow.market_median_minor) / scale
+            };
+          })(),
+          methodology: {
+            postMaturityVotes: 5, minimumMarketPosts: 3, minimumTrendPostsPerWeek: 3,
+            unit: "one median per eligible post; posts weighted equally",
+            priceDisclosure: "market values are withheld below the minimum mature-post sample",
+            coverageDisclosure: "coverage is mature posts divided by active posts in the selected currency, category, and time window"
+          },
           categories, trends
         });
       }
