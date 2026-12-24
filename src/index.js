@@ -2002,7 +2002,7 @@ const viewerId = getCookie(request, "value_owner");
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
         // Treat space-separated search terms as an AND query across title, category, and currency.
         // This makes multi-word product searches useful without requiring a heavyweight search service.
-        const searchTerms = [...new Set(query.split(/\\s+/).filter(Boolean))].slice(0, 5);
+        const searchTerms = [...new Set(query.split(/\s+/).filter(Boolean))].slice(0, 5);
         const category = url.searchParams.get("category") || "";
         const currency = url.searchParams.get("currency") || "";
         const reveal = url.searchParams.get("reveal") || "all";
