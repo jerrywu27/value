@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "description": "值不值 — Cloudflare Worker and static assets",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:migrations": "python -m unittest discover -s tests -v",
     "check:worker": "node --check src/index.js && wrangler deploy --dry-run",
+    "check": "npm test && npm run test:migrations && npm run check:worker",
     "deploy": "wrangler deploy",
     "preview": "wrangler dev",
     "test:acceptance": "node scripts/preview-acceptance.mjs && node scripts/local-acceptance.mjs"
