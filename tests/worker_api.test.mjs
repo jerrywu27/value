@@ -3188,6 +3188,8 @@ test("market overview aggregates only mature active same-currency posts and prot
     e.DB.posts.set(id,{id,title:id,category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-19 10:00:00"});
     for(let i=0;i<5;i++)e.DB.bids.push({id:id+"-bid-"+i,post_id:id,amount_minor:(100+p*20+i)*100,created_at:"2026-12-19 11:00:00"});
   }
+  e.DB.posts.set("market-immature",{id:"market-immature",category:"闲置好物",currency:"CNY",status:"active",created_at:"2026-12-19 10:00:00"});
+  for(let i=0;i<4;i++)e.DB.bids.push({id:"immature-"+i,post_id:"market-immature",amount_minor:15000+i*100,created_at:"2026-12-19 11:00:00"});
   e.DB.posts.set("market-hidden",{id:"market-hidden",category:"闲置好物",currency:"CNY",status:"hidden",created_at:"2026-12-19 10:00:00"});
   for(let i=0;i<10;i++)e.DB.bids.push({id:"hidden-"+i,post_id:"market-hidden",amount_minor:1,created_at:"2026-12-19 11:00:00"});
   e.DB.posts.set("market-usd",{id:"market-usd",category:"闲置好物",currency:"USD",status:"active",created_at:"2026-12-19 10:00:00"});
@@ -3196,8 +3198,8 @@ test("market overview aggregates only mature active same-currency posts and prot
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.summary.maturePosts,3);
-  assert.equal(data.summary.eligiblePosts,3);
-  assert.equal(data.summary.matureCoveragePercent,100);
+  assert.equal(data.summary.eligiblePosts,4);
+  assert.equal(data.summary.matureCoveragePercent,75);
   assert.equal(data.methodology.postMaturityVotes,5);
   assert.equal(data.methodology.minimumMarketPosts,3);
   assert.equal(data.summary.quotes,15);
@@ -3210,6 +3212,15 @@ test("market overview aggregates only mature active same-currency posts and prot
   assert.equal((await worker.fetch(request("/api/market/overview?currency=BAD"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/market/overview?currency=CNY&category=invalid"),e)).status,400);
 });
+test("market report discloses mature sample coverage in the UI and CSV export", async () => {
+  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(page, /summary\.matureCoveragePercent/);
+  assert.match(page, /summary\.eligiblePosts/);
+  assert.match(page, /成熟样本覆盖率\(%\)/);
+  assert.match(page, /coverage is mature posts divided by active posts/);
+  assert.match(page, /成熟样本覆盖率/);
+});
+
 test("market price metrics stay hidden until three mature products exist", async () => {
   const e=env();
   for(let p=0;p<2;p++){
