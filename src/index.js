@@ -2074,6 +2074,8 @@ const viewerId = getCookie(request, "value_owner");
           : "";
         // Interleave recommendation results by each owner’s own ranking; ownerless posts stay independent.
         const needsCreatorDiversity = ["for-you", "trending", "quality"].includes(sort);
+        const estimateVoterId = getCookie(request, "value_voter");
+        const hasEstimateIdentity = isValidOwnerId(estimateVoterId);
         const orderByArgs = sort === "relevance" && query ? [query, query, query, query] : [];
         const orderBy = {
           relevance: query
@@ -2117,8 +2119,6 @@ const viewerId = getCookie(request, "value_owner");
         const creatorDiversitySelect = needsCreatorDiversity
           ? ", ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(p.owner_hash, ''), 'post:' || p.id) ORDER BY " + orderBy + ") AS creator_post_rank"
           : "";
-        const estimateVoterId = getCookie(request, "value_voter");
-        const hasEstimateIdentity = isValidOwnerId(estimateVoterId);
         const personalizationCtes = sort === "for-you" ? `
           followed_category_affinity AS (
             SELECT followed_posts.category, COUNT(DISTINCT f.creator_public_id) AS followed_creators
