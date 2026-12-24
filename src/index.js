@@ -1922,7 +1922,7 @@ export default {
                 WHERE eligible.status = 'active' AND eligible.currency = ?
                   AND eligible.created_at >= datetime('now', ?)${category ? " AND eligible.category = ?" : ""}) AS eligible_posts
             FROM ranked
-          `).bind(...args, currency, modifier${category ? ", category" : ""}).first(),
+          `).bind(...args, currency, modifier, ...(category ? [category] : [])).first(),
           env.DB.prepare(`
             /* market-trends-v1 */
             WITH weekly_bids AS (
