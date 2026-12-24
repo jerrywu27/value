@@ -3704,8 +3704,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         Number(row.views || 0) > 0 || Number(row.estimates || 0) > 0 || Number(row.newFollowers || 0) > 0
       ).length;
       const bestDay = [...daily].sort((a,b) =>
-        (Number(b.estimates || 0) + Number(b.views || 0)) -
-        (Number(a.estimates || 0) + Number(a.views || 0))
+        Number(b.estimates || 0) - Number(a.estimates || 0) || Number(b.views || 0) - Number(a.views || 0)
       )[0];
       const bestDayLabel = bestDay && (Number(bestDay.views || 0) + Number(bestDay.estimates || 0)) > 0
         ? esc(bestDay.day) : "暂无明显活跃日";
@@ -3714,7 +3713,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div class="space-stat"><span class="muted">周期内容触达</span><strong>${dailyTotals.views.toLocaleString()}</strong><span class="muted">次 · 每访客每内容去重</span></div>
           <div class="space-stat"><span class="muted">周期新增估价</span><strong>${dailyTotals.estimates.toLocaleString()}</strong><span class="muted">份 · 按提交日期</span></div>
           <div class="space-stat"><span class="muted">周期新增关注</span><strong>${dailyTotals.followers.toLocaleString()}</strong><span class="muted">位 · 按关注日期</span></div>
-          <div class="space-stat"><span class="muted">有活动的日期</span><strong>${activeDays}/${daily.length}</strong><span class="muted">最佳综合活跃日：${bestDayLabel}</span></div>
+          <div class="space-stat"><span class="muted">有活动的日期</span><strong>${activeDays}/${daily.length}</strong><span class="muted">估价最多日期：${bestDayLabel}</span></div>
         </section>`;
       const refreshedAt = new Date().toLocaleString(uiLocale === "en" ? "en" : "zh-CN", { dateStyle: "short", timeStyle: "short" });
       const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
