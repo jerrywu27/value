@@ -3783,7 +3783,9 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div class="space-stat"><span class="muted">当前指数</span><strong>${contributionScore.toLocaleString()}</strong><span class="muted">透明活动积分</span></div>
           <div class="space-stat"><span class="muted">发布作品</span><strong>${contributionSignals.posts.toLocaleString()}</strong><span class="muted">每件有效作品 10 分</span></div>
           <div class="space-stat"><span class="muted">内容触达</span><strong>${contributionSignals.views.toLocaleString()}</strong><span class="muted">每 10 次 1 分</span></div>
-          <div class="space-stat"><span class="muted">社区参与</span><strong>${(contributionSignals.estimates + contributionSignals.followers + contributionSignals.revealed).toLocaleString()}</strong><span class="muted">估价、关注及揭晓</span></div>
+          <div class="space-stat"><span class="muted">收到估价</span><strong>${contributionSignals.estimates.toLocaleString()}</strong><span class="muted">每份 2 分</span></div>
+          <div class="space-stat"><span class="muted">新增关注</span><strong>${contributionSignals.followers.toLocaleString()}</strong><span class="muted">每位 5 分</span></div>
+          <div class="space-stat"><span class="muted">达到揭晓门槛</span><strong>${contributionSignals.revealed.toLocaleString()}</strong><span class="muted">每件 8 分</span></div>
         </div>
         <div role="progressbar" aria-label="下一创作者等级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${contributionProgress}" style="height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0 8px">
           <div style="height:100%;width:${contributionProgress}%;background:var(--lime);border-radius:99px"></div>
@@ -3792,7 +3794,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <p class="muted" style="margin:8px 0 0">计算规则：有效作品 10 分、每 10 次触达 1 分、每份估价 2 分、每位关注者 5 分、每件达到揭晓门槛的作品 8 分。仅用于展示活跃情况，不代表信用、专业能力、内容质量认证或现金权益；可能随统计数据修正而变化。</p>
       </section>`;
       const milestoneDefinitions = [
-        {key:"publish",title:"发布第一件作品",metric:Number(s.posts||0),target:1,unit:"件",action:"完善标题、分类和关键信息，发布第一件公开作品。"},
+        {key:"publish",title:"拥有第一件有效作品",metric:Number(s.active||0),target:1,unit:"件",action:"完善标题、分类和关键信息，发布第一件公开作品。"},
         {key:"reach",title:"累计获得 100 次内容触达",metric:Number(s.views||0),target:100,unit:"次",action:"检查封面与标题，并把作品分享给可能真正感兴趣的人。"},
         {key:"estimates",title:"收到第一批 5 份估价",metric:Number(s.estimates||0),target:5,unit:"份",action:"补充规格、成色、使用情况或服务范围，让访客更容易判断。"},
         {key:"follower",title:"获得首位关注者",metric:Number(s.followers||0),target:1,unit:"位",action:"完善公开主页介绍，并持续发布有参考价值的内容。"},
