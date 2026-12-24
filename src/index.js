@@ -1149,6 +1149,29 @@ export default {
         return json({ items, unreadCount: Number(unread?.total || 0), limit: 50, hasMore, nextCursor, filters: { status, type } });
       }
 
+      if (url.pathname === "/api/me/notifications/bulk" && method === "POST") {
+        const ownerId = getCookie(request, "value_owner");
+        if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+        const rate = await enforceRateLimit(env, request, "creator-notifications-bulk", 10, 15 * 60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        const body = await readJson(request);
+        const action = body?.action;
+        const ids = Array.isArray(body?.ids) ? [...new Set(body.ids)] : [];
+        if (!["read", "unread"].includes(action) || ids.length < 1 || ids.length > 10 ||
+            ids.some(id => typeof id !== "string" || !validId(id) || id.includes("/") || /[\\u0000-\\u001f\\u007f]/.test(id))) {
+          return json({ error: "INVALID_BULK_NOTIFICATION_ACTION" }, 400);
+        }
+        const ownerHash = await sha256Hex(ownerId);
+        const nextReadAt = action === "read" ? "CURRENT_TIMESTAMP" : "NULL";
+        const expectedReadState = action === "read" ? "read_at IS NULL" : "read_at IS NOT NULL";
+        const statements = ids.map(id => env.DB.prepare(
+          "UPDATE creator_notifications SET read_at = " + nextReadAt + " WHERE id = ? AND owner_hash = ? AND " + expectedReadState
+        ).bind(id, ownerHash));
+        const results = await env.DB.batch(statements);
+        const updated = results.reduce((sum, result) => sum + Number(result?.meta?.changes || 0), 0);
+        const unread = await env.DB.prepare("SELECT COUNT(*) AS total FROM creator_notifications WHERE owner_hash = ? AND read_at IS NULL").bind(ownerHash).first();
+        return json({ ok: true, action, requested: ids.length, updated, unreadCount: Number(unread?.total || 0) });
+      }
       if (url.pathname === "/api/me/notifications/read-all" && method === "POST") {
         const ownerId = getCookie(request, "value_owner");
         if (!ownerId || !isValidOwnerId(ownerId)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
