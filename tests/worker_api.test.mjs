@@ -69,7 +69,7 @@ class FakeD1 {
           };
         }
         if (q.includes("market-summary-v1")) {
-          const currency=args[0], modifier=args[1], bidModifier=args[2], category=args[5] || "";
+          const currency=args[0], modifier=args[1], bidModifier=args[2], category=args[6] || "";
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
           const bidCutoff=Date.now()-Math.abs(parseInt(bidModifier,10))*86400000;
           const posts=[...db.posts.values()].filter(p=>p.status==="active"&&(p.currency||"CNY")===currency&&Date.parse(p.created_at||"")>=cutoff&&(!category||p.category===category));
