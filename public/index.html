@@ -2305,8 +2305,31 @@ function renderRank() {
   communityBoard(app.querySelector("#rank-board"),"rank");
 }
 
+function selectHomeFeatured(items, limit = 6) {
+  // A useful front page should not let one busy category crowd out everything
+  // else. Keep the source order (the API's relevance/newest order), but take
+  // one item from each category before filling the remaining slots.
+  const selected = [];
+  const seenCategories = new Set();
+  for (const post of items) {
+    if (selected.length >= limit) break;
+    const category = String(post.category || "其他");
+    if (seenCategories.has(category)) continue;
+    selected.push(post);
+    seenCategories.add(category);
+  }
+  if (selected.length < limit) {
+    const selectedIds = new Set(selected.map(post => post.id));
+    for (const post of items) {
+      if (selected.length >= limit) break;
+      if (!selectedIds.has(post.id)) selected.push(post);
+    }
+  }
+  return selected;
+}
+
 function renderHome(sorted) {
-  const featured = sorted.slice(0, 6);
+  const featured = selectHomeFeatured(sorted, 6);
   const en = uiLocale === "en";
   const activeCount = sorted.length;
   const revealedCount = sorted.filter(post => hasRevealedPrice(post)).length;
