@@ -1,6 +1,6 @@
 {
   "name": "value",
-  "main": "src/index.js",
+  "main": "src/worker.js",
   "compatibility_date": "2025-01-01",
   "assets": {
     "directory": "./public",
@@ -16,5 +16,34 @@
       "database_id": "3b4f3f69-92e9-4176-976c-bcfe4c59b92f"
     }
   ],
-  "previews": {}
+  "previews": {
+    "vars": {
+      "COMMUNITY_MODE": "sandbox"
+    },
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "PREVIEW_COMMUNITY",
+          "class_name": "PreviewCommunity"
+        }
+      ]
+    }
+  },
+  "migrations": [
+    {
+      "tag": "preview-v1",
+      "new_sqlite_classes": [
+        "PreviewCommunity"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.sql"
+      ],
+      "fallthrough": true
+    }
+  ]
 }

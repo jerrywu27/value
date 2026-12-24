@@ -4,7 +4,7 @@
 
 ## 本地开发
 
-项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/index.js`，网页为 `public/index.html`，数据库迁移位于 `migrations/`。
+项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/worker.js`，业务在 `src/index.js`，网页为 `public/index.html`，数据库迁移位于 `migrations/`。
 
 运行测试：
 

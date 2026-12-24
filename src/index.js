@@ -1796,7 +1796,7 @@ export default {
           `).first();
           const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
             estimates:schema.estimates === 4, saves:schema.saves === 3 };
-          return json({ ready:Object.values(checks).every(Boolean), checks });
+          return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
         } catch {
           return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);
         }

@@ -9,9 +9,15 @@
 - 当前发布 PR：[#1](https://github.com/jerrywu27/value/pull/1)
 - 当前部署形态：Cloudflare Workers + Static Assets + D1
 - Worker 配置：`wrangler.jsonc`
-- Worker 入口：`src/index.js`
+- Worker 入口：`src/worker.js`，业务逻辑：`src/index.js`
 - 静态站点：`public/`
 - 数据库迁移：`migrations/`，当前共 40 个迁移文件（0001–0040）
+
+## 开发体验区
+
+开发预览必须同时具备 `COMMUNITY_MODE=sandbox` 和 `PREVIEW_COMMUNITY`。确认 `/api/readiness` 返回 `sandbox:true` 和 `ready:true` 后才可进行体验区写入测试。每个预览环境共用一个 SQLite Durable Object，首次使用时在事务内运行迁移并添加带【示例】的帖子。体验区数据公开可见，仅使用合成内容，不导入正式站。没有 R2 和管理员密钥，不支持图片上传和管理员审核。
+
+新增 SQL 文件时同步更新 `src/preview-schema.js` 的导入和列表，运行 `npm run test:acceptance`。体验区覆盖产品流程。上线前仍需独立 D1、R2 和 Turnstile 验收，不能将体验区结果当作生产环境的迁移或容量验证。
 
 ## 发布前必须完成（阻断项）
 
@@ -151,7 +157,7 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 |---|---|
 | 最新开发提交 CI | 2026-12-23：`0a3eec5b919f15db5e73fb6dad7cc2ea466b838a` 的 [PR CI run 51334542458](https://github.com/jerrywu27/value/actions/runs/51334542458) 全部成功；仅代表该基线 SHA，修复批次的 CI 须另行确认 |
 | Cloudflare Preview | **已部署基线 SHA，尚未完成远端端到端验收**。PR 机器人确认 `0a3eec5` 部署记录：[Preview](https://81753b0d-value.2117162595.workers.dev)。2026-12-24 UTC 对该 URL 的 `/api/health` 只读请求返回 200，D1 连通；并不证明绑定隔离、完整迁移或新修复批次已部署。真实远端浏览器验收仍需进行 |
-| Preview D1 绑定 | `wrangler.jsonc` 当前只有 DB 的 database_id，`previews` 为空；没有证据证明 PR Preview 使用独立 D1。未确认前禁止写入型验收和迁移 |
+| Preview D1 绑定 | 开发体验区使用独立 Durable Object SQLite，未绑定独立 D1。禁止对未确认的 D1 写入或迁移 |
 | 真实浏览器 E2E | 本地浏览器已验证桌面发布、图片、移动端英文分享/估价及键盘搜索；远端仍待执行，须覆盖 Console、Network、实际资源和关键业务链路 |
 | Preview D1 全量迁移 | 尚待执行；先确认独立数据库及已应用迁移记录 |
 | 生产 D1 迁移 | 尚未确认执行；禁止跳过 Preview 直接迁移 |

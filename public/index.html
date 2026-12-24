@@ -369,7 +369,7 @@
   .home-start .hero-actions button { padding:9px; font-size:14px }
   .board-row { font-size:14px }
 }
-nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
+#sandbox-info[hidden], nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
 </style>
 </head>
 <body>
@@ -390,6 +390,7 @@ nav [data-page][hidden], #admin-footer-button[hidden] {display:none!important}
     </nav>
   </header>
 
+  <aside id="sandbox-info" class="notice" style="margin:12px auto;max-width:1100px" hidden></aside>
   <main id="app"></main>
   <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
@@ -732,6 +733,10 @@ function applyChromeLocale() {
   });
   const skip = document.querySelector("#skip-link");
   if (skip) skip.textContent = copy.skip;
+  const banner = document.querySelector("#sandbox-info");
+  if (banner) banner.textContent = uiLocale === "en"
+    ? "Shared test space · Sample posts and votes are simulated. Test posts are public here and may be cleared. Do not enter personal information."
+    : "公开体验区 · 标有【示例】的帖子含模拟数据。发布内容对其他体验者可见，可能清空，请勿填写个人信息。";
   const footer = document.querySelector("#footer-copy");
   if (footer) footer.textContent = copy.footer;
   const admin = document.querySelector("#admin-footer-button");
@@ -6191,7 +6196,7 @@ function setCatalogMode(enabled) {
   document.querySelectorAll("nav [data-page]").forEach(button => {
     button.hidden = enabled && (!catalogAvailable || !["home","discover","rank"].includes(button.dataset.page));
   });
-  document.querySelector("#admin-footer-button").hidden = enabled;
+  document.querySelector("#admin-footer-button").hidden = enabled || !document.querySelector("#sandbox-info").hidden;
 }
 
 async function startApp() {
@@ -6200,8 +6205,9 @@ async function startApp() {
   try {
     importCompareIdsFromUrl();
     syncCompareNavigation();
-    if (location.hostname.endsWith(".workers.dev") || catalogOnly) {
+    if (location.hostname.endsWith(".workers.dev") || location.hostname === "127.0.0.1" || catalogOnly) {
       const status = await api("/api/readiness").catch(() => null);
+      document.querySelector("#sandbox-info").hidden = !status?.sandbox;
       if (status?.ready === false && status.checks) {
         catalogAvailable = Boolean(status.checks.catalog);
         setCatalogMode(true);
