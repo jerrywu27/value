@@ -76,7 +76,7 @@ class FakeD1 {
           const medians=[];
           for(const post of posts){const values=db.bids.filter(b=>b.post_id===post.id&&Date.parse(b.created_at||"")>=bidCutoff).map(b=>Number(b.amount_minor)).sort((a,b)=>a-b);if(values.length<5)continue;const n=values.length;medians.push({votes:n,median:(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2});}
           medians.sort((a,b)=>a.median-b.median);const n=medians.length;
-          return {mature_posts:n,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
+          return {mature_posts:n,eligible_posts:posts.length,quote_count:medians.reduce((sum,item)=>sum+item.votes,0),average_post_median_minor:n>=3?Math.round(medians.reduce((sum,item)=>sum+item.median,0)/n):null,market_median_minor:n>=3?Math.round((medians[Math.floor((n-1)/2)].median+medians[Math.floor(n/2)].median)/2):null};
         }
         if (q.includes("SELECT public_id, owner_hash FROM creator_profiles WHERE public_id = ? AND is_public = 1")) { const p=[...db.creatorProfiles.values()].find(x=>x.public_id===args[0]&&x.is_public===1); return p?{public_id:p.public_id,owner_hash:p.owner_hash}:null; }
         if (q.includes("SELECT COUNT(*) AS total, COALESCE(SUM(views), 0) AS views FROM posts WHERE owner_hash = ? AND status = 'active'")) { const owned=[...db.posts.values()].filter(post=>post.owner_hash===args[0]&&post.status==="active"); return {total:owned.length,views:owned.reduce((sum,post)=>sum+Number(post.views||0),0)}; }
@@ -3196,6 +3196,10 @@ test("market overview aggregates only mature active same-currency posts and prot
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.summary.maturePosts,3);
+  assert.equal(data.summary.eligiblePosts,3);
+  assert.equal(data.summary.matureCoveragePercent,100);
+  assert.equal(data.methodology.postMaturityVotes,5);
+  assert.equal(data.methodology.minimumMarketPosts,3);
   assert.equal(data.summary.quotes,15);
   assert.equal(data.categories.length,1);
   assert.equal(data.categories[0].posts,3);
@@ -3217,6 +3221,8 @@ test("market price metrics stay hidden until three mature products exist", async
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.summary.maturePosts,2);
+  assert.equal(data.summary.eligiblePosts,2);
+  assert.equal(data.summary.matureCoveragePercent,100);
   assert.equal(data.summary.median,null);
   assert.equal(data.summary.average,null);
   assert.equal(data.categories.length,0);
