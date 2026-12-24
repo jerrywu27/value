@@ -2275,7 +2275,14 @@ const viewerId = getCookie(request, "value_owner");
             } : null,
             recommendation: sort === "for-you" ? {
               followedCreators: Number(post.followed_creators || 0),
-              basis: Number(post.followed_creators || 0) > 0 ? "followed-category" : "quality-and-recency"
+              estimatedCategoryActivity: Number(post.own_estimates || 0),
+              basis: Number(post.followed_creators || 0) > 0 && Number(post.own_estimates || 0) > 0
+                ? "followed-and-estimate-history"
+                : Number(post.own_estimates || 0) > 0
+                  ? "estimate-history"
+                  : Number(post.followed_creators || 0) > 0
+                    ? "followed-category"
+                    : "quality-and-recency"
             } : null
           };
         });
