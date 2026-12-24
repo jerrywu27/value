@@ -157,6 +157,20 @@ try {
   assert.equal(insights.marketContext.maturePosts, 0);
   assert.deepEqual(insights.comparables, []);
   pass('post-reveal valuation report and same-category market benchmark');
+  const board = (mode, identity, filter = '') => call('/api/community?mode=' + mode + filter, { cookie: identity });
+  assert.equal((await board('week')).items[0].id, a.id);
+  assert.equal((await board('day')).items[0].count, 5);
+  assert.equal((await board('all')).items[0].count, 5);
+  assert.equal((await board('month', owner, '&category=技能服务')).items.length, 0);
+  assert.deepEqual((await board('first')).items.map(row => row.id), [b.id]);
+  assert.equal((await board('waiting', owner)).items.length, 0);
+  const blind = (await board('waiting', voters[1])).items[0];
+  assert.deepEqual(Object.keys(blind).sort(), ['category','count','currency','id','imageUrl','title']);
+  assert.equal(blind.count, 0);
+  assert.equal((await call('/api/posts')).find(post => post.id === a.id).imageUrl, '/media/' + replacement.key);
+  await call('/api/community?mode=constructor', { expect: 400 });
+  await call('/api/community?mode=week&category=bad', { expect: 400 });
+  pass('community rankings, category filtering, blind picks and home cover');
   const myResults = '/api/me/estimates';
   const myPage = await call(myResults + '?state=unread', { cookie: voters[0] });
   assert.deepEqual(myPage.summary, { total: 1, unread: 1, waiting: 0, almost: 0, revealed: 1 });
@@ -275,6 +289,13 @@ try {
     });
   }
   await db.batch(seed);
+  const counts = async mode => (await board(mode, voterCookie)).items;
+  assert.ok(!(await counts('week')).some(item => item.id.startsWith('history-')));
+  assert.ok((await counts('all')).some(item => item.id === 'history-13'));
+  assert.ok(!(await counts('all')).some(item => ['history-15','history-16'].includes(item.id)));
+  assert.ok(!(await counts('waiting')).some(item => item.id.startsWith('history-')));
+  assert.equal((await board('waiting', owner, '&category=技能服务')).items[0].id, 'history-14');
+  pass('historical bids, hidden posts and previous participation excluded from live recommendations');
   const first = await historyPage('');
   assert.deepEqual(first.summary, { total: 15, waiting: 13, almost: 1, revealed: 2, unread: 2 });
   assert.equal(first.items.length, 12);

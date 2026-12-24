@@ -2229,6 +2229,75 @@ const viewerId = getCookie(request, "value_owner");
         });
       }
 
+      // The homepage and rankings use the full public catalog, independent of
+      // which posts happen to be cached in a particular visitor's browser.
+      if (url.pathname === "/api/community" && method === "GET") {
+        const mode = url.searchParams.get("mode") ?? "week";
+        const category = url.searchParams.get("category") ?? "";
+        const windows = { day: "-1 day", week: "-7 days", month: "-30 days" };
+        const windowed = Object.hasOwn(windows, mode);
+        if ((!windowed && !["all", "views", "waiting", "first"].includes(mode)) ||
+            !["", ...ALLOWED_CATEGORIES].includes(category)) {
+          return json({ error: "INVALID_FILTER" }, 400);
+        }
+        const challenge = mode === "waiting" || mode === "first";
+        const limit = challenge ? 6 : 30;
+        const args = [];
+        const conditions = ["p.status = 'active'"];
+        let score;
+        let aggregate = "";
+        let join = "";
+        if (challenge) {
+          const voter = getCookie(request, "value_voter");
+          const owner = getCookie(request, "value_owner");
+          if (voter) {
+            conditions.push("NOT EXISTS (SELECT 1 FROM bids mine WHERE mine.post_id = p.id AND mine.voter_id = ?)");
+            args.push(voter);
+          }
+          if (isValidOwnerId(owner)) {
+            conditions.push("COALESCE(p.owner_hash, '') <> ?");
+            args.push(await sha256Hex(owner));
+          }
+          if (mode === "first") {
+            conditions.push("NOT EXISTS (SELECT 1 FROM bids b WHERE b.post_id = p.id)");
+            score = "0";
+          } else {
+            // Stop at five even if a popular post has thousands of estimates.
+            score = `(SELECT COUNT(*) FROM (SELECT 1 FROM bids b WHERE b.post_id = p.id LIMIT ${MIN_REVEAL_VOTES}))`;
+          }
+        } else if (mode === "views") {
+          score = "p.views";
+          conditions.push("p.views > 0");
+        } else {
+          aggregate = `activity AS (
+            SELECT post_id, COUNT(*) AS hits FROM bids
+            ${windowed ? "WHERE created_at >= datetime('now', ?) AND created_at <= CURRENT_TIMESTAMP" : ""}
+            GROUP BY post_id
+          ),`;
+          if (windowed) args.push(windows[mode]);
+          join = "JOIN activity a ON a.post_id = p.id";
+          score = "a.hits";
+        }
+        if (category) {
+          conditions.push("p.category = ?");
+          args.push(category);
+        }
+        const { results } = await env.DB.prepare(`
+          WITH ${aggregate} candidates AS (
+            SELECT p.id, p.title, p.category, p.currency, p.image_key, p.created_at, ${score} AS score
+            FROM posts p ${join} WHERE ${conditions.join(" AND ")}
+          )
+          SELECT * FROM candidates
+          ${mode === "waiting" ? "WHERE score < " + MIN_REVEAL_VOTES : ""}
+          ORDER BY score DESC, created_at DESC, id DESC LIMIT ${limit}
+        `).bind(...args).all();
+        return json({ mode, category, items: results.map(row => ({
+          id: row.id, title: row.title, category: row.category, currency: row.currency,
+          imageUrl: row.image_key ? "/media/" + row.image_key : null,
+          count: Number(row.score)
+        })) });
+      }
+
       if (url.pathname === "/api/posts" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
@@ -2273,6 +2342,7 @@ const viewerId = getCookie(request, "value_owner");
             p.ask_minor,
             p.currency,
             p.views,
+            p.image_key,
             COALESCE(b.votes, 0) AS votes,
             b.average_minor,
             b.median_minor,

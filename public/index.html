@@ -18,7 +18,7 @@
   <title>值不值｜给生活标个价</title>
   <style>
     :root {
-      --bg:#10110f; --panel:#191b18; --panel2:#20231e; --muted:#a5a99f;
+      --surface:var(--panel2); --accent:var(--lime); --bg:#10110f; --panel:#191b18; --panel2:#20231e; --muted:#a5a99f;
       --text:#f5f6ef; --lime:#ccff5d; --line:#30332d; --red:#ff8c76;
     }
     * { box-sizing:border-box }
@@ -333,6 +333,42 @@
   .estimate-row .actions button { flex:1 1 auto; padding:9px }
   .estimate-toolbar .actions { flex-wrap:wrap }
 }
+.home-start { display:grid; grid-template-columns:1.35fr 1fr; gap:28px; align-items:center; padding:36px 0 12px }
+.home-start .hero { padding:0; min-width:0 }
+.home-start h1 { font-size:clamp(34px,4.7vw,55px); line-height:1.18; letter-spacing:-1.6px }
+.home-start .hero p { font-size:16px }
+.home-find { display:flex; gap:8px; margin:18px 0 0 }
+.home-find input { min-width:0; background:var(--panel) }
+.home-find button { flex-shrink:0 }
+#home-pick { min-width:0; margin:0; background:linear-gradient(145deg,#252c1b,var(--panel) 70%); border-color:#42502e }
+#home-pick h3 { font-size:23px; margin:18px 0; overflow-wrap:anywhere }
+.pick-photo { width:100%; height:152px; object-fit:contain; background:var(--bg); margin-top:12px; border-radius:12px }
+.pick-meta,.board-tabs { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.pick-meta { justify-content:space-between; color:var(--muted); font-size:13px }
+.pick-meta strong { color:var(--lime) }
+.pick-meter { display:flex; gap:5px; margin-bottom:8px }
+.pick-meter i { flex:1; height:6px; border-radius:6px; background:#43483e }
+.pick-meter i.filled { background:var(--lime) }
+.board-tabs { margin-bottom:15px }
+.board-tabs button { font-size:14px; padding:8px 13px }
+.board-tabs button[aria-pressed=true] { border-color:var(--lime); color:var(--lime); background:#26321a }
+.board-panel { margin-top:26px }
+.board-panel h1 { font-size:clamp(28px,4vw,42px); letter-spacing:-1px; line-height:1.15; margin:0 }
+.board-panel select { width:auto; max-width:100% }
+.home-leader.board-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding-block:16px }
+.board-row strong { overflow-wrap:anywhere }
+.board-row small { display:block; font-weight:400; margin-top:5px }
+.board-row .rank { margin:0 }
+.board-row:nth-child(-n+3) .rank { color:var(--lime) }
+@media(max-width:800px) {
+  .home-start { grid-template-columns:minmax(0,1fr); gap:18px; padding-top:24px }
+  .home-start .hero-proof,.home-start .eyebrow { display:none }
+  .home-start .hero p { margin:8px 0; font-size:14px }
+  .home-start h1 { margin-bottom:8px }
+  .home-start .hero-actions { margin-top:10px }
+  .home-start .hero-actions button { padding:9px; font-size:14px }
+  .board-row { font-size:14px }
+}
 </style>
 </head>
 <body>
@@ -501,6 +537,37 @@ const UI_COPY = {
   }
 };
 const APP_EN = new Map(Object.entries({
+  "发布内容，开始估价 ↗":"Publish a post",
+  "探索社区内容":"Explore posts",
+  "独立估价":"Make your own estimate",
+  "达到门槛再揭晓":"Five to reveal",
+  "个人报价保持私密":"Private estimates",
+  "从你感兴趣的方向开始":"Browse by interest",
+  "浏览全部 ↗":"Browse all",
+  "数码、家居、收藏与日常好物":"Electronics, home goods and collectibles",
+  "设计、维修、咨询与专业服务":"Design, repairs and consulting",
+  "脑洞问题、特别需求与新鲜点子":"Curious questions and unusual requests",
+  "查看相关内容 →":"See posts",
+  "刚刚加入社区":"Latest posts",
+  "更多内容":"See more",
+  "社区正在等待第一份估价":"Start the first valuation",
+  "发布一件物品、一项技能或一个有趣需求，开启第一场讨论。":"Post an item, service or question to get started.",
+  "发布第一条内容":"Create the first post",
+  "三步看见群体判断":"How it works",
+  "发布真实内容":"Create a post",
+  "写清标题、参考价格和图片，让别人理解你在问什么。":"Include the key details and your expected price.",
+  "收集独立估价":"Collect estimates",
+  "每个人提交自己的判断，避免互相影响。":"Everyone makes their own estimate.",
+  "查看群体结果":"See the results",
+  "达到至少 5 人的揭晓门槛后，查看统计结果与讨论。":"Five estimates unlock the community results.",
+  "现在发起一份估价 ↗":"Create a post",
+  "当前内容概览":"This selection",
+  "当前展示内容":"Posts loaded",
+  "累计报价参与":"Total bids",
+  "数据基于当前首页载入的内容，不代表全站历史总量。":"Counts cover only the posts loaded on this homepage.",
+  "群体估价仅供参考":"About these estimates",
+  "社区报价来自自愿参与者。交易前请自行核实价格和物品状况。":"Estimates come from volunteers. Check the price and condition before trading.",
+  "看看社区如何判断 ↗":"Explore the community",
   "当前暂不支持图片上传，可以直接发布文字内容。":"Images are unavailable. You can still publish a text post.",
   "即将揭晓（优先补齐报价）":"Closest to reveal",
   "我的估价":"My estimates","查看我的估价":"View my estimates","待揭晓且我还能估价":"Waiting for my estimate",
@@ -603,7 +670,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page")) continue;
+    if (node.parentElement?.closest(".estimate-page, [data-board-title]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -680,6 +747,11 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
   try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
   applyChromeLocale();
+  if (currentPage === "home" || currentPage === "rank") {
+    const term = app.querySelector("#home-find input")?.value;
+    render(currentPage);
+    if (term) app.querySelector("#home-find input").value = term;
+  }
   if (currentPage === "estimates") estimateHistory.render(app.querySelector(".estimate-page")?.dataset.state);
   else void estimateHistory.refreshBadge(true);
 });
@@ -1317,6 +1389,7 @@ function card(post) {
     </div>
   </article>`;
 }
+let latestPostIds = [];
 let hasMorePosts = false;
 let loadingMorePosts = false;
 
@@ -1331,6 +1404,7 @@ async function loadPosts({ append = false } = {}) {
   } else {
     posts = batch;
   }
+  if (!append) latestPostIds = batch.map(item => item.id);
   hasMorePosts = batch.length === 100;
 }
 
@@ -2093,25 +2167,135 @@ async function submitComment(event, postId) {
   }
 }
 
-function renderRank(sorted) {
-  app.innerHTML = `<section class="hero"><h1>今日人气<br><em>榜单。</em></h1><p>看看大家正在围观什么。</p></section>
-  <section class="panel">
-    <div class="section-title"><h2>围观排行榜</h2><span class="pill">按浏览量排序</span></div>
-    ${sorted.length
-      ? sorted.map((post, index) => `<div class="leader">
-          <a href="#item=${encodeURIComponent(post.id)}" data-open-post="${esc(post.id)}"><span class="rank">${String(index + 1).padStart(2, "0")}</span>${esc(post.title)}</a>
-          <b>${Number(post.views || 0)}</b>
-        </div>`).join("")
-      : `<div class="empty">还没有内容，来发布第一条吧。</div>`}
+function exploreFromHome(filters = {}) {
+  const params = new URLSearchParams({ lang: uiLocale, ...filters });
+  history.pushState(null, "", "/?" + params + "#discover");
+  render("discover");
+  window.scrollTo({ top: 0 });
+}
+
+function communityBoard(root, kind) {
+  const ranking = kind === "rank";
+  const waiting = kind === "waiting";
+  const en = uiLocale === "en";
+  const t = (zh, english) => en ? english : zh;
+  const labels = waiting ? { waiting:t("快揭晓", "Close to reveal"), first:t("等第一份", "First estimate") }
+    : { day:t("24 小时", "24 hours"), week:t("近 7 天", "7 days"), month:t("近 30 天", "30 days"),
+        all:t("累计估价", "All bids"), views:t("累计围观", "All views") };
+  const categories = ["闲置好物", "技能服务", "奇怪需求"];
+  const query = new URLSearchParams(location.search);
+  let mode = ranking && Object.hasOwn(labels, query.get("board")) ? query.get("board") : waiting ? "waiting" : "week";
+  const tabs = root.querySelector("[data-board-tabs]");
+  const group = root.querySelector("[data-board-category]");
+  const list = root.querySelector("[data-board-list]");
+  const note = root.querySelector("[data-board-note]");
+  if (group) {
+    for (const name of categories) group.add(new Option(en ? APP_EN.get(name) : name, name));
+    if (ranking && categories.includes(query.get("scope"))) group.value = query.get("scope");
+  }
+  if (tabs) tabs.innerHTML = Object.entries(labels).map(([key, label]) =>
+    `<button class="secondary" type="button" data-mode="${key}">${label}</button>`).join("");
+  let request = 0;
+  let rows = [];
+  let index = 0;
+  function paint() {
+    if (!rows.length) {
+      list.innerHTML = `<div class="space-empty">${waiting ? t("暂时没有符合条件的内容。", "No matching posts right now.") : t("这个范围还没有参与记录。", "No activity for this selection.")}
+        <div class="actions"><button type="button" class="secondary" data-board-explore>${t("去逛逛", "Explore")}</button></div></div>`;
+      return;
+    }
+    if (waiting) {
+      const row = rows[index];
+      const remaining = MIN_REVEAL_VOTES - row.count;
+      list.innerHTML = `<div class="pick-meta"><span>${esc(en ? APP_EN.get(row.category) : row.category)} · ${esc(row.currency)}</span>
+        <span>${index + 1} / ${rows.length}</span></div>
+        ${row.imageUrl?.startsWith("/media/") ? `<img class="pick-photo" src="${esc(row.imageUrl)}" alt="">` : ""}
+        <h3 data-board-title>${esc(row.title)}</h3>
+        <div class="pick-meter" role="progressbar" aria-label="${t("揭晓进度","Reveal progress")}" aria-valuenow="${row.count}" aria-valuemin="0" aria-valuemax="5">
+          ${Array.from({length:5}, (_, i) => `<i class="${i < row.count ? "filled" : ""}"></i>`).join("")}</div>
+        <div class="pick-meta"><strong>${row.count ? t("还差 " + remaining + " 份揭晓", remaining + " more to reveal") : t("来给出第一份估价", "Be the first to estimate")}</strong><span>${row.count} / 5</span></div>
+        <div class="actions"><button type="button" data-open-post="${esc(row.id)}">${t("我来估价", "Estimate now")}</button>
+        ${rows.length > 1 ? `<button type="button" class="secondary" data-board-next>${t("换一个", "Next post")}</button>` : ""}</div>`;
+    } else {
+      list.innerHTML = rows.map((row,i) => `<button class="home-leader board-row" type="button" data-open-post="${esc(row.id)}">
+        <span class="rank">${String(i+1).padStart(2,"0")}</span>
+        <span><strong data-board-title>${esc(row.title)}</strong><small class="muted">${esc(en ? APP_EN.get(row.category) : row.category)} · ${esc(row.currency)}</small></span>
+        <b>${row.count} ${mode === "views" ? t("次","views") : t("份","bids")}</b>
+      </button>`).join("");
+    }
+  }
+  async function load() {
+    const seq = ++request;
+    const category = group?.value || "";
+    tabs?.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+    if (ranking) {
+      const url = new URL(location.href);
+      url.searchParams.set("board", mode);
+      if (category) url.searchParams.set("scope",category); else url.searchParams.delete("scope");
+      history.replaceState(null,"",url);
+      note.textContent = mode === "views" ? t("按累计浏览量排名，最多展示 30 条。","Top 30 by all-time views.")
+        : t("按所选时段收到的估价份数排名，最多展示 30 条。相同份数优先展示新发布的内容。","Top 30 by estimates received in the selected period. Newer posts win ties.");
+    }
+    list.setAttribute("aria-busy","true");
+    list.textContent = t("正在加载…","Loading…");
+    try {
+      const data = await api("/api/community?" + new URLSearchParams({ mode, category }));
+      if (seq !== request || !root.isConnected) return;
+      rows = kind === "summary" ? data.items.slice(0,3) : data.items;
+      index = 0;
+      paint();
+    } catch {
+      if (seq !== request || !root.isConnected) return;
+      list.innerHTML = `<div class="space-empty">${t("暂时无法读取内容。","Could not load posts.")} <button type="button" data-board-retry>${t("重试","Retry")}</button></div>`;
+    } finally {
+      if (seq === request) list.removeAttribute("aria-busy");
+    }
+  }
+  group?.addEventListener("change",load);
+  root.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.mode) { mode = button.dataset.mode; void load(); }
+    else if (button.hasAttribute("data-board-next")) {
+      index = (index + 1) % rows.length;
+      paint();
+      list.querySelector("[data-board-next]")?.focus({preventScroll:true});
+    } else if (button.hasAttribute("data-board-retry")) void load();
+    else if (button.hasAttribute("data-board-explore")) exploreFromHome(group?.value ? {cat:group.value} : {});
+    else if (button.hasAttribute("data-board-copy")) {
+      const params = new URLSearchParams({ board:mode, lang:uiLocale });
+      if (group.value) params.set("scope",group.value);
+      const link = location.origin + "/?" + params + "#rank";
+      navigator.clipboard?.writeText && window.isSecureContext
+        ? navigator.clipboard.writeText(link).then(() => toast(t("榜单链接已复制","Ranking link copied")))
+          .catch(() => window.prompt(t("复制榜单链接","Copy ranking link"), link))
+        : window.prompt(t("复制榜单链接","Copy ranking link"), link);
+    } else if (button.hasAttribute("data-board-full")) {
+      history.pushState(null,"","/?board=week&lang=" + uiLocale + "#rank");
+      render("rank");
+      window.scrollTo({top:0});
+    }
+  });
+  void load();
+}
+
+function renderRank() {
+  const en = uiLocale === "en";
+  app.innerHTML = `<section class="panel board-panel" id="rank-board">
+    <div class="section-title"><h1>${en ? "Community rankings" : "社区排行榜"}</h1>
+      <select aria-label="${en ? "Category" : "榜单分类"}" data-board-category><option value="">${en ? "All categories" : "全部分类"}</option></select>
+    </div>
+    <div class="board-tabs" data-board-tabs></div>
+    <div class="section-title"><p class="muted" data-board-note></p>
+      <button type="button" class="secondary" style="flex-shrink:0" data-board-copy>${en ? "Copy link" : "复制榜单链接"}</button></div>
+    <div data-board-list aria-live="polite"></div>
   </section>`;
+  communityBoard(app.querySelector("#rank-board"),"rank");
 }
 
 function renderHome(sorted) {
   const featured = sorted.slice(0, 6);
-  const leaders = [...sorted].sort((a,b) =>
-    Number(b.votes || 0) - Number(a.votes || 0) ||
-    Number(b.views || 0) - Number(a.views || 0)
-  ).slice(0, 3);
+  const en = uiLocale === "en";
   const activeCount = sorted.length;
   const revealedCount = sorted.filter(post => hasRevealedPrice(post)).length;
   const totalVotes = sorted.reduce((sum, post) => sum + Math.max(0, Number(post.votes || 0)), 0);
@@ -2120,16 +2304,25 @@ function renderHome(sorted) {
     {name:"技能服务",description:"设计、维修、咨询与专业服务",icon:"↗"},
     {name:"奇怪需求",description:"脑洞问题、特别需求与新鲜点子",icon:"✦"}
   ];
-  app.innerHTML = `<section class="hero">
-    <div class="eyebrow">VALUE COMMUNITY · COMMUNITY-POWERED VALUATION</div>
-    <h1>一件东西值不值，<br><em>让真实的人来判断。</em></h1>
-    <p>发布物品、技能或有趣需求。让不同背景的人独立估价，用群体数据和真实讨论，帮你看见价格背后的判断。</p>
+  app.innerHTML = `<div class="home-start"><section class="hero">
+    <div class="eyebrow">VALUE COMMUNITY</div>
+    <h1>${en ? "What’s it worth?" : "一件东西值不值，"}<br><em>${en ? "Ask the community." : "让大家来估价。"}</em></h1>
+    <p>${en ? "Estimate independently. Five estimates unlock the community median." : "先给出自己的判断。集齐 5 份估价，就能看到大家的报价中位数。"}</p>
+    <form class="home-find" id="home-find">
+      <input type="search" maxlength="100" aria-label="${en ? 'Search posts' : '搜索内容'}" placeholder="${en ? 'Search items or services' : '搜索物品、技能或需求'}" required>
+      <button type="submit">${en ? 'Search' : '搜索'}</button>
+    </form>
     <div class="hero-actions">
       <button data-go="publish">发布内容，开始估价 ↗</button>
       <button class="secondary" data-go="discover">探索社区内容</button>
     </div>
     <div class="hero-proof"><span>独立估价</span><span>达到门槛再揭晓</span><span>个人报价保持私密</span></div>
   </section>
+  <section class="panel" id="home-pick">
+    <div class="section-title"><h2>${en ? "Your turn" : "等你来估"}</h2><button class="secondary" type="button" data-home-more>${en ? "See all" : "更多待估"}</button></div>
+    <div class="board-tabs" data-board-tabs></div>
+    <div data-board-list aria-live="polite"></div>
+  </section></div>
   <section class="panel" style="margin-top:18px">
     <div class="section-title"><div><span class="eyebrow">EXPLORE BY INTEREST</span><h2>从你感兴趣的方向开始</h2></div><button class="secondary" data-go="discover">浏览全部 ↗</button></div>
     <div class="grid category-entry-grid">
@@ -2162,16 +2355,26 @@ function renderHome(sorted) {
         </div>
         <p class="muted">数据基于当前首页载入的内容，不代表全站历史总量。</p>
       </section>
-      <section class="panel">
-        <div class="section-title"><div><span class="eyebrow">MOST PARTICIPATED</span><h2>参与度较高</h2></div><button class="secondary" data-go="rank">完整榜单</button></div>
-        ${leaders.length ? leaders.map((post,index) => `<button class="leader home-leader" type="button" data-open-post="${esc(post.id)}"><span><span class="rank">0${index+1}</span>${esc(post.title.slice(0,22))}</span><b>${Number(post.votes || 0)} 人</b></button>`).join("") : `<div class="empty">等待社区参与</div>`}
+      <section class="panel" id="home-week">
+        <div class="section-title"><h2>${en ? "Most estimated · 7 days" : "近 7 天估价榜"}</h2><button class="secondary" data-board-full>${en ? "Top 30" : "完整榜单"}</button></div>
+        <div data-board-list aria-live="polite"></div>
       </section>
     </aside>
   </section>
   <section class="panel home-trust" style="margin-top:18px">
-    <div><span class="eyebrow">A BETTER WAY TO ASK “IS IT WORTH IT?”</span><h2>不是权威定价，而是更多角度的真实判断。</h2><p class="muted">群体估价提供参考，不是成交保证。我们展示统计信息，也保留讨论空间，让你自己做最终决定。</p></div>
+    <div><span class="eyebrow">A BETTER WAY TO ASK “IS IT WORTH IT?”</span><h2>群体估价仅供参考</h2><p class="muted">社区报价来自自愿参与者。交易前请自行核实价格和物品状况。</p></div>
     <button class="secondary" data-go="discover">看看社区如何判断 ↗</button>
   </section>`;
+  communityBoard(app.querySelector("#home-pick"),"waiting");
+  communityBoard(app.querySelector("#home-week"),"summary");
+  app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal"});
+  const form = app.querySelector("#home-find");
+  form.onsubmit = event => {
+    event.preventDefault();
+    const q = form.querySelector("input").value.trim();
+    if (q) exploreFromHome({q, sort:"relevance"});
+    else form.querySelector("input").focus();
+  };
 }
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
   const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
@@ -4921,10 +5124,10 @@ function render(page = currentPage, id) {
   if (page === "creator") return renderPublicCreator(id);
   if (page === "detail") return renderDetail(id);
 
-  const sorted = [...posts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
-  if (page === "rank") return renderRank(sorted);
-  if (page === "discover") return renderDiscover(sorted);
-  renderHome(sorted);
+  if (page === "rank") return renderRank();
+  if (page === "discover") return renderDiscover();
+  const byId = new Map(posts.map(item => [item.id,item]));
+  renderHome(latestPostIds.map(id => byId.get(id)).filter(Boolean));
 }
 
 function errorMessage(error, fallback) {
@@ -5420,18 +5623,14 @@ document.addEventListener("submit", async event => {
 document.addEventListener("click", async event => {
   const homeCategoryButton = event.target.closest("[data-home-category]");
   if (homeCategoryButton) {
-    go("discover");
-    const categoryFilter = document.querySelector("#filter");
-    if (categoryFilter) {
-      categoryFilter.value = homeCategoryButton.dataset.homeCategory;
-      categoryFilter.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    exploreFromHome({cat:homeCategoryButton.dataset.homeCategory});
     return;
   }
 
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
-    go(goButton.dataset.go);
+    if (goButton.dataset.go === "discover" && currentPage === "home") exploreFromHome();
+    else go(goButton.dataset.go);
     return;
   }
 
@@ -5843,6 +6042,11 @@ document.addEventListener("keydown", event => {
   const target = event.target;
   const isTyping = target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+  if (event.key === "/" && !isTyping && currentPage === "home") {
+    event.preventDefault();
+    app.querySelector("#home-find input")?.focus();
+    return;
+  }
   if (event.key === "/" && !isTyping && currentPage === "discover") {
     const search = document.querySelector("#search");
     if (search) {

@@ -111,7 +111,8 @@ test("homepage presents the valuation journey, category discovery, and transpare
   assert.match(home, /data-home-category=/);
   assert.match(home, /当前展示内容/);
   assert.match(home, /不代表全站历史总量/);
-  assert.match(home, /data-open-post=/);
+  assert.match(home, /communityBoard\(app.querySelector\("#home-pick"\),"waiting"\)/);
+  assert.match(html.slice(html.indexOf("function communityBoard("), start), /data-open-post=/);
   assert.match(html, /homeCategoryButton = event\.target\.closest\("\[data-home-category\]"\)/);
   assert.match(html, /\.category-entry-grid/);
   assert.match(html, /\.home-steps/);
