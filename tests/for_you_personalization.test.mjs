@@ -33,3 +33,13 @@ test("private estimate-category counts are used only for ranking and are not ret
   assert.match(mapping, /estimate-history/);
   assert.doesNotMatch(mapping, /estimateVoterId/);
 });
+
+test("recommendation cards explain estimate-interest and followed-creator reasons without exposing counts", async () => {
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /结合你关注的创作者和近期估价兴趣推荐/);
+  assert.match(html, /根据你近期参与估价的内容类别推荐/);
+  assert.match(html, /与你关注的创作者发布类别相关/);
+  assert.match(html, /根据社区质量、内容新鲜度与探索机会推荐/);
+  assert.match(html, /aria-label="推荐理由"/);
+  assert.doesNotMatch(html, /estimatedCategoryActivity[^\n]*toLocaleString/);
+});
