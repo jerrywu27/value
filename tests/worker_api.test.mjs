@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 async function sha256ForTest(value){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-const worker = (await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`)).default;
+const worker = (await import("../src/index.js")).default;
 
 class FakeD1 {
   constructor() {

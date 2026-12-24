@@ -6695,7 +6695,7 @@ function renderCatalog() {
   const rank = currentPage === "rank";
   app.innerHTML = `<section class="hero">
     <h1>${rank ? t("围观排行榜","Most viewed") : t("一件东西值不值，","What’s it worth?") + "<br><em>" + t("让大家来估价。","Ask the community.") + "</em>"}</h1>
-    <div class="notice" role="status">${t("数据库结构尚未就绪。当前仅可浏览公开标题、搜索和查看浏览排行，发布与估价暂不可用。","Database setup is incomplete. You can browse public titles, search and view rankings. Publishing and estimates are unavailable.")}
+    <div class="notice" role="status">${t("网站目前处于只读上线准备阶段。可浏览公开标题、搜索与查看浏览排行，发布、估价和个人操作暂不可用。","The site is in a read-only launch preparation mode. Browse public titles, search and rankings; publishing, estimates and personal actions are unavailable.")}
       <button class="secondary" type="button" data-retry-load>${t("重新检查","Check again")}</button>
     </div>
     </section>
@@ -6746,18 +6746,17 @@ async function startApp() {
   try {
     importCompareIdsFromUrl();
     syncCompareNavigation();
-    if (location.hostname.endsWith(".workers.dev") || location.hostname === "127.0.0.1" || catalogOnly) {
-      const status = await api("/api/readiness").catch(() => null);
-      document.querySelector("#sandbox-info").hidden = !status?.sandbox;
-      if (status?.ready === false && status.checks) {
-        catalogAvailable = Boolean(status.checks.catalog);
-        setCatalogMode(true);
-        routeFromHash();
-        return;
-      }
-      if (catalogOnly && !status?.ready) return renderCatalog();
-      setCatalogMode(false);
+    // Release state is authoritative on custom domains too. A failed check
+    // must not leave a stale, writable interface visible.
+    const status = await api("/api/readiness").catch(() => null);
+    document.querySelector("#sandbox-info").hidden = !status?.sandbox;
+    if (status?.ready !== true || status.releaseMode === "catalog") {
+      catalogAvailable = Boolean(status?.checks?.catalog);
+      setCatalogMode(true);
+      routeFromHash();
+      return;
     }
+    setCatalogMode(false);
     await loadTurnstileConfig();
     await loadSavedState();
     await loadPosts();

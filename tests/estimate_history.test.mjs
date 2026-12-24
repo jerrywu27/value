@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const workerCode = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerCode).toString("base64"));
+const { default: worker } = await import("../src/index.js");
 const base = "https://example.test/api/me/estimates";
 const id = "11d2007c-3229-4178-9899-9baffe9e9c60";
 

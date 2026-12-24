@@ -1,11 +1,49 @@
-import app from "./index.js";
+import app,{json,readinessState,releasePolicy,migrationLedgerComplete,isAdminRequest} from "./index.js";
 import migrations from "./preview-schema.js";
+
+// A production candidate starts in a deliberately limited catalog mode. Only
+// audited, side-effect-free reads run before the operator enables public writes.
+const basicReads=new Set(["/api/health","/api/catalog","/api/config","/robots.txt"]);
+function publicRead(url) {
+  return url.pathname==="/api/posts"||/^\/api\/posts\/[^/]+$/.test(url.pathname)||
+    (url.pathname==="/api/discover"&&url.searchParams.get("sort")!=="for-you"&&url.searchParams.get("reveal")!=="eligible")||
+    (url.pathname==="/api/community"&&!["suggested","waiting","first"].includes(url.searchParams.get("mode")))||
+    /^\/(?:share|creator|media)\//.test(url.pathname)||/^\/sitemap(?:-[a-z]+(?:-\d+)?)?\.xml$/.test(url.pathname);
+}
+async function productionFetch(request,env) {
+  const url=new URL(request.url),get=request.method==="GET",path=url.pathname;
+  if(get&&path==="/api/readiness") {
+    const r=await readinessState(env,true,url.hostname);
+    return json(r,r.error?503:200);
+  }
+  if(get&&path==="/api/admin/release-preflight"){
+    const auth=await isAdminRequest(request,env);
+    if(!auth.configured)return json({error:"ADMIN_NOT_CONFIGURED"},503);
+    if(!auth.authorized)return json({error:"UNAUTHORIZED"},401);
+    const schema=await readinessState(env,true,url.hostname),config=releasePolicy(env,url.hostname);
+    const ledger=await migrationLedgerComplete(env.DB);
+    return json({schemaReady:schema.ready,checks:schema.checks||{},ledgerComplete:ledger,
+      configuration:config.checks,mediaConfigured:config.mediaConfigured,releaseMode:schema.releaseMode,
+      note:"Configuration presence and schema metadata only; verify actual isolated resources, challenge execution and backup/restore separately."});
+  }
+  // Static files still work while SQL is unavailable. Do not accidentally route
+  // a dynamic share, sitemap, media or API write to the asset fallback.
+  const dynamic=path.startsWith("/api/")||/^\/(?:share|creator|media)\//.test(path)||path.startsWith("/sitemap");
+  if(!dynamic||(get&&basicReads.has(path)))return app.fetch(request,env);
+  // If not explicitly open, never call an endpoint that might write even a
+  // rate-limit row; a GET method by itself is not proof of a read-only operation.
+  const policy=releasePolicy(env,url.hostname);
+  if(!policy.enabled&&!(get&&publicRead(url)))return json({error:"RELEASE_READ_ONLY"},503);
+  const status=await readinessState(env,true,url.hostname);
+  if(status.releaseMode==="public"||(status.ready&&get&&publicRead(url)))return app.fetch(request,env);
+  return json({error:"RELEASE_READ_ONLY"},503);
+}
 
 // Only the preview binding can enter this path. Never fall back to a real DB
 // when a sandbox is misconfigured, even if an extra binding is present.
 export default {
   async fetch(request, env) {
-    if (!env.PREVIEW_COMMUNITY && !env.COMMUNITY_MODE) return app.fetch(request, env);
+    if (!env.PREVIEW_COMMUNITY && !env.COMMUNITY_MODE) return productionFetch(request, env);
     if (!env.PREVIEW_COMMUNITY || env.COMMUNITY_MODE !== "sandbox") {
       return Response.json({error:"PREVIEW_CONFIGURATION"}, {status:503});
     }

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { buildSync } from 'esbuild';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = await mkdtemp(join(tmpdir(), 'worther-acceptance-'));
@@ -64,7 +65,7 @@ try {
   if (result.status !== 0) throw new Error(`Local migration failed: ${result.error || result.stderr}\n${result.stdout}`);
 
   mf = new Miniflare(convertV4MiniflareOptions({
-    name: 'worther-local-acceptance', modules: true, scriptPath: join(root, 'src/index.js'), compatibilityDate: '2025-01-01',
+    name: 'worther-local-acceptance', modules: true, script:buildSync({entryPoints:[join(root,'src/index.js')],bundle:true,format:'esm',write:false}).outputFiles[0].text, compatibilityDate: '2025-01-01',
     host: '127.0.0.1', port: 0, resourcePersistencePath: join(state, 'v3'), d1Databases: { DB: databaseId },
     r2Buckets: { MEDIA: bucket }, bindings,
     assets: { directory: join(root, 'public'), binding: 'ASSETS', routerConfig: {

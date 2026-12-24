@@ -1,4 +1,6 @@
-function json(data, status = 200) {
+import manifest from "./release-manifest.js";
+
+export function json(data, status = 200) {
   return Response.json(data, {
     status,
     headers: {
@@ -227,7 +229,7 @@ async function enforceRateLimit(env, request, scope, limit, windowSeconds) {
 }
 
 
-async function isAdminRequest(request, env) {
+export async function isAdminRequest(request, env) {
   const secret = env.ADMIN_TOKEN;
   if (typeof secret !== "string" || secret.length < 32) {
     return { configured: false, authorized: false };
@@ -873,6 +875,75 @@ async function privateIntents(request,env,url,id,action) {
     return json({updated:Number(result.meta?.changes||0)});
   }
   return row?json({ok:true}):json({error:"INTENT_CHANGED_OR_UNAVAILABLE"},409);
+}
+
+// These metadata-only checks never inspect user records, secrets or binding IDs.
+export async function readinessState(env, guarded=false, hostname="") {
+  try {
+    const schema = await env.DB.prepare(`
+      SELECT
+        (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+          ('id','title','category','status','created_at','views')) AS catalog,
+        (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+          ('currency','ask_minor','owner_hash','image_key','creator_paused')) AS publication,
+        (SELECT COUNT(*) FROM pragma_table_info('bids') WHERE name IN
+          ('post_id','voter_id','amount_minor','reveal_seen_at')) AS estimates,
+        (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN
+          ('post_id','owner_hash','created_at')) AS saves,
+        (SELECT COUNT(*) FROM pragma_table_info('creator_outcomes') WHERE name IN
+          ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
+        EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes,
+        (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+          ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence,
+        (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN ('watch_progress','watch_revision','watch_generation')) AS watchlist,
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers,
+        (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
+        (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at')) AS intents,
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers
+    `).first();
+    const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
+      estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5 };
+    const checksComplete = await completeSchema(env.DB);
+    checks.complete=checksComplete;
+    const ready=Object.values(checks).every(Boolean);
+    let releaseMode=env.sandbox===true?"sandbox":"local";
+    if(guarded) {
+      const policy=releasePolicy(env,hostname);
+      releaseMode=ready&&policy.enabled&&await migrationLedgerComplete(env.DB)?"public":"catalog";
+    }
+    return {ready,checks,sandbox:env.sandbox===true,releaseMode};
+  } catch { return {ready:false,error:"CHECK_UNAVAILABLE",sandbox:env.sandbox===true,releaseMode:guarded?"catalog":"local"}; }
+}
+export function releasePolicy(env,hostname="") {
+  const nonempty=value=>typeof value==="string"&&value.trim().length>0;
+  const checks={
+    explicit:env.PUBLIC_WRITES_ENABLED==="true",
+    database:!!env.DB,
+    assets:!!env.ASSETS,
+    verificationRequired:env.TURNSTILE_REQUIRED==="true",
+    verificationConfigured:nonempty(env.TURNSTILE_SITE_KEY)&&nonempty(env.TURNSTILE_SECRET_KEY)&&nonempty(env.TURNSTILE_HOSTNAME),
+    verificationHostname:nonempty(env.TURNSTILE_HOSTNAME)&&hostname.toLowerCase()===env.TURNSTILE_HOSTNAME.trim().toLowerCase(),
+    moderationConfigured:typeof env.ADMIN_TOKEN==="string"&&env.ADMIN_TOKEN.trim().length>=32
+  };
+  return {checks,enabled:Object.values(checks).every(Boolean),mediaConfigured:!!env.MEDIA};
+}
+export async function migrationLedgerComplete(db) {
+  try{
+    const {results}=await db.prepare("SELECT name FROM d1_migrations ORDER BY id").all();
+    return results.length===manifest.migrations.length&&results.every((r,i)=>r.name===manifest.migrations[i]);
+  }catch{return false}
+}
+async function completeSchema(db) {
+  // The table names and SQL literals below originate solely from the versioned manifest.
+  const literals=names=>names.map(n=>"'"+n.replaceAll("'","''")+"'").join(",");
+  const columns=Object.entries(manifest.tables).map(([table,names],i)=>
+    "(SELECT COUNT(*) FROM pragma_table_info('"+table+"') WHERE name IN ("+literals(names)+")) AS c"+i);
+  const sql="SELECT "+columns.join(",")+
+    ",(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ("+literals(manifest.indexes)+")) AS idx"+
+    ",(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ("+literals(manifest.triggers)+")) AS trg";
+  const row=await db.prepare(sql).first();
+  return !!row&&Object.values(manifest.tables).every((names,i)=>row["c"+i]===names.length)
+    &&row.idx===manifest.indexes.length&&row.trg===manifest.triggers.length;
 }
 
 export default {
@@ -2318,35 +2389,8 @@ export default {
       }
 
       if (url.pathname === "/api/readiness" && method === "GET") {
-        // Check real column references without reading user records or running migrations.
-        try {
-          const schema = await env.DB.prepare(`
-            SELECT
-              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
-                ('id','title','category','status','created_at','views')) AS catalog,
-              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
-                ('currency','ask_minor','owner_hash','image_key','creator_paused')) AS publication,
-              (SELECT COUNT(*) FROM pragma_table_info('bids') WHERE name IN
-                ('post_id','voter_id','amount_minor','reveal_seen_at')) AS estimates,
-              (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN
-                ('post_id','owner_hash','created_at')) AS saves,
-              (SELECT COUNT(*) FROM pragma_table_info('creator_outcomes') WHERE name IN
-                ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
-              EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes,
-              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
-                ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence,
-              (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN ('watch_progress','watch_revision','watch_generation')) AS watchlist,
-              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers,
-              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
-              (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at')) AS intents,
-              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers
-          `).first();
-          const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5 };
-          return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
-        } catch {
-          return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);
-        }
+        const status=await readinessState(env);
+        return json(status,status.error?503:200);
       }
 
       // Minimal public catalog for a database that has not yet been upgraded.
