@@ -72,6 +72,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0037_reusable_post_media_assets.sql").read_text())
         self.db.executescript((MIGRATIONS / "0038_media_deletion_tombstones.sql").read_text())
         self.db.executescript((MIGRATIONS / "0039_creator_pause_state.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0040_voter_estimate_history.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -102,6 +103,14 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("UPDATE posts SET currency = 'JPY' WHERE id = ?", ("post-1",))
         self.db.execute("UPDATE posts SET ask_minor = ask WHERE id = ?", ("post-1",))
         self.assertEqual(self.db.execute("SELECT ask_minor FROM posts WHERE id = ?", ("post-1",)).fetchone(), (100,))
+
+    def test_voter_history_preserves_prior_bids_and_supports_ordered_lookup(self):
+        statement = ("SELECT amount_minor, reveal_seen_at FROM bids WHERE voter_id = ? "
+                     "ORDER BY created_at DESC, post_id DESC LIMIT 13")
+        self.assertEqual(self.db.execute(statement, ("canonical-voter",)).fetchall(), [(8000, None)])
+        plan = self.db.execute("EXPLAIN QUERY PLAN " + statement, ("canonical-voter",)).fetchall()
+        self.assertIn("idx_bids_voter_history", str(plan))
+        self.assertNotIn("TEMP B-TREE", str(plan))
 
     def test_minor_unit_index_exists(self):
         indexes = {row[1] for row in self.db.execute("PRAGMA index_list('bids')")}
@@ -680,7 +689,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 39)
+        self.assertEqual(len(migration_files), 40)
 
 
 if __name__ == "__main__":

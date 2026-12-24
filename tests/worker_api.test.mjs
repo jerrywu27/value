@@ -214,13 +214,9 @@ class FakeD1 {
             ? { id:post.id, title:post.title, category:post.category }
             : null;
         }
-        if (q.includes("SELECT id, status, currency, owner_hash FROM posts WHERE id = ?")) {
-          const post = db.posts.get(args[0]);
-          return post ? { id:post.id, status:post.status, currency:post.currency || "CNY", category:post.category, owner_hash:post.owner_hash } : null;
-        }
         if (q.includes("SELECT id, status, currency FROM posts WHERE id = ?")) {
           const post = db.posts.get(args[0]);
-          return post ? { id:post.id, status:post.status, currency:post.currency || "CNY", category:post.category } : null;
+          return post ? { id:post.id, status:post.status, currency:post.currency || "CNY" } : null;
         }
         if (q.includes("SELECT id, status, currency, category, owner_hash FROM posts") || q.includes("SELECT id, status, currency, category FROM posts")) {
           const post = db.posts.get(args[0]);
@@ -1898,10 +1894,16 @@ test("Turnstile configuration exposes only the public site key", async () => {
   }));
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(), {
+    mediaEnabled:false,
     turnstile:{enabled:true,siteKey:"public-site-key"}
   });
 });
 
+
+test("media capability is public without exposing bucket details", async () => {
+  const response = await worker.fetch(request("/api/config"), env({MEDIA:{name:"private-bucket"}}));
+  assert.deepEqual(await response.json(), {mediaEnabled:true,turnstile:{enabled:false,siteKey:""}});
+});
 
 test("Turnstile fail-closes when the secret is missing or Siteverify is unavailable", async () => {
   const noSecret = env({TURNSTILE_REQUIRED:"true"});

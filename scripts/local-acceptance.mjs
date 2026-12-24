@@ -140,8 +140,39 @@ try {
     });
     assert.equal(response.revealed, i === 4);
     assert.equal(response.average, i === 4 ? 120 : null);
+    if (i === 3) {
+      const almost = await call('/api/me/estimates?state=almost', { cookie: voters[0] });
+      assert.equal(almost.summary.almost, 1);
+      assert.equal(almost.items[0].median, null);
+      assert.equal(almost.items[0].difference, null);
+      assert.equal(almost.items[0].myEstimate, 100);
+      assert.equal((await call('/api/discover?reveal=eligible&sort=near-reveal', { cookie: voters[0] })).total, 1);
+      assert.equal((await call('/api/discover?reveal=eligible&sort=near-reveal', { cookie: voters[4] })).total, 2);
+    }
     if (i < 4) assert.equal((await call('/api/posts/' + a.id)).ask, null);
   }
+  const insights = await call('/api/posts/' + a.id + '/insights');
+  assert.equal(insights.median, 120);
+  assert.equal(insights.revealed, true);
+  assert.equal(insights.marketContext.maturePosts, 0);
+  assert.deepEqual(insights.comparables, []);
+  pass('post-reveal valuation report and same-category market benchmark');
+  const myResults = '/api/me/estimates';
+  const myPage = await call(myResults + '?state=unread', { cookie: voters[0] });
+  assert.deepEqual(myPage.summary, { total: 1, unread: 1, waiting: 0, almost: 0, revealed: 1 });
+  assert.equal(myPage.items[0].myEstimate, 100);
+  assert.equal(myPage.items[0].median, 120);
+  assert.equal(myPage.items[0].difference, -20);
+  assert.equal((await call(myResults, { cookie: owner })).items.length, 0);
+  const mark = () => call(myResults + '/read', { method: 'POST', cookie: voters[0], body: { ids: [a.id] } });
+  assert.equal((await mark()).updated, 1);
+  assert.equal((await mark()).updated, 0);
+  assert.equal((await call(myResults + '/summary', { cookie: voters[0] })).unread, 0);
+  assert.equal((await call(myResults + '/summary', { cookie: voters[1] })).unread, 1);
+  const available = '/api/discover?reveal=eligible&sort=near-reveal';
+  assert.deepEqual((await call(available, { cookie: voters[0] })).posts.map(row => row.id), [b.id]);
+  assert.equal((await call(available, { cookie: owner })).total, 0);
+  pass('private results, median difference, isolated read state and eligible discovery');
   await call(`/api/posts/${a.id}/bids`, { method: 'POST', cookie: voters[0], body: { amount: '99' }, expect: 409, ip: '192.0.2.2' });
   const revealed = await call('/api/posts/' + a.id);
   assert.equal(revealed.ask, 125.25);
@@ -223,6 +254,71 @@ try {
     assert.equal(code, 0, 'browser acceptance failed');
     pass('desktop and mobile browser acceptance');
   }
+  // Equal timestamps exercise the secondary cursor key. Use a fixture voter
+  // separate from the UI journeys and keep public discovery before this seed.
+  const historyVoter = randomUUID();
+  const voterCookie = 'value_voter=' + historyVoter;
+  const historyPage = query => call(myResults + query, { cookie: voterCookie });
+  const seed = [];
+  const timestamp = '2026-01-02 03:04:05';
+  for (let i = 0; i < 17; i++) {
+    const id = 'history-' + String(i).padStart(2, '0');
+    const currency = i === 12 ? 'JPY' : 'CNY';
+    const status = i === 15 ? 'hidden' : i === 16 ? 'deleted' : 'active';
+    seed.push(db.prepare('INSERT INTO posts (id,title,category,currency,ask,ask_minor,status) VALUES (?, ?, ?, ?, 500, ?, ?)')
+      .bind(id, 'Fixture ' + i, '技能服务', currency, currency === 'JPY' ? 500 : 50000, status));
+    const prices = i === 12 ? [800, 200, 300, 400, 500] : i === 13 ? [11, 12, 13, 14, 15, 16]
+      : i === 14 ? [217, 240, 512, 730] : i >= 15 ? [100, 200, 300, 400, 500] : [1];
+    prices.forEach((amount, index) => {
+      seed.push(db.prepare('INSERT INTO bids (id,post_id,voter_id,amount,amount_minor,created_at) VALUES (?,?,?,?,?,?)')
+        .bind(randomUUID(), id, index ? randomUUID() : historyVoter, currency === 'JPY' ? amount : Math.max(1, Math.round(amount / 100)), amount, timestamp));
+    });
+  }
+  await db.batch(seed);
+  const first = await historyPage('');
+  assert.deepEqual(first.summary, { total: 15, waiting: 13, almost: 1, revealed: 2, unread: 2 });
+  assert.equal(first.items.length, 12);
+  assert.ok(first.nextCursor);
+  assert.equal(JSON.stringify(first).includes(historyVoter), false);
+  assert.ok(first.items.every(row => !('ask' in row) && !('owner_hash' in row) && !('voter_id' in row)));
+  const [four, decimal, yen] = first.items;
+  assert.equal(four.myEstimate, 2.17);
+  assert.equal(four.median, null);
+  assert.equal(four.difference, null);
+  assert.equal(four.unread, false);
+  assert.equal(decimal.median, 0.14);
+  assert.equal(decimal.difference, -0.03);
+  assert.equal(yen.median, 400);
+  assert.equal(yen.difference, 400);
+  assert.equal((await call('/api/posts/history-13')).median, decimal.median);
+  assert.equal((await call('/api/posts/history-13/insights')).median, decimal.median);
+  assert.equal((await historyPage('?state=waiting')).items.length, 12);
+  assert.equal((await historyPage('?state=almost')).items[0].id, four.id);
+  assert.deepEqual((await historyPage('?state=revealed')).items.map(item => item.id), [decimal.id, yen.id]);
+  const second = await historyPage('?before=' + encodeURIComponent(first.nextCursor));
+  assert.equal(second.nextCursor, null);
+  assert.deepEqual(second.items.map(item => item.id), ['history-02','history-01','history-00']);
+  assert.equal(new Set(first.items.concat(second.items).map(row => row.id)).size, 15);
+  pass('private history covers same-second pagination, active-only filtering, JPY and exact decimal differences');
+
+  await call(myResults + '?before=invalid', { cookie: voterCookie, expect: 400 });
+  await call(myResults + '?state=constructor', { cookie: voterCookie, expect: 400 });
+  assert.equal((await call(myResults, { cookie: 'value_owner=' + historyVoter })).summary.total, 0);
+  assert.equal((await call(myResults, { cookie: 'value_voter=malformed' })).summary.total, 0);
+  const writeRead = (ids, expect = 200, identity = voterCookie) =>
+    call(myResults + '/read', { cookie: identity, method: 'POST', body: { ids }, expect });
+  await writeRead([yen.id], 401, owner);
+  await writeRead([], 400);
+  await writeRead(Array(51).fill(yen.id), 400);
+  assert.equal((await writeRead([yen.id], 200, voters[0])).updated, 0);
+  const receipt = await writeRead([yen.id, decimal.id, decimal.id, four.id, 'history-15', 'history-16']);
+  assert.equal(receipt.updated, 2);
+  assert.equal(receipt.summary.unread, 0);
+  assert.equal((await historyPage('?state=unread')).items.length, 0);
+  const seen = await db.prepare('SELECT post_id FROM bids WHERE voter_id=? AND reveal_seen_at IS NOT NULL ORDER BY post_id')
+    .bind(historyVoter).all();
+  assert.deepEqual(seen.results.map(row => row.post_id), [yen.id, decimal.id]);
+  pass('read receipts reject missing credentials, unknown filters, invalid cursors, stale and pending results');
   console.log(`ALL ${count} ACCEPTANCE GATES PASSED`);
 } finally {
   try { if (mf) await mf.dispose(); }

@@ -292,6 +292,123 @@ function rateLimited(retryAfter) {
   return response;
 }
 
+const ESTIMATE_PAGE_SIZE = 12;
+
+// Count up to the reveal threshold for filters and badges. Only rank prices
+// for the requested page, never for the voter's entire history.
+const estimateProgress = `(SELECT COUNT(*) FROM (
+  SELECT 1 FROM bids b WHERE b.post_id = mine.post_id LIMIT ${MIN_REVEAL_VOTES}
+))`;
+
+function estimateSummary(db, voter) {
+  return db.prepare(`
+    WITH participation AS MATERIALIZED (
+      SELECT mine.reveal_seen_at, ${estimateProgress} AS progress
+      FROM bids mine JOIN posts p ON p.id = mine.post_id
+      WHERE mine.voter_id = ? AND p.status = 'active'
+    )
+    SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE progress < ${MIN_REVEAL_VOTES}) AS waiting,
+      COUNT(*) FILTER (WHERE progress = ${MIN_REVEAL_VOTES - 1}) AS almost,
+      COUNT(*) FILTER (WHERE progress = ${MIN_REVEAL_VOTES}) AS revealed,
+      COUNT(*) FILTER (WHERE progress = ${MIN_REVEAL_VOTES} AND reveal_seen_at IS NULL) AS unread
+    FROM participation
+  `).bind(voter);
+}
+
+function privateEstimate(row) {
+  const scale = currencyScale(row.currency);
+  const votes = Number(row.votes);
+  const revealed = votes >= MIN_REVEAL_VOTES;
+  const amount = Number(row.amount_minor);
+  const median = revealed ? Number(row.median_minor) : null;
+  const validMedian = Number.isSafeInteger(median) && median > 0;
+  return {
+    id: row.post_id, title: row.title, category: row.category, currency: row.currency,
+    estimatedAt: row.created_at, votes, revealed, unread: revealed && row.reveal_seen_at == null,
+    myEstimate: amount / scale,
+    median: validMedian ? median / scale : null,
+    difference: validMedian ? (amount - median) / scale : null
+  };
+}
+
+async function listEstimates(request, db, url, summaryOnly) {
+  const state = url.searchParams.get("state") ?? "all";
+  const filters = {
+    all: "1",
+    waiting: `${estimateProgress} < ${MIN_REVEAL_VOTES}`,
+    almost: `${estimateProgress} = ${MIN_REVEAL_VOTES - 1}`,
+    revealed: `${estimateProgress} = ${MIN_REVEAL_VOTES}`,
+    unread: `mine.reveal_seen_at IS NULL AND ${estimateProgress} = ${MIN_REVEAL_VOTES}`
+  };
+  if (!Object.hasOwn(filters, state)) return json({ error: "INVALID_FILTER" }, 400);
+  const before = url.searchParams.get("before");
+  const cursor = before?.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\|([A-Za-z0-9_-]{1,100})$/);
+  if (before !== null && !cursor) return json({ error: "INVALID_CURSOR" }, 400);
+  const voter = getCookie(request, "value_voter");
+  if (!isValidOwnerId(voter)) {
+    const summary = { total: 0, waiting: 0, almost: 0, revealed: 0, unread: 0 };
+    return json(summaryOnly ? summary : { summary, items: [], nextCursor: null });
+  }
+  const summaryQuery = estimateSummary(db, voter);
+  if (summaryOnly) return json(await summaryQuery.first());
+
+  const pageQuery = db.prepare(`
+    WITH page AS MATERIALIZED (
+      SELECT mine.post_id, mine.created_at, mine.reveal_seen_at, p.title, p.category, p.currency,
+        COALESCE(mine.amount_minor, mine.amount * CASE WHEN p.currency = 'JPY' THEN 1 ELSE 100 END) AS amount_minor
+      FROM bids mine JOIN posts p ON p.id = mine.post_id
+      WHERE mine.voter_id = ? AND p.status = 'active'
+        ${cursor ? "AND (mine.created_at, mine.post_id) < (?, ?)" : ""}
+        AND ${filters[state]}
+      ORDER BY mine.created_at DESC, mine.post_id DESC LIMIT ${ESTIMATE_PAGE_SIZE + 1}
+    ), ranked AS (
+      SELECT b.post_id, b.amount_minor,
+        ROW_NUMBER() OVER (PARTITION BY b.post_id ORDER BY b.amount_minor) AS position,
+        COUNT(*) OVER (PARTITION BY b.post_id) AS votes
+      FROM page JOIN bids b ON b.post_id = page.post_id
+    ), stats AS (
+      SELECT post_id, COUNT(*) AS votes,
+        CASE WHEN COUNT(*) >= ${MIN_REVEAL_VOTES} THEN ROUND(AVG(CASE
+          WHEN position IN ((votes + 1) / 2, (votes + 2) / 2) THEN amount_minor END)) END AS median_minor
+      FROM ranked GROUP BY post_id
+    )
+    SELECT page.*, stats.votes, stats.median_minor
+    FROM page JOIN stats USING (post_id)
+    ORDER BY page.created_at DESC, page.post_id DESC
+  `).bind(voter, ...(cursor ? [cursor[1], cursor[2]] : []));
+  const [counts, page] = await db.batch([summaryQuery, pageQuery]);
+  const items = page.results.slice(0, ESTIMATE_PAGE_SIZE).map(privateEstimate);
+  const last = items.at(-1);
+  return json({ summary: counts.results[0], items,
+    nextCursor: page.results.length > ESTIMATE_PAGE_SIZE ? last.estimatedAt + "|" + last.id : null });
+}
+
+async function markEstimateResultsRead(request, env) {
+  const voter = getCookie(request, "value_voter");
+  if (!isValidOwnerId(voter)) return json({ error: "VOTER_REQUIRED" }, 401);
+  const ids = (await readJson(request))?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every(validId)) {
+    return json({ error: "INVALID_IDS" }, 400);
+  }
+  const rate = await enforceRateLimit(env, request, "estimate-results-read", 90, 60);
+  if (!rate.allowed) return rateLimited(rate.retryAfter);
+
+  // The write checks both visibility and threshold, including when a stale tab
+  // tries to acknowledge a paused post or a result that has not been revealed.
+  const [update, counts] = await env.DB.batch([
+    env.DB.prepare(`
+      UPDATE bids AS mine SET reveal_seen_at = CURRENT_TIMESTAMP
+      WHERE mine.voter_id = ? AND mine.post_id IN (${ids.map(() => "?").join(",")})
+        AND mine.reveal_seen_at IS NULL
+        AND EXISTS (SELECT 1 FROM posts p WHERE p.id = mine.post_id AND p.status = 'active')
+        AND ${estimateProgress} = ${MIN_REVEAL_VOTES}
+    `).bind(voter, ...ids),
+    estimateSummary(env.DB, voter)
+  ]);
+  return json({ updated: update.meta.changes, summary: counts.results[0] });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -382,6 +499,13 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-recovery", 5, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         return setOwnerCookie(json({ restored: true }), code);
+      }
+
+      if (method === "GET" && ["/api/me/estimates", "/api/me/estimates/summary"].includes(url.pathname)) {
+        return await listEstimates(request, env.DB, url, url.pathname.endsWith("/summary"));
+      }
+      if (method === "POST" && url.pathname === "/api/me/estimates/read") {
+        return await markEstimateResultsRead(request, env);
       }
 
       if (url.pathname === "/api/me/saved" && (method === "GET" || method === "PUT" || method === "POST")) {
@@ -813,6 +937,7 @@ export default {
       if (url.pathname === "/api/config" && method === "GET") {
         const enabled = env.TURNSTILE_REQUIRED === "true";
         return json({
+          mediaEnabled: Boolean(env.MEDIA),
           turnstile: {
             enabled,
             siteKey: enabled && typeof env.TURNSTILE_SITE_KEY === "string"
@@ -1832,7 +1957,7 @@ const viewerId = getCookie(request, "value_owner");
         }
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
-            !["all", "revealed", "waiting"].includes(reveal) ||
+            !["all", "revealed", "waiting", "eligible"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
             !["all", "1d", "7d", "30d"].includes(age) ||
@@ -1862,8 +1987,19 @@ const viewerId = getCookie(request, "value_owner");
         }
         if (reveal === "revealed") {
           filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ${MIN_REVEAL_VOTES}`);
-        } else if (reveal === "waiting") {
+        } else if (reveal === "waiting" || reveal === "eligible") {
           filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < ${MIN_REVEAL_VOTES}`);
+        }
+        if (reveal === "eligible") {
+          const voter = getCookie(request, "value_voter");
+          if (voter) {
+            filterClauses.push("NOT EXISTS (SELECT 1 FROM bids own WHERE own.post_id = p.id AND own.voter_id = ?)");
+            filterArgs.push(voter);
+          }
+          if (viewerHash) {
+            filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
+            filterArgs.push(viewerHash);
+          }
         }
         if (media === "with-image") filterClauses.push("(p.image_key IS NOT NULL AND p.image_key <> '')");
         if (minVotes > 0) {
@@ -2444,7 +2580,7 @@ const viewerId = getCookie(request, "value_owner");
         const rate = await enforceRateLimit(env, request, "valuation-insights", 60, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const post = await env.DB.prepare(
-          "SELECT id, status, currency, owner_hash FROM posts WHERE id = ?"
+          "SELECT id, status, currency, category, owner_hash FROM posts WHERE id = ?"
         ).bind(id).first();
         if (!post || post.status !== "active") return json({ error: "NOT_FOUND" }, 404);
         const currency = post.currency || "CNY";
@@ -2537,7 +2673,7 @@ const viewerId = getCookie(request, "value_owner");
             WHERE s.votes >= ?
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT 5
-          `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES, MIN_REVEAL_VOTES).all(),
+          `).bind(post.category, currency, id, post.owner_hash ?? "", MIN_REVEAL_VOTES, MIN_REVEAL_VOTES).all(),
           env.DB.prepare(`
             /* valuation-market-snapshot-v1 */
             WITH eligible_posts AS (
@@ -2573,7 +2709,7 @@ const viewerId = getCookie(request, "value_owner");
                 WHEN position IN ((total + 1) / 2, (total + 2) / 2) THEN median_minor END))
                 ELSE NULL END AS market_median_minor
             FROM market_ranked
-          `).bind(post.category, currency, id, post.owner_hash, MIN_REVEAL_VOTES).first()
+          `).bind(post.category, currency, id, post.owner_hash ?? "", MIN_REVEAL_VOTES).first()
         ]);
         const comparables = (comparableRows.results || []).map(row => ({
           id: row.id, title: row.title, votes: Number(row.votes || 0),

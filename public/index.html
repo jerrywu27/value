@@ -278,6 +278,61 @@
 .home-trust h2{margin:0 0 8px}
 .home-trust p{margin:0;max-width:650px;line-height:1.6}
 @media(max-width:700px){.category-entry-grid{grid-template-columns:1fr}.category-entry{min-height:0}.home-trust{align-items:flex-start;flex-direction:column}.home-metrics strong{font-size:1.15rem}}
+@media(min-width:761px) and (max-width:1080px) {
+  .navbtn { padding:7px; font-size:14px }
+}
+@media(min-width:761px) and (max-width:920px) {
+  nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); flex:1 }
+  #language-toggle { grid-row:1/3 }
+  .navbtn { position:relative }
+  .navbtn .nav-unread { position:absolute; top:-4px; right:-3px }
+}
+@media(max-width:350px) {
+  .estimate-page .estimate-filters button { font-size:11px }
+}
+@media(max-width:760px) {
+  header { position:relative }
+  .logo { line-height:44px }
+  nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .navbtn { position:relative; font-size:clamp(12px,3.55vw,15px); line-height:1.15; padding:6px 1px; overflow-wrap:anywhere }
+  #language-toggle { position:absolute; top:0; right:0; padding:8px 10px }
+  .navbtn .nav-unread { position:absolute; top:-5px; right:-3px; height:16px; min-width:16px }
+}
+.estimate-page { margin:36px 0; font-variant-numeric:tabular-nums }
+.estimate-heading,.estimate-toolbar,.estimate-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px }
+.estimate-heading h1 { margin:0 0 12px; font-size:clamp(32px,5vw,52px); letter-spacing:-1.6px; line-height:1.12 }
+.estimate-heading p { max-width:540px; margin:0 }
+.estimate-filters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:26px 0 14px }
+.estimate-filters button { text-align:left; color:var(--muted); background:var(--panel); font-size:14px; padding:14px 18px }
+.estimate-filters strong { display:block; font-size:26px; color:var(--text); margin-top:4px; overflow-wrap:anywhere }
+.estimate-filters button[aria-pressed=true] { border-color:var(--lime); background:#24301a; color:var(--lime) }
+.estimate-filters button[aria-pressed=true] strong,.estimate-gap { color:var(--lime) }
+.estimate-toolbar { margin-bottom:14px }
+.estimate-toolbar .actions { margin:0; font-size:13px }
+.estimate-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.estimate-list .space-empty { grid-column:1/-1 }
+.estimate-list .space-empty button { margin-top:14px }
+.estimate-row { display:flex; flex-direction:column; padding:20px; border:1px solid var(--line); background:var(--panel); border-radius:18px }
+.estimate-row h2 { margin:14px 0 18px; overflow-wrap:anywhere; flex:1 }
+.estimate-row h2 a:hover { color:var(--lime) }
+.estimate-state { color:var(--muted); font-size:12px; border:1px solid var(--line); border-radius:24px; padding:3px 9px }
+.estimate-state.fresh { background:var(--lime); color:#131710; font-weight:700 }
+.estimate-prices { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-block:1px solid var(--line); padding-block:14px; color:var(--muted); font-size:13px }
+.estimate-prices strong { display:block; color:var(--text); font-size:clamp(17px,2.4vw,25px); overflow-wrap:anywhere }
+.estimate-progress,.estimate-gap { display:flex; align-items:center; gap:16px; font-size:14px; margin:14px 0 0; min-height:22px }
+.estimate-progress progress { flex:1; width:0; accent-color:var(--lime); height:10px }
+.estimate-row .actions { font-size:14px }
+.estimate-bottom { margin:16px auto; text-align:center }
+@media(max-width:700px) {
+  .estimate-page { margin:24px 0 }
+  .estimate-list { grid-template-columns:minmax(0,1fr) }
+  .estimate-filters { gap:5px; margin-top:18px }
+  .estimate-filters button { font-size:12px; padding:9px 2px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; align-items:center }
+  .estimate-filters strong { font-size:19px; max-width:100% }
+  .estimate-row { padding:15px }
+  .estimate-row .actions button { flex:1 1 auto; padding:9px }
+  .estimate-toolbar .actions { flex-wrap:wrap }
+}
 </style>
 </head>
 <body>
@@ -294,6 +349,7 @@
       <button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
       <button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button>
       <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
+      <button class="navbtn" data-page="estimates" data-go="estimates"><span class="nav-label">我的估价</span><span class="nav-unread" id="estimate-unread" hidden aria-label="未读估价结果"></span></button>
     </nav>
   </header>
 
@@ -302,6 +358,7 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="/estimates.js"></script>
 <script>
 "use strict";
 
@@ -310,6 +367,7 @@ let posts = [];
 let currentPage = "home";
 let toastTimer;
 let adminToken = "";
+let mediaEnabled = true;
 let turnstileConfig = { enabled: false, siteKey: "" };
 let turnstileScriptPromise = null;
 const turnstileWidgets = new Map();
@@ -420,20 +478,33 @@ async function resolveLocalPosts(ids) {
 }
 
 const app = document.querySelector("#app");
+// A missed asset must not break publication, discovery, or the detail view.
+const estimateHistory = window.ValueEstimates || {
+  refreshBadge() {},
+  render() {
+    app.innerHTML = `<div class="space-empty">${uiLocale === "en" ? "My estimates could not load." : "我的估价暂时无法加载。"}
+      <button type="button">${uiLocale === "en" ? "Reload" : "刷新页面"}</button></div>`;
+    app.querySelector("button").onclick = () => location.reload();
+  }
+};
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。当前版本的数据保存在服务端。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space","My estimates"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Data is currently stored on the server.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
 };
 const APP_EN = new Map(Object.entries({
+  "当前暂不支持图片上传，可以直接发布文字内容。":"Images are unavailable. You can still publish a text post.",
+  "即将揭晓（优先补齐报价）":"Closest to reveal",
+  "我的估价":"My estimates","查看我的估价":"View my estimates","待揭晓且我还能估价":"Waiting for my estimate",
+  "帮人揭晓":"Help reveal a price","回看我的估价与揭晓结果 ↗":"Review my estimates and results ↗",
   "把它发出来，":"Post it and let","看看值多少。":"’s see what it’s worth.",
   "发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。":"List a pre-owned item, a service, or a specific request. Community estimates become visible after 5 bids.",
   "发布内容":"Create a post","免费发布":"Free to post","你的心理价（所选币种）":"Your expected price (selected currency)",
@@ -532,6 +603,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
+    if (node.parentElement?.closest(".estimate-page")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -608,6 +680,8 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
   try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
   applyChromeLocale();
+  if (currentPage === "estimates") estimateHistory.render(app.querySelector(".estimate-page")?.dataset.state);
+  else void estimateHistory.refreshBadge(true);
 });
 applyChromeLocale();
 
@@ -707,6 +781,7 @@ async function api(path, options = {}) {
 
 async function loadTurnstileConfig() {
   const data = await api("/api/config");
+  mediaEnabled = data.mediaEnabled !== false;
   turnstileConfig = data.turnstile || { enabled: false, siteKey: "" };
 }
 
@@ -1283,13 +1358,9 @@ async function loadMorePosts() {
 }
 
 async function openPost(id) {
-  const post = posts.find(item => item.id === id);
-  if (!post) {
-    toast("这条内容不存在或已被删除");
-    return;
-  }
-
-  recordRecentPost(id);
+  // Private history may refer to a public post outside the loaded feed.
+  // renderDetail validates visibility and records the visit after fetching it.
+  if (!id || id.length > 100) return;
   go("detail", id);
 
   // 浏览量统计失败不应该影响用户打开内容，也不能清空发现页已加载的远端结果。
@@ -1326,13 +1397,13 @@ function renderPublish() {
         <option value="GBP">GBP · 英镑</option>
         <option value="JPY">JPY · 日元</option>
       </select>
-      <label for="postImage">商品图片（可选，最多 6 张；JPEG / PNG / WebP / GIF，每张最大 5MB）</label>
-      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
-      <div id="postImagePreview" class="muted" aria-live="polite"></div>
+      <label for="postImage" ${mediaEnabled ? "" : "hidden"}>商品图片（可选，最多 6 张；JPEG / PNG / WebP / GIF，每张最大 5MB）</label>
+      <input id="postImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple ${mediaEnabled ? "" : "hidden disabled"}>
+      <div id="postImagePreview" class="muted" aria-live="polite">${mediaEnabled ? "" : "当前暂不支持图片上传，可以直接发布文字内容。"}</div>
       <select id="category" aria-label="内容分类" required>
-        <option>闲置好物</option>
-        <option>技能服务</option>
-        <option>奇怪需求</option>
+        <option value="闲置好物">闲置好物</option>
+        <option value="技能服务">技能服务</option>
+        <option value="奇怪需求">奇怪需求</option>
       </select>
       <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
@@ -1372,9 +1443,13 @@ function renderPublish() {
   }
   let publishDraftTimer = null;
   const updatePublishProgress = () => {
-    const completed = [titleInput.value.trim().length >= 8, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value), uploadedImageKeys.length > 0].filter(Boolean).length;
-    if (progressBar) progressBar.style.width = Math.round(completed / 4 * 100) + "%";
-    if (progressText) progressText.textContent = "完成 " + completed + "/4 项 · " + (completed === 4 ? "内容已准备充分" : "补充信息可帮助社区更准确估价");
+    const steps = [titleInput.value.trim().length >= 8, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value)];
+    if (mediaEnabled) steps.push(uploadedImageKeys.length > 0);
+    const completed = steps.filter(Boolean).length;
+    if (progressBar) progressBar.style.width = Math.round(completed / steps.length * 100) + "%";
+    if (progressText) progressText.textContent = uiLocale === "en"
+      ? `${completed}/${steps.length} complete`
+      : `完成 ${completed}/${steps.length} 项 · ${completed === steps.length ? "内容已准备充分" : "补充信息可帮助社区更准确估价"}`;
   };
   const persistPublishDraft = () => {
     if (publishDraftTimer) clearTimeout(publishDraftTimer);
@@ -1384,6 +1459,7 @@ function renderPublish() {
     }, 250);
   };
   document.querySelector("#publishDraftClear").addEventListener("click", () => {
+    clearTimeout(publishDraftTimer);
     clearPublishDraft();
     titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
     setMoneyInputCurrency(askInput, currencyInput.value);
@@ -1405,13 +1481,14 @@ function renderPublish() {
       ? money(askInput.value, currencyInput.value)
       : "填写有效价格后显示";
     titleCount.textContent = `标题 ${titleInput.value.length}/60 字 · ${titleInput.value.length < 8 ? "建议补充品牌、型号、成色或服务范围，让大家更容易准确估价" : "标题信息已比较充分，发布前再核对一次即可"}`;
-    previewImages.textContent = uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
+    previewImages.textContent = !mediaEnabled ? (uiLocale === "en" ? "Text only" : "纯文字") : uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
     updatePublishProgress();
-    persistPublishDraft();
   };
   [titleInput, askInput, currencyInput, categoryInput].forEach(input => {
     input.addEventListener("input", updatePublishPreview);
     input.addEventListener("change", updatePublishPreview);
+    input.addEventListener("input", persistPublishDraft);
+    input.addEventListener("change", persistPublishDraft);
   });
   let uploadedImageKeys = [];
   updatePublishPreview();
@@ -1422,6 +1499,7 @@ function renderPublish() {
     await Promise.allSettled(keys.map(key => fetch("/api/media/" + key, { method:"DELETE" })));
   };
   imageInput.addEventListener("change", async () => {
+    if (!mediaEnabled) return;
     const uploadSequence = ++imageUploadSequence;
     const previouslyUploadedKeys = uploadedImageKeys;
     uploadedImageKeys = [];
@@ -1429,6 +1507,8 @@ function renderPublish() {
     imageUploadPending = false;
     const files = [...(imageInput.files || [])];
     const preview = document.querySelector("#postImagePreview");
+    preview.replaceChildren();
+    updatePublishPreview();
     if (!files.length) { preview.textContent = ""; updatePublishPreview(); return; }
     if (files.length > 6) { toast("每条内容最多上传 6 张图片"); imageInput.value = ""; return; }
     if (files.some(file => file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { toast("图片格式不支持或单张超过 5MB"); imageInput.value = ""; return; }
@@ -1460,13 +1540,18 @@ function renderPublish() {
       if (uploadSequence !== imageUploadSequence) return;
       imageUploadPending = false;
       uploadedImageKeys = [];
-      preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE" ? "图片存储尚未配置，请先完成 R2 配置；也可以不上传图片继续发布。" : "图片上传失败，请重新选择或不上传图片。";
+      preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE"
+        ? (uiLocale === "en" ? "Images are unavailable. You can still publish a text post." : "当前暂不支持图片上传，可以直接发布文字内容。")
+        : (uiLocale === "en" ? "Upload failed. Try another image or publish without one." : "图片上传失败，请重新选择或不上传图片。");
+      updatePublishPreview();
       imageInput.value = "";
     }
   });
 
   document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
+    const form = event.currentTarget;
+    if (form.dataset.submitting === "true") return;
 
     const title = document.querySelector("#title").value.trim();
     const ask = document.querySelector("#ask").value;
@@ -1489,8 +1574,10 @@ function renderPublish() {
       return;
     }
 
-    const button = event.currentTarget.querySelector('button[type="submit"]');
-    button.disabled = true;
+    form.dataset.submitting = "true";
+    const controls = [...form.querySelectorAll("input:enabled, select:enabled, button:enabled")];
+    controls.forEach(control => { control.disabled = true; });
+    const stillPublishing = () => currentPage === "publish" && form.isConnected;
 
     let createdPost;
     try {
@@ -1500,11 +1587,20 @@ function renderPublish() {
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
-      resetTurnstile("postTurnstile");
-      button.disabled = false;
+      if (stillPublishing()) {
+        resetTurnstile("postTurnstile");
+        controls.forEach(control => { control.disabled = false; });
+        form.dataset.submitting = "false";
+      }
       return;
     }
 
+    clearTimeout(publishDraftTimer);
+    if (!stillPublishing()) {
+      toast(uiLocale === "en" ? "Published. Find it in My space." : "发布成功，可在我的空间查看。");
+      return;
+    }
+    clearPublishDraft();
     resetTurnstile("postTurnstile");
     let refreshed = true;
     try {
@@ -1512,9 +1608,8 @@ function renderPublish() {
     } catch {
       refreshed = false;
     }
-    clearPublishDraft();
     toast(refreshed ? "发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
-    go("detail", createdPost.id);
+    if (stillPublishing()) go("detail", createdPost.id);
   });
 }
 
@@ -1534,7 +1629,11 @@ async function renderDetail(id) {
       else { post = freshPost; posts.push(post); }
       post = freshPost;
     }
-  } catch {
+  } catch (error) {
+    if (error.status === 404) {
+      posts = posts.filter(item => item.id !== id);
+      post = null;
+    }
     if (!post) {
       if (isCurrentDetail(id)) app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
       return;
@@ -1581,7 +1680,7 @@ async function renderDetail(id) {
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     ${post.viewerHasEstimated
-      ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p></div>`
+      ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button></div>`
       : post.viewerCanEstimate === false
         ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "This is your post." : "这是你发布的内容。"}</strong><p>${uiLocale === "en" ? "To keep community estimates independent, you cannot estimate your own post." : "为保证群体估价独立，你不能给自己的内容估价。"}</p></div>`
         : `    <h2 style="margin-top:24px">你觉得值多少？</h2>
@@ -2142,7 +2241,7 @@ function renderDiscover() {
     <div class="filters">
       <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
       <select id="filter" aria-label="按分类筛选">
-        <option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option>
+        <option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option>
       </select>
     </div>
     <div class="filters">
@@ -2161,7 +2260,7 @@ function renderDiscover() {
         <option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option>
       </select>
       <select id="revealFilter" aria-label="按估价揭晓状态筛选">
-        <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option>
+        <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option><option value="eligible">待揭晓且我还能估价</option>
       </select>
       <select id="sort" aria-label="排序方式">
         <option value="newest">最新发布</option><option value="near-reveal">即将揭晓（优先补齐报价）</option><option value="for-you">为你推荐</option><option value="trending">近 7 天热度</option><option value="relevance">搜索匹配度</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
@@ -2172,6 +2271,7 @@ function renderDiscover() {
     <section class="cold-start-panel" id="discover-cold-start" aria-labelledby="discover-cold-start-title">
       <div><strong id="discover-cold-start-title">第一次来？从感兴趣的方向开始</strong><p class="muted">选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。</p></div>
       <div class="cold-start-actions">
+        <button type="button" data-discover-eligible>帮人揭晓</button>
         <button class="secondary" type="button" data-discover-category="闲置好物">闲置好物</button>
         <button class="secondary" type="button" data-discover-category="技能服务">技能服务</button>
         <button class="secondary" type="button" data-discover-category="奇怪需求">奇怪需求</button>
@@ -2203,11 +2303,20 @@ function renderDiscover() {
     "price-high":"按已达到揭晓门槛的群体估价中位数从高到低排列；不同币种分组，不进行汇率换算。",
     "disagreement":"优先展示报价区间相对中位数分歧较大的成熟样本；分歧大不代表价格异常。"
   };
-  const syncSortHint=()=>{if(sortHint)sortHint.textContent=sortHints[sort.value]||sortHints.newest;};
+  const syncSortHint=()=>{
+    if (!sortHint) return;
+    if (reveal.value === "eligible" && sort.value === "near-reveal") {
+      sortHint.textContent = uiLocale === "en"
+        ? "Unrevealed posts only, with the closest to five first. Your posts and posts already estimated on this browser are excluded."
+        : "只看还没揭晓的内容，优先显示接近 5 份报价的帖子。已排除你发布的内容和这个浏览器估过的内容。";
+    } else {
+      sortHint.textContent = sortHints[sort.value] || sortHints.newest;
+    }
+  };
   const queryParams=new URLSearchParams(location.search);
   const allowedSorts=new Set(["newest","near-reveal","for-you","trending","views","votes","price-low","price-high","disagreement","quality","relevance"]);
   const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
-  const allowedReveal=new Set(["all","revealed","waiting"]);
+  const allowedReveal=new Set(["all","revealed","waiting","eligible"]);
   const allowedMedia=new Set(["all","with-image"]);
   const allowedMinVotes=new Set(["0","5","10","20"]);
   const allowedAges=new Set(["all","1d","7d","30d"]);
@@ -2326,6 +2435,8 @@ function renderDiscover() {
     }finally{if(requestId===sequence){busy=false;if(items.length)draw();}}
   };
   const update=()=>{
+    minVotes.disabled = reveal.value === "waiting" || reveal.value === "eligible";
+    if (minVotes.disabled) minVotes.value = "0";
     syncUrl();
     const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||age.value!=="all"||sort.value!=="newest");
     const coldStart=document.querySelector("#discover-cold-start");
@@ -2335,7 +2446,7 @@ function renderDiscover() {
     debounceHandle=setTimeout(()=>fetchPage(false),search===document.activeElement?250:0);
   };
   search.addEventListener("input",update);
-  category.addEventListener("change",update);reveal.addEventListener("change",update);
+  category.addEventListener("change",update);reveal.addEventListener("change",()=>{syncSortHint();update();});
   currency.addEventListener("change",update);media.addEventListener("change",update);
   minVotes.addEventListener("change",update);age.addEventListener("change",update);sort.addEventListener("change",()=>{syncSortHint();update();});
   syncSortHint();
@@ -2347,6 +2458,13 @@ function renderDiscover() {
     if(event.target.closest("[data-empty-reset]")){document.querySelector("#resetDiscover").click();return;}
   });
   document.querySelector("#discover-cold-start").addEventListener("click",event=>{
+    if (event.target.closest("[data-discover-eligible]")) {
+      reveal.value = "eligible";
+      sort.value = "near-reveal";
+      syncSortHint();
+      update();
+      return;
+    }
     const choice=event.target.closest("[data-discover-category]");
     if(!choice)return;
     category.value=choice.dataset.discoverCategory;
@@ -3280,9 +3398,9 @@ async function copyCreatorShareLink(postId) {
       const copied = document.execCommand("copy"); field.remove();
       if (!copied) throw new Error("clipboard unavailable");
     }
-    toast("内容分享链接已复制，可以发给潜在参与者");
+    toast(uiLocale === "en" ? "Post link copied" : "内容分享链接已复制，可以发给潜在参与者");
   } catch {
-    window.prompt("复制内容分享链接：", link);
+    window.prompt(uiLocale === "en" ? "Copy the post link" : "复制内容分享链接：", link);
   }
 }
 
@@ -3452,12 +3570,15 @@ function creatorCardMarkup(item) {
     <section class="creator-post-diagnosis" data-creator-diagnosis role="status" aria-live="polite" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)">
       <strong>运营建议</strong>
       <p class="muted" style="margin:5px 0">${item.status === "hidden" ? "内容目前被平台隐藏，请查看平台通知并按要求处理；此状态下不能自行重新公开。" : item.status === "deleted" ? "内容位于回收站；如需继续经营，可先恢复为暂停状态，再检查内容后手动公开。" : item.status === "closed" ? "内容当前已暂停；确认标题、图片和信息无误后，可手动重新公开。" : Number(item.views || 0) <= 0 ? "目前尚无浏览记录。检查标题是否清楚、封面是否醒目，并确认内容仍处于公开状态。" : Number(item.votes || 0) <= 0 ? "已有浏览但尚未收到估价。建议补充成色、规格、使用情况或服务范围等关键信息，让访客更容易判断。" : "内容已经收到估价。及时查看评论与估价反馈，补充说明并保持信息准确，有助于持续建立信任."}</p>
-      ${item.status === "active" || item.status === "closed" ? '<div class="actions"><button class="secondary" type="button" data-creator-edit-toggle="' + esc(item.id) + '">完善标题与信息</button><button class="secondary" type="button" data-gallery-open="' + esc(item.id) + '">检查封面图片</button></div>' : item.status === "deleted" ? '<button class="secondary" type="button" data-creator-restore="' + esc(item.id) + '">恢复后继续完善</button>' : ""}
+      ${item.status === "active" || item.status === "closed" ? `<div class="actions">
+        <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">完善标题与信息</button>
+        ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">检查封面图片</button>` : ""}
+      </div>` : item.status === "deleted" ? `<button class="secondary" type="button" data-creator-restore="${esc(item.id)}">恢复后继续完善</button>` : ""}
     </section>
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
-        <button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>
+        ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
         ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button>' : ""}
         <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
@@ -3614,6 +3735,10 @@ async function refreshGlobalNotificationCount(force = false) {
   return globalNotificationCountRequest;
 }
 window.addEventListener('focus', () => refreshGlobalNotificationCount());
+window.addEventListener("focus", () => estimateHistory.refreshBadge());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void estimateHistory.refreshBadge();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshGlobalNotificationCount();
 });
@@ -3792,6 +3917,7 @@ function updateCreatorCommentBulkControls() {
 let creatorMediaCursor = null;
 let creatorMediaLoading = false;
 async function loadCreatorMediaLibrary(reset = false) {
+  if (!mediaEnabled) return;
   const panel = document.querySelector("#creator-media-items");
   if (!panel || creatorMediaLoading) return;
   if (reset) {
@@ -4157,6 +4283,7 @@ document.addEventListener("click", event => {
 });
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
+    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button></div>
     <div class="space-intro">
       <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
@@ -4197,7 +4324,7 @@ async function renderSpace() {
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
       <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div class="space-intro" id="creator-performance-summary" aria-live="polite" style="margin:0 0 14px"><div class="space-stat"><span class="muted">筛选内容</span><strong id="creator-performance-count">—</strong><span class="muted">条（已加载）</span></div><div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-performance-views">—</strong><span class="muted">次（已加载）</span></div><div class="space-stat"><span class="muted">收到估价</span><strong id="creator-performance-votes">—</strong><span class="muted">份（已加载）</span></div><div class="space-stat"><span class="muted">单条平均估价</span><strong id="creator-performance-average">—</strong><span class="muted">份（已加载）</span></div></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
-      <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library">
+      <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library" ${mediaEnabled ? "" : "hidden"}>
         <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div><div class="creator-media-bulk"><label><input type="checkbox" id="creator-media-select-page"> 选择本页未使用图片</label><span class="muted" id="creator-media-selected-count">已选 0 张</span><button class="secondary" type="button" id="creator-media-delete-selected" disabled>删除所选未使用图片</button></div>
         <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
         <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
@@ -4661,7 +4788,7 @@ function renderMarket() {
         <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
         <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
       </div>
-      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option>闲置好物</option><option>技能服务</option><option>奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button><button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button><button id="share-market-view" type="button" class="secondary">分享筛选链接</button></div>
+      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button><button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button><button id="share-market-view" type="button" class="secondary">分享筛选链接</button></div>
     </section>
     <section class="panel market-saved-panel"><div class="section-title"><div><h2>我的市场视图</h2><p class="muted">把常用币种、分类和周期组合保存在当前设备，最多 8 组。</p></div><button id="save-market-preset" type="button" class="secondary">保存当前筛选</button></div><div id="marketSavedViews" class="market-preset-list"></div></section><div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
   const incoming = new URLSearchParams(location.search);
@@ -4790,6 +4917,7 @@ function render(page = currentPage, id) {
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
+  if (page === "estimates") return estimateHistory.render();
   if (page === "creator") return renderPublicCreator(id);
   if (page === "detail") return renderDetail(id);
 
@@ -4929,6 +5057,8 @@ async function submitBid(event, id) {
   // Submission may finish after the visitor has navigated to another page or post.
   // Refresh only the still-active detail route; never reload/reset the discovery feed.
   if (isCurrentDetail(id)) render("detail", id);
+  if (currentPage === "estimates") estimateHistory.render(app.querySelector(".estimate-page")?.dataset.state);
+  else if (revealed) void estimateHistory.refreshBadge(true);
   const remaining = Math.max(0, MIN_REVEAL_VOTES - voteCount);
   const progressMessage = revealed
     ? `估价已提交！群体结果已达到揭晓门槛（${voteCount} 份报价）。`
@@ -5028,7 +5158,7 @@ function routeFromHash() {
     render("detail", id);
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -5747,6 +5877,7 @@ async function startApp() {
     await loadSavedState();
     await loadPosts();
     routeFromHash();
+    if (currentPage !== "estimates") void estimateHistory.refreshBadge(true);
     refreshGlobalNotificationCount(true);
   } catch {
     app.innerHTML = `<div class="empty">
