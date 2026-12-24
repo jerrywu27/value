@@ -590,7 +590,7 @@ test("partial creator gallery uploads are cleaned up without discarding earlier 
 test("creator action center refreshes after notification and comment mutations", () => {
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*const card = openNotification/);
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("已重新放入未读提醒"\)/);
-  assert.match(frontend, /loadCreatorActionCenter\(\);\s*toast\("批量更新完成/);
+  assert.match(frontend, /loadCreatorActionCenter\(\);\s*const changed = Math\.max\(0, Number\(result\.updated\)\) \|\| 0;\s*const skipped = Math\.max\(0, ids\.length - changed\);\s*toast\("批量更新完成/);
   assert.match(frontend, /loadCreatorActionCenter\(\);\s*if \(resultLine\)/);
 });
 
