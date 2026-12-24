@@ -2089,6 +2089,7 @@ const viewerId = getCookie(request, "value_owner");
             CASE WHEN COALESCE(b.votes, 0) BETWEEN 1 AND ${MIN_REVEAL_VOTES - 1} THEN b.votes END DESC,
             p.created_at DESC, p.id DESC`,
           "for-you": `(MIN(COALESCE(fca.followed_creators, 0), 5) * 8
+            + ${hasEstimateIdentity ? "MIN(COALESCE(eca.own_estimates, 0), 10) * 2" : "0"}
             + MIN(COALESCE(b.votes, 0), 30) * 0.5
             + MIN(COALESCE(cs.helpful_reactions, 0), 20) * 0.5
             + MIN(MAX(30 - (julianday('now') - julianday(p.created_at)), 0), 30) * 0.2${creatorExplorationScore}) DESC,
@@ -2116,6 +2117,8 @@ const viewerId = getCookie(request, "value_owner");
         const creatorDiversitySelect = needsCreatorDiversity
           ? ", ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(p.owner_hash, ''), 'post:' || p.id) ORDER BY " + orderBy + ") AS creator_post_rank"
           : "";
+        const estimateVoterId = getCookie(request, "value_voter");
+        const hasEstimateIdentity = isValidOwnerId(estimateVoterId);
         const personalizationCtes = sort === "for-you" ? `
           followed_category_affinity AS (
             SELECT followed_posts.category, COUNT(DISTINCT f.creator_public_id) AS followed_creators
@@ -2126,10 +2129,27 @@ const viewerId = getCookie(request, "value_owner");
               AND followed_posts.created_at >= datetime('now', '-90 days')
             WHERE f.follower_hash = ?
             GROUP BY followed_posts.category
-          )` : "";
-        const personalizationJoin = sort === "for-you" ? "LEFT JOIN followed_category_affinity fca ON fca.category = p.category" : "";
-        const personalizationSelect = sort === "for-you" ? ", COALESCE(fca.followed_creators, 0) AS followed_creators" : "";
-        const personalizationArgs = sort === "for-you" ? [personalizationHash] : [];
+          )${hasEstimateIdentity ? `,
+          estimated_category_affinity AS (
+            SELECT own_post.category, COUNT(*) AS own_estimates
+            FROM bids own_bid
+            INNER JOIN posts own_post ON own_post.id = own_bid.post_id
+            WHERE own_bid.voter_id = ?
+              AND own_bid.created_at >= datetime('now', '-90 days')
+              AND own_post.status = 'active'
+            GROUP BY own_post.category
+          )` : ""}` : "";
+        const personalizationJoin = sort === "for-you"
+          ? "LEFT JOIN followed_category_affinity fca ON fca.category = p.category" +
+            (hasEstimateIdentity ? " LEFT JOIN estimated_category_affinity eca ON eca.category = p.category" : "")
+          : "";
+        const personalizationSelect = sort === "for-you"
+          ? ", COALESCE(fca.followed_creators, 0) AS followed_creators" +
+            (hasEstimateIdentity ? ", COALESCE(eca.own_estimates, 0) AS own_estimates" : "")
+          : "";
+        const personalizationArgs = sort === "for-you"
+          ? [personalizationHash, ...(hasEstimateIdentity ? [estimateVoterId] : [])]
+          : [];
         const trendingCtes = sort === "trending" ? `
           recent_views AS (
             SELECT pv.post_id, COUNT(*) AS recent_views FROM post_views pv
