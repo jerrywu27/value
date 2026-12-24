@@ -1780,6 +1780,44 @@ export default {
         return json({ ok: true, id: postId, status: body.status });
       }
 
+      if (url.pathname === "/api/readiness" && method === "GET") {
+        // Check real column references without reading user records or running migrations.
+        try {
+          const schema = await env.DB.prepare(`
+            SELECT
+              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+                ('id','title','category','status','created_at','views')) AS catalog,
+              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+                ('currency','ask_minor','owner_hash','image_key','creator_paused')) AS publication,
+              (SELECT COUNT(*) FROM pragma_table_info('bids') WHERE name IN
+                ('post_id','voter_id','amount_minor','reveal_seen_at')) AS estimates,
+              (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN
+                ('post_id','owner_hash','created_at')) AS saves
+          `).first();
+          const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
+            estimates:schema.estimates === 4, saves:schema.saves === 3 };
+          return json({ ready:Object.values(checks).every(Boolean), checks });
+        } catch {
+          return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);
+        }
+      }
+
+      // Minimal public catalog for a database that has not yet been upgraded.
+      // No legacy amounts, identity columns, or writes are needed.
+      if (url.pathname === "/api/catalog" && method === "GET") {
+        const q = (url.searchParams.get("q") || "").trim().slice(0,100);
+        const category = url.searchParams.get("category") || "";
+        const popular = url.searchParams.get("sort") === "views";
+        if (category && !ALLOWED_CATEGORIES.includes(category)) return json({ error:"INVALID_FILTER" },400);
+        const { results } = await env.DB.prepare(`
+          SELECT title, category, views FROM posts WHERE status = 'active'
+            ${q ? "AND instr(lower(title), lower(?)) > 0" : ""}
+            ${category ? "AND category = ?" : ""}
+          ORDER BY ${popular ? "views DESC," : ""} created_at DESC, id DESC LIMIT 30
+        `).bind(...[q,category].filter(Boolean)).all();
+        return json({ items:results });
+      }
+
       if (url.pathname === "/api/health" && method === "GET") {
         // Keep this endpoint safe for public regional probes: report dependency
         // state, but never expose database errors, bindings, or configuration.

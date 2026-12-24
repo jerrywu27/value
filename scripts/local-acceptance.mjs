@@ -76,6 +76,7 @@ try {
   assert.deepEqual(ledger.results.map(row => row.name), expectedMigrations);
   pass(`all ${expectedMigrations.length} D1 migrations applied on fresh local D1`);
   assert.equal((await call('/api/health')).database, 'ok');
+  assert.equal((await call('/api/readiness')).ready,true);
   pass('Worker and D1 health');
 
   const owner = cookie(), other = cookie();
@@ -340,6 +341,15 @@ try {
     .bind(historyVoter).all();
   assert.deepEqual(seen.results.map(row => row.post_id), [yen.id, decimal.id]);
   pass('read receipts reject missing credentials, unknown filters, invalid cursors, stale and pending results');
+  const catalog = await call('/api/catalog?q=Fixture&category=技能服务');
+  assert.equal(catalog.items.length,15);
+  assert.deepEqual(Object.keys(catalog.items[0]).sort(),['category','title','views']);
+  await db.prepare('DROP TABLE saved_posts').run();
+  const partial = await call('/api/readiness');
+  assert.equal(partial.ready,false);
+  assert.equal(partial.checks.saves,false);
+  assert.equal(partial.checks.catalog,true);
+  pass('incomplete schema detection and public catalog with no private fields');
   console.log(`ALL ${count} ACCEPTANCE GATES PASSED`);
 } finally {
   try { if (mf) await mf.dispose(); }

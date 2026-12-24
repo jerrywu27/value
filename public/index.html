@@ -747,6 +747,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
   try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
   applyChromeLocale();
+  if (catalogOnly) return renderCatalog();
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
@@ -3922,6 +3923,7 @@ function applyGlobalNotificationCount(value) {
   if (navButton) navButton.setAttribute('aria-label', (uiLocale === 'en' ? 'My space, ' : '我的空间，') + unreadCount + (uiLocale === 'en' ? ' unread notifications' : ' 条未读通知'));
 }
 async function refreshGlobalNotificationCount(force = false) {
+  if (catalogOnly) return;
   if (!force && Date.now() - globalNotificationCountCheckedAt < 60000) return;
   if (globalNotificationCountRequest) return globalNotificationCountRequest;
   globalNotificationCountRequest = (async () => {
@@ -3938,9 +3940,9 @@ async function refreshGlobalNotificationCount(force = false) {
   return globalNotificationCountRequest;
 }
 window.addEventListener('focus', () => refreshGlobalNotificationCount());
-window.addEventListener("focus", () => estimateHistory.refreshBadge());
+window.addEventListener("focus", () => !catalogOnly && estimateHistory.refreshBadge());
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void estimateHistory.refreshBadge();
+  if (!catalogOnly && document.visibilityState === "visible") void estimateHistory.refreshBadge();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshGlobalNotificationCount();
@@ -5114,6 +5116,7 @@ function render(page = currentPage, id) {
   cleanupTurnstileWidgets();
   currentPage = page;
   updateNavigation(page);
+  if (catalogOnly) return renderCatalog();
 
   if (page === "compare") return renderCompareWorkspace();
   if (page === "publish") return renderPublish();
@@ -6071,12 +6074,74 @@ window.addEventListener("popstate", routeFromHash);
 window.addEventListener("focus", refreshCreatorAnalyticsWhenVisible);
 document.addEventListener("visibilitychange", refreshCreatorAnalyticsWhenVisible);
 
+let catalogOnly = false;
+function renderCatalog() {
+  const en = uiLocale === "en";
+  const t = (zh, english) => en ? english : zh;
+  const rank = currentPage === "rank";
+  app.innerHTML = `<section class="hero">
+    <h1>${rank ? t("围观排行榜","Most viewed") : t("一件东西值不值，","What’s it worth?") + "<br><em>" + t("让大家来估价。","Ask the community.") + "</em>"}</h1>
+    <div class="notice" role="status">${t("数据库结构尚未就绪。当前仅可浏览公开标题、搜索和查看浏览排行，发布与估价暂不可用。","Database setup is incomplete. You can browse public titles, search and view rankings. Publishing and estimates are unavailable.")}
+      <button class="secondary" type="button" data-retry-load>${t("重新检查","Check again")}</button>
+    </div>
+    </section>
+    <section class="panel" id="basic-catalog">
+      <form class="home-find"><input type="search" maxlength="100" aria-label="${t("搜索标题","Search titles")}" placeholder="${t("搜索公开标题","Search public titles")}"><button>${t("搜索","Search")}</button></form>
+      <div class="filters" style="margin-top:12px">
+        <select aria-label="${t("分类","Category")}"><option value="">${t("全部分类","All categories")}</option></select>
+        <select aria-label="${t("排序","Sort")}"><option value="newest">${t("最新发布","Newest")}</option><option value="views">${t("累计围观","Most viewed")}</option></select>
+      </div>
+      <p class="muted">${t("仅显示前 30 条公开内容","Up to 30 public posts")}</p>
+      <div aria-live="polite" data-catalog-list></div>
+    </section>`;
+  const panel = app.querySelector("#basic-catalog");
+  const [category, sort] = panel.querySelectorAll("select");
+  for (const name of ["闲置好物","技能服务","奇怪需求"]) category.add(new Option(en ? APP_EN.get(name) : name,name));
+  if (rank) sort.value = "views";
+  const list = panel.querySelector("[data-catalog-list]");
+  let version = 0;
+  async function load() {
+    const seq = ++version;
+    const params = new URLSearchParams({ q:panel.querySelector("input").value.trim(), category:category.value, sort:sort.value });
+    list.textContent = t("正在读取…","Loading…");
+    try {
+      const { items } = await api("/api/catalog?" + params);
+      if (!panel.isConnected || seq !== version) return;
+      list.innerHTML = items.length ? items.map(row => `<div class="leader"><strong data-board-title>${esc(row.title)}</strong><span class="muted">${esc(en ? APP_EN.get(row.category) : row.category)} · ${Number(row.views)} ${t("次围观","views")}</span></div>`).join("")
+        : `<div class="space-empty">${t("没有匹配的公开内容。","No matching public posts.")}</div>`;
+    } catch {
+      if (seq === version) list.textContent = t("暂时无法读取公开内容，请重新检查。","Could not load posts. Please check again.");
+    }
+  }
+  panel.querySelector("form").onsubmit = event => { event.preventDefault(); void load(); };
+  category.onchange = sort.onchange = load;
+  void load();
+}
+
+function setCatalogMode(enabled) {
+  catalogOnly = enabled;
+  document.querySelectorAll("nav [data-page]").forEach(button => {
+    button.hidden = enabled && !["home","discover","rank"].includes(button.dataset.page);
+  });
+  document.querySelector("#admin-footer-button").hidden = enabled;
+}
+
 async function startApp() {
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
     importCompareIdsFromUrl();
     syncCompareNavigation();
+    if (location.hostname.endsWith(".workers.dev") || catalogOnly) {
+      const status = await api("/api/readiness").catch(() => null);
+      if (status?.ready === false && status.checks?.catalog) {
+        setCatalogMode(true);
+        routeFromHash();
+        return;
+      }
+      if (catalogOnly && !status?.ready) return renderCatalog();
+      setCatalogMode(false);
+    }
     await loadTurnstileConfig();
     await loadSavedState();
     await loadPosts();
