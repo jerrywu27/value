@@ -5103,7 +5103,9 @@ async function loadMarketData() {
         ${metric("有效报价", summary.quotes ?? 0, "仅统计公开有效内容")}
         ${metric("市场参考中位数", scale(summary.median), "先算单件中位数，再按商品统计")}
         ${metric("商品中位数均值", scale(summary.average), "每件商品等权，避免热门商品垄断")}
+        ${metric("成熟样本覆盖", `${Number(summary.matureCoveragePercent || 0).toFixed(1)}%`, `${summary.maturePosts ?? 0} / ${summary.eligiblePosts ?? 0} 件筛选内在售商品`)}
       </div>
+      <p class="report-note">样本覆盖率 = 达到至少 5 份报价的成熟商品数 ÷ 当前币种、分类和时间范围内的活跃商品数。市场价格至少需要 3 件成熟商品才公开；覆盖率反映数据成熟程度，不代表统计置信度，也不代表成交概率。</p>
       <section class="valuation-report">
         <div class="section-title"><div><h2>市场价格趋势</h2><p class="muted">按周汇总 · 每个商品周至少 5 份报价 · 每个公开时间段至少 3 件商品</p></div><span class="report-pill">近 ${data.days} 天</span></div>
         ${trends.length ? `<svg viewBox="0 0 760 190" role="img" aria-label="市场价格趋势图" style="width:100%;height:auto"><title>市场价格趋势</title><desc>每个数据点代表一个达到公开样本门槛的周度中位数。缺少达标周时折线会断开，不跨越样本不足的时间段。将鼠标悬停在数据点上可查看该周和中位数。</desc><line x1="38" y1="156" x2="722" y2="156" stroke="currentColor" opacity=".18"/>${lines}</svg><div class="price-legend">${legends}</div><div class="price-legend"><span>${esc(weeks[0] || "")}</span><span>${esc(weeks[weeks.length-1] || "")}</span></div>` : `<div class="empty">当前筛选条件下，尚无足够成熟的历史数据形成公开趋势。</div>`}
