@@ -1158,7 +1158,7 @@ export default {
         const action = body?.action;
         const ids = Array.isArray(body?.ids) ? [...new Set(body.ids)] : [];
         if (!["read", "unread"].includes(action) || ids.length < 1 || ids.length > 10 ||
-            ids.some(id => typeof id !== "string" || !validId(id) || id.includes("/") || /[\\u0000-\\u001f\\u007f]/.test(id))) {
+            ids.some(id => typeof id !== "string" || !validId(id) || id.includes("/") || /[\u0000-\u001f\u007f]/.test(id))) {
           return json({ error: "INVALID_BULK_NOTIFICATION_ACTION" }, 400);
         }
         const ownerHash = await sha256Hex(ownerId);
