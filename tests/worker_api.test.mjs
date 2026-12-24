@@ -4057,7 +4057,11 @@ test("bulk notification updates are authenticated, bounded, owner-scoped, and id
   assert.equal(e.DB.notifications.get("b-1").read_at,null,"another creator's notification must not change");
   const unread = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"unread",ids:["a-1","a-2"]}}),e);
   assert.equal(unread.status,200);
-  assert.deepEqual(await unread.json(),{ok:true,action:"unread",requested:2,updated:1,unreadCount:2});
+  assert.deepEqual(await unread.json(),{ok:true,action:"unread",requested:2,updated:2,unreadCount:2});
+  const repeat = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"unread",ids:["a-1","a-2"]}}),e);
+  assert.equal(repeat.status,200);
+  assert.deepEqual(await repeat.json(),{ok:true,action:"unread",requested:2,updated:0,unreadCount:2});
+  assert.equal(e.DB.notifications.get("b-1").read_at,null);
 });
 
 test("creator notification read writes are owner-scoped, idempotent, and update unread counts", async () => {

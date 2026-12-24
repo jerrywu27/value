@@ -215,6 +215,31 @@ try {
   await call('/api/me/analytics', { cookie: owner });
   await call('/api/me/export?format=json', { cookie: owner });
   pass('creator profile, follow, private saves, notifications, analytics and export');
+  const noticeIds = notices.items.filter(item => !item.readAt).map(item => item.id);
+  assert.ok(noticeIds.length >= 3 && noticeIds.length <= 10);
+  const bulkNotice = (action, ids, identity = owner) => call('/api/me/notifications/bulk', {
+    method: 'POST', cookie: identity, body: { action, ids }
+  });
+  assert.equal((await bulkNotice('read', noticeIds, other)).updated, 0);
+  assert.equal((await bulkNotice('read', noticeIds)).updated, noticeIds.length);
+  assert.equal((await bulkNotice('read', noticeIds)).updated, 0);
+  const restoredNotices = await bulkNotice('unread', noticeIds);
+  assert.equal(restoredNotices.updated, noticeIds.length);
+  assert.equal(restoredNotices.unreadCount, notices.unreadCount);
+  assert.equal((await bulkNotice('unread', noticeIds)).updated, 0);
+  assert.equal((await call('/api/me/notifications/unread-count', { cookie: owner })).unreadCount, notices.unreadCount);
+  pass('real D1 bulk notification updates, owner isolation, counts and idempotent retries');
+
+  const marketFilter = '/api/market/overview?currency=CNY&days=90&category=' + encodeURIComponent('闲置好物');
+  const immatureMarket = await call(marketFilter);
+  assert.deepEqual(immatureMarket.summary, {
+    maturePosts: 1, eligiblePosts: 2, matureCoveragePercent: 50, quotes: 5, average: null, median: null
+  });
+  assert.deepEqual(immatureMarket.categories, []);
+  assert.deepEqual(immatureMarket.trends, []);
+  assert.equal((await call('/api/market/overview?currency=USD&days=30')).summary.eligiblePosts, 0);
+  pass('real D1 market coverage and minimum sample suppression');
+
 
   const found = await call('/api/discover?q=Acceptance&sort=price-high');
   assert.equal(found.total, 2);
@@ -344,6 +369,27 @@ try {
   const catalog = await call('/api/catalog?q=Fixture&category=技能服务');
   assert.equal(catalog.items.length,15);
   assert.deepEqual(Object.keys(catalog.items[0]).sort(),['category','title','views']);
+  // Build three mature posts in a distinct category to test public aggregates,
+  // plus an immature post for the denominator and hidden/foreign-currency exclusions.
+  const marketSeed = [];
+  for (const [i, price, status, currency, votes] of [
+    [0,100,'active','CNY',5], [1,200,'active','CNY',5], [2,300,'active','CNY',5],
+    [3,500,'active','CNY',4], [4,900,'hidden','CNY',5], [5,900,'active','USD',5]
+  ]) {
+    const id = 'market-fixture-' + i;
+    marketSeed.push(db.prepare('INSERT INTO posts (id,title,category,currency,ask,ask_minor,status,votes) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(id, 'Market acceptance ' + i, '奇怪需求', currency, price, price*100, status, votes));
+    for (let j = 0; j < votes; j++) marketSeed.push(db.prepare('INSERT INTO bids (id,post_id,voter_id,amount,amount_minor) VALUES (?,?,?,?,?)')
+      .bind(randomUUID(), id, randomUUID(), price, price*100));
+  }
+  await db.batch(marketSeed);
+  const matureMarket = await call('/api/market/overview?currency=CNY&days=90&category=' + encodeURIComponent('奇怪需求'));
+  assert.deepEqual(matureMarket.summary, {maturePosts:3, eligiblePosts:4, matureCoveragePercent:75, quotes:15, average:200, median:200});
+  assert.equal(matureMarket.categories[0].median, 200);
+  assert.equal(matureMarket.categories[0].posts, 3);
+  assert.equal(matureMarket.trends[0].median, 200);
+  assert.equal(matureMarket.trends[0].quotes, 15);
+  pass('market median, equal post weighting, coverage and weekly trends exclude hidden and other-currency data');
   await db.prepare('DROP TABLE saved_posts').run();
   const partial = await call('/api/readiness');
   assert.equal(partial.ready,false);
