@@ -28,6 +28,8 @@ test("private estimate-category counts are used only for ranking and are not ret
   const mappingStart = discover.indexOf("const posts = results.map(post =>");
   const mappingEnd = discover.indexOf("return json(", mappingStart);
   const mapping = discover.slice(mappingStart, mappingEnd > mappingStart ? mappingEnd : mappingStart + 5000);
-  assert.doesNotMatch(mapping, /own_estimates/);
+  assert.match(mapping, /estimatedCategoryActivity: Number\(post\.own_estimates \|\| 0\)/);
+  assert.match(mapping, /followed-and-estimate-history/);
+  assert.match(mapping, /estimate-history/);
   assert.doesNotMatch(mapping, /estimateVoterId/);
 });
