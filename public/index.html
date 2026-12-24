@@ -3749,6 +3749,32 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <p style="margin:0">${esc(item.action)}</p>
       </article>`).join("");
 
+      // Milestones are calculated from server-reported creator analytics.
+      // No points, rewards, or achievements are fabricated or persisted here.
+      const milestoneDefinitions = [
+        {key:"publish",title:"发布第一件作品",metric:Number(s.posts||0),target:1,unit:"件",action:"完善标题、分类和关键信息，发布第一件公开作品。"},
+        {key:"reach",title:"累计获得 100 次内容触达",metric:Number(s.views||0),target:100,unit:"次",action:"检查封面与标题，并把作品分享给可能真正感兴趣的人。"},
+        {key:"estimates",title:"收到第一批 5 份估价",metric:Number(s.estimates||0),target:5,unit:"份",action:"补充规格、成色、使用情况或服务范围，让访客更容易判断。"},
+        {key:"follower",title:"获得首位关注者",metric:Number(s.followers||0),target:1,unit:"位",action:"完善公开主页介绍，并持续发布有参考价值的内容。"},
+        {key:"reveal",title:"完成第一次群体估价揭晓",metric:Number(s.revealed||0),target:1,unit:"件",action:"邀请不同参与者独立估价；达到 5 份后展示群体中位数。"}
+      ].map(item=>{
+        const current=Math.max(0,Number.isFinite(item.metric)?item.metric:0);
+        const progress=Math.min(100,Math.round(current/item.target*100));
+        return {...item,current,progress,complete:current>=item.target};
+      });
+      const nextMilestone=milestoneDefinitions.find(item=>!item.complete);
+      const milestoneSummary=nextMilestone
+        ?"下一项："+nextMilestone.title+"（当前 "+nextMilestone.current.toLocaleString()+" / "+nextMilestone.target.toLocaleString()+" "+nextMilestone.unit+"）"
+        :"所有基础成长里程碑均已达成，继续保持内容质量与社区互动。";
+      const milestoneMarkup=milestoneDefinitions.map(item=>`<article class="card" style="padding:12px">
+        <div class="card-top"><strong>${esc(item.title)}</strong><span class="pill">${item.complete?"已达成":item.current.toLocaleString()+" / "+item.target.toLocaleString()+" "+item.unit}</span></div>
+        <div role="progressbar" aria-label="${esc(item.title)}进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${item.progress}" style="height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0">
+          <div style="height:100%;width:${item.progress}%;background:var(--lime);border-radius:99px"></div>
+        </div>
+        <p class="muted" style="margin:0">${item.complete?"这项里程碑已根据当前经营数据达成。":esc(item.action)}</p>
+      </article>`).join("");
+
+
       const actions = [];
       const reliableTrafficComparison = Number(comparison.currentViews || 0) >= 20 && Number(comparison.previousViews || 0) >= 20;
       const reliableEstimateComparison = reliableTrafficComparison && Number(comparison.previousEstimates || 0) >= 3;
@@ -3794,6 +3820,12 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <div style="overflow-x:auto"><table class="data-table" aria-label="创作者每日经营数据"><thead><tr><th>日期</th><th>内容触达</th><th>访客</th><th>估价</th><th>新增关注</th></tr></thead><tbody>${dailyRows || '<tr><td colspan="5">所选周期暂无数据</td></tr>'}</tbody></table></div>
         <p class="muted">数据更新于 ${esc(refreshedAt)}</p>
         <section style="margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px" aria-label="经营行动建议"><h4 style="margin:0 0 8px">运营行动建议</h4>${actionMarkup}</section>
+        <section class="panel" style="margin:14px 0;background:var(--panel2)" aria-label="创作者成长里程碑">
+          <div class="section-title"><h4 style="margin:0">创作者成长里程碑</h4><span class="muted">依据真实经营数据自动计算</span></div>
+          <p class="muted" style="margin:0 0 10px">${esc(milestoneSummary)}</p>
+          <div class="grid">${milestoneMarkup}</div>
+          <p class="muted" style="margin:10px 0 0">里程碑用于帮助规划创作目标，不代表平台认证、专业资质或现金奖励；统计数据可能因匿名身份、统计周期及内容状态而变化。</p>
+        </section>
         <section style="margin:14px 0" aria-label="增长实验计划"><h4 style="margin:0 0 8px">下一步增长实验</h4><p class="muted">这些建议由当前可见数据触发，用于提出可验证的尝试，不代表因果结论或增长保证。</p><div class="grid">${growthExperimentMarkup}</div></section>
         <section style="margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:12px" aria-label="内容参与漏斗">
           <h4 style="margin:0 0 6px">内容参与漏斗 · 全部内容累计</h4>
