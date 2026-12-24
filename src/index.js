@@ -439,6 +439,97 @@ async function markEstimateResultsRead(request, env) {
   return json({ updated: update.meta.changes, summary: counts.results[0] });
 }
 
+const MARKET_DAYS = ["30", "90", "365"];
+const BENCHMARK_PAGE_SIZE = 6;
+
+// Rank only bids in the same period as the public market view. Include
+// zero-bid posts for coverage and suppress prices before disclosure.
+function marketPostStats(source) {
+  return `ranked_bids AS (
+    SELECT p.id, p.category, p.currency, b.amount_minor,
+      ROW_NUMBER() OVER (PARTITION BY p.id ORDER BY b.amount_minor) AS position,
+      COUNT(b.id) OVER (PARTITION BY p.id) AS total
+    FROM ${source} p LEFT JOIN bids b ON b.post_id = p.id
+      AND b.created_at >= datetime('now', ?) AND b.amount_minor IS NOT NULL
+  ), post_stats AS (
+    SELECT id, category, currency, COUNT(amount_minor) AS votes,
+      CASE WHEN COUNT(amount_minor) >= ${MIN_REVEAL_VOTES} THEN
+        ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
+          THEN amount_minor END)) END AS median_minor
+    FROM ranked_bids GROUP BY id, category, currency
+  )`;
+}
+
+async function creatorBenchmarks(request, env, url) {
+  const owner = getCookie(request, "value_owner");
+  if (!isValidOwnerId(owner)) return json({ error: "CREATOR_IDENTITY_REQUIRED" }, 401);
+  const days = url.searchParams.get("days") ?? "90";
+  const category = url.searchParams.get("category") ?? "";
+  const currency = url.searchParams.get("currency") ?? "";
+  const state = url.searchParams.get("state") ?? "all";
+  const offset = url.searchParams.get("offset") ?? "0";
+  const filters = { all: "1", waiting: `votes < ${MIN_REVEAL_VOTES}`, revealed: `votes >= ${MIN_REVEAL_VOTES}` };
+  if (!MARKET_DAYS.includes(days) || (category && !ALLOWED_CATEGORIES.includes(category)) ||
+      (currency && !ALLOWED_CURRENCIES.includes(currency)) || !Object.hasOwn(filters, state) ||
+      !/^(0|[1-9]\d{0,4})$/.test(offset)) {
+    return json({ error: "INVALID_BENCHMARK_FILTER" }, 400);
+  }
+  const rate = await enforceRateLimit(env, request, "creator-benchmarks", 45, 15 * 60);
+  if (!rate.allowed) return rateLimited(rate.retryAfter);
+  const ownerHash = await sha256Hex(owner);
+  const since = `-${days} days`;
+  // Scope peer ranking to the currency/category pairs in this page. No other
+  // work by the same creator can contribute to the comparison group.
+  const { results } = await env.DB.prepare(`
+    WITH owned AS MATERIALIZED (
+      SELECT p.id, p.title, p.category, p.currency, p.created_at,
+        (SELECT COUNT(*) FROM bids b WHERE b.post_id=p.id AND b.created_at >= datetime('now', ?) AND b.amount_minor IS NOT NULL) AS votes
+      FROM posts p WHERE p.owner_hash=? AND p.status='active' AND p.created_at >= datetime('now', ?)
+        ${category ? "AND p.category=?" : ""} ${currency ? "AND p.currency=?" : ""}
+    ), page AS MATERIALIZED (
+      SELECT *, COUNT(*) OVER () AS total_owned,
+        ROW_NUMBER() OVER (ORDER BY CASE WHEN votes < ${MIN_REVEAL_VOTES} THEN 0 ELSE 1 END,
+          CASE WHEN votes < ${MIN_REVEAL_VOTES} THEN votes END DESC, created_at DESC, id DESC) AS priority
+      FROM owned WHERE ${filters[state]} ORDER BY priority LIMIT ? OFFSET ?
+    ), scopes AS (SELECT DISTINCT category, currency FROM page WHERE votes >= ${MIN_REVEAL_VOTES}),
+    candidates AS (
+      SELECT p.id, p.category, p.currency FROM posts p JOIN scopes s USING(category, currency)
+      WHERE p.status='active' AND p.created_at >= datetime('now', ?)
+        AND (p.owner_hash IS NULL OR p.owner_hash <> ?)
+      UNION ALL
+      SELECT id, category, currency FROM page WHERE votes >= ${MIN_REVEAL_VOTES}
+    ), ${marketPostStats("candidates")},
+    peers AS (
+      SELECT category, currency, median_minor,
+        ROW_NUMBER() OVER (PARTITION BY category, currency ORDER BY median_minor) AS n,
+        COUNT(*) OVER (PARTITION BY category, currency) AS size
+      FROM post_stats WHERE median_minor IS NOT NULL AND id NOT IN (SELECT id FROM page)
+    ), benchmarks AS (
+      SELECT category, currency, COUNT(*) AS sample,
+        CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE
+          WHEN n IN ((size+1)/2, (size+2)/2) THEN median_minor END)) END AS peer_minor
+      FROM peers GROUP BY category, currency
+    )
+    SELECT page.*, own.median_minor, bench.sample, bench.peer_minor
+    FROM page LEFT JOIN post_stats own ON own.id = page.id
+    LEFT JOIN benchmarks bench ON page.votes >= ${MIN_REVEAL_VOTES} AND page.category=bench.category AND page.currency=bench.currency
+    ORDER BY priority
+  `).bind(since, ownerHash, since, ...(category ? [category] : []), ...(currency ? [currency] : []),
+    BENCHMARK_PAGE_SIZE, Number(offset), since, ownerHash, since).all();
+  const items = results.map(row => {
+    const scale = currencyScale(row.currency);
+    const item = { id: row.id, title: row.title, category: row.category, currency: row.currency,
+      votes: row.votes, remaining: Math.max(0, MIN_REVEAL_VOTES - row.votes) };
+    if (item.remaining || row.median_minor == null) return item;
+    return { ...item, median: row.median_minor / scale, peerPosts: row.sample || 0,
+      peerMedian: row.peer_minor == null ? null : row.peer_minor / scale,
+      gapPercent: row.peer_minor > 0 ? Math.round((row.median_minor - row.peer_minor) * 1000 / row.peer_minor) / 10 : null };
+  });
+  const total = results[0]?.total_owned ?? 0;
+  const end = Number(offset) + items.length;
+  return json({ days: Number(days), category, currency, state, total, items, limit: BENCHMARK_PAGE_SIZE, nextOffset: end < total ? end : null });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1428,6 +1519,10 @@ export default {
         return json({ ok: true, id: commentId, status: nextStatus });
       }
 
+      if (url.pathname === "/api/me/benchmarks" && method === "GET") {
+        return await creatorBenchmarks(request, env, url);
+      }
+
       if (url.pathname === "/api/me/analytics" && method === "GET") {
         const ownerId = getCookie(request, "value_owner");
         if (!isValidOwnerId(ownerId)) {
@@ -1916,7 +2011,7 @@ export default {
         const category = url.searchParams.get("category") || "";
         const rawDays = url.searchParams.get("days") || "90";
         const days = Number(rawDays);
-        if (!ALLOWED_CURRENCIES.includes(currency) || !["30","90","365"].includes(rawDays) ||
+        if (!ALLOWED_CURRENCIES.includes(currency) || !MARKET_DAYS.includes(rawDays) ||
             !["", ...ALLOWED_CATEGORIES].includes(category)) {
           return json({ error: "INVALID_MARKET_FILTER" }, 400);
         }
@@ -1924,22 +2019,12 @@ export default {
         if (!limit.allowed) return rateLimited(limit.retryAfter);
         const modifier = `-${days} days`;
         const categoryClause = category ? " AND p.category = ?" : "";
-        const args = category ? [currency, modifier, modifier, category] : [currency, modifier, modifier];
+        const args = [currency, modifier, ...(category ? [category] : []), modifier];
         const eligibleCte = `
-          WITH ranked_bids AS (
-            SELECT p.id, p.category, b.amount_minor,
-              ROW_NUMBER() OVER (PARTITION BY p.id ORDER BY b.amount_minor) AS position,
-              COUNT(*) OVER (PARTITION BY p.id) AS total
-            FROM posts p INNER JOIN bids b ON b.post_id = p.id
-            WHERE p.status = 'active' AND p.currency = ?
-              AND p.created_at >= datetime('now', ?)
-              AND b.created_at >= datetime('now', ?)${categoryClause}
-          ), post_stats AS (
-            SELECT id, category, COUNT(*) AS votes,
-              ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
-                THEN amount_minor END)) AS median_minor
-            FROM ranked_bids GROUP BY id, category HAVING COUNT(*) >= 5
-          )
+          WITH scoped AS (
+            SELECT p.id, p.category, p.currency FROM posts p
+            WHERE p.status='active' AND p.currency=? AND p.created_at >= datetime('now', ?)${categoryClause}
+          ), ${marketPostStats("scoped")}
         `;
         const [categoryRows, summaryRow, trendRows] = await Promise.all([
           env.DB.prepare(`
@@ -1948,39 +2033,51 @@ export default {
               SELECT category, votes, median_minor,
                 ROW_NUMBER() OVER (PARTITION BY category ORDER BY median_minor) AS position,
                 COUNT(*) OVER (PARTITION BY category) AS category_total
-              FROM post_stats
+              FROM post_stats WHERE median_minor IS NOT NULL
+            ), disclosed AS (
+              SELECT category, SUM(votes) AS quote_count,
+                CASE WHEN COUNT(*) >= 5 THEN MAX(CASE WHEN position = (category_total + 3) / 4
+                  THEN median_minor END) END AS lower_minor,
+                CASE WHEN COUNT(*) >= 5 THEN MAX(CASE WHEN position = (3 * category_total + 3) / 4
+                  THEN median_minor END) END AS upper_minor,
+                ROUND(AVG(median_minor)) AS average_post_median_minor,
+                ROUND(AVG(CASE WHEN position IN ((category_total + 1) / 2, (category_total + 2) / 2)
+                  THEN median_minor END)) AS median_post_median_minor
+              FROM ranked GROUP BY category HAVING COUNT(*) >= 3
+            ), coverage AS (
+              SELECT category, COUNT(*) AS active_count,
+                COUNT(median_minor) AS post_count,
+                COUNT(*) FILTER (WHERE votes=4) AS one_away,
+                COUNT(*) FILTER (WHERE votes=0) AS no_bids
+              FROM post_stats GROUP BY category
             )
-            SELECT category, COUNT(*) AS post_count, SUM(votes) AS quote_count,
-              ROUND(AVG(median_minor)) AS average_post_median_minor,
-              ROUND(AVG(CASE WHEN position IN ((category_total + 1) / 2, (category_total + 2) / 2)
-                THEN median_minor END)) AS median_post_median_minor
-            FROM ranked GROUP BY category HAVING COUNT(*) >= 3 ORDER BY post_count DESC, category
+            SELECT coverage.*, disclosed.quote_count, disclosed.lower_minor, disclosed.upper_minor,
+              disclosed.average_post_median_minor, disclosed.median_post_median_minor
+            FROM coverage LEFT JOIN disclosed USING(category) ORDER BY post_count DESC, category
           `).bind(...args).all(),
           env.DB.prepare(`
             /* market-summary-v1 */
             ${eligibleCte}, ranked AS (
               SELECT votes, median_minor, ROW_NUMBER() OVER (ORDER BY median_minor) AS position,
-                COUNT(*) OVER () AS total FROM post_stats
+                COUNT(*) OVER () AS total FROM post_stats WHERE median_minor IS NOT NULL
             )
             SELECT COUNT(*) AS mature_posts, COALESCE(SUM(votes), 0) AS quote_count,
               CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(median_minor)) ELSE NULL END AS average_post_median_minor,
               CASE WHEN COUNT(*) >= 3 THEN ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
                 THEN median_minor END)) ELSE NULL END AS market_median_minor,
-              (SELECT COUNT(*) FROM posts eligible
-                WHERE eligible.status = 'active' AND eligible.currency = ?
-                  AND eligible.created_at >= datetime('now', ?)${category ? " AND eligible.category = ?" : ""}) AS eligible_posts
+              (SELECT COUNT(*) FROM scoped) AS eligible_posts
             FROM ranked
-          `).bind(...args, currency, modifier, ...(category ? [category] : [])).first(),
+          `).bind(...args).first(),
           env.DB.prepare(`
             /* market-trends-v1 */
             WITH weekly_bids AS (
-              SELECT p.id, p.category, strftime('%Y-%W', b.created_at) AS bucket, b.amount_minor,
-                ROW_NUMBER() OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at) ORDER BY b.amount_minor) AS position,
-                COUNT(*) OVER (PARTITION BY p.id, strftime('%Y-%W', b.created_at)) AS total
+              SELECT p.id, p.category, date(b.created_at, '-6 days', 'weekday 1') AS bucket, b.amount_minor,
+                ROW_NUMBER() OVER (PARTITION BY p.id, date(b.created_at, '-6 days', 'weekday 1') ORDER BY b.amount_minor) AS position,
+                COUNT(*) OVER (PARTITION BY p.id, date(b.created_at, '-6 days', 'weekday 1')) AS total
               FROM posts p INNER JOIN bids b ON b.post_id = p.id
               WHERE p.status = 'active' AND p.currency = ?
                 AND p.created_at >= datetime('now', ?)${categoryClause}
-                AND b.created_at >= datetime('now', ?)
+                AND b.created_at >= datetime('now', ?) AND b.amount_minor IS NOT NULL
             ), post_weeks AS (
               SELECT id, category, bucket, COUNT(*) AS votes,
                 ROUND(AVG(CASE WHEN position IN ((total + 1) / 2, (total + 2) / 2)
@@ -1997,11 +2094,17 @@ export default {
               ROUND(AVG(CASE WHEN position IN ((bucket_total + 1) / 2, (bucket_total + 2) / 2)
                 THEN median_minor END)) AS median_post_median_minor
             FROM ranked GROUP BY category, bucket HAVING COUNT(*) >= 3 ORDER BY bucket, category
-          `).bind(...(category ? [currency, modifier, category, modifier] : [currency, modifier, modifier])).all()
+          `).bind(...args).all()
         ]);
         const scale = currencyScale(currency);
-        const categories = (categoryRows.results || []).map(row => ({
+        const coverage = (categoryRows.results || []).map(row => ({
+          category: row.category, active: Number(row.active_count ?? row.post_count),
+          mature: Number(row.post_count), oneAway: Number(row.one_away || 0), noBids: Number(row.no_bids || 0)
+        }));
+        const categories = (categoryRows.results || []).filter(row => row.post_count >= 3).map(row => ({
           category: row.category, posts: Number(row.post_count || 0), quotes: Number(row.quote_count || 0),
+          lower: row.lower_minor == null ? null : row.lower_minor / scale,
+          upper: row.upper_minor == null ? null : row.upper_minor / scale,
           average: row.average_post_median_minor == null ? null : Number(row.average_post_median_minor) / scale,
           median: row.median_post_median_minor == null ? null : Number(row.median_post_median_minor) / scale
         }));
@@ -2023,12 +2126,12 @@ export default {
             };
           })(),
           methodology: {
-            postMaturityVotes: 5, minimumMarketPosts: 3, minimumTrendPostsPerWeek: 3,
+            postMaturityVotes: 5, minimumMarketPosts: 3, minimumTrendPostsPerWeek: 3, quartiles: "nearest rank, at least 5 mature posts", weekStarts: "Monday (UTC)",
             unit: "one median per eligible post; posts weighted equally",
             priceDisclosure: "market values are withheld below the minimum mature-post sample",
             coverageDisclosure: "coverage is mature posts divided by active posts in the selected currency, category, and time window"
           },
-          categories, trends
+          coverage, categories, trends
         });
       }
 
@@ -2089,7 +2192,7 @@ const viewerId = getCookie(request, "value_owner");
             !["all", "revealed", "waiting", "eligible"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
-            !["all", "1d", "7d", "30d"].includes(age) ||
+            !["all", "1d", "7d", "30d", "90d", "365d"].includes(age) ||
             !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance", "near-reveal"].includes(sort)) {
           return json({ error: "INVALID_FILTER" }, 400);
         }
@@ -2135,7 +2238,7 @@ const viewerId = getCookie(request, "value_owner");
           filterClauses.push("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?");
           filterArgs.push(minVotes);
         }
-        const ageModifier = { "1d": "-1 day", "7d": "-7 days", "30d": "-30 days" }[age];
+        const ageModifier = { "1d": "-1 day", "7d": "-7 days", "30d": "-30 days", "90d": "-90 days", "365d": "-365 days" }[age];
         if (ageModifier) filterClauses.push(`p.created_at >= datetime('now', '${ageModifier}')`);
         if (sort === "for-you") {
           filterClauses.push("COALESCE(p.owner_hash, '') <> ?");

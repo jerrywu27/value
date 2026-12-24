@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const marketTools = await readFile(new URL("../public/market-tools.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 
@@ -60,8 +61,8 @@ test("creator media bulk deletion respects per-request and hourly limits without
 
 test("market dashboard derives bounded category momentum and volatility from mature weekly buckets", () => {
   assert.match(html, /const categorySignals = categories\.map/);
-  assert.match(html, /const change = latest !== null && previous !== null/);
-  assert.match(html, /const spread = values\.length >= 3/);
+  assert.match(marketTools, /const change = latest !== null && previous !== null/);
+  assert.match(marketTools, /const spread = values\.length >= 3/);
   assert.match(html, /item\.weekIndex !== segment\[segment\.length - 1\]\.weekIndex \+ 1/);
   assert.match(html, /const polylines = segments\.filter\(group => group\.length >= 2\)/);
   assert.match(html, /<title>市场价格趋势<\/title>/);

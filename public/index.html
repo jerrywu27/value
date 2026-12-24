@@ -442,6 +442,69 @@
   #home-updates button {padding:5px 9px;flex:auto;justify-content:space-between}
   .home-start {padding-top:12px}
 }
+.market-price-test {border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px}
+.market-price-test form {display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}
+.market-price-test form label {flex:1 1 130px;color:var(--muted);font-size:14px}
+.market-price-test input {margin-top:5px;font-size:16px}
+.market-price-test button {padding:10px 12px;font-size:14px}
+.market-price-test output:not(:empty) {display:block;color:var(--lime);margin-top:14px;font-weight:700}
+.market-head {padding:26px 0 16px}
+.market-head h1 {font-size:clamp(30px,4.2vw,56px);line-height:1.2;margin:9px 0}
+.market-head p {margin:6px 0 0}
+.market-line, .market-stats, .market-toolbar, .market-preset-list, .market-weeks label {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.market-line,.market-stats,.market-weeks label {justify-content:space-between}
+.market-line :is(h2,h3), .market-control h2 {margin:0}
+.market-line .muted,.market-stats,.market-foot,.market-tile .muted,.market-weeks,.market-preset-list {font-size:13px}
+.market-filters {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin:14px 0}
+.market-filters select,.market-weeks select {width:100%;min-width:0;font-size:14px;padding:10px}
+.market-toolbar {gap:6px}
+.market-toolbar button,.market-preset button,.market-tile button,.market-coverage button,.market-filters button {padding:9px 12px;font-size:14px}
+.market-preset-list {margin-top:12px}
+.market-preset {display:inline-flex;align-items:stretch;max-width:100%;gap:2px}
+.market-preset button:first-child {border-radius:10px 2px 2px 10px}
+.market-preset button:last-child {border-radius:2px 10px 10px 2px;color:var(--muted);background:var(--panel2)}
+.market-observe,.market-weeks {border-top:1px solid var(--line);padding-top:14px;margin-top:16px;font-size:14px}
+.market-stats {margin:10px 0;color:var(--muted)}
+.market-stats b {font-size:16px;color:var(--text)}
+.market-foot {color:var(--muted);line-height:1.6;margin:12px 0}
+.market-coverage {margin:24px 0}
+.market-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr));gap:12px;margin:14px 0}
+.market-tile {display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#222620,#181a17);padding:18px;min-width:0;overflow-wrap:anywhere}
+.market-price {font-size:clamp(20px,2vw,27px);font-weight:800;margin:18px 0 0;color:var(--lime)}
+.market-tile progress {width:100%;height:12px;accent-color:var(--lime);margin:14px 0 0}
+.market-tile .market-line:last-child {margin-top:auto;gap:6px;padding-top:7px}
+.market-tile .market-line:last-child button {flex:auto}
+.market-tile .market-line b {font-size:12px;color:var(--lime)}
+.market-tile h3 {font-size:18px;margin:10px 0}
+.market-tile dl {display:grid;grid-template-columns:1fr 1fr;margin:8px 0 0;gap:10px}
+.market-tile dt {color:var(--muted);font-size:13px}
+.market-tile dd {margin:3px 0;font-size:20px;font-weight:700}
+.market-tile dd,.market-price,.market-stats {font-variant-numeric:tabular-nums}
+.market-weeks select {width:auto}
+.market-weeks .market-line {margin-top:9px}
+#creator-benchmarks {padding:18px;background:var(--panel);border:1px solid #425135;border-radius:18px;margin-bottom:16px}
+#creator-benchmarks summary {color:var(--lime);font-weight:800;cursor:pointer}
+#creator-benchmarks summary span {display:inline-block;color:var(--muted);font-size:13px;font-weight:400;margin-left:6px}
+#marketContent .valuation-report-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr))}
+#marketContent .valuation-metric {overflow-wrap:anywhere}
+#marketContent .valuation-metric strong {font-variant-numeric:tabular-nums}
+@media(max-width:600px) {
+  .market-control,#creator-benchmarks {padding:13px}
+  .market-head {padding:14px 0}
+  .market-head p {font-size:13px}
+  .market-head .eyebrow {display:none}
+  .market-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .market-toolbar button {font-size:13px;padding:8px 4px}
+  .market-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .market-control .market-filters select:first-child,.market-filters button {grid-column:1/-1}
+  .market-filters select {padding:8px 5px;font-size:13px}
+  .market-tile {padding:13px}
+  #marketContent .valuation-report-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #marketContent .valuation-metric strong {font-size:19px}
+  #marketContent .valuation-metric:last-child {grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -469,6 +532,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/estimates.js"></script>
+<script src="/market-tools.js"></script>
 <script>
 "use strict";
 
@@ -1603,6 +1667,15 @@ function renderPublish() {
     categoryInput.value = restoredDraft.category;
     setMoneyInputCurrency(askInput, currencyInput.value);
     if (draftStatus) draftStatus.textContent = "已恢复上次草稿 · 不含图片";
+  } else if (history.state?.publishFrom) {
+    const scope = history.state.publishFrom;
+    if ([...categoryInput.options].some(option => option.value === scope.category) &&
+        [...currencyInput.options].some(option => option.value === scope.currency)) {
+      categoryInput.value = scope.category;
+      currencyInput.value = scope.currency;
+      setMoneyInputCurrency(askInput, scope.currency);
+      draftStatus.textContent = "已带入行情分类和币种，请填写自己的心理价";
+    }
   }
   let publishDraftTimer = null;
   const updatePublishProgress = () => {
@@ -2658,7 +2731,7 @@ function renderDiscover() {
         <option value="0">不限报价人数</option><option value="5">至少 5 人报价</option><option value="10">至少 10 人报价</option><option value="20">至少 20 人报价</option>
       </select>
       <select id="ageFilter" aria-label="按发布时间筛选">
-        <option value="all">不限发布时间</option><option value="1d">最近 24 小时</option><option value="7d">最近 7 天</option><option value="30d">最近 30 天</option>
+        <option value="all">不限发布时间</option><option value="1d">最近 24 小时</option><option value="7d">最近 7 天</option><option value="30d">最近 30 天</option><option value="90d">最近 90 天</option><option value="365d">最近 365 天</option>
       </select>
       <select id="currencyFilter" aria-label="按币种筛选">
         <option value="">全部币种（价格排序按币种分组）</option>
@@ -2725,7 +2798,7 @@ function renderDiscover() {
   const allowedReveal=new Set(["all","revealed","waiting","eligible"]);
   const allowedMedia=new Set(["all","with-image"]);
   const allowedMinVotes=new Set(["0","5","10","20"]);
-  const allowedAges=new Set(["all","1d","7d","30d"]);
+  const allowedAges=new Set(["all","1d","7d","30d","90d","365d"]);
   search.value=(queryParams.get("q")||"").slice(0,100);
   if([...category.options].some(option=>option.value===queryParams.get("cat")))category.value=queryParams.get("cat");
   if(allowedCurrencies.has(queryParams.get("currency")||""))currency.value=queryParams.get("currency")||"";
@@ -4830,6 +4903,7 @@ async function renderSpace() {
       <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
     </div>
+    <details id="creator-benchmarks"></details>
     <section class="panel space-section">
       <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
       <div class="space-intro" style="margin:0 0 14px">
@@ -4905,6 +4979,10 @@ async function renderSpace() {
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
+  const bench = app.querySelector("#creator-benchmarks");
+  if (history.state?.bench) app.prepend(bench);
+  if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);
+  else bench.hidden = true;
   const resume = history.state?.resume;
   if (resume === "comments" || resume === "notifications") {
     const comments = resume === "comments";
@@ -5046,17 +5124,20 @@ function exportMarketJson() {
     filters: {
       currency: data.currency || "CNY",
       days: Number(data.days || 90),
-      category: document.querySelector("#marketCategory")?.value || ""
+      category: data.category || ""
     },
-    privacy: "仅含达到公开样本门槛的聚合市场数据；不含帖子作者、报价者身份、个人报价明细或浏览器凭据。",
+    privacy: "仅含公开汇总计数和达到样本门槛的价格；不含帖子作者、报价者身份、个人报价明细或浏览器凭据。",
     methodology: {
       minimumQuotesPerPost: 5,
       minimumMaturePostsPerCategoryOrPeriod: 3,
+      quartiles: data.methodology?.quartiles,
       aggregation: "先计算每件商品的报价中位数，再对商品中位数等权汇总；不跨币种换算。",
       disclaimer: "社区估价统计不代表真实成交价、专业鉴定或未来价格预测。"
     },
     summary: data.summary || {},
     categories: data.categories || [],
+    coverage: data.coverage || [],
+    weekStarts: "Monday (UTC)",
     weeklyTrends: data.trends || []
   };
   const blob = new Blob([JSON.stringify(report, null, 2)], {type:"application/json;charset=utf-8"});
@@ -5069,7 +5150,7 @@ function exportMarketJson() {
 }
 
 async function shareMarketView() {
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams({lang:uiLocale});
   params.set("market_currency", document.querySelector("#marketCurrency")?.value || "CNY");
   params.set("market_days", document.querySelector("#marketDays")?.value || "90");
   const category = document.querySelector("#marketCategory")?.value || "";
@@ -5093,7 +5174,7 @@ async function shareMarketView() {
 }
 
 function syncMarketUrl(currency, days, category) {
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams({lang:uiLocale});
   params.set("market_currency", currency);
   params.set("market_days", days);
   if (category) params.set("market_category", category);
@@ -5121,10 +5202,11 @@ function renderMarketPresets() {
   const host = document.querySelector("#marketSavedViews");
   if (!host) return;
   const presets = readMarketPresets();
+  document.querySelector("#marketObservation").innerHTML = ValueMarket.observation(marketDataSnapshot,presets);
   host.innerHTML = presets.length ? presets.map((item,index) => {
     const label = [item.currency, item.category || "全部分类", "近 " + item.days + " 天"].join(" · ");
     return `<span class="market-preset"><button type="button" class="secondary" data-market-preset-use="${index}">${esc(label)}</button><button type="button" class="icon-button" aria-label="删除已保存的市场筛选" data-market-preset-delete="${index}">×</button></span>`;
-  }).join("") : '<span class="muted">还没有保存的筛选方案。保存后可快速切换常用市场视角。</span>';
+  }).join("") : '<span class="muted">保存本次公开数据，下次打开同一筛选即可对照。仅在此设备保存，最多 8 组。</span>';
 }
 
 function saveMarketPreset() {
@@ -5138,13 +5220,17 @@ function saveMarketPreset() {
   }
   const presets = readMarketPresets();
   const existing = presets.findIndex(item => item.currency === currency && String(item.days) === days && item.category === category);
-  const preset = {currency, days, category, savedAt: Date.now()};
+  const data = marketDataSnapshot;
+  if (!data || data.currency !== currency || String(data.days) !== days || (data.category || "") !== category) {
+    toast("请等待当前筛选加载完成"); return;
+  }
+  const preset = {currency, days, category, savedAt: Date.now(), baseline:ValueMarket.baseline(data.summary)};
   if (existing >= 0) presets.splice(existing, 1);
   presets.unshift(preset);
   try {
     localStorage.setItem(MARKET_PRESETS_KEY, JSON.stringify(presets.slice(0, MARKET_PRESET_LIMIT)));
     renderMarketPresets();
-    toast("市场筛选方案已保存在本设备");
+    toast(existing >= 0 ? "已更新比较起点" : "观察点已保存在本设备");
   } catch { toast("浏览器存储空间不可用，未能保存筛选方案"); }
 }
 
@@ -5172,32 +5258,33 @@ function exportMarketCsv() {
   if (!data) { toast("请等待市场数据加载完成"); return; }
   const currency = data.currency || "CNY";
   const rows = [
-    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "筛选内活跃商品数", "成熟样本覆盖率(%)", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级", "样本覆盖等级"]
+    ["记录类型", "币种", "统计周期", "分类", "周一日期 (UTC)", "成熟商品数", "筛选内活跃商品数", "成熟样本覆盖率(%)", "报价数", "参考中位数", "中位数均值", "与上一达标周变化率(%)", "趋势方向", "截至当周区间波动(%)", "波动等级", "样本覆盖等级"]
   ];
+  rows[0].push("只差一份","零报价","分类第25百分位","分类第75百分位");
   const summary = data.summary || {};
-  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.eligiblePosts || 0), Number(summary.matureCoveragePercent || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", "", Number(summary.maturePosts || 0) >= 10 ? "较广" : Number(summary.maturePosts || 0) >= 5 ? "一般" : "初步"]);
+  rows.push(["市场概览", currency, data.days || "", data.category || "全部", "", Number(summary.maturePosts || 0), Number(summary.eligiblePosts || 0), Number(summary.matureCoveragePercent || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", "", Number(summary.maturePosts || 0) >= 10 ? "较广" : Number(summary.maturePosts || 0) >= 5 ? "一般" : summary.maturePosts >= 3 ? "初步" : "样本不足"]);
+  for (const row of data.coverage || []) {
+    rows.push(["分类覆盖",currency,data.days,row.category,"",row.mature,row.active,
+      row.active ? Math.round(row.mature * 1000 / row.active) / 10 : 0,"","","","","","","","",row.oneAway,row.noBids]);
+  }
   for (const item of data.categories || []) {
-    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), "", "", Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", "", Number(item.posts || 0) >= 10 ? "较广" : Number(item.posts || 0) >= 5 ? "一般" : "初步"]);
+    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), "", "", Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", "", Number(item.posts || 0) >= 10 ? "较广" : Number(item.posts || 0) >= 5 ? "一般" : "初步","","",item.lower ?? "",item.upper ?? ""]);
   }
   const trends = data.trends || [];
   const categories = data.categories || [];
   for (const category of categories) {
     const series = trends.filter(item => item.category === category.category)
       .sort((a, b) => String(a.week).localeCompare(String(b.week)));
-    const values = series.map(item => Number(item.median)).filter(value => Number.isFinite(value) && value > 0);
-    const latest = values.length ? values[values.length - 1] : null;
-    const previous = values.length >= 2 ? values[values.length - 2] : null;
-    const change = latest !== null && previous !== null && previous > 0 ? (latest - previous) / previous : null;
-    const center = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-    const spread = values.length >= 3 && center > 0 ? (Math.max(...values) - Math.min(...values)) / center : null;
-    const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
-    const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
-    for (const point of series) {
+    for (const [i,point] of series.entries()) {
+      // Compare only the data that existed at this point in the series.
+      const {change,direction,spread,volatility} = ValueMarket.movement(series.slice(0,i+1));
       rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), "", "", Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility, Number(point.posts || 0) >= 10 ? "较广" : Number(point.posts || 0) >= 5 ? "一般" : "初步"]);
     }
   }
+  for (const row of rows) while (row.length < rows[0].length) row.push("");
   const cell = value => {
     let text = value == null ? "" : String(value);
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
     if (/^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
@@ -5214,6 +5301,9 @@ function exportMarketCsv() {
 async function loadMarketData() {
   const requestId = ++marketDataRequest;
   marketDataSnapshot = null;
+  const saveButton = document.querySelector("#save-market-preset");
+  saveButton.disabled = true;
+  document.querySelector("#marketObservation").replaceChildren();
   const exportButton = document.querySelector("#export-market-csv");
   const jsonExportButton = document.querySelector("#export-market-json");
   if (exportButton) exportButton.disabled = true;
@@ -5231,6 +5321,8 @@ async function loadMarketData() {
     const data = await api("/api/market/overview?" + params.toString());
     if (requestId !== marketDataRequest || currentPage !== "market" || !document.querySelector("#marketContent")) return;
     marketDataSnapshot = data;
+    saveButton.disabled = false;
+    renderMarketPresets();
     if (exportButton?.isConnected) exportButton.disabled = false;
     if (jsonExportButton?.isConnected) jsonExportButton.disabled = false;
     const summary = data.summary || {};
@@ -5241,31 +5333,24 @@ async function loadMarketData() {
     const categorySignals = categories.map(categoryRow => {
       const rows = trends.filter(item => item.category === categoryRow.category)
         .sort((a,b) => a.week.localeCompare(b.week));
-      const values = rows.map(item => Number(item.median)).filter(value => Number.isFinite(value) && value > 0);
-      const latest = values.length ? values[values.length - 1] : null;
-      const previous = values.length >= 2 ? values[values.length - 2] : null;
-      const change = latest !== null && previous !== null && previous > 0 ? (latest - previous) / previous : null;
-      const center = values.length ? values.reduce((sum,value) => sum + value,0) / values.length : null;
-      const spread = values.length >= 3 && center > 0 ? (Math.max(...values) - Math.min(...values)) / center : null;
-      const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
-      const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
+      const {latest,change,spread,direction,volatility} = ValueMarket.movement(rows);
       const coverage = Number(categoryRow.posts || 0) >= 10 ? "较广" : Number(categoryRow.posts || 0) >= 5 ? "一般" : "初步";
-      return {...categoryRow, latest, change, spread, direction, volatility, coverage, buckets: values.length};
+      return {...categoryRow, latest, change, spread, direction, volatility, coverage, buckets: rows.length};
     });
     const signalRows = categorySignals.map(row => `<tr><th>${esc(row.category)}</th><td>${row.latest === null ? "—" : scale(row.latest)}</td><td>${row.change === null ? "样本不足" : `${row.change > 0 ? "+" : ""}${(row.change * 100).toFixed(1)}% · ${row.direction}`}</td><td>${row.volatility}${row.spread === null ? "" : ` · ${(row.spread * 100).toFixed(1)}%`}</td><td><strong>${row.coverage}</strong><br><span class="muted">${row.posts} 件 / ${row.quotes} 份</span></td><td><button type="button" class="secondary market-explore-category" data-market-discover="${esc(row.category)}" data-market-currency="${esc(currency)}">查看相关内容</button></td></tr>`).join("");
     const categoryNames = [...new Set(trends.map(item => item.category))];
     const palette = ["#ccff5d", "#78b9ff", "#ff9b75"];
-    const weeks = [...new Set(trends.map(item => item.week))].sort();
+    const weeks = ValueMarket.weekAxis(trends);
     const allValues = trends.map(item => Number(item.median)).filter(Number.isFinite);
     const min = allValues.length ? Math.min(...allValues) : 0;
     const max = allValues.length ? Math.max(...allValues) : 1;
-    const range = Math.max(1, max - min);
+    const range = max - min || 1;
     const lines = categoryNames.map((name,index) => {
       const rows = trends.filter(item => item.category === name).sort((a,b) => a.week.localeCompare(b.week));
       const points = rows.map(item => {
         const weekIndex = weeks.indexOf(item.week);
-        const x = 38 + (weeks.length <= 1 ? 0 : weekIndex * 684 / (weeks.length - 1));
-        const y = 156 - ((Number(item.median) - min) / range) * 126;
+        const x = 38 + (weeks.length <= 1 ? 342 : weekIndex * 684 / (weeks.length - 1));
+        const y = min === max ? 93 : 156 - ((Number(item.median) - min) / range) * 126;
         return {weekIndex, week:item.week, median:Number(item.median), point:`${x.toFixed(1)},${y.toFixed(1)}`};
       });
       // A missing qualified week is missing evidence; never draw a line across it.
@@ -5289,12 +5374,14 @@ async function loadMarketData() {
     }).join("");
     const legends = categoryNames.map((name,index) => `<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${palette[index % palette.length]};margin-right:6px"></i>${esc(name)}</span>`).join("");
     content.innerHTML = `
+      ${ValueMarket.coverageMarkup(data)}
+      ${ValueMarket.priceCheck(data)}
       <div class="valuation-report-grid">
         ${metric("成熟商品", summary.maturePosts ?? 0, "每件至少 5 份报价")}
         ${metric("有效报价", summary.quotes ?? 0, "仅统计公开有效内容")}
         ${metric("市场参考中位数", scale(summary.median), "先算单件中位数，再按商品统计")}
         ${metric("商品中位数均值", scale(summary.average), "每件商品等权，避免热门商品垄断")}
-        ${metric("成熟样本覆盖", `${Number(summary.matureCoveragePercent || 0).toFixed(1)}%`, `${summary.maturePosts ?? 0} / ${summary.eligiblePosts ?? 0} 件筛选内在售商品`)}
+        ${metric("成熟样本覆盖", `${Number(summary.matureCoveragePercent || 0).toFixed(1)}%`, `${summary.maturePosts ?? 0} / ${summary.eligiblePosts ?? 0} 件筛选内公开内容`)}
       </div>
       <p class="report-note">样本覆盖率 = 达到至少 5 份报价的成熟商品数 ÷ 当前币种、分类和时间范围内的活跃商品数。市场价格至少需要 3 件成熟商品才公开；覆盖率反映数据成熟程度，不代表统计置信度，也不代表成交概率。</p>
       <section class="valuation-report">
@@ -5311,12 +5398,32 @@ async function loadMarketData() {
         ${categories.length ? `<div style="overflow-x:auto"><table><thead><tr><th>分类</th><th>成熟商品</th><th>报价数</th><th>商品中位数</th><th>中位数均值</th></tr></thead><tbody>${categories.map(row => `<tr><th>${esc(row.category)}</th><td>${row.posts}</td><td>${row.quotes}</td><td>${scale(row.median)}</td><td>${scale(row.average)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">至少需要 3 件成熟商品才公开分类统计。</div>`}
       </section>
       <p class="report-note">口径说明：先对每件商品计算群体中位数，再对商品中位数进行等权汇总。单件商品至少 5 份报价；分类和趋势时间段至少 3 件成熟商品。仅统计 active 内容及所选币种，不跨币种换算。数据代表社区估价，不代表真实成交、挂牌或专业鉴定。</p>`;
+    ValueMarket.bindPriceCheck(content,data);
+    ValueMarket.weekDetails(content,data,weeks);
+    content.onclick = event => {
+      const button = event.target.closest("button");
+      if (!button || marketDataSnapshot !== data) return;
+      if (button.hasAttribute("data-bench-open")) {
+        history.pushState({bench:{days:data.days,category:data.category || "",currency}}, "", "/?lang="+uiLocale+"#space");
+        render("space");
+        window.scrollTo({top:0});
+      } else if (button.hasAttribute("data-market-narrow")) {
+        document.querySelector("#marketCategory").value = button.dataset.marketNarrow;
+        void loadMarketData();
+      } else if (button.hasAttribute("data-market-visit")) {
+        const pending = button.dataset.pending === "true";
+        exploreFromHome({cat:button.dataset.marketVisit,currency,age:data.days+"d",
+          reveal:pending ? "eligible" : "revealed", sort:pending ? "near-reveal" : "quality"});
+      }
+    };
     content.querySelectorAll("[data-market-discover]").forEach(button => {
       button.addEventListener("click", () => openMarketCategory(button.dataset.marketDiscover, button.dataset.marketCurrency));
     });
   } catch (error) {
-    if (requestId !== marketDataRequest) return;
+    if (requestId !== marketDataRequest || !content.isConnected) return;
     marketDataSnapshot = null;
+    saveButton.disabled = true;
+    document.querySelector("#marketObservation").replaceChildren();
     if (exportButton?.isConnected) exportButton.disabled = true;
     if (jsonExportButton?.isConnected) jsonExportButton.disabled = true;
     content.innerHTML = `<div class="empty">${error.status === 429 ? "请求过于频繁，请稍后再试。" : "市场数据暂时不可用，请稍后重试。"}</div>`;
@@ -5330,25 +5437,32 @@ function openMarketCategory(category, currency) {
     toast("市场分类或币种无效，无法跳转");
     return;
   }
-  const url = new URL(location.href);
-  for (const key of ["market_currency", "market_days", "market_category"]) url.searchParams.delete(key);
-  url.searchParams.set("cat", category);
-  url.searchParams.set("currency", currency);
-  history.replaceState(null, "", url.pathname + url.search + url.hash);
-  go("discover");
+  exploreFromHome({cat:category,currency,age:marketDataSnapshot.days + "d",reveal:"revealed",sort:"quality"});
 }
 
 function renderMarket() {
-  app.innerHTML = `<section class="hero"><h1>市场脉搏，<br><em>由真实判断组成。</em></h1><p>把分散的估价汇总成市场信号。观察不同分类的价格中枢、参与规模和历史变化。</p></section>
-    <section class="panel">
-      <div class="section-title"><h2>市场筛选</h2><span class="muted">不混合不同币种</span></div>
-      <div class="filters">
+  app.innerHTML = `<section class="market-head">
+      <div class="eyebrow">MARKET · ${uiLocale === "en" ? "Community estimates" : "社区估价"}</div>
+      <h1>市场行情</h1>
+      <p class="muted">查看同类作品的群体估价，跟踪变化。每件商品等权计算，不混合不同币种。</p>
+    </section>
+    <section class="panel market-control">
+      <div class="market-line"><h2>市场筛选</h2><button id="save-market-preset" type="button" disabled>保存观察点</button></div>
+      <div class="market-filters">
+        <select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option></select>
         <select id="marketCurrency" aria-label="市场币种"><option value="CNY">人民币 CNY</option><option value="USD">美元 USD</option><option value="SGD">新加坡元 SGD</option><option value="HKD">港币 HKD</option><option value="EUR">欧元 EUR</option><option value="GBP">英镑 GBP</option><option value="JPY">日元 JPY</option></select>
         <select id="marketDays" aria-label="统计时间范围"><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 365 天</option></select>
       </div>
-      <div class="filters"><select id="marketCategory" aria-label="市场分类"><option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option></select><span class="muted" style="align-self:center">所有指标按商品等权计算</span><button id="export-market-csv" type="button" class="secondary" disabled>导出市场报告 CSV</button><button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button><button id="share-market-view" type="button" class="secondary">分享筛选链接</button></div>
-    </section>
-    <section class="panel market-saved-panel"><div class="section-title"><div><h2>我的市场视图</h2><p class="muted">把常用币种、分类和周期组合保存在当前设备，最多 8 组。</p></div><button id="save-market-preset" type="button" class="secondary">保存当前筛选</button></div><div id="marketSavedViews" class="market-preset-list"></div></section><div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+      <div class="market-toolbar">
+        <button id="refresh-market" class="secondary" type="button">刷新</button>
+        <button id="share-market-view" type="button" class="secondary">分享筛选链接</button>
+        <button id="export-market-csv" type="button" class="secondary" disabled>导出 CSV</button>
+        <button id="export-market-json" type="button" class="secondary" disabled>导出 JSON</button>
+      </div>
+      <div id="marketSavedViews" class="market-preset-list"></div>
+      <div id="marketObservation" aria-live="polite"></div>
+    </section><div id="marketContent"><div class="empty">正在汇总公开估价数据…</div></div>`;
+  document.querySelector("#refresh-market").onclick = () => loadMarketData();
   const incoming = new URLSearchParams(location.search);
   const allowedCurrencies = new Set(["CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
   const requestedCurrency = incoming.get("market_currency");

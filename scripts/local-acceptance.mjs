@@ -418,9 +418,73 @@ try {
   assert.deepEqual(matureMarket.summary, {maturePosts:3, eligiblePosts:4, matureCoveragePercent:75, quotes:15, average:200, median:200});
   assert.equal(matureMarket.categories[0].median, 200);
   assert.equal(matureMarket.categories[0].posts, 3);
+  assert.equal(matureMarket.categories[0].lower,null);
+  assert.equal(matureMarket.categories[0].upper,null);
   assert.equal(matureMarket.trends[0].median, 200);
   assert.equal(matureMarket.trends[0].quotes, 15);
   pass('market median, equal post weighting, coverage and weekly trends exclude hidden and other-currency data');
+  assert.deepEqual(matureMarket.coverage,[{category:'奇怪需求',active:4,mature:3,oneAway:1,noBids:0}]);
+  assert.equal(new Date(matureMarket.trends[0].week + 'T00:00:00Z').getUTCDay(),1);
+  const scope = 'currency=JPY&category=' + encodeURIComponent('奇怪需求');
+  const bench = (filter = '', identity = owner) =>
+    call('/api/me/benchmarks?' + scope + filter, {cookie:identity});
+  // Same currency, two independent weeks. Deliberately more bids on the
+  // cheapest peer, and extreme prices for the creator's own other posts.
+  const fixtures = [];
+  const instrument = (id, ownerId, price, quantity, age = 1, status = 'active') => {
+    const modifier = '-' + age + ' days';
+    fixtures.push(db.prepare(`INSERT INTO posts(id,title,category,currency,ask,ask_minor,status,owner_hash,created_at)
+      VALUES (?,?,'奇怪需求','JPY',?,?,?, ?,datetime('now',?))`)
+      .bind(id, 'Price sample ' + id, price,price,status,ownerId,modifier));
+    for (let i=0;i<quantity;i++) {
+      fixtures.push(db.prepare(`INSERT INTO bids(id,post_id,voter_id,amount,amount_minor,created_at)
+        VALUES (?,?,?,?,?,datetime('now',?))`).bind(randomUUID(),id,randomUUID(),price,price,modifier));
+    }
+  };
+  for (let n=1;n<=3;n++) {
+    instrument('peer-'+n,null,n*100,n===1 ? 12 : 5);
+    instrument('older-'+n,null,n*200,5,43);
+  }
+  instrument('own-a',ownerHash,250,5);
+  instrument('own-b',ownerHash,900,5);
+  instrument('hidden-peer',null,1,7,1,'hidden');
+  instrument('hidden-own',ownerHash,900,5,1,'hidden');
+  instrument('expired-own',ownerHash,900,5,120);
+  for (let n=0;n<8;n++) instrument('needs-'+n,ownerHash,170,n%5);
+  for (let n=0;n<fixtures.length;n+=40) await db.batch(fixtures.slice(n,n+40));
+  const short = await bench('&state=revealed&days=30');
+  const ownA = short.items.find(item=>item.id==='own-a');
+  assert.equal(short.total,2);
+  assert.equal(ownA.median,250);
+  assert.equal(ownA.peerPosts,3);
+  assert.equal(ownA.peerMedian,200);
+  assert.equal(ownA.gapPercent,25);
+  assert.equal((await bench('&state=revealed&days=90')).items[0].peerPosts,6);
+  assert.equal((await bench('&state=revealed&days=30',other)).total,0);
+  const pageOne = await bench('&days=30');
+  assert.equal(pageOne.total,10);
+  assert.equal(pageOne.nextOffset,6);
+  assert.equal(pageOne.items[0].remaining,1);
+  assert.ok(pageOne.items.every(item=>!('median' in item || 'gapPercent' in item || 'peerMedian' in item || 'ask' in item)));
+  const pageTwo = await bench('&days=30&offset='+pageOne.nextOffset);
+  assert.equal(pageTwo.nextOffset,null);
+  assert.equal(new Set([...pageOne.items,...pageTwo.items].map(item=>item.id)).size,10);
+  assert.ok(!JSON.stringify(short).includes(ownerHash));
+  pass('creator benchmarks exclude all own posts, support pagination and enforce currency, maturity and period filters');
+
+  const periods = await call('/api/market/overview?days=90&'+scope);
+  assert.equal(periods.trends.length,2);
+  assert.equal(periods.categories[0].lower,200);
+  assert.equal(periods.categories[0].upper,400);
+  assert.equal(Date.parse(periods.trends[1].week)-Date.parse(periods.trends[0].week),42*86400000);
+  assert.equal(periods.trends[0].median,400);
+  assert.equal(periods.trends[1].median,250);
+  assert.deepEqual(periods.coverage,[{category:'奇怪需求',active:16,mature:8,oneAway:1,noBids:2}]);
+  const ageCheck = '/api/discover?category='+encodeURIComponent('奇怪需求')+'&currency=JPY&age=';
+  for(const [age,total] of [['30d',13],['90d',16],['365d',17]]) {
+    assert.equal((await call(ageCheck+age)).total,total);
+  }
+  pass('market and discovery use the same date range and preserve six-week gaps in public trends');
   await db.prepare('DROP TABLE saved_posts').run();
   const partial = await call('/api/readiness');
   assert.equal(partial.ready,false);

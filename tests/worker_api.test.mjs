@@ -69,7 +69,7 @@ class FakeD1 {
           };
         }
         if (q.includes("market-summary-v1")) {
-          const currency=args[0], modifier=args[1], bidModifier=args[2], category=args[6] || "";
+          const currency=args[0], modifier=args[1], bidModifier=args.at(-1), category=args.length===4 ? args[2] : "";
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
           const bidCutoff=Date.now()-Math.abs(parseInt(bidModifier,10))*86400000;
           const posts=[...db.posts.values()].filter(p=>p.status==="active"&&(p.currency||"CNY")===currency&&Date.parse(p.created_at||"")>=cutoff&&(!category||p.category===category));
@@ -356,8 +356,8 @@ class FakeD1 {
         if (sql.includes("market-category-v1") || sql.includes("market-trends-v1")) {
           const trend=sql.includes("market-trends-v1");
           const currency=args[0], modifier=args[1];
-          const category=trend ? (args.length===4 ? args[2] : "") : (args[3] || "");
-          const bidModifier=trend ? (args.length===4 ? args[3] : args[2]) : args[2];
+          const category=args.length===4 ? args[2] : "";
+          const bidModifier=args.at(-1);
           const bidCutoff=Date.now()-Math.abs(parseInt(bidModifier,10))*86400000;
           const cutoff=Date.now()-Math.abs(parseInt(modifier,10))*86400000;
           const eligible=[];
@@ -2912,7 +2912,7 @@ test("discover API validates filter values and pagination offsets", async () => 
   assert.equal((await worker.fetch(request("/api/discover?offset=100001"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/discover?media=video"),e)).status,400);
   assert.equal((await worker.fetch(request("/api/discover?minVotes=6"),e)).status,400);
-  assert.equal((await worker.fetch(request("/api/discover?age=90d"),e)).status,400);
+  assert.equal((await worker.fetch(request("/api/discover?age=91d"),e)).status,400);
   const filtered = await worker.fetch(request("/api/discover?media=with-image&minVotes=10&age=7d"),e);
   assert.equal(filtered.status,200);
   const query = e.DB.executedSql.find(sql => sql.includes("WITH filtered_posts AS"));

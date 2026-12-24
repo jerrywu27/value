@@ -71,6 +71,26 @@ try {
   assert.equal((await picks(voters[0]))[1].category,'奇怪需求');
   await api('posts/'+extra.id+'/bids','POST',{amount:'80'},voters[0],201);
   assert.ok(!(await picks(voters[0])).some(item=>item.id===extra.id));
+  const bench = 'me/benchmarks?days=90&currency=CNY&category='+encodeURIComponent('闲置好物');
+  await api(bench,'GET',undefined,'',401);
+  for(const bad of ['days=7','currency=AAA','state=toString','offset=-1','offset=00','category=unknown']){
+    await api('me/benchmarks?'+bad,'GET',undefined,owner,400);
+  }
+  const portfolio = await api(bench,'GET',undefined,owner);
+  assert.equal(portfolio.total,2);
+  assert.equal(portfolio.items[0].id,extra.id);
+  assert.equal(portfolio.items[0].remaining,4);
+  assert.ok(!('median' in portfolio.items[0] || 'peerMedian' in portfolio.items[0]));
+  assert.equal(portfolio.items[1].median,120);
+  assert.equal(portfolio.items[1].peerMedian,null);
+  assert.equal(portfolio.items[1].peerPosts,1);
+  assert.equal((await api(bench+'&state=waiting','GET',undefined,owner)).total,1);
+  assert.equal((await api(bench+'&state=revealed','GET',undefined,owner)).total,1);
+  assert.equal((await api(bench,'GET',undefined,viewer)).total,0);
+  const market=await api('market/overview?days=90&currency=CNY&category='+encodeURIComponent('闲置好物'));
+  assert.equal(market.summary.median,null);
+  assert.deepEqual(market.coverage,[{category:'闲置好物',active:4,mature:2,oneAway:1,noBids:0}]);
+  console.log('PASS market coverage, pending price suppression, owner-only benchmarking and filters');
   console.log('PASS personalized ranking, diversity, privacy and owner-scoped tasks');
   console.log('PASS isolated preview community, voting, history, discussion, search and private saves');
   if(process.env.RUN_BROWSER==='1') {
