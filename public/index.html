@@ -3692,6 +3692,30 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <div style="height:${Number(row.newFollowers || 0) ? Math.max(2, Number(row.newFollowers || 0) / maxFollowers * 24) : 0}px;background:#b69cff;border-radius:3px 3px 0 0"></div>
       </div>`).join("");
       const dailyRows = daily.map(row => `<tr><td>${esc(row.day)}</td><td>${Number(row.views || 0)}</td><td>${Number(row.visitors || 0)}</td><td>${Number(row.estimates || 0)}</td><td>${Number(row.newFollowers || 0)}</td></tr>`).join("");
+
+      // Turn the daily series into concrete, sample-bounded operating signals.
+      // These are descriptive summaries, not causal claims or forecasts.
+      const dailyTotals = daily.reduce((totals, row) => ({
+        views: totals.views + Math.max(0, Number(row.views || 0)),
+        estimates: totals.estimates + Math.max(0, Number(row.estimates || 0)),
+        followers: totals.followers + Math.max(0, Number(row.newFollowers || 0))
+      }), {views:0, estimates:0, followers:0});
+      const activeDays = daily.filter(row =>
+        Number(row.views || 0) > 0 || Number(row.estimates || 0) > 0 || Number(row.newFollowers || 0) > 0
+      ).length;
+      const bestDay = [...daily].sort((a,b) =>
+        (Number(b.estimates || 0) + Number(b.views || 0)) -
+        (Number(a.estimates || 0) + Number(a.views || 0))
+      )[0];
+      const bestDayLabel = bestDay && (Number(bestDay.views || 0) + Number(bestDay.estimates || 0)) > 0
+        ? esc(bestDay.day) : "暂无明显活跃日";
+      const dailySignalMarkup = `
+        <section class="space-intro" aria-label="所选周期经营摘要" style="margin:12px 0">
+          <div class="space-stat"><span class="muted">周期内容触达</span><strong>${dailyTotals.views.toLocaleString()}</strong><span class="muted">次 · 每访客每内容去重</span></div>
+          <div class="space-stat"><span class="muted">周期新增估价</span><strong>${dailyTotals.estimates.toLocaleString()}</strong><span class="muted">份 · 按提交日期</span></div>
+          <div class="space-stat"><span class="muted">周期新增关注</span><strong>${dailyTotals.followers.toLocaleString()}</strong><span class="muted">位 · 按关注日期</span></div>
+          <div class="space-stat"><span class="muted">有活动的日期</span><strong>${activeDays}/${daily.length}</strong><span class="muted">最佳综合活跃日：${bestDayLabel}</span></div>
+        </section>`;
       const refreshedAt = new Date().toLocaleString(uiLocale === "en" ? "en" : "zh-CN", { dateStyle: "short", timeStyle: "short" });
       const postLink = item => `<a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a>`;
       const leaders = (analytics.leaders || []).map((item,index) => `<div class="card-top" style="padding:9px 0;border-bottom:1px solid var(--line)">
@@ -3766,7 +3790,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div class="space-stat"><span class="muted">每百次内容触达估价 · 效率变化</span><strong>${comparison.currentEstimatesPer100Views == null ? "—" : comparison.currentEstimatesPer100Views}</strong><span class="muted">上期 ${comparison.previousEstimatesPer100Views == null ? "—" : comparison.previousEstimatesPer100Views} · ${changeLabel(comparison.estimatesPer100ViewsChangePercent)}</span></div>
         </div>
         <p class="muted" style="margin:8px 0">内容触达次数按“访客 × 内容”去重：同一访客重复打开同一内容不会再次计数，因此不是原始页面曝光次数。访客数则是在所选周期内，对创作者全部内容的触达访客去重；匿名标识可能因清理 Cookie 或更换设备而变化，不等同于实名用户或严格的全站 UV。</p><div class="muted" style="display:flex;gap:14px;margin-bottom:8px"><span>■ 内容触达</span><span style="color:var(--lime)">■ 估价</span><span style="color:#b69cff">■ 新增关注</span><span>近 ${analytics.windowDays || windowDays} 天 · 每日</span></div>
-        <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天内容触达与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
+        ${dailySignalMarkup}\n        <div style="display:flex;align-items:flex-end;gap:5px;padding:8px 0 14px;border-bottom:1px solid var(--line)" aria-label="近${analytics.windowDays || windowDays}天内容触达与估价柱状图">${bars || '<span class="muted">暂无趋势数据</span>'}</div>
         <p class="muted" style="margin:8px 0">每日数据明细（按统计日期）</p>
         <div style="overflow-x:auto"><table class="data-table" aria-label="创作者每日经营数据"><thead><tr><th>日期</th><th>内容触达</th><th>访客</th><th>估价</th><th>新增关注</th></tr></thead><tbody>${dailyRows || '<tr><td colspan="5">所选周期暂无数据</td></tr>'}</tbody></table></div>
         <p class="muted">数据更新于 ${esc(refreshedAt)}</p>
