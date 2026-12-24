@@ -4981,12 +4981,12 @@ function exportMarketCsv() {
   if (!data) { toast("请等待市场数据加载完成"); return; }
   const currency = data.currency || "CNY";
   const rows = [
-    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级", "样本覆盖等级"]
+    ["记录类型", "币种", "统计周期", "分类", "周", "成熟商品数", "筛选内活跃商品数", "成熟样本覆盖率(%)", "报价数", "参考中位数", "中位数均值", "变化率", "趋势方向", "区间波动", "波动等级", "样本覆盖等级"]
   ];
   const summary = data.summary || {};
-  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", "", Number(summary.maturePosts || 0) >= 10 ? "较广" : Number(summary.maturePosts || 0) >= 5 ? "一般" : "初步"]);
+  rows.push(["市场概览", currency, data.days || "", "全部", "", Number(summary.maturePosts || 0), Number(summary.eligiblePosts || 0), Number(summary.matureCoveragePercent || 0), Number(summary.quotes || 0), summary.median ?? "", summary.average ?? "", "", "", "", "", Number(summary.maturePosts || 0) >= 10 ? "较广" : Number(summary.maturePosts || 0) >= 5 ? "一般" : "初步"]);
   for (const item of data.categories || []) {
-    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", "", Number(item.posts || 0) >= 10 ? "较广" : Number(item.posts || 0) >= 5 ? "一般" : "初步"]);
+    rows.push(["分类概览", currency, data.days || "", item.category || "", "", Number(item.posts || 0), "", "", Number(item.quotes || 0), item.median ?? "", item.average ?? "", "", "", "", "", Number(item.posts || 0) >= 10 ? "较广" : Number(item.posts || 0) >= 5 ? "一般" : "初步"]);
   }
   const trends = data.trends || [];
   const categories = data.categories || [];
@@ -5002,7 +5002,7 @@ function exportMarketCsv() {
     const direction = change === null ? "样本不足" : change > 0.05 ? "近期上行" : change < -0.05 ? "近期回落" : "近期平稳";
     const volatility = spread === null ? "样本不足" : spread >= 0.25 ? "区间波动较大" : spread >= 0.10 ? "区间波动中等" : "区间波动较小";
     for (const point of series) {
-      rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility, Number(point.posts || 0) >= 10 ? "较广" : Number(point.posts || 0) >= 5 ? "一般" : "初步"]);
+      rows.push(["周度趋势", currency, data.days || "", category.category || "", point.week || "", Number(point.posts || 0), "", "", Number(point.quotes || 0), Number(point.median), "", change === null ? "" : Number((change * 100).toFixed(2)), direction, spread === null ? "" : Number((spread * 100).toFixed(2)), volatility, Number(point.posts || 0) >= 10 ? "较广" : Number(point.posts || 0) >= 5 ? "一般" : "初步"]);
     }
   }
   const cell = value => {
