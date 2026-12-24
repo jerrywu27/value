@@ -3240,19 +3240,17 @@ document.addEventListener("click", async event => {
     if (!selected.length) return;
     bulkRead && (bulkRead.disabled = true);
     bulkUnread && (bulkUnread.disabled = true);
-    let changed = 0, failed = 0;
-    for (const checkbox of selected) {
-      const card = checkbox.closest("[data-notification-card]");
-      const id = card?.dataset.notificationId;
-      if (!id) { failed++; continue; }
-      try {
-        await api("/api/me/notifications/" + encodeURIComponent(id) + "/" + action, { method: "POST", body: {} });
-        changed++;
-      } catch { failed++; }
+    const ids = selected.map(checkbox => checkbox.closest("[data-notification-card]")?.dataset.notificationId).filter(Boolean);
+    try {
+      const result = await api("/api/me/notifications/bulk", { method: "POST", body: { action, ids } });
+      await loadCreatorNotifications(true);
+      loadCreatorActionCenter();
+      const changed = Math.max(0, Number(result.updated) || 0);
+      const skipped = Math.max(0, ids.length - changed);
+      toast("批量更新完成：成功 " + changed + " 条" + (skipped ? "，未变化或不可用 " + skipped + " 条" : ""));
+    } catch (error) {
+      toast(error.status === 429 ? "操作过于频繁，请稍后重试" : "批量更新失败，请刷新后重试");
     }
-    await loadCreatorNotifications(true);
-    loadCreatorActionCenter();
-    toast("批量更新完成：成功 " + changed + " 条，未完成 " + failed + " 条" + (failed ? "；可刷新后重试" : ""));
     return;
   }
   const refresh = event.target.closest("#creator-notifications-refresh");
