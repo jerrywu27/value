@@ -524,6 +524,12 @@
 .watch-stats span {padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:.9em}
 .watch-new {color:var(--lime);font-weight:600}
 #saved-posts .filters label {max-width:100%}
+ .intent-panel,#intent-hub {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere;min-width:0}
+#intent-hub summary {font-weight:bold;cursor:pointer}
+.intent-row {margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.intent-row h3 {margin:5px 0}
+.intent-metrics {display:flex;gap:8px;flex-wrap:wrap}
+.intent-metrics span {padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:.9em}
 </style>
 </head>
 <body>
@@ -555,6 +561,7 @@
 <script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
 <script src="/watchlist.js"></script>
+<script src="/intents.js"></script>
 <script>
 "use strict";
 
@@ -831,7 +838,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist]")) continue;
+    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -917,6 +924,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueOutcomes?.refreshLocale();
   window.ValueEvidence?.refreshLocale();
   window.ValueWatchlist?.refreshLocale();
+  window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
@@ -1952,7 +1960,7 @@ async function renderDetail(id) {
     ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
-    ${revealed ? '<details class="outcome-public" data-outcome-public></details>' : ""}
+    ${revealed ? '<details class="outcome-public" data-outcome-public></details><section class="intent-panel" data-intake-panel data-intent-content></section>' : ""}
     ${post.viewerHasEstimated
       ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button><div data-next-pick aria-live="polite"></div></div>`
       : post.viewerCanEstimate === false
@@ -2010,6 +2018,7 @@ async function renderDetail(id) {
 
   window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
   window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
+  window.ValueIntents?.renderPanel(app.querySelector("[data-intake-panel]"),post.id);
   const next = app.querySelector("[data-next-pick]");
   if (next) {
     const english = uiLocale === "en";
@@ -2392,6 +2401,7 @@ function exploreFromHome(filters = {}) {
 let homeEstimateCounts = {};
 let homeCreatorCounts = {};
 let homeWatchCounts = {};
+let homeIntentCounts = {};
 function paintHomeUpdates() {
   const panel = document.querySelector("#home-updates");
   if (!panel) return;
@@ -2405,7 +2415,9 @@ function paintHomeUpdates() {
     ["all", !waiting && !unread ? total : 0, en ? "My estimates" : "我的估价"],
     ["comments", unanswered, en ? "Awaiting reply" : "待回复评论"],
     ["notifications", unreadCount, en ? "Unread notices" : "未读通知"],
-    ["watchlist", homeWatchCounts.unread, en ? "Saved updates" : "收藏新动态"]
+    ["watchlist", homeWatchCounts.unread, en ? "Saved updates" : "收藏新动态"],
+    ["intent-in",homeIntentCounts.creatorPending,en?"Pending interest":"待确认意向"],
+    ["intent-out",homeIntentCounts.visitorUnread,en?"Interest responses":"意向新状态"]
   ].filter(([,n]) => Number.isSafeInteger(n) && n > 0);
   panel.hidden = !items.length;
   panel.innerHTML = items.map(([view,n,label]) =>
@@ -2413,13 +2425,14 @@ function paintHomeUpdates() {
   panel.onclick = event => {
     const view = event.target.closest("[data-resume]")?.dataset.resume;
     if (!view) return;
-    const creator = ["notifications","comments","watchlist"].includes(view);
+    const creator = ["notifications","comments","watchlist","intent-in","intent-out"].includes(view);
     const page = creator ? "space" : "estimates";
     history.pushState({resume:view},"","#"+page);
     render(page);
     if (!creator) window.scrollTo({top:0});
   };
 }
+window.addEventListener("intent-counts",event=>{homeIntentCounts=event.detail;paintHomeUpdates()});
 window.addEventListener("watchlist-counts", event => {
   homeWatchCounts=event.detail;
   paintHomeUpdates();
@@ -2688,6 +2701,7 @@ function renderHome(sorted) {
   void estimateHistory.refreshBadge();
   void refreshGlobalNotificationCount(true);
   void window.ValueWatchlist?.refreshBadge(true);
+  void window.ValueIntents?.refreshBadge(true);
   communityBoard(app.querySelector("#home-pick"),"waiting");
   communityBoard(app.querySelector("#home-week"),"summary");
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
@@ -4203,6 +4217,7 @@ function creatorCardMarkup(item) {
       <div class="actions">
         ${window.ValueOutcomes?.manage(item.id) || ""}
         ${window.ValueEvidence?.button(item.id) || ""}
+        ${item.status==="active" ? window.ValueIntents?.creatorButton(item.id) || "" : ""}
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
@@ -4956,6 +4971,7 @@ async function renderSpace() {
     </div>
     <details id="creator-benchmarks"></details>
     <details id="creator-outcomes"></details>
+    <details id="intent-hub" data-intent-content></details>
     <section class="panel space-section">
       <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
       <div class="space-intro" style="margin:0 0 14px">
@@ -5036,6 +5052,11 @@ async function renderSpace() {
   if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);
   else bench.hidden = true;
   const resume = history.state?.resume;
+  const hub=app.querySelector("#intent-hub");
+  const intentRole=resume==="intent-in"?"creator":resume==="intent-out"?"visitor":null;
+  if(intentRole)app.prepend(hub);
+  window.ValueIntents?.hub(hub,intentRole);
+  if(!window.ValueIntents)hub.hidden=true;
   const watchRoot=app.querySelector("#saved-posts");
   window.ValueWatchlist?.mount(watchRoot,resume==="watchlist"?"updates":"all");
   if(!window.ValueWatchlist && watchRoot)watchRoot.textContent="收藏动态暂时无法加载，请刷新。";
@@ -6249,6 +6270,7 @@ document.addEventListener("click", async event => {
       await api("/api/me/recover", {method:"POST",body:{code}});
       writeLocalPostIds(SAVED_POSTS_KEY,[]);
       window.ValueWatchlist?.invalidate();
+      window.ValueIntents?.invalidate();
       await loadSavedState();
       if (input) input.value = "";
       const status = document.querySelector("#owner-recovery-status");

@@ -121,10 +121,25 @@ try {
   assert.equal((await api('me/watchlist','GET',undefined,owner)).summary.total,0);
   assert.ok(!('items' in await api('me/watchlist?summary=1','GET',undefined,viewer)));
   console.log('PASS private durable-object watchlist snapshots, evidence updates and identity isolation');
+  const intentPath='posts/'+id+'/intake',manage='me/'+intentPath;
+  assert.equal((await api(intentPath)).open,false);
+  const enabled=(await api(manage,'PUT',{open:true,revision:null},owner)).revision;
+  assert.equal((await api(intentPath)).open,true);
+  await api(intentPath,'POST',{kind:'ready',revision:null,intakeRevision:enabled},owner,403);
+  const interest=(await api(intentPath,'POST',{kind:'ready',revision:null,intakeRevision:enabled},viewer)).intent;
+  assert.equal((await api('me/intents?role=creator','GET',undefined,owner)).counts.creatorPending,1);
+  assert.equal((await api(intentPath)).ownIntent,null);
+  await api('me/intents/'+interest.id+'/respond','POST',{revision:interest.revision,state:'acknowledged'},owner);
+  const reply=(await api(intentPath,'GET',undefined,viewer)).ownIntent;
+  assert.equal(reply.unread,true);
+  assert.equal((await api('me/intents/'+reply.id+'/read','POST',{revision:reply.revision},viewer)).updated,1);
+  await api('me/intents/'+reply.id,'DELETE',{revision:reply.revision},viewer);
+  await api(manage,'PUT',{open:false,revision:enabled},owner);
+  console.log('PASS isolated durable-object opt-in intent, private response, acknowledgement and withdrawal');
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
-    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id}});
+    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
 }finally{await mf.dispose()}

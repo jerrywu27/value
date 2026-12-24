@@ -734,12 +734,161 @@ async function watchlistApi(request,env,url,action) {
   return json({updated:results.reduce((n,r)=>n+Number(r.meta?.changes||0),0)});
 }
 
+// A signal of potential interest is intentionally not a message, order,
+// reservation, price offer or contract. It must never enter market statistics.
+const INTENT_STATES=["pending","acknowledged","declined","closed"];
+const intentVersion=()=>crypto.randomUUID().replaceAll("-","");
+const validIntentVersion=value=>typeof value==="string"&&/^[a-f0-9]{32}$/.test(value);
+const intentReveal="EXISTS(SELECT 1 FROM bids b WHERE b.post_id=p.id LIMIT 1 OFFSET 4)";
+const intentOpen="p.status='active' AND p.intake_open=1 AND "+intentReveal;
+const intentUnread="i.state<>'pending' AND i.seen_revision IS NOT i.revision";
+function intentView(row) {
+  return {id:row.id,kind:row.kind,state:row.state,revision:row.revision,createdAt:row.created_at,updatedAt:row.updated_at,
+    unread:row.state!=="pending"&&row.seen_revision!==row.revision};
+}
+async function intentCounts(db,hash) {
+  const r=await db.prepare(`WITH owned AS (
+    SELECT i.kind,i.state,${intentOpen} AS open FROM posts p JOIN post_intents i ON i.post_id=p.id WHERE p.owner_hash=?
+  ) SELECT COUNT(*) creatorTotal,
+    COALESCE(SUM(state='pending' AND open),0) creatorPending,
+    COALESCE(SUM(state='pending' AND open AND kind='ready'),0) creatorReady,
+    COALESCE(SUM(state='acknowledged'),0) creatorAcknowledged,
+    COALESCE(SUM(state='declined'),0) creatorDeclined,
+    COALESCE(SUM(state='closed'),0) creatorClosed,
+    (SELECT COUNT(*) FROM post_intents i WHERE i.visitor_hash=? AND ${intentUnread}) visitorUnread
+    FROM owned`).bind(hash,hash).first();
+  return Object.fromEntries(["creatorTotal","creatorPending","creatorReady","creatorAcknowledged","creatorDeclined","creatorClosed","visitorUnread"].map(key=>[key,Number(r?.[key]||0)]));
+}
+async function intakeApi(request,env,url,id,manage) {
+  if(!validId(id))return json({error:"INVALID_POST_ID"},400);
+  const owner=getCookie(request,"value_owner"),hash=isValidOwnerId(owner)?await sha256Hex(owner):null;
+  if(manage&&!hash)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  if(!["GET",...(manage?["PUT"]:["POST"])].includes(request.method))return json({error:"METHOD_NOT_ALLOWED"},405);
+  const rate=await enforceRateLimit(env,request,request.method==="GET"?"intake-read":"intake-write",request.method==="GET"?120:40,15*60);
+  if(!rate.allowed)return rateLimited(rate.retryAfter);
+  if(manage) {
+    const post=await env.DB.prepare(`SELECT p.title,p.intake_open,p.intake_revision,
+      ${intentReveal} AS mature FROM posts p WHERE p.id=? AND p.owner_hash=? AND p.status='active'`).bind(id,hash).first();
+    if(!post)return json({error:"POST_NOT_FOUND_OR_NOT_EDITABLE"},404);
+    if(request.method==="GET")return json({title:post.title,open:!!post.intake_open,revision:post.intake_revision||null,mature:!!post.mature});
+    const body=await readJson(request);
+    if(typeof body?.open!=="boolean"||!(body.revision===null||validIntentVersion(body.revision)))return json({error:"INVALID_INTAKE"},400);
+    const version=intentVersion();
+    const change=await env.DB.prepare(`UPDATE posts SET intake_revision=CASE WHEN intake_open=? THEN intake_revision ELSE ? END,intake_open=?
+      WHERE id=? AND owner_hash=? AND status='active' AND intake_revision IS ? RETURNING intake_open,intake_revision`)
+      .bind(+body.open,version,+body.open,id,hash,body.revision).first();
+    return change?json({open:!!change.intake_open,revision:change.intake_revision||null}):json({error:"INTAKE_CHANGED"},409);
+  }
+  const post=await env.DB.prepare(`SELECT p.owner_hash,p.intake_revision,${intentOpen} AS open
+      FROM posts p WHERE p.id=? AND p.status='active'`).bind(id).first();
+  if(!post)return json({error:"POST_NOT_FOUND"},404);
+  const isCreator=!!hash&&post.owner_hash===hash;
+  const own=hash&&!isCreator?await env.DB.prepare("SELECT * FROM post_intents WHERE post_id=? AND visitor_hash=?").bind(id,hash).first():null;
+  if(request.method==="GET")return json({open:!!post.open,intakeRevision:post.open?post.intake_revision:null,isCreator,
+    ownIntent:own?intentView(own):null});
+  if(!hash)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  if(isCreator)return json({error:"OWN_POST"},403);
+  if(!post.open)return json({error:"INTAKE_CLOSED"},409);
+  const body=await readJson(request);
+  if(!["ready","exploring"].includes(body?.kind)||!validIntentVersion(body.intakeRevision)||
+    !(body.revision===null||validIntentVersion(body.revision)))return json({error:"INVALID_INTENT"},400);
+  if(body.intakeRevision!==post.intake_revision||(own?.revision||null)!==body.revision)return json({error:"INTENT_CHANGED"},409);
+  const eligible=`${intentOpen} AND p.intake_revision=? AND p.owner_hash<>?`;
+  let row;
+  try{
+    if(own){
+      // Pending choices can change; closed signals may be explicitly submitted
+      // again. Acknowledged/declined requests are never silently reopened.
+      row=await env.DB.prepare(`UPDATE post_intents SET
+        revision=CASE WHEN state='pending' AND kind=? THEN revision ELSE ? END,
+        updated_at=CASE WHEN state='pending' AND kind=? THEN updated_at ELSE CURRENT_TIMESTAMP END,
+        kind=?,state='pending',seen_revision=NULL
+        WHERE id=? AND visitor_hash=? AND revision=? AND state IN ('pending','closed')
+          AND EXISTS(SELECT 1 FROM posts p WHERE p.id=post_intents.post_id AND ${eligible})
+        RETURNING *`).bind(body.kind,intentVersion(),body.kind,body.kind,own.id,hash,body.revision,body.intakeRevision,hash).first();
+    }else{
+      row=await env.DB.prepare(`INSERT INTO post_intents(id,post_id,visitor_hash,kind,state,revision)
+         SELECT ?,p.id,?,?,'pending',? FROM posts p WHERE p.id=? AND ${eligible}
+         ON CONFLICT(post_id,visitor_hash) DO NOTHING RETURNING *`)
+        .bind(crypto.randomUUID(),hash,body.kind,intentVersion(),id,body.intakeRevision,hash).first();
+    }
+  }catch(e){
+    const msg=String(e?.message||"");
+    for(const code of ["INTENT_VISITOR_LIMIT","INTENT_POST_LIMIT"])if(msg.includes(code))return json({error:code},409);
+    throw e;
+  }
+  return row?json({intent:intentView(row)}):json({error:"INTENT_CHANGED"},409);
+}
+async function privateIntents(request,env,url,id,action) {
+  const owner=getCookie(request,"value_owner");
+  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  if(action==="list"?request.method!=="GET":request.method!==(action==="withdraw"?"DELETE":"POST"))return json({error:"METHOD_NOT_ALLOWED"},405);
+  const hash=await sha256Hex(owner);
+  const rate=await enforceRateLimit(env,request,action==="list"?"intent-desk-read":"intent-desk-write",action==="list"?120:40,15*60);
+  if(!rate.allowed)return rateLimited(rate.retryAfter);
+  if(action==="list"){
+    const summary=url.searchParams.get("summary");
+    if(summary==="1")return json({counts:await intentCounts(env.DB,hash)});
+    if(summary!==null)return json({error:"INVALID_INTENT_FILTER"},400);
+    const role=url.searchParams.get("role")||"creator";
+    const state=url.searchParams.get("state")||"all",before=url.searchParams.get("before");
+    const cursor=before?.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\|([0-9a-f-]{36})$/);
+    if(!["creator","visitor"].includes(role)||!(state==="all"||INTENT_STATES.includes(state)||(role==="visitor"&&state==="unread"))||
+       (before!==null&&!cursor))return json({error:"INVALID_INTENT_FILTER"},400);
+    const scope=role==="creator"?"p.owner_hash=?":"i.visitor_hash=?";
+    const where=state==="all"?"":state==="unread"?" AND "+intentUnread:" AND i.state=?";
+    const page=(await env.DB.prepare(`SELECT i.*,p.status AS post_status,
+        CASE WHEN p.status='active' THEN p.title END AS title,
+        CASE WHEN p.status='active' THEN p.category END AS category,
+        CASE WHEN p.status='active' THEN p.id END AS public_id,
+        ${intentOpen} AS open
+        FROM post_intents i JOIN posts p ON p.id=i.post_id WHERE ${scope}${where}
+        ${cursor?"AND (i.updated_at < ? OR (i.updated_at=? AND i.id < ?))":""}
+        ORDER BY i.updated_at DESC,i.id DESC LIMIT 21`)
+      .bind(hash,...(state!=="all"&&state!=="unread"?[state]:[]),...(cursor?[cursor[1],cursor[1],cursor[2]]:[])).all()).results||[];
+    const items=page.slice(0,20).map(r=>({ ...intentView(r),
+      available:r.post_status==="active",open:!!r.open,
+      ...(r.post_status==="active"?{postId:r.public_id,title:r.title,category:r.category}:{})}));
+    // The responder's inbox has no visitor identity or seen-state metadata.
+    if(role==="creator")for(const r of items)delete r.unread;
+    const last=items.at(-1);
+    return json({items,counts:await intentCounts(env.DB,hash),nextCursor:page.length>20?last.updatedAt+"|"+last.id:null});
+  }
+  if(!isValidOwnerId(id))return json({error:"INVALID_INTENT_ID"},400);
+  const body=await readJson(request);
+  if(!validIntentVersion(body?.revision))return json({error:"INVALID_INTENT"},400);
+  let row;
+  if(action==="respond"){
+    if(!["acknowledged","declined"].includes(body.state))return json({error:"INVALID_INTENT"},400);
+    row=await env.DB.prepare(`UPDATE post_intents SET state=?,revision=?,updated_at=CURRENT_TIMESTAMP
+      WHERE id=? AND revision=? AND state='pending'
+      AND EXISTS(SELECT 1 FROM posts p WHERE p.id=post_intents.post_id AND p.owner_hash=? AND ${intentOpen}) RETURNING id`)
+      .bind(body.state,intentVersion(),id,body.revision,hash).first();
+  }else if(action==="withdraw"){
+    row=await env.DB.prepare("DELETE FROM post_intents WHERE id=? AND visitor_hash=? AND revision=? RETURNING id")
+      .bind(id,hash,body.revision).first();
+  }else{
+    const result=await env.DB.prepare(`UPDATE post_intents SET seen_revision=revision
+      WHERE id=? AND visitor_hash=? AND revision=? AND state<>'pending' AND seen_revision IS NOT revision`).bind(id,hash,body.revision).run();
+    return json({updated:Number(result.meta?.changes||0)});
+  }
+  return row?json({ok:true}):json({error:"INTENT_CHANGED_OR_UNAVAILABLE"},409);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
 
     try {
+      const intakePath=url.pathname.match(/^\/api\/(me\/)?posts\/([^/]+)\/intake$/);
+      if(intakePath){
+        let id;try{id=decodeURIComponent(intakePath[2])}catch{return json({error:"INVALID_POST_ID"},400)}
+        return await intakeApi(request,env,url,id,Boolean(intakePath[1]));
+      }
+      if(url.pathname==="/api/me/intents")return await privateIntents(request,env,url,null,"list");
+      const intentPath=url.pathname.match(/^\/api\/me\/intents\/([0-9a-f-]{36})(?:\/(respond|read))?$/i);
+      if(intentPath)return await privateIntents(request,env,url,intentPath[1],intentPath[2]||"withdraw");
       if(url.pathname==="/api/me/watchlist")return await watchlistApi(request,env,url,"list");
       if(url.pathname==="/api/me/watchlist/read")return await watchlistApi(request,env,url,"read");
       if(url.pathname==="/api/me/watchlist/clear-unavailable")return await watchlistApi(request,env,url,"clear-unavailable");
@@ -2187,10 +2336,13 @@ export default {
               (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
                 ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence,
               (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN ('watch_progress','watch_revision','watch_generation')) AS watchlist,
-              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers
+              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers,
+              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
+              (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at')) AS intents,
+              (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers
           `).first();
           const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2 };
+            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5 };
           return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
         } catch {
           return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);

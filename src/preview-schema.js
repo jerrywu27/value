@@ -45,6 +45,8 @@ import m41 from "../migrations/0042_post_evidence.sql";
 
 import m42 from "../migrations/0043_saved_watch_state.sql";
 
+import m43 from "../migrations/0044_post_intents.sql";
+
 export default [
   ["0001_initial.sql", m0],
   ["0002_prevent_duplicate_bids.sql", m1],
@@ -89,4 +91,5 @@ export default [
   ["0041_creator_outcomes.sql", m40],
   ["0042_post_evidence.sql", m41],
   ["0043_saved_watch_state.sql", m42],
+  ["0044_post_intents.sql", m43],
 ];

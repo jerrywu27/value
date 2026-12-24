@@ -76,14 +76,32 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0041_creator_outcomes.sql").read_text())
         self.db.executescript((MIGRATIONS / "0042_post_evidence.sql").read_text())
         self.db.executescript((MIGRATIONS / "0043_saved_watch_state.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0044_post_intents.sql").read_text())
 
     def tearDown(self):
         self.db.close()
 
+    def test_intake_hidden_and_explicit_close_revoke_without_resurrection(self):
+        self.assertEqual(self.db.execute("SELECT intake_open,intake_revision FROM posts WHERE id='post-1'").fetchone(),(0,None))
+        self.db.execute("UPDATE posts SET intake_open=1,intake_revision='enable' WHERE id='post-1'")
+        for i,state in enumerate(('pending','acknowledged','declined')):
+            self.db.execute("INSERT INTO post_intents(id,post_id,visitor_hash,kind,state,revision) VALUES (?,'post-1',?,'ready',?,'rev')",(str(i),'visitor'+str(i),state))
+        self.db.execute("UPDATE posts SET intake_open=0 WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT state FROM post_intents ORDER BY id").fetchall(),[('closed',),('closed',),('declined',)])
+        self.db.execute("UPDATE posts SET intake_open=1 WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_intents WHERE state='pending'").fetchone()[0],0)
+        self.db.execute("UPDATE post_intents SET state='pending' WHERE id='0'")
+        self.db.execute("UPDATE posts SET status='hidden' WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT intake_open FROM posts WHERE id='post-1'").fetchone()[0],0)
+        self.assertEqual(self.db.execute("SELECT state FROM post_intents WHERE id='0'").fetchone()[0],'closed')
+        self.db.execute("DELETE FROM posts WHERE id='post-1'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM post_intents").fetchone()[0],0)
+
     def test_watch_baseline_and_database_cap(self):
         with sqlite3.connect(":memory:") as db:
             db.execute("PRAGMA foreign_keys=ON")
-            for migration in sorted(MIGRATIONS.glob("*.sql"))[:-1]:
+            for migration in sorted(MIGRATIONS.glob("*.sql")):
+                if migration.name >= "0043_": break
                 db.executescript(migration.read_text())
             db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,currency,evidence_revision) VALUES ('old','Legacy','闲置好物',100,10000,'CNY','old-rev')")
             for i in range(4):
@@ -735,7 +753,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 43)
+        self.assertEqual(len(migration_files), 44)
 
 
 if __name__ == "__main__":
