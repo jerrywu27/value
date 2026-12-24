@@ -74,9 +74,18 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0039_creator_pause_state.sql").read_text())
         self.db.executescript((MIGRATIONS / "0040_voter_estimate_history.sql").read_text())
         self.db.executescript((MIGRATIONS / "0041_creator_outcomes.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0042_post_evidence.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_optional_evidence_migration_preserves_legacy_posts_and_checks_category(self):
+        v=self.db.execute("SELECT evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_prior_estimates FROM posts WHERE id='post-1'").fetchone()
+        self.assertEqual(v,('', '', '',None,0))
+        self.db.execute("UPDATE posts SET evidence_context='used' WHERE id='post-1'")
+        for sql in ("evidence_context='remote'","evidence_prior_estimates=2","evidence_description='"+'x'*601+"'"):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute("UPDATE posts SET "+sql+" WHERE id='post-1'")
 
     def test_outcomes_enforce_money_and_disclosure_constraints(self):
         root = "INSERT INTO creator_outcomes (post_id,kind,amount_minor,shared,sample_count,snapshot_minor,revision) VALUES ('post-1',?,?,?,?,?,'revision')"
@@ -702,7 +711,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 41)
+        self.assertEqual(len(migration_files), 42)
 
 
 if __name__ == "__main__":

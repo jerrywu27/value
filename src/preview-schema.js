@@ -41,6 +41,8 @@ import m39 from "../migrations/0040_voter_estimate_history.sql";
 
 import m40 from "../migrations/0041_creator_outcomes.sql";
 
+import m41 from "../migrations/0042_post_evidence.sql";
+
 export default [
   ["0001_initial.sql", m0],
   ["0002_prevent_duplicate_bids.sql", m1],
@@ -83,4 +85,5 @@ export default [
   ["0039_creator_pause_state.sql", m38],
   ["0040_voter_estimate_history.sql", m39],
   ["0041_creator_outcomes.sql", m40],
+  ["0042_post_evidence.sql", m41],
 ];

@@ -27,8 +27,15 @@ try {
   assert.ok(fixtures.length >= 2 && fixtures.every(item=>item.title.startsWith('【示例】')));
   const owner='value_owner='+randomUUID();
   const viewer='value_owner='+randomUUID();
-  const {id}=await api('posts','POST',{title:'隔离测试键盘',ask:'125',category:'闲置好物',currency:'CNY'},owner,201);
+  const {id}=await api('posts','POST',{title:'隔离测试键盘',ask:'125',category:'闲置好物',currency:'CNY',evidence:{context:'used',description:'隔离专用白轴规格',limits:'无原装线'}},owner,201);
   const post='posts/'+id;
+  const initialEvidence=(await api(post)).evidence;
+  assert.equal(initialEvidence.description,'隔离专用白轴规格');
+  assert.equal(initialEvidence.context,'used');
+  assert.equal(initialEvidence.priorEstimates,false);
+  assert.equal((await api(post)).ask,null);
+  assert.equal((await api('discover?q='+encodeURIComponent('白轴规格 无原装线')+'&sort=relevance')).posts[0].id,id);
+  await api('me/'+post+'/evidence','GET',undefined,viewer,404);
   await api(post+'/bids','POST',{amount:'99'},owner,403);
   const voters=Array.from({length:5},()=> 'value_voter='+randomUUID());
   for(const [i,voter] of voters.entries()){

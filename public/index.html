@@ -510,6 +510,13 @@
 .outcome-dialog {width:min(460px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}
 .outcome-dialog::backdrop {background:rgba(0,0,0,.65)}
 .outcome-dialog input:not([type=checkbox]),.outcome-dialog select {width:100%}
+ .evidence-widget,.evidence-view {margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.evidence-widget label {display:grid;gap:6px}
+.evidence-widget textarea {width:100%;resize:vertical;box-sizing:border-box}
+.evidence-body {display:grid;justify-items:start;gap:8px;overflow-wrap:anywhere}
+.evidence-body p {white-space:pre-wrap;margin:0;max-width:100%}
+.evidence-warning {padding:10px;border:1px solid #b79d61;border-radius:8px}
+.evidence-snippet {display:flex;flex-direction:column;align-items:flex-start;gap:5px;overflow-wrap:anywhere;font-size:.9em}
 </style>
 </head>
 <body>
@@ -539,6 +546,7 @@
 <script src="/estimates.js"></script>
 <script src="/market-tools.js"></script>
 <script src="/outcomes.js"></script>
+<script src="/evidence.js"></script>
 <script>
 "use strict";
 
@@ -564,7 +572,9 @@ function readPublishDraft() {
       title: typeof value.title === "string" ? value.title.slice(0, 60) : "",
       ask: typeof value.ask === "string" ? value.ask.slice(0, 24) : "",
       currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(value.currency) ? value.currency : "CNY",
-      category: ["闲置好物","技能服务","奇怪需求"].includes(value.category) ? value.category : "闲置好物"
+      category: ["闲置好物","技能服务","奇怪需求"].includes(value.category) ? value.category : "闲置好物",
+      evidence: {description:typeof value.evidence?.description==="string"?value.evidence.description.slice(0,600):"",
+        limits:typeof value.evidence?.limits==="string"?value.evidence.limits.slice(0,250):"", context:typeof value.evidence?.context==="string"?value.evidence.context.slice(0,20):""}
     };
   } catch { return null; }
 }
@@ -575,6 +585,7 @@ function savePublishDraft(draft) {
       ask: String(draft.ask || "").slice(0, 24),
       currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(draft.currency) ? draft.currency : "CNY",
       category: ["闲置好物","技能服务","奇怪需求"].includes(draft.category) ? draft.category : "闲置好物",
+      evidence: {description:String(draft.evidence?.description||"").slice(0,600),limits:String(draft.evidence?.limits||"").slice(0,250),context:String(draft.evidence?.context||"").slice(0,20)},
       savedAt: Date.now()
     }));
     return true;
@@ -802,7 +813,7 @@ const APP_EN = new Map(Object.entries({
 const APP_EN_ATTRIBUTES = new Map([
   ["标题，例如：用了两年的机械键盘","Title, e.g. a two-year-old mechanical keyboard"],
   ["你的心理价（所选币种）","Your expected price (selected currency)"],
-  ["搜索标题、分类或币种","Search titles, categories, or currencies"],["搜索标题","Search titles"],["按分类筛选","Filter by category"],["价格币种","Currency"]
+  ["搜索标题、分类或币种","Search titles, categories, or currencies"],["搜索标题、规格或分类","Search titles, specifications, or categories"],["搜索标题、规格或分类…","Search titles, specifications or categories…"],["搜索标题","Search titles"],["按分类筛选","Filter by category"],["价格币种","Currency"]
 ]);
 const localizedOriginalText = new WeakMap();
 const localizedOriginalAttributes = new WeakMap();
@@ -814,7 +825,7 @@ function localizeAppContent() {
   for (const node of nodes) {
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page, [data-board-title]")) continue;
+    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -832,6 +843,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
+    if(element.closest("[data-evidence-widget]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -897,6 +909,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   applyChromeLocale();
   if (catalogOnly) return renderCatalog();
   window.ValueOutcomes?.refreshLocale();
+  window.ValueEvidence?.refreshLocale();
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
@@ -1537,6 +1550,7 @@ function card(post) {
     </h3>
 
     ${recommendationHtml}
+    ${window.ValueEvidence?.summary(post.evidenceSummary) || ""}
     ${trendHtml}
     ${publisherPriceHtml}
 
@@ -1639,6 +1653,7 @@ function renderPublish() {
         <option value="技能服务">技能服务</option>
         <option value="奇怪需求">奇怪需求</option>
       </select>
+      <div class="evidence-widget" id="publishEvidence" data-evidence-widget></div>
       <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
     </form>
@@ -1648,6 +1663,7 @@ function renderPublish() {
       <article style="border:1px solid var(--line);border-radius:14px;padding:14px">
         <div class="card-top"><span id="publishPreviewCategory">闲置好物</span><span id="publishPreviewImages" class="muted">尚未添加图片</span></div>
         <strong id="publishPreviewTitle" style="display:block;margin:10px 0;font-size:1.08rem;overflow-wrap:anywhere">你的内容标题会显示在这里</strong>
+        <div id="publishEvidencePreview" data-evidence-view></div>
         <div><span class="muted">你的心理价（仅自己预览）</span><strong id="publishPreviewPrice" style="display:block;font-size:1.25rem;margin-top:4px">填写有效价格后显示</strong></div>
       </article>
       <p id="publishTitleCount" class="muted" aria-live="polite" style="margin:10px 0 0">标题 0/60 字 · 建议写清品牌、型号或具体服务内容</p>
@@ -1684,6 +1700,9 @@ function renderPublish() {
       draftStatus.textContent = "已带入行情分类和币种，请填写自己的心理价";
     }
   }
+  const evidenceShell=document.querySelector("#publishEvidence");
+  const evidenceWidget=window.ValueEvidence.fields(evidenceShell,categoryInput.value,()=>categoryInput.value,restoredDraft?.evidence);
+  categoryInput.addEventListener("change",()=>evidenceWidget.category());
   let publishDraftTimer = null;
   const updatePublishProgress = () => {
     const steps = [titleInput.value.trim().length >= 8, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value)];
@@ -1697,7 +1716,7 @@ function renderPublish() {
   const persistPublishDraft = () => {
     if (publishDraftTimer) clearTimeout(publishDraftTimer);
     publishDraftTimer = setTimeout(() => {
-      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value});
+      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value,evidence:evidenceWidget.value()});
       if (draftStatus) draftStatus.textContent = saved ? "草稿已自动保存到此浏览器" : "浏览器存储不可用，草稿无法保存";
     }, 250);
   };
@@ -1705,6 +1724,7 @@ function renderPublish() {
     clearTimeout(publishDraftTimer);
     clearPublishDraft();
     titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
+    evidenceWidget.clear();
     setMoneyInputCurrency(askInput, currencyInput.value);
     updatePublishPreview(); updatePublishProgress();
     if (draftStatus) draftStatus.textContent = "草稿已清空";
@@ -1720,6 +1740,7 @@ function renderPublish() {
     const title = titleInput.value.trim();
     previewTitle.textContent = title || "你的内容标题会显示在这里";
     previewCategory.textContent = categoryInput.value;
+    ValueEvidence.preview(document.querySelector("#publishEvidencePreview"),evidenceWidget.value());
     previewPrice.textContent = validMoneyInput(askInput.value, currencyInput.value)
       ? money(askInput.value, currencyInput.value)
       : "填写有效价格后显示";
@@ -1727,7 +1748,7 @@ function renderPublish() {
     previewImages.textContent = !mediaEnabled ? (uiLocale === "en" ? "Text only" : "纯文字") : uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
     updatePublishProgress();
   };
-  [titleInput, askInput, currencyInput, categoryInput].forEach(input => {
+  [titleInput, askInput, currencyInput, categoryInput, evidenceShell].forEach(input => {
     input.addEventListener("input", updatePublishPreview);
     input.addEventListener("change", updatePublishPreview);
     input.addEventListener("input", persistPublishDraft);
@@ -1818,7 +1839,7 @@ function renderPublish() {
     }
 
     form.dataset.submitting = "true";
-    const controls = [...form.querySelectorAll("input:enabled, select:enabled, button:enabled")];
+    const controls = [...form.querySelectorAll("input:enabled, select:enabled, textarea:enabled, button:enabled")];
     controls.forEach(control => { control.disabled = true; });
     const stillPublishing = () => currentPage === "publish" && form.isConnected;
 
@@ -1826,7 +1847,7 @@ function renderPublish() {
     try {
       createdPost = await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value() })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
@@ -1918,6 +1939,7 @@ async function renderDetail(id) {
     ${hasRevealedPrice(post) && Number.isFinite(Number(post.ask)) && Number(post.ask) >= (post.currency === "JPY" ? 1 : 0.01) && Number(post.ask) <= 10000000
       ? `<div><span class="sub">发布者心理价（已揭晓）</span> <span class="price">${money(post.ask, post.currency)}</span></div>`
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
+    <section class="evidence-view" data-evidence-detail data-evidence-view></section>
     ${result}
     ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
@@ -1978,6 +2000,7 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
+  window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
   window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
   const next = app.querySelector("[data-next-pick]");
   if (next) {
@@ -2727,7 +2750,7 @@ function renderDiscover() {
   app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
     <div class="filters">
-      <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、分类或币种…" aria-label="搜索标题、分类或币种">
+      <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、规格或分类…" aria-label="搜索标题、规格或分类">
       <select id="filter" aria-label="按分类筛选">
         <option value="">全部分类</option><option value="闲置好物">闲置好物</option><option value="技能服务">技能服务</option><option value="奇怪需求">奇怪需求</option>
       </select>
@@ -3026,6 +3049,7 @@ async function loadAdminReports(offset = adminReportOffset) {
         <h3>${esc(report.title || "已删除的内容")}</h3>
         <p class="muted">举报编号：${esc(report.id)} · 内容编号：${esc(report.post_id)}</p>
         <p>${esc(report.details || "未填写补充说明")}</p>
+        ${window.ValueEvidence?.admin(report) || ""}
         <div class="actions">
           <button data-admin-action="reviewed" data-report-id="${esc(report.id)}">标记已审核</button>
           <button class="secondary" data-admin-action="dismissed" data-report-id="${esc(report.id)}">驳回举报</button>
@@ -3072,6 +3096,7 @@ async function loadAdminCommentReports(offset = adminCommentReportOffset) {
         <p>${esc(report.comment_content || "评论内容当前不可见")}</p>
         <p class="muted">举报编号：${esc(report.id)} · 评论编号：${esc(report.comment_id)}</p>
         <p>${esc(report.details || "未填写补充说明")}</p>
+        ${window.ValueEvidence?.admin(report) || ""}
         <div class="actions">
           <button data-comment-admin-action="reviewed" data-comment-report-id="${esc(report.id)}">标记已审核</button>
           <button class="secondary" data-comment-admin-action="dismissed" data-comment-report-id="${esc(report.id)}">驳回举报</button>
@@ -4162,6 +4187,7 @@ function creatorCardMarkup(item) {
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         ${window.ValueOutcomes?.manage(item.id) || ""}
+        ${window.ValueEvidence?.button(item.id) || ""}
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>

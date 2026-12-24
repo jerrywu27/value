@@ -620,12 +620,70 @@ async function outcomeApi(request, env, url, ownerRoute, id) {
   return row ? json({outcome:outcomeView({...row,currency:post.currency},true)}) : json({error:"OUTCOME_CHANGED"},409);
 }
 
+// Public, creator-provided valuation context, not an inspection certificate.
+const EVIDENCE_CONTEXTS={"闲置好物":["new","like_new","used","repair"],"技能服务":["remote","onsite","hybrid"],"奇怪需求":["idea","specified","flexible"]};
+function evidenceInput(value,category) {
+  if (value===undefined) return {description:"",limits:"",context:""};
+  if (!value || typeof value!=="object" || Array.isArray(value) || !Object.hasOwn(EVIDENCE_CONTEXTS,category)) return null;
+  const read=(key,max)=>{
+    if(value[key]===undefined)return "";
+    if(typeof value[key]!=="string")return null;
+    const text=value[key].normalize("NFKC").replace(/\r\n?/g,"\n").trim();
+    return text.length<=max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text) ? text:null;
+  };
+  const description=read("description",600),limits=read("limits",250),context=read("context",20);
+  if(description===null || limits===null || context===null || (context && !EVIDENCE_CONTEXTS[category].includes(context)))return null;
+  return {description,limits,context};
+}
+function evidenceView(row,owner=false) {
+  return {description:row.evidence_description||"",limits:row.evidence_limits||"",context:row.evidence_context||"",
+    updatedAt:row.evidence_updated_at||null,priorEstimates:!!row.evidence_prior_estimates,
+    ...(owner?{revision:row.evidence_revision||null}:{})};
+}
+function evidenceSummary(row) {
+  if(!row.evidence_context&&!row.evidence_description&&!row.evidence_limits&&!row.evidence_prior_estimates)return {};
+  return {evidenceSummary:{context:row.evidence_context||"",snippet:(row.evidence_description||row.evidence_limits||"").slice(0,90),priorEstimates:!!row.evidence_prior_estimates}};
+}
+async function manageEvidence(request,env,id) {
+  if(!validId(id))return json({error:"INVALID_POST_ID"},400);
+  if(!["GET","PUT"].includes(request.method))return json({error:"METHOD_NOT_ALLOWED"},405);
+  const owner=getCookie(request,"value_owner");
+  if(!isValidOwnerId(owner))return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  const rate=await enforceRateLimit(env,request,request.method==="GET"?"evidence-read":"evidence-write",request.method==="GET"?90:20,15*60);
+  if(!rate.allowed)return rateLimited(rate.retryAfter);
+  const hash=await sha256Hex(owner);
+  const editable="(status='active' OR (status='hidden' AND creator_paused=1))";
+  const post=await env.DB.prepare(`SELECT title,category,evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,evidence_prior_estimates FROM posts WHERE id=? AND owner_hash=? AND ${editable}`).bind(id,hash).first();
+  if(!post)return json({error:"POST_NOT_FOUND_OR_NOT_EDITABLE"},404);
+  if(request.method==="GET")return json({title:post.title,category:post.category,evidence:evidenceView(post,true)});
+  const body=await readJson(request);
+  if(!body || !(body.revision===null || (typeof body.revision==="string" && /^[a-f0-9]{32}$/.test(body.revision))) || body.evidence===undefined)return json({error:"INVALID_EVIDENCE"},400);
+  const value=evidenceInput(body.evidence,post.category);
+  if(!value)return json({error:"INVALID_EVIDENCE"},400);
+  const prev=evidenceView(post,true);
+  if(prev.revision!==body.revision)return json({error:"EVIDENCE_CHANGED"},409);
+  if(value.description===prev.description&&value.limits===prev.limits&&value.context===prev.context)return json({evidence:prev});
+  // Compare versions and actual bid rows in the same update.
+  const next=await env.DB.prepare(`UPDATE posts SET evidence_description=?,evidence_limits=?,evidence_context=?,
+    evidence_revision=?,evidence_updated_at=CURRENT_TIMESTAMP,
+    evidence_prior_estimates=CASE WHEN EXISTS(SELECT 1 FROM bids WHERE bids.post_id=posts.id) THEN 1 ELSE evidence_prior_estimates END
+    WHERE id=? AND owner_hash=? AND evidence_revision IS ? AND ${editable}
+    RETURNING evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,evidence_prior_estimates`)
+    .bind(value.description,value.limits,value.context,crypto.randomUUID().replaceAll("-",""),id,hash,body.revision).first();
+  return next?json({evidence:evidenceView(next,true)}):json({error:"EVIDENCE_CHANGED"},409);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
 
     try {
+      const evidencePath=url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/evidence$/);
+      if(evidencePath) {
+        let id;try{id=decodeURIComponent(evidencePath[1])}catch{return json({error:"INVALID_POST_ID"},400)}
+        return await manageEvidence(request,env,id);
+      }
       if (url.pathname === "/api/me/outcomes") return await outcomeApi(request, env, url, true, null);
       const outcomePath = url.pathname.match(/^\/api\/(me\/)?posts\/([^/]+)\/outcome$/);
       if (outcomePath) return await outcomeApi(request, env, url, Boolean(outcomePath[1]), outcomePath[2]);
@@ -2054,10 +2112,12 @@ export default {
                 ('post_id','owner_hash','created_at')) AS saves,
               (SELECT COUNT(*) FROM pragma_table_info('creator_outcomes') WHERE name IN
                 ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
-              EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes
+              EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes,
+              (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN
+                ('evidence_description','evidence_limits','evidence_context','evidence_revision','evidence_updated_at','evidence_prior_estimates')) AS evidence
           `).first();
           const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1 };
+            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6 };
           return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
         } catch {
           return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);
@@ -2264,7 +2324,7 @@ const viewerId = getCookie(request, "value_owner");
         const viewerHash = viewerId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerId)
           ? await sha256Hex(viewerId) : "";
         const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
-        // Treat space-separated search terms as an AND query across title, category, and currency.
+        // Treat space-separated terms as an AND query across title, category, currency and optional evidence.
         // This makes multi-word product searches useful without requiring a heavyweight search service.
         const searchTerms = [...new Set(query.split(/\s+/).filter(Boolean))].slice(0, 5);
         const category = url.searchParams.get("category") || "";
@@ -2302,7 +2362,7 @@ const viewerId = getCookie(request, "value_owner");
         for (const term of searchTerms) {
           filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
             OR instr(lower(p.category), lower(?)) > 0
-            OR instr(lower(p.currency), lower(?)) > 0)`);
+            OR instr(lower(p.currency || char(10) || p.evidence_description || char(10) || p.evidence_limits), lower(?)) > 0)`);
           filterArgs.push(term, term, term);
         }
         if (category) {
@@ -2497,7 +2557,7 @@ const viewerId = getCookie(request, "value_owner");
         const commentSignalsJoin = needsCommentSignals ? "LEFT JOIN comment_signals cs ON cs.post_id = p.id" : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash, p.evidence_description, p.evidence_limits, p.evidence_context, p.evidence_prior_estimates
             FROM posts p
             WHERE ${filterSql}
           ),
@@ -2523,6 +2583,7 @@ const viewerId = getCookie(request, "value_owner");
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
+            p.evidence_description,p.evidence_limits,p.evidence_context,p.evidence_prior_estimates,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_display_name,
             CASE WHEN ? <> '' AND cp.owner_hash = ? THEN 1 ELSE 0 END AS creator_is_own,
@@ -2557,6 +2618,7 @@ const viewerId = getCookie(request, "value_owner");
             } : null,
             imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: postCurrency,
+            ...evidenceSummary(post),
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
             views: Number(post.views || 0), votes, revealed,
             average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
@@ -2779,6 +2841,7 @@ const viewerId = getCookie(request, "value_owner");
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
+            p.evidence_description,p.evidence_limits,p.evidence_context,p.evidence_updated_at,p.evidence_prior_estimates,
             COALESCE((SELECT GROUP_CONCAT(ordered_media.media_key, '|') FROM (SELECT pm.media_key FROM post_media pm WHERE pm.post_id = p.id ORDER BY pm.position ASC) AS ordered_media), p.image_key) AS gallery_keys,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor,
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
@@ -2800,7 +2863,7 @@ const viewerId = getCookie(request, "value_owner");
         const galleryKeys = (post.gallery_keys || post.image_key || "").split("|").filter(Boolean);
         return json({
           id: post.id, title: post.title, category: post.category, imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
-          imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency,
+          imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency, evidence:evidenceView(post),
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
           viewerHasEstimated: Boolean(post.viewer_has_estimated),
           viewerCanEstimate: !viewerIsCreator,
@@ -2830,6 +2893,8 @@ const viewerId = getCookie(request, "value_owner");
         const category = body?.category;
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
         const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
+        const evidence=evidenceInput(body?.evidence,category);
+        if(!evidence)return json({error:"INVALID_EVIDENCE"},400);
 
         if (
           !title ||
@@ -2852,11 +2917,14 @@ const viewerId = getCookie(request, "value_owner");
           const image = await env.MEDIA.get(key);
           if (!image || image.customMetadata?.ownerHash !== ownerHash) return json({ error: "MEDIA_NOT_OWNED" }, 403);
         }
+        const evidenceVersion=evidence.description || evidence.limits || evidence.context ? crypto.randomUUID().replaceAll("-","") : null;
         const publishStatements = [
           env.DB.prepare(`
-            INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
-          `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey),
+            INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key,
+              evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END)
+          `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey,
+            evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion),
           ...imageKeys.map((key, position) =>
             env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
           )
@@ -3686,7 +3754,8 @@ const viewerId = getCookie(request, "value_owner");
         // Fetch one extra row to determine whether another page exists without
         // running a separate COUNT query on every admin navigation.
         const { results = [] } = await env.DB.prepare(`
-          SELECT r.id, r.post_id, p.title, r.reason, r.details, r.status, r.created_at
+          SELECT r.id, r.post_id, p.title, r.reason, r.details, r.status, r.created_at,
+            p.evidence_description,p.evidence_limits,p.evidence_context,p.evidence_updated_at,p.evidence_prior_estimates
           FROM post_reports r
           JOIN posts p ON p.id = r.post_id
           WHERE r.status = ?
