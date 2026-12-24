@@ -815,7 +815,15 @@ class FakeD1 {
     for (const statement of statements) {
       const q = statement.sql.replace(/\s+/g, " ").trim();
       const a = statement.boundArgs;
-      if (q.startsWith("UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)")) {
+      if (q.startsWith("UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE id = ? AND owner_hash = ? AND read_at IS NULL")) {
+        const row = this.notifications.get(a[0]);
+        changes = Boolean(row && row.owner_hash === a[1] && row.read_at == null) ? 1 : 0;
+        if (changes) row.read_at = "2026-12-21 12:00:00";
+      } else if (q.startsWith("UPDATE creator_notifications SET read_at = NULL WHERE id = ? AND owner_hash = ? AND read_at IS NOT NULL")) {
+        const row = this.notifications.get(a[0]);
+        changes = Boolean(row && row.owner_hash === a[1] && row.read_at != null) ? 1 : 0;
+        if (changes) row.read_at = null;
+      } else if (q.startsWith("UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)")) {
         const [nextStatus, id, expected, ownerHash] = a;
         const comment = this.comments.get(id);
         const post = comment && this.posts.get(comment.post_id);
@@ -3996,6 +4004,30 @@ test("global unread notification count is authenticated, private per owner, and 
   const responseB=await worker.fetch(request("/api/me/notifications/unread-count",{headers:{Cookie:"value_owner="+ownerB}}),e);
   assert.equal(responseB.status,200);
   assert.deepEqual(await responseB.json(),{unreadCount:1});
+});
+
+test("bulk notification updates are authenticated, bounded, owner-scoped, and idempotent", async () => {
+  const e = env();
+  const ownerA = "11111111-1111-4111-8111-111111111111";
+  const ownerB = "22222222-2222-4222-8222-222222222222";
+  const hashA = await sha256ForTest(ownerA), hashB = await sha256ForTest(ownerB);
+  e.DB.notifications.set("a-1", {id:"a-1",owner_hash:hashA,read_at:null});
+  e.DB.notifications.set("a-2", {id:"a-2",owner_hash:hashA,read_at:"2026-12-20 10:00:00"});
+  e.DB.notifications.set("b-1", {id:"b-1",owner_hash:hashB,read_at:null});
+  const anonymous = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",body:{action:"read",ids:["a-1"]}}),e);
+  assert.equal(anonymous.status,401);
+  const invalid = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"delete",ids:["a-1"]}}),e);
+  assert.equal(invalid.status,400);
+  const tooMany = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"read",ids:Array.from({length:11},(_,i)=>"id-"+i)}}),e);
+  assert.equal(tooMany.status,400);
+  const read = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"read",ids:["a-1","b-1"]}}),e);
+  assert.equal(read.status,200);
+  assert.deepEqual(await read.json(),{ok:true,action:"read",requested:2,updated:1,unreadCount:0});
+  assert.equal(e.DB.notifications.get("a-1").read_at !== null,true);
+  assert.equal(e.DB.notifications.get("b-1").read_at,null,"another creator's notification must not change");
+  const unread = await worker.fetch(request("/api/me/notifications/bulk",{method:"POST",headers:{Cookie:"value_owner="+ownerA},body:{action:"unread",ids:["a-1","a-2"]}}),e);
+  assert.equal(unread.status,200);
+  assert.deepEqual(await unread.json(),{ok:true,action:"unread",requested:2,updated:1,unreadCount:2});
 });
 
 test("creator notification read writes are owner-scoped, idempotent, and update unread counts", async () => {
