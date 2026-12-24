@@ -3754,7 +3754,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
       // A transparent activity index, derived only from the creator's
       // existing server analytics. It is not a reputation or trust score.
       const contributionSignals = {
-        posts: Math.max(0, Number(s.posts || 0)),
+        posts: Math.max(0, Number(s.active || 0)),
         views: Math.max(0, Number(s.views || 0)),
         estimates: Math.max(0, Number(s.estimates || 0)),
         followers: Math.max(0, Number(s.followers || 0)),
@@ -3781,7 +3781,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
         <div class="section-title"><h4 style="margin:0">创作者活跃贡献指数</h4><span class="pill">${esc(contributionLevel.name)}</span></div>
         <div class="space-intro">
           <div class="space-stat"><span class="muted">当前指数</span><strong>${contributionScore.toLocaleString()}</strong><span class="muted">透明活动积分</span></div>
-          <div class="space-stat"><span class="muted">发布作品</span><strong>${contributionSignals.posts.toLocaleString()}</strong><span class="muted">每件 10 分</span></div>
+          <div class="space-stat"><span class="muted">发布作品</span><strong>${contributionSignals.posts.toLocaleString()}</strong><span class="muted">每件有效作品 10 分</span></div>
           <div class="space-stat"><span class="muted">内容触达</span><strong>${contributionSignals.views.toLocaleString()}</strong><span class="muted">每 10 次 1 分</span></div>
           <div class="space-stat"><span class="muted">社区参与</span><strong>${(contributionSignals.estimates + contributionSignals.followers + contributionSignals.revealed).toLocaleString()}</strong><span class="muted">估价、关注及揭晓</span></div>
         </div>
@@ -3789,7 +3789,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
           <div style="height:100%;width:${contributionProgress}%;background:var(--lime);border-radius:99px"></div>
         </div>
         <p class="muted" style="margin:0">${nextContributionLevel ? "距离下一等级「"+esc(nextContributionLevel.name)+"」还差 "+Math.max(0,nextContributionLevel.min-contributionScore).toLocaleString()+" 分。" : "已达到当前最高活动等级。"}</p>
-        <p class="muted" style="margin:8px 0 0">计算规则：作品 10 分、每 10 次触达 1 分、每份估价 2 分、每位关注者 5 分、每件达到揭晓门槛的作品 8 分。仅用于展示活跃情况，不代表信用、专业能力、内容质量认证或现金权益；可能随统计数据修正而变化。</p>
+        <p class="muted" style="margin:8px 0 0">计算规则：有效作品 10 分、每 10 次触达 1 分、每份估价 2 分、每位关注者 5 分、每件达到揭晓门槛的作品 8 分。仅用于展示活跃情况，不代表信用、专业能力、内容质量认证或现金权益；可能随统计数据修正而变化。</p>
       </section>`;
       const milestoneDefinitions = [
         {key:"publish",title:"发布第一件作品",metric:Number(s.posts||0),target:1,unit:"件",action:"完善标题、分类和关键信息，发布第一件公开作品。"},
