@@ -73,9 +73,22 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0038_media_deletion_tombstones.sql").read_text())
         self.db.executescript((MIGRATIONS / "0039_creator_pause_state.sql").read_text())
         self.db.executescript((MIGRATIONS / "0040_voter_estimate_history.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0041_creator_outcomes.sql").read_text())
 
     def tearDown(self):
         self.db.close()
+
+    def test_outcomes_enforce_money_and_disclosure_constraints(self):
+        root = "INSERT INTO creator_outcomes (post_id,kind,amount_minor,shared,sample_count,snapshot_minor,revision) VALUES ('post-1',?,?,?,?,?,'revision')"
+        for bad in [('sold',None,0,0,None),('not_sold',100,0,0,None),('sold',1,1,4,111),('sold',1,1,5,None)]:
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(root,bad)
+        self.db.execute(root,('sold',111,1,5,110))
+        self.db.execute("UPDATE posts SET status='hidden' WHERE id='post-1'")
+        self.db.execute("UPDATE posts SET status='active' WHERE id='post-1'")
+        self.assertEqual(self.db.execute('SELECT shared FROM creator_outcomes').fetchone()[0],0)
+        self.db.execute("DELETE FROM posts WHERE id='post-1'")
+        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM creator_outcomes').fetchone()[0],0)
 
     def test_creator_pause_state_preserves_moderation_and_children(self):
         self.assertEqual(self.db.execute("SELECT creator_paused FROM posts WHERE id='post-1'").fetchone(), (0,))
@@ -689,7 +702,7 @@ class MigrationTests(unittest.TestCase):
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 40)
+        self.assertEqual(len(migration_files), 41)
 
 
 if __name__ == "__main__":

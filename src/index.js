@@ -530,12 +530,105 @@ async function creatorBenchmarks(request, env, url) {
   return json({ days: Number(days), category, currency, state, total, items, limit: BENCHMARK_PAGE_SIZE, nextOffset: end < total ? end : null });
 }
 
+// The snapshot belongs to the time of first reporting, not the date of a
+// transaction. Do not feed this self-reported data into market estimates.
+function outcomeView(row, privateFields = false) {
+  if (!row || !row.kind) return null;
+  const scale = currencyScale(row.currency);
+  return { kind: row.kind, currency: row.currency, source: "creator_reported",
+    amount: row.amount_minor == null ? null : row.amount_minor / scale,
+    snapshot: row.snapshot_minor == null ? null : {
+      median: row.snapshot_minor / scale, votes: row.sample_count,
+      difference: row.amount_minor == null ? null : (row.amount_minor - row.snapshot_minor) / scale
+    }, recordedAt: row.recorded_at,
+    ...(privateFields ? { shared: Boolean(row.shared), revision: row.revision } : {}) };
+}
+
+async function outcomeApi(request, env, url, ownerRoute, id) {
+  const method = request.method;
+  if (id != null && !validId(id)) return json({error:"INVALID_POST_ID"},400);
+  if (!ownerRoute) {
+    if (method !== "GET") return json({error:"METHOD_NOT_ALLOWED"},405);
+    const rate = await enforceRateLimit(env,request,"outcome-public",80,15*60);
+    if (!rate.allowed) return rateLimited(rate.retryAfter);
+    // A missing, hidden, private or unrevealed result looks identical. Limit
+    // the reveal check to five actual independent bid rows, not posts.votes.
+    const row = await env.DB.prepare(`
+      SELECT o.*, p.currency FROM creator_outcomes o JOIN posts p ON p.id=o.post_id
+      WHERE p.id=? AND p.status='active' AND o.shared=1
+        AND EXISTS (SELECT 1 FROM bids b WHERE b.post_id=p.id LIMIT 1 OFFSET 4)
+    `).bind(id).first();
+    return json({outcome: outcomeView(row)});
+  }
+  const owner = getCookie(request,"value_owner");
+  if (!isValidOwnerId(owner)) return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+  if (id == null ? method !== "GET" : !["GET","PUT","DELETE"].includes(method)) return json({error:"METHOD_NOT_ALLOWED"},405);
+  const read = method === "GET";
+  const rate = await enforceRateLimit(env,request,read ? "outcome-owner-read" : "outcome-owner-write",read ? 90 : 30,15*60);
+  if (!rate.allowed) return rateLimited(rate.retryAfter);
+  const hash = await sha256Hex(owner);
+  if (id == null) {
+    const before = url.searchParams.get("before");
+    const split = before == null ? null : before.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\|([^|]{1,100})$/);
+    if (before != null && (!split || !validId(split[2]))) return json({error:"INVALID_OUTCOME_CURSOR"},400);
+    const parts = split ? [split[1],split[1],split[2]] : [];
+    const rows = (await env.DB.prepare(`SELECT o.*, p.title, p.currency FROM posts p
+      JOIN creator_outcomes o ON o.post_id=p.id WHERE p.owner_hash=?
+      ${split ? "AND (o.recorded_at < ? OR (o.recorded_at=? AND o.post_id < ?))" : ""}
+      ORDER BY o.recorded_at DESC,o.post_id DESC LIMIT 21`).bind(hash,...parts).all()).results;
+    const page = rows.slice(0,20), last = page.at(-1);
+    const summary = await env.DB.prepare(`SELECT COUNT(*) total,
+      COALESCE(SUM(o.kind='sold'),0) sold, COALESCE(SUM(o.kind='not_sold'),0) notSold
+      FROM posts p JOIN creator_outcomes o ON o.post_id=p.id WHERE p.owner_hash=?`).bind(hash).first();
+    return json({items:page.map(row=>({postId:row.post_id,title:row.title,...outcomeView(row,true)})),
+      summary, nextCursor:rows.length>20 ? last.recorded_at+"|"+last.post_id : null});
+  }
+  const post = await env.DB.prepare(`SELECT p.title,p.status,p.creator_paused,p.currency,o.*
+    FROM posts p LEFT JOIN creator_outcomes o ON o.post_id=p.id WHERE p.id=? AND p.owner_hash=?`).bind(id,hash).first();
+  if (!post) return json({error:"POST_NOT_FOUND"},404);
+  if (read) return json({outcome:outcomeView(post,true),currency:post.currency,title:post.title,canShare:post.status==="active",canEdit:post.status==="active" || (post.status==="hidden" && !!post.creator_paused)});
+  const body = await readJson(request);
+  if (!body || !("revision" in Object(body)) || !(body.revision === null || (typeof body.revision === "string" && /^[a-f0-9]{32}$/.test(body.revision)))) return json({error:"INVALID_OUTCOME_REVISION"},400);
+  if ((post.revision ?? null) !== body.revision) return json({error:"OUTCOME_CHANGED"},409);
+  if (method === "DELETE") {
+    if (!post.revision) return json({ok:true});
+    const removed = await env.DB.prepare(`DELETE FROM creator_outcomes WHERE post_id=? AND revision=?
+      AND EXISTS(SELECT 1 FROM posts WHERE id=? AND owner_hash=?) RETURNING post_id`).bind(id,body.revision,id,hash).first();
+    return removed ? json({ok:true}) : json({error:"OUTCOME_CHANGED"},409);
+  }
+  if (!["sold","not_sold"].includes(body.kind) || typeof body.shared !== "boolean") return json({error:"INVALID_OUTCOME"},400);
+  const amount = body.kind === "sold" ? parseMinorAmount(body.amount,post.currency) : null;
+  if ((body.kind === "sold" && amount == null) || (body.kind === "not_sold" && body.amount != null)) return json({error:"INVALID_OUTCOME_AMOUNT"},400);
+  if (post.status !== "active" && (post.status !== "hidden" || !post.creator_paused || body.shared)) return json({error:"OUTCOME_NOT_EDITABLE"},409);
+  const revision = crypto.randomUUID().replaceAll("-","");
+  const editable = "p.owner_hash=? AND (p.status='active' OR (p.status='hidden' AND p.creator_paused=1 AND ?=0))";
+  let row;
+  if (post.revision) {
+    row = await env.DB.prepare(`UPDATE creator_outcomes SET kind=?,amount_minor=?,shared=?,revision=?
+      WHERE post_id=? AND revision=? AND EXISTS(SELECT 1 FROM posts p WHERE p.id=? AND ${editable}) RETURNING *`)
+      .bind(body.kind,amount,+body.shared,revision,id,body.revision,id,hash,+body.shared).first();
+  } else {
+    row = await env.DB.prepare(`WITH ranked AS (
+      SELECT amount_minor,ROW_NUMBER() OVER(ORDER BY amount_minor,id) n,COUNT(*) OVER() total
+      FROM bids WHERE post_id=? AND amount_minor IS NOT NULL
+    ), snapshot AS (SELECT COUNT(*) n, CASE WHEN COUNT(*)>=5 THEN
+      ROUND(AVG(CASE WHEN n IN ((total+1)/2,(total+2)/2) THEN amount_minor END)) END median FROM ranked)
+    INSERT INTO creator_outcomes(post_id,kind,amount_minor,shared,revision,sample_count,snapshot_minor)
+      SELECT p.id,?,?,?,?,s.n,s.median FROM posts p CROSS JOIN snapshot s WHERE p.id=? AND ${editable}
+      ON CONFLICT(post_id) DO NOTHING RETURNING *`).bind(id,body.kind,amount,+body.shared,revision,id,hash,+body.shared).first();
+  }
+  return row ? json({outcome:outcomeView({...row,currency:post.currency},true)}) : json({error:"OUTCOME_CHANGED"},409);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
 
     try {
+      if (url.pathname === "/api/me/outcomes") return await outcomeApi(request, env, url, true, null);
+      const outcomePath = url.pathname.match(/^\/api\/(me\/)?posts\/([^/]+)\/outcome$/);
+      if (outcomePath) return await outcomeApi(request, env, url, Boolean(outcomePath[1]), outcomePath[2]);
       if (url.pathname === "/robots.txt" && method === "GET") {
         const body = [
           "User-agent: *",
@@ -1958,10 +2051,13 @@ export default {
               (SELECT COUNT(*) FROM pragma_table_info('bids') WHERE name IN
                 ('post_id','voter_id','amount_minor','reveal_seen_at')) AS estimates,
               (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN
-                ('post_id','owner_hash','created_at')) AS saves
+                ('post_id','owner_hash','created_at')) AS saves,
+              (SELECT COUNT(*) FROM pragma_table_info('creator_outcomes') WHERE name IN
+                ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
+              EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes
           `).first();
           const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-            estimates:schema.estimates === 4, saves:schema.saves === 3 };
+            estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1 };
           return json({ ready:Object.values(checks).every(Boolean), checks, sandbox:env.sandbox === true });
         } catch {
           return json({ ready:false, error:"CHECK_UNAVAILABLE" }, 503);

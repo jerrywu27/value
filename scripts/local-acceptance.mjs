@@ -485,6 +485,80 @@ try {
     assert.equal((await call(ageCheck+age)).total,total);
   }
   pass('market and discovery use the same date range and preserve six-week gaps in public trends');
+  {
+    const ownerOutcome = id => '/api/me/posts/'+id+'/outcome';
+    const publicOutcome = async id => (await call('/api/posts/'+id+'/outcome')).outcome;
+    const writeOutcome = (id, body, identity=owner, expect=200) => call(ownerOutcome(id),{cookie:identity,method:'PUT',body,expect});
+    const sold = {kind:'sold',amount:'113.08',shared:false,revision:null};
+    await call('/api/me/outcomes',{expect:401});
+    await call(ownerOutcome(a.id),{cookie:other,expect:404});
+    await writeOutcome(a.id,sold,other,404);
+    const initial=(await writeOutcome(a.id,sold)).outcome;
+    assert.equal(initial.amount,113.08);
+    assert.equal(initial.shared,false);
+    assert.deepEqual(initial.snapshot,{median:120,votes:5,difference:-6.92});
+    assert.equal(await publicOutcome(a.id),null);
+    await writeOutcome(a.id,sold,owner,409);
+    // Supply a different sixth bid; corrections must retain the original median.
+    await call('/api/posts/'+a.id+'/bids',{method:'POST',cookie:cookie('value_voter'),body:{amount:'900'},expect:201,ip:'192.0.2.98'});
+    const shared=(await writeOutcome(a.id,{...sold,shared:true,revision:initial.revision})).outcome;
+    assert.deepEqual(shared.snapshot,initial.snapshot);
+    const visible=await publicOutcome(a.id);
+    assert.deepEqual(Object.keys(visible).sort(),['amount','currency','kind','recordedAt','snapshot','source']);
+    assert.equal(visible.source,'creator_reported');
+    const ledger=await call('/api/me/outcomes',{cookie:owner});
+    assert.deepEqual(ledger.summary,{total:1,sold:1,notSold:0});
+    assert.equal(ledger.items[0].postId,a.id);
+    assert.deepEqual((await call('/api/me/outcomes',{cookie:other})).items,[]);
+    await call('/api/me/outcomes?before=bad',{cookie:owner,expect:400});
+    await updateStatus(a.id,owner,'closed');
+    assert.equal(await publicOutcome(a.id),null);
+    await updateStatus(a.id,owner,'active');
+    const revoked=(await call(ownerOutcome(a.id),{cookie:owner})).outcome;
+    assert.equal(revoked.shared,false);
+    assert.notEqual(revoked.revision,shared.revision);
+    assert.equal(await publicOutcome(a.id),null);
+    await writeOutcome(a.id,{...sold,revision:shared.revision},owner,409);
+    const unsold=(await writeOutcome(a.id,{kind:'not_sold',amount:null,shared:true,revision:revoked.revision})).outcome;
+    assert.equal(unsold.amount,null);
+    assert.equal((await publicOutcome(a.id)).snapshot.difference,null);
+    await call(ownerOutcome(a.id),{cookie:owner,method:'DELETE',body:{revision:revoked.revision},expect:409});
+    await call(ownerOutcome(a.id),{cookie:owner,method:'DELETE',body:{revision:unsold.revision}});
+    assert.equal(await publicOutcome(a.id),null);
+    pass('private outcome lifecycle, first-report median, edit conflicts, withdrawal, owner isolation and no automatic republication');
+
+    const outcomePosts=[];
+    for(let i=0;i<22;i++) {
+      const id='journal-page-'+String(i).padStart(2,'0');outcomePosts.push(id);
+      await db.prepare("INSERT INTO posts(id,title,ask,ask_minor,currency,category,owner_hash) VALUES (?, ?, 99,99,'JPY','技能服务',?)")
+        .bind(id,id,ownerHash).run();
+      if(i<21)await db.prepare("INSERT INTO creator_outcomes(post_id,kind,shared,sample_count,revision,recorded_at) VALUES (?,'not_sold',0,0,?,'2025-01-02 03:04:05')")
+        .bind(id,'a'.repeat(32)).run();
+    }
+    const yenId=outcomePosts.at(-1);
+    await writeOutcome(yenId,{...sold,amount:'3.33'},owner,400);
+    await writeOutcome(yenId,{...sold,kind:'not_sold'},owner,400);
+    const without=(await writeOutcome(yenId,{...sold,amount:'135',shared:true})).outcome;
+    assert.equal(without.snapshot,null);
+    assert.equal(await publicOutcome(yenId),null);
+    await db.prepare('UPDATE posts SET votes=100 WHERE id=?').bind(yenId).run();
+    assert.equal(await publicOutcome(yenId),null,'a denormalized vote count cannot unlock a public result');
+    await db.batch(Array.from({length:5},()=>db.prepare('INSERT INTO bids(id,post_id,voter_id,amount,amount_minor) VALUES(?,?,?,100,100)').bind(randomUUID(),yenId,randomUUID())));
+    assert.equal((await publicOutcome(yenId)).amount,135);
+    assert.equal((await publicOutcome(yenId)).snapshot,null,'a formerly blind snapshot must never be backfilled');
+    const firstJournal=await call('/api/me/outcomes',{cookie:owner});
+    const secondJournal=await call('/api/me/outcomes?before='+encodeURIComponent(firstJournal.nextCursor),{cookie:owner});
+    assert.equal(firstJournal.items.length,20);
+    assert.equal(secondJournal.items.length,2);
+    assert.equal(new Set(firstJournal.items.concat(secondJournal.items).map(x=>x.postId)).size,22);
+    assert.equal(secondJournal.nextCursor,null);
+    pass('blind guards, JPY precision, no retroactive snapshots and same-second private journal pagination');
+  }
+  assert.equal((await call('/api/readiness')).checks.outcomes,true);
+  await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
+  const unsafeOutcomes = await call('/api/readiness');
+  assert.equal(unsafeOutcomes.ready,false);
+  assert.equal(unsafeOutcomes.checks.outcomes,false);
   await db.prepare('DROP TABLE saved_posts').run();
   const partial = await call('/api/readiness');
   assert.equal(partial.ready,false);

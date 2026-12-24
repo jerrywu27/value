@@ -93,6 +93,16 @@ try {
   console.log('PASS market coverage, pending price suppression, owner-only benchmarking and filters');
   console.log('PASS personalized ranking, diversity, privacy and owner-scoped tasks');
   console.log('PASS isolated preview community, voting, history, discussion, search and private saves');
+  const op='me/posts/'+id+'/outcome';
+  const privateReport=(await api(op,'PUT',{kind:'sold',amount:'119.25',shared:false,revision:null},owner)).outcome;
+  assert.equal(privateReport.snapshot.difference,-0.75);
+  assert.equal((await api(post+'/outcome')).outcome,null);
+  await api(op,'GET',undefined,viewer,404);
+  const optIn=(await api(op,'PUT',{kind:'sold',amount:'119.25',shared:true,revision:privateReport.revision},owner)).outcome;
+  assert.equal((await api(post+'/outcome')).outcome.amount,119.25);
+  await api(op,'DELETE',{revision:optIn.revision},owner);
+  assert.equal((await api(post+'/outcome')).outcome,null);
+  console.log('PASS durable-object journal create, visibility, snapshot and withdrawal');
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");

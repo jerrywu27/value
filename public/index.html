@@ -505,6 +505,11 @@
   #marketContent .valuation-metric strong {font-size:19px}
   #marketContent .valuation-metric:last-child {grid-column:1/-1}
 }
+#creator-outcomes,.outcome-public,.outcome-entry {margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+#creator-outcomes summary,.outcome-public summary {cursor:pointer;font-weight:bold}
+.outcome-dialog {width:min(460px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}
+.outcome-dialog::backdrop {background:rgba(0,0,0,.65)}
+.outcome-dialog input:not([type=checkbox]),.outcome-dialog select {width:100%}
 </style>
 </head>
 <body>
@@ -533,6 +538,7 @@
 
 <script src="/estimates.js"></script>
 <script src="/market-tools.js"></script>
+<script src="/outcomes.js"></script>
 <script>
 "use strict";
 
@@ -890,6 +896,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
   applyChromeLocale();
   if (catalogOnly) return renderCatalog();
+  window.ValueOutcomes?.refreshLocale();
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
@@ -1915,6 +1922,7 @@ async function renderDetail(id) {
     ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
+    ${revealed ? '<details class="outcome-public" data-outcome-public></details>' : ""}
     ${post.viewerHasEstimated
       ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button><div data-next-pick aria-live="polite"></div></div>`
       : post.viewerCanEstimate === false
@@ -1970,6 +1978,7 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
+  window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
   const next = app.querySelector("[data-next-pick]");
   if (next) {
     const english = uiLocale === "en";
@@ -4152,6 +4161,7 @@ function creatorCardMarkup(item) {
     </section>
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
+        ${window.ValueOutcomes?.manage(item.id) || ""}
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
@@ -4904,6 +4914,7 @@ async function renderSpace() {
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
     </div>
     <details id="creator-benchmarks"></details>
+    <details id="creator-outcomes"></details>
     <section class="panel space-section">
       <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
       <div class="space-intro" style="margin:0 0 14px">
@@ -4979,6 +4990,7 @@ async function renderSpace() {
       <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
     </section>
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注关系保存在服务端，并与匿名创作者凭据关联；使用恢复码可在其他设备恢复。最近浏览记录仅存于当前浏览器。任何获得恢复码的人都可以管理对应创作者内容。</p>`;
+  window.ValueOutcomes?.ledger(app.querySelector("#creator-outcomes"));
   const bench = app.querySelector("#creator-benchmarks");
   if (history.state?.bench) app.prepend(bench);
   if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);

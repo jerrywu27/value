@@ -39,6 +39,8 @@ import m37 from "../migrations/0038_media_deletion_tombstones.sql";
 import m38 from "../migrations/0039_creator_pause_state.sql";
 import m39 from "../migrations/0040_voter_estimate_history.sql";
 
+import m40 from "../migrations/0041_creator_outcomes.sql";
+
 export default [
   ["0001_initial.sql", m0],
   ["0002_prevent_duplicate_bids.sql", m1],
@@ -80,4 +82,5 @@ export default [
   ["0038_media_deletion_tombstones.sql", m37],
   ["0039_creator_pause_state.sql", m38],
   ["0040_voter_estimate_history.sql", m39],
+  ["0041_creator_outcomes.sql", m40],
 ];
