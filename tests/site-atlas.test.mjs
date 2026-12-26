@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8"),js=readFileSync(new URL("../public/site-atlas.js",import.meta.url),"utf8");
+const html=readFileSync(new URL("../src/ui/index.source.html",import.meta.url),"utf8"),js=readFileSync(new URL("../public/site-atlas.js",import.meta.url),"utf8");
 const nav=html.slice(html.indexOf('<nav id="primary-navigation"'),html.indexOf("</nav>",html.indexOf('<nav id="primary-navigation"')));
 test("stable canonical destinations kept exactly once, independent of display order, linked shortcuts point to canonical routes",()=>{
  const pages=[...nav.matchAll(/data-page="([^"]+)" data-go="([^"]+)"/g)].map(m=>{assert.equal(m[1],m[2]);return m[1]});

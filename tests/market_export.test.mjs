@@ -3,7 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const frontend = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const frontend = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
 
 test("market report offers a filter-aware CSV export", () => {
   assert.match(frontend, /id="export-market-csv"/);

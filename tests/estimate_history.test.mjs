@@ -10,7 +10,7 @@ const id = "11d2007c-3229-4178-9899-9baffe9e9c60";
 
 test("the browser history asset is wired to the estimates route and can initialize independently", async () => {
   const ui = await readFile(new URL("../public/estimates.js", import.meta.url), "utf8");
-  const home = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const home = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const window = {};
   vm.runInNewContext(ui, { window });
   assert.equal(typeof window.ValueEstimates.render, "function");

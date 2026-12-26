@@ -35,7 +35,7 @@ test("private estimate-category counts are used only for ranking and are not ret
 });
 
 test("recommendation cards explain estimate-interest and followed-creator reasons without exposing counts", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /结合你关注的创作者和近期估价兴趣推荐/);
   assert.match(html, /根据你近期参与估价的内容类别推荐/);
   assert.match(html, /与你关注的创作者发布类别相关/);

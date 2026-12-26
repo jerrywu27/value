@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
 const marketTools = await readFile(new URL("../public/market-tools.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
@@ -245,7 +245,7 @@ test("valuation history offers selectable date ranges and aggregation granularit
 
 
 test("discovery exposes a shareable seven-day trending sort", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /value="trending">近 7 天热度/);
   assert.match(html, /"newest","near-reveal","for-you","trending","views"/);
   assert.match(html, /sort:sort\.value/);
@@ -253,7 +253,7 @@ test("discovery exposes a shareable seven-day trending sort", async () => {
 
 
 test("trending discovery cards explain recent activity signals", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /const trend = post\.trend/);
   assert.match(html, /value="for-you"/);
   assert.match(html, /basis === "followed-category"/);

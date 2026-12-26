@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+const html=readFileSync(new URL("../src/ui/index.source.html",import.meta.url),"utf8");
 const section=(start,end)=>{const i=html.indexOf(start),j=html.indexOf(end,i+1);assert.ok(i>=0&&j>i);return html.slice(i,j)};
 const policy=section("function requiresOwnerBootstrap(","async function loadTurnstileConfig()");
 const parse=new Function(section("function requiresOwnerBootstrap(","async function api(")+";return requiresOwnerBootstrap")();

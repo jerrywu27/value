@@ -4,15 +4,18 @@
 
 [分层发现与同类研究：16 个可选细分类](docs/TAXONOMY.md) · [创作者经营实验台：行动、真实窗口与复盘](docs/CREATOR_EXPERIMENTS.md) · [盲估判断手记：封存、私密对照与删除](docs/BLIND_NOTES.md) · [同规格估价研究台：筛选、样本口径与局限](docs/RESEARCH_LAB.md) · [弱网首屏：改动、实测与复测方法](docs/ROUTE_STARTUP.md)
 
+[移动端首访与回访性能、拆包和复测方法](docs/STATIC_DELIVERY.md) · [创作者首次发布工作室](docs/CREATOR_STUDIO.md)
+
 ## 本地开发
 
-项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/worker.js`，业务在 `src/index.js`，网页为 `public/index.html`，数据库迁移位于 `migrations/`。
+项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/worker.js`，业务在 `src/index.js`，网页可维护源文件为 `src/ui/index.source.html`，实际部署 `public/index.html` 和 `public/delivery/`，数据库迁移位于 `migrations/`。
 
 运行测试：
 
 ```bash
+npm run build:delivery  # 修改网页模板或社区组件后重新生成静态交付包
 node --check src/index.js
-node --test tests/*.test.mjs
+npm test  # 同时检查生成产物与源文件一致
 python -m unittest discover -s tests -v
 ```
 

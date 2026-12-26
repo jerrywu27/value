@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-const frontend = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const frontend = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
 const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
 
 test("creator analytics is a protected owner-scoped endpoint", () => {

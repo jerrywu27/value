@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 test("inline browser scripts parse without syntax errors", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
     .filter(match => !/\bsrc\s*=/.test(match[1]))
     .map(match => match[2]);
@@ -18,7 +18,7 @@ test("inline browser scripts parse without syntax errors", async () => {
 });
 
 test("admin queue ignores stale responses when switching between reports and audit", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /let adminQueueRequestId = 0/);
   assert.match(html, /adminCurrentView = "reports"/);
   assert.match(html, /adminCurrentView = "audit"/);
@@ -28,7 +28,7 @@ test("admin queue ignores stale responses when switching between reports and aud
 
 
 test("price statistics communicate sample maturity and avoid falsely claiming identity-verified independent bids", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function priceInsight(post)");
   const end = html.indexOf("function card(post)", start);
   assert.ok(start >= 0 && end > start);
@@ -46,7 +46,7 @@ test("price statistics communicate sample maturity and avoid falsely claiming id
 
 
 test("bid submission prevents concurrent duplicate form submissions and uses accurate estimate wording", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("async function submitBid(event, id)");
   const end = html.indexOf("\nfunction shareText", start);
   assert.ok(start >= 0 && end > start);
@@ -63,7 +63,7 @@ test("bid submission prevents concurrent duplicate form submissions and uses acc
 
 
 test("all user-facing participation and share language avoids implying identity verification", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.doesNotMatch(html, /份独立报价|independent bids|independent estimate/i);
   assert.doesNotMatch(worker, /提交独立估价|Submit an independent estimate/i);
@@ -73,7 +73,7 @@ test("all user-facing participation and share language avoids implying identity 
 
 
 test("admin moderation serializes all actions for the same report", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("async function moderateReport(button)");
   const end = html.indexOf("\nfunction render(page", start);
   assert.ok(start >= 0 && end > start);
@@ -89,7 +89,7 @@ test("admin moderation serializes all actions for the same report", async () => 
 
 
 test("detail page includes a threaded discussion UI with guarded submission and retry", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /id="discussionTitle"/);
   assert.match(html, /id="commentForm"/);
@@ -107,7 +107,7 @@ test("detail page includes a threaded discussion UI with guarded submission and 
 });
 
 test("discussion pagination deduplicates pages, prevents concurrent loads, and preserves older comments on retry", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("const commentPages = new Map();");
   const end = html.indexOf("\nasync function submitComment", start);
   assert.ok(start >= 0 && end > start);
@@ -124,7 +124,7 @@ test("discussion pagination deduplicates pages, prevents concurrent loads, and p
 
 
 test("older parent threads do not cause paginated replies to disappear", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("async function renderComments(postId, cursor = null)");
   const end = html.indexOf("\nasync function submitComment", start);
   assert.ok(start >= 0 && end > start);
@@ -137,7 +137,7 @@ test("older parent threads do not cause paginated replies to disappear", async (
 
 
 test("personal space keeps authoritative saved state and validated bounded recent history", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /const SAVED_POSTS_KEY = "value_saved_posts_v1"/);
   assert.match(html, /const RECENT_POSTS_KEY = "value_recent_posts_v1"/);
   assert.match(html, /const MAX_LOCAL_POSTS = 30/);
@@ -172,7 +172,7 @@ test("personal space keeps authoritative saved state and validated bounded recen
 
 
 test("market intelligence dashboard is wired to a public privacy-filtered API", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /data-page="market" data-go="market"/);
   assert.match(html, /nav:\["首页","逛逛","话题场","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论","搜索订阅"\]/);
@@ -217,7 +217,7 @@ test("market intelligence dashboard is wired to a public privacy-filtered API", 
   assert.match(html, /不含帖子作者、报价者身份、个人报价明细/);
 });
 test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /valuation-history-v1/);
   assert.match(worker, /HAVING COUNT\(\*\) >= \?/);
@@ -231,7 +231,7 @@ test("detail page exposes a privacy-thresholded historical trend and local compa
   assert.match(html, /对比清单只保存在当前设备/);
 });
 test("detail page exposes a privacy-thresholded historical trend and local comparison workflow", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /valuation-history-v1/);
   assert.match(worker, /HAVING COUNT\(\*\) >= \?/);
@@ -245,7 +245,7 @@ test("detail page exposes a privacy-thresholded historical trend and local compa
   assert.match(html, /对比清单只保存在当前设备/);
 });
 test("deep valuation report communicates robust statistics without claiming verified appraisal", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function valuationReportMarkup(report)");
   const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start);
@@ -287,7 +287,7 @@ test("deep valuation report communicates robust statistics without claiming veri
 
 
 test("creator workspace uses anonymous device ownership and privacy-gated aggregates", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../migrations/0016_creator_ownership.sql", import.meta.url), "utf8");
   assert.match(worker, /\/api\/me\/posts/);
@@ -310,7 +310,7 @@ test("creator workspace uses anonymous device ownership and privacy-gated aggreg
 
 
 test("creator workspace exposes pause and reopen management actions", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /data-creator-status/);
   assert.match(html, /暂停展示/);
@@ -323,7 +323,7 @@ test("creator workspace exposes pause and reopen management actions", async () =
 
 
 test("discussion comments expose reversible helpful reactions with accessible state", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(html, /data-comment-reaction=/);
   assert.match(html, /aria-pressed=/);
@@ -335,7 +335,7 @@ test("discussion comments expose reversible helpful reactions with accessible st
 });
 
 test("creator workspace supports searchable status filters and visible-only bulk selection", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="creator-search"/);
   assert.match(html, /id="creator-status-filter"/);
   assert.match(html, /data-creator-card/);
@@ -349,7 +349,7 @@ test("creator workspace supports searchable status filters and visible-only bulk
 
 
 test("creator workspace sorts filtered posts by recent activity, views, and estimates", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="creator-sort"/);
   assert.match(html, /value="views">浏览最多/);
   assert.match(html, /value="votes">估价最多/);
@@ -361,7 +361,7 @@ test("creator workspace sorts filtered posts by recent activity, views, and esti
 
 
 test("creator workspace labels paused posts correctly and explains empty filter results", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /item\.status === "closed" \? "已暂停"/);
   assert.match(html, /item\.status === "hidden" \? "平台隐藏"/);
   assert.match(html, /data-creator-no-results/);
@@ -372,7 +372,7 @@ test("creator workspace labels paused posts correctly and explains empty filter 
 
 
 test("shared responsive styles keep creator bulk controls usable on narrow screens", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /\.creator-bulk-toolbar\s*\{/);
   assert.match(html, /@media\(max-width:760px\)\s*\{[\s\S]*?\.creator-bulk-toolbar/);
   assert.match(html, /@media\(max-width:380px\)/);
@@ -380,7 +380,7 @@ test("shared responsive styles keep creator bulk controls usable on narrow scree
 });
 
 test("comment reporting uses an inline accessible form instead of blocking prompts", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /data-comment-report-form/);
   assert.match(html, /data-cancel-comment-report/);
   assert.match(html, /addEventListener\("submit", async event => \{/);
@@ -391,7 +391,7 @@ test("comment reporting uses an inline accessible form instead of blocking promp
 });
 
 test("admin interface exposes a separate comment moderation queue", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /showAdminCommentReports/);
   assert.match(html, /api\/admin\/comment-reports/);
   assert.match(html, /data-comment-admin-action/);
@@ -400,7 +400,7 @@ test("admin interface exposes a separate comment moderation queue", async () => 
 });
 
 test("valuation report explains the current price position against mature peer medians", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function valuationReportMarkup(report)");
   const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start);
@@ -415,7 +415,7 @@ test("valuation report explains the current price position against mature peer m
 
 
 test("frontend API serializes object request bodies as JSON", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /body = JSON\.stringify\(body\)/);
   assert.match(html, /body instanceof FormData/);
 });

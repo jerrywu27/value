@@ -167,6 +167,8 @@ try {
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
     const routeBrowser=spawn("python3",["scripts/route-browser.py",String(await mf.ready),id],{stdio:"inherit"});
     assert.equal(await new Promise((resolve,reject)=>{routeBrowser.once("exit",resolve);routeBrowser.once("error",reject)}),0);
+    const delivery=spawn("python3",["scripts/delivery-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((ok,no)=>{delivery.once("exit",ok);delivery.once("error",no)}),0);
   }
   // New private-note account is disjoint from the rest of this disposable sandbox.
   const noteOwner='value_owner='+randomUUID(),noteVoter='value_voter='+randomUUID();

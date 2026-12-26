@@ -1255,7 +1255,7 @@ test("uploaded media can only be attached by its creator and appears on the post
 });
 
 test("gallery upload locks conflicting editor actions until the upload settles", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /function setGalleryEditorBusy\(panel, busy\)/);
   assert.ok(html.includes("[data-gallery-save], [data-gallery-cancel], [data-gallery-library-open], [data-gallery-library-close], [data-gallery-library-add], [data-gallery-library-more], [data-gallery-move], [data-gallery-remove], [data-gallery-upload]"));
   assert.match(html, /if \(!panel \|\| panel\.dataset\.galleryBusy === "true"\) return;/);
@@ -1786,7 +1786,7 @@ test("reports are validated, rate limited, and deduplicated per reporter", async
 
 
 test("inline browser JavaScript parses without syntax errors", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
   assert.ok(scripts.length > 0, "expected at least one inline script");
   for (const script of scripts) assert.doesNotThrow(() => new Function(script));
@@ -1991,7 +1991,7 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
 
 
 test("discovery filters currencies and never compares medians across currencies", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="currencyFilter"/);
   assert.match(html, /api\(\`\/api\/discover\?/);
   assert.ok(html.includes('const matchesCurrency = !currency || (post.currency || "CNY") === currency'));
@@ -2002,7 +2002,7 @@ test("discovery filters currencies and never compares medians across currencies"
 });
 
 test("discovery search matches title, category, currency, and normalized full-width text", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function filterDiscoverPosts");
   const end = html.indexOf("\nfunction renderDiscover", start);
   assert.ok(start >= 0 && end > start, "expected discovery helpers");
@@ -2022,7 +2022,7 @@ test("discovery search matches title, category, currency, and normalized full-wi
 });
 
 test("English localization covers post details and can restore Chinese after switching back", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /localizedOriginalText = new WeakMap\(\)/);
   assert.match(html, /if \(uiLocale !== "en"\)[\s\S]*node\.nodeValue = original/);
   assert.match(html, /"你觉得值多少？":"What do you think it’s worth\?"/);
@@ -2033,12 +2033,12 @@ test("English localization covers post details and can restore Chinese after swi
 });
 
 test("English locale leaves user-generated post titles unchanged", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /closest\("\.detail-title, article\.card h3, \.leader a\[data-open-post\]"\)/);
 });
 
 test("English locale updates SEO metadata and currency number locale", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /description:"Real people, real things, community estimates/);
   assert.match(html, /meta\[property="og:description"\]/);
   assert.match(html, /meta\[property="og:locale"\]/);
@@ -2047,7 +2047,7 @@ test("English locale updates SEO metadata and currency number locale", async () 
 });
 
 test("English locale covers homepage and rankings copy", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /"怎么玩":"How it works"/);
   assert.match(html, /"开始逛逛 ↗":"Explore ↗"/);
   assert.match(html, /"人气榜":"Popular posts"/);
@@ -2056,7 +2056,7 @@ test("English locale covers homepage and rankings copy", async () => {
 });
 
 test("English locale translates core publish, discovery, moderation, and live feedback", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /const APP_EN = new Map/);
   assert.match(html, /function localizeAppContent\(\)/);
   assert.match(html, /new MutationObserver\(\(\) => localizeAppContent\(\)\)/);
@@ -2070,7 +2070,7 @@ test("English locale translates core publish, discovery, moderation, and live fe
 });
 
 test("frontend exposes a persistent bilingual chrome toggle without changing default locale", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /<html lang="zh-CN">/);
   assert.match(html, /id="language-toggle"/);
   assert.match(html, /const UI_LOCALE_KEY = "value_ui_locale"/);
@@ -2085,7 +2085,7 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
 });
 
 test("share copy and native share title follow the selected interface language", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /function shareText\(post, locale = "zh-CN"\)/);
   assert.match(html, /if \(locale === "en"\) \{/);
   assert.match(html, /estimates: median/);
@@ -2096,7 +2096,7 @@ test("share copy and native share title follow the selected interface language",
 });
 
 test("share fallback is localized and recovers when native sharing is unavailable", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("async function sharePost(id)");
   const end = html.indexOf("\n}", start) + 2;
   assert.ok(start >= 0 && end > start, "expected sharePost implementation");
@@ -2108,7 +2108,7 @@ test("share fallback is localized and recovers when native sharing is unavailabl
 });
 
 test("publish and bid forms expose mobile decimal input and accessible labels", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题/);
   assert.match(html, /id="ask" type="number" inputmode="decimal"[^>]*aria-label="你的心理价/);
   assert.match(html, /id="category" aria-label="内容分类" required/);
@@ -2116,7 +2116,7 @@ test("publish and bid forms expose mobile decimal input and accessible labels", 
 });
 
 test("frontend offers per-post currencies and formats all prices by currency", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   for (const currency of ["CNY", "USD", "SGD", "HKD", "EUR", "GBP", "JPY"]) {
     assert.match(html, new RegExp(`<option value="${currency}">`));
   }
@@ -2127,7 +2127,7 @@ test("frontend offers per-post currencies and formats all prices by currency", a
 });
 
 test("homepage exposes search and social preview metadata", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /<meta name="robots" content="index,follow,max-image-preview:large">/);
   assert.match(html, /<meta property="og:type" content="website">/);
   assert.match(html, /<meta property="og:title" content="值不值｜给生活标个价">/);
@@ -2198,7 +2198,7 @@ test("hidden posts disappear from discovery and reject view and bid writes", asy
 });
 
 test("browser HTML escaping neutralizes markup in user-controlled text", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const match = html.match(/function esc\(value\) \{[\s\S]*?\n\}/);
   assert.ok(match, "expected shared HTML escaping helper");
   const escapeHtml = new Function(`${match[0]}; return esc;`)();
@@ -2211,7 +2211,7 @@ test("browser HTML escaping neutralizes markup in user-controlled text", async (
 
 
 test("price insight visualizes aggregate estimates without exposing individual bids", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function hasRevealedPrice");
   const end = html.indexOf("\nfunction card(post)", start);
   assert.ok(start >= 0 && end > start, "expected price validation helpers");
@@ -2246,7 +2246,7 @@ test("price insight visualizes aggregate estimates without exposing individual b
 
 
 test("share copy promotes participation with aggregate results but never leaks publisher price", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function hasRevealedPrice");
   const end = html.indexOf("\nfunction card(post)", start);
   const shareStart = html.indexOf("function shareText(post,");
@@ -2279,7 +2279,7 @@ test("share copy promotes participation with aggregate results but never leaks p
 
 
 test("reveal progress clearly communicates the five-person unlock threshold", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const match = html.match(/function revealProgress\(post\) \{[\s\S]*?\n\}/);
   assert.ok(match, "expected reveal progress helper");
   const renderProgress = new Function("MIN_REVEAL_VOTES", `${match[0]}; return revealProgress;`)(5);
@@ -2305,7 +2305,7 @@ test("reveal progress clearly communicates the five-person unlock threshold", as
 
 
 test("startup network failure offers an in-app retry action", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /async function startApp\(\)/);
   assert.match(html, /data-retry-load/);
   assert.match(html, /if \(retryButton\) startApp\(\)/);
@@ -2314,7 +2314,7 @@ test("startup network failure offers an in-app retry action", async () => {
 
 
 test("successful publish and bid writes keep success independent from optional feed refresh", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const publishStart = html.indexOf('let createdPost;');
   const publishEnd = html.indexOf('go("detail", createdPost.id);', publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
@@ -2338,7 +2338,7 @@ test("successful publish and bid writes keep success independent from optional f
 
 
 test("page supports keyboard focus, skip navigation, and reduced-motion preferences", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /class="skip-link" href="#app"/);
   assert.match(html, /:focus-visible \{ outline:3px solid var\(--lime\)/);
   assert.match(html, /prefers-reduced-motion:reduce/);
@@ -2347,7 +2347,7 @@ test("page supports keyboard focus, skip navigation, and reduced-motion preferen
 
 
 test("price reveal requires the five-bid threshold and internally consistent bounded statistics", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const region = html.slice(html.indexOf("function hasRevealedPrice"), html.indexOf("\nfunction card(post)"));
   const helpers = new Function("MIN_REVEAL_VOTES", `${region}; return {hasRevealedPrice,validPriceStats,priceInsight};`)(5);
   const valid = {votes:5,minimum:100,maximum:500,median:250,average:275};
@@ -2362,7 +2362,7 @@ test("price reveal requires the five-bid threshold and internally consistent bou
 });
 
 test("publisher target price stays hidden in cards and details until five bids", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const cardStart = html.indexOf("function card(post)");
   const cardEnd = html.indexOf("\nasync function loadPosts()",cardStart);
   const cardSource = html.slice(cardStart,cardEnd);
@@ -2376,7 +2376,7 @@ test("publisher target price stays hidden in cards and details until five bids",
 
 
 test("discover filters and sorts by reveal status and validated median price", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function filterDiscoverPosts");
   const end = html.indexOf("\nfunction renderDiscover", start);
   assert.ok(start >= 0 && end > start, "expected discover helpers");
@@ -2404,7 +2404,7 @@ test("discover filters and sorts by reveal status and validated median price", a
 });
 
 test("discovery disagreement ranking uses normalized spread and keeps currencies grouped", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function filterDiscoverPosts");
   const end = html.indexOf("\nfunction renderDiscover", start);
   const validPriceStats = post => post.votes >= 5 &&
@@ -2426,7 +2426,7 @@ test("discovery disagreement ranking uses normalized spread and keeps currencies
 });
 
 test("discovery offers a disagreement sort and slash/Escape search shortcuts", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /value="disagreement">报价分歧最大/);
   assert.match(html, /event\.key === "\/"/);
   assert.match(html, /event\.key === "Escape"/);
@@ -2434,7 +2434,7 @@ test("discovery offers a disagreement sort and slash/Escape search shortcuts", a
 });
 
 test("discover page exposes reveal filters, median sorting, and accessible reset feedback", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="revealFilter" aria-label="按估价揭晓状态筛选"/);
   assert.match(html, /value="price-low"/);
   assert.match(html, /value="price-high"/);
@@ -2446,7 +2446,7 @@ test("discover page exposes reveal filters, median sorting, and accessible reset
 
 
 test("admin post hiding requires an explicit destructive-action confirmation", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("async function moderateReport");
   const end = html.indexOf("\nfunction render(", start);
   const source = html.slice(start, end);
@@ -2541,7 +2541,7 @@ test("post share landing page returns 404 for hidden or missing posts", async ()
 
  
 test("mobile navigation and controls meet touch-target and safe-area layout requirements", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.ok(html.includes("button { min-height:44px }"));
   assert.ok(html.includes("nav { width:100%; gap:6px }"));
   assert.ok(html.includes(".navbtn { flex:1 1 calc(50% - 6px); min-width:0; min-height:44px"));
@@ -2550,7 +2550,7 @@ test("mobile navigation and controls meet touch-target and safe-area layout requ
 });
 
 test("primary navigation exposes a localized accessible landmark", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /id="primary-navigation" aria-label="主导航"/);
   assert.match(html, /navLabel:"主导航"/);
   assert.match(html, /navLabel:"Primary navigation"/);
@@ -2558,7 +2558,7 @@ test("primary navigation exposes a localized accessible landmark", async () => {
 });
 
 test("primary navigation announces the current page to assistive technology", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function updateNavigation(page)");
   const end = html.indexOf("function revealProgress", start);
   assert.ok(start >= 0 && end > start);
@@ -2569,12 +2569,12 @@ test("primary navigation announces the current page to assistive technology", as
 });
 
 test("discovery live result count follows the selected interface language", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.ok(html.includes('uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`'));
 });
 
 test("discovery filters restore from and synchronize to shareable URL parameters", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function renderAdmin", start);
   assert.ok(start >= 0 && end > start);
@@ -2592,7 +2592,7 @@ test("discovery filters restore from and synchronize to shareable URL parameters
 });
 
 test("price insight labels unusually wide quote ranges without accusing users of fraud", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function priceInsight(post)");
   const end = html.indexOf("function card(post)", start);
   assert.ok(start >= 0 && end > start);
@@ -2606,7 +2606,7 @@ test("price insight labels unusually wide quote ranges without accusing users of
 });
 
 test("discovery disables redundant reset actions until filters are active", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function copyDiscoverLink", start);
   assert.ok(start >= 0 && end > start);
@@ -2617,7 +2617,7 @@ test("discovery disables redundant reset actions until filters are active", asyn
 });
 
 test("discovery provides an accessible share-link action and bounds restored search input", async () => {
-  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = html.indexOf("function renderDiscover()");
   const end = html.indexOf("async function copyDiscoverLink", start);
   assert.ok(start >= 0 && end > start);
@@ -2918,7 +2918,7 @@ test("discover API validates filter values and pagination offsets", async () => 
 });
 
 test("discovery UI delegates search, filtering, sorting, and pagination to the server", async () => {
-  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const page = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const start = page.indexOf("function renderDiscover()");
   const end = page.indexOf("async function copyDiscoverLink()", start);
   assert.ok(start >= 0 && end > start);
@@ -2948,7 +2948,7 @@ test("discovery UI delegates search, filtering, sorting, and pagination to the s
 });
 
 test("server-discovered cards stay in the shared cache and use the discover pagination handler", async () => {
-  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const page = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   const discoverStart = page.indexOf("function renderDiscover()");
   const discoverEnd = page.indexOf("async function copyDiscoverLink", discoverStart);
   const discover = page.slice(discoverStart, discoverEnd);
@@ -3014,7 +3014,7 @@ test("single-post API supports direct links beyond the first page and hides unre
 });
 
 test("detail rendering fetches uncached posts so deep share links work past the first page", async () => {
-  const page=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
+  const page=await readFile(new URL("../src/ui/index.source.html",import.meta.url),"utf8");
   const start=page.indexOf("async function renderDetail(id)");
   const end=page.indexOf("\nfunction render(page",start);
   assert.ok(start>=0&&end>start);
@@ -3029,7 +3029,7 @@ test("detail rendering fetches uncached posts so deep share links work past the 
 
 test("price statistics expose quartiles for a robust middle-half estimate range", async () => {
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const page = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(source, /AS q1_minor/);
   assert.match(source, /AS q3_minor/);
   assert.match(source, /q1: revealed && post\.q1_minor/);
@@ -3209,7 +3209,7 @@ test("market overview aggregates only mature active same-currency posts and prot
   assert.equal((await worker.fetch(request("/api/market/overview?currency=CNY&category=invalid"),e)).status,400);
 });
 test("market report discloses mature sample coverage in the UI and CSV export", async () => {
-  const page = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const page = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(page, /summary\.matureCoveragePercent/);
   assert.match(page, /summary\.eligiblePosts/);
   assert.match(page, /成熟样本覆盖率\(%\)/);
