@@ -1,4 +1,5 @@
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
+import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
 import {searchAlerts} from "./search-alerts.js";
 import manifest from "./release-manifest.js";
 import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
@@ -1345,6 +1346,20 @@ export default {
         return await markDiscussionsRead(request, env);
       }
 
+      if(url.pathname==="/api/me/estimates/notes" && method==="GET"){
+        if([...url.searchParams.keys()].some(k=>k!=="page")||url.searchParams.getAll("page").length>1)return json({error:"INVALID_PAGE"},400);
+        const page=url.searchParams.get("page")??"0";if(!/^(0|[1-9][0-9]{0,5})$/.test(page))return json({error:"INVALID_PAGE"},400);
+        const voter=getCookie(request,"value_voter");if(!voter)return json({items:[],more:false});
+        const rate=await enforceRateLimit(env,request,"blind-notes-read",90,60);if(!rate.allowed)return rateLimited(rate.retryAfter);
+        return json(await blindNotes(env.DB,voter,Number(page)*12));
+      }
+      if(url.pathname==="/api/me/estimates/notes/remove" && method==="POST"){
+        if(url.search)return json({error:"INVALID_REQUEST"},400);
+        const voter=getCookie(request,"value_voter"),body=await readJson(request);
+        if(!body||Object.keys(body).length!==1||!validId(body.id))return json({error:"INVALID_REQUEST"},400);
+        const rate=await enforceRateLimit(env,request,"blind-notes-remove",30,60);if(!rate.allowed)return rateLimited(rate.retryAfter);
+        return (await removeBlindNote(env.DB,voter,body.id))?json({removed:true}):json({error:"NOT_FOUND"},404);
+      }
       if (method === "GET" && url.pathname === "/api/me/estimates/review") {
         return await reviewEstimates(request, env.DB);
       }
@@ -3350,7 +3365,7 @@ export default {
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_name,
             COALESCE((SELECT 1 FROM bids viewer_bid WHERE viewer_bid.post_id = p.id AND viewer_bid.voter_id = ? LIMIT 1), 0) AS viewer_has_estimated,
-            p.owner_hash
+            p.owner_hash,p.note_context_version
           FROM posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
@@ -3367,6 +3382,7 @@ export default {
         return json({
           id: post.id, title: post.title, category: post.category, imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
           imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency, evidence:evidenceView(post),
+          ...(!revealed?{noteContext:Number(post.note_context_version||0)}:{}),
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
           viewerHasEstimated: Boolean(post.viewer_has_estimated),
           viewerCanEstimate: !viewerIsCreator,
@@ -3544,13 +3560,17 @@ export default {
 
         const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
+        const hasNote=Object.hasOwn(body||{},"blindNote");
+        const note=hasNote?parseBlindNote(body.blindNote,amountMinor,currency,parseMinorAmount):null;
+        if(hasNote&&!note)return json({error:"INVALID_BLIND_NOTE"},400);
+        const newBidId=crypto.randomUUID();
         // Keep the accepted estimate, aggregate read, and threshold notification
         // in one D1 batch. If a later statement fails, D1 rolls the whole batch back,
         // so a retry cannot be stranded behind an already-inserted estimate.
         const statements = [
           env.DB.prepare(
             "INSERT INTO bids (post_id, amount, voter_id, amount_minor, id) VALUES (?, ?, ?, ?, ?)"
-          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor, crypto.randomUUID()),
+          ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor, newBidId),
           env.DB.prepare(`
             SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
             FROM bids
@@ -3565,10 +3585,12 @@ export default {
           ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES));
         }
 
+        if(note)statements.push(env.DB.prepare("INSERT INTO blind_estimate_notes(bid_id,context_version,basis,low_minor,high_minor) VALUES(?,?,?,?,?)").bind(newBidId,note.version,note.basis,note.lo,note.hi));
         let batchResults;
         try {
           batchResults = await env.DB.batch(statements);
         } catch (error) {
+          if(note && String(error?.message||"").includes("BLIND_NOTE_CHANGED"))return json({error:"BLIND_NOTE_CHANGED"},409);
           if (String(error?.message || "").toLowerCase().includes("unique")) {
             return setVoterCookie(
               json({ error: "ALREADY_BID" }, 409),

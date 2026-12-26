@@ -106,6 +106,11 @@ window.ValueEstimates = (() => {
         </div>
         <button type="button" data-estimate-next>${t("去帮人揭晓 ↗", "Help reveal a price")}</button>
       </div>
+      <details class="blind-notebook" data-private-notes>
+        <summary>${t("我的盲估判断手记","My blind reasoning notebook")}</summary>
+        <p>${t("只对比原始区间与至少五份其他报价的中位数，不含你自己。其他报价可能在揭晓后提交。群体不是真值，这不是正确率、成交价或评分。资料变化后停止对照。清除报价 Cookie 或使用另一浏览器将无法查看。","Compares your original range against at least five other estimates, excluding yours. Some may have been submitted after reveal. Consensus is not truth, a sale price or a score. Changes to the post stop comparison. A different browser or cleared voter cookie cannot access these notes.")}</p>
+        <p role="status" data-note-status></p><div data-note-list></div>
+      </details>
       <details class="estimate-review" hidden>
         <summary>${t("估价复盘 · 我与群体的判断差多少？", "My estimates compared with the crowd")}</summary>
         <div data-review-body aria-live="polite"></div>
@@ -129,6 +134,7 @@ window.ValueEstimates = (() => {
         "The median includes your estimate and changes with new bids. The difference is not a sale price or an accuracy score.")}</p>
     </section>`;
     const root = app.querySelector(".estimate-page");
+    noteVault(root.querySelector("[data-private-notes]"));
     const list = root.querySelector(".estimate-list");
     const message = root.querySelector("[data-estimate-message]");
     const buttons = [...root.querySelectorAll("[data-estimate-filter]")];
@@ -275,5 +281,82 @@ window.ValueEstimates = (() => {
     void load();
   }
 
-  return { render, refreshBadge };
+  const noteBases={spec:["型号与规格","Model and specification"],condition:["成色与磨损","Condition and wear"],comparables:["了解的可比对象","Familiar comparable items"],delivery:["工作量与交付","Effort and delivery"],limits:["缺失信息与限制","Missing details or limitations"]};
+  const noteLabel=k=>Object.hasOwn(noteBases,k)?t(...noteBases[k]):"";
+  function noteFields(post){
+    if(!Number.isSafeInteger(post.noteContext)||post.noteContext<0)return "";
+    return `<details class="blind-notebook" data-blind-form data-version="${post.noteContext}">
+      <summary>${t("写下我的盲估判断（可选，仅自己可见）","Record my blind reasoning (optional, only for me)")}</summary>
+      <p>${t("先写下原本的理由和区间，即使猜错也不必迎合他人。手记与报价一起提交，事后不能补写或更改；可以单独删除。","Record your starting point before seeing the result. The note is sealed with the estimate, cannot be added or edited later, and can be deleted separately.")}</p>
+      <label><input type="checkbox" data-note-enable> ${t("随本次报价封存手记","Seal a note with this estimate")}</label>
+      <fieldset data-note-fields disabled style="min-width:0">
+       <legend>${t("我的判断","My reasoning")}</legend>
+       <label>${t("最主要的依据","Main consideration")}<select data-note-basis><option value="">${t("请选择","Choose one")}</option>${Object.keys(noteBases).map(k=>'<option value="'+k+'">'+esc(noteLabel(k))+'</option>').join("")}</select></label>
+       <label>${t("我认为合理的最低价","My lower bound")} · ${esc(post.currency)}<input data-note-low inputmode="decimal" maxlength="14" autocomplete="off"></label>
+       <label>${t("我认为合理的最高价","My upper bound")} · ${esc(post.currency)}<input data-note-high inputmode="decimal" maxlength="14" autocomplete="off"></label>
+      </fieldset>
+      <p class="muted">${t("区间需包含你的报价。之后可到「我的估价」复盘，创作者和其他访客看不到。","The range must contain your estimate. Revisit it in My estimates; creators and other visitors cannot see it.")}</p></details>`;
+  }
+  function readNote(form,amount,currency){
+    const root=form.querySelector("[data-blind-form]");
+    if(!root?.querySelector("[data-note-enable]")?.checked)return undefined;
+    const basis=root.querySelector("[data-note-basis]").value,low=root.querySelector("[data-note-low]").value.trim(),high=root.querySelector("[data-note-high]").value.trim();
+    if(!Object.hasOwn(noteBases,basis)||!validMoneyInput(low,currency)||!validMoneyInput(high,currency)||Number(low)>Number(amount)||Number(high)<Number(amount))throw Error(t("请选择依据，区间需包含你的报价，金额格式须符合币种。","Choose a basis and a valid currency range containing your estimate."));
+    return {basis,low,high,version:Number(root.dataset.version)};
+  }
+  function bindNoteForm(form){
+    const box=form?.querySelector("[data-note-enable]");if(!box)return;
+    box.onchange=()=>{form.querySelector("[data-note-fields]").disabled=!box.checked};
+  }
+  function noteVault(root){
+    if(!root)return;
+    let page=0,sequence=0;
+    const body=root.querySelector("[data-note-list]"),status=root.querySelector("[data-note-status]");
+    const states={
+      waiting:["等待至少五份其他报价；不显示对照。","Waiting for at least five other estimates. No comparison yet."],
+      changed:["原帖资料、图片或公开状态已变，不再做对照。","The post, images or availability changed. Comparison discontinued."],
+      below:["其他报价的中位数低于我的区间。","The other estimates’ median is below my range."],
+      above:["其他报价的中位数高于我的区间。","The other estimates’ median is above my range."],
+      inside:["其他报价的中位数落在我的区间内。","The other estimates’ median is within my range."],
+      unavailable:["原帖不再公开，内容已遮蔽。","The post is unavailable; its details are hidden."]};
+    async function load(){
+      const seq=++sequence;body.replaceChildren();status.textContent=t("正在读取我的手记…","Loading my notes…");
+      try{
+        const data=await api("/api/me/estimates/notes?page="+page);
+        if(seq!==sequence||!root.isConnected||!root.open)return;
+        if(!data.items.length&&page){page--;return load();}
+        status.textContent=data.items.length?t("第 "+(page+1)+" 页","Page "+(page+1)):t("还没有手记。只有在揭晓前随报价主动封存的手记才会出现在这里。","No notes. Only notes deliberately sealed with a pre-reveal estimate appear here.");
+        body.innerHTML=data.items.map(n=>{
+          const hidden=n.relation==="unavailable",scale=n.currency==="JPY"?1:100;
+          return '<article class="panel" data-private-note><strong data-evidence-user>'+esc(hidden?t("不可用的原帖","Unavailable post"):n.title)+'</strong>'+
+            (hidden?'':'<p>'+esc(noteLabel(n.basis))+' · '+esc(n.createdAt.slice(0,10))+' UTC</p><p>'+t("我的报价：","My estimate: ")+esc(money(n.amountMinor/scale,n.currency))+' · '+t("原始区间：","Original range: ")+esc(money(n.lowMinor/scale,n.currency))+' – '+esc(money(n.highMinor/scale,n.currency))+'</p>')+
+            '<p data-note-relation>'+esc(t(...states[n.relation]))+'</p><button type="button" class="secondary" data-remove-note="'+esc(n.id)+'">'+t("删除手记","Delete note")+'</button></article>';
+        }).join("")+'<div class="actions">'+(page?'<button type="button" data-note-prev>'+t("上一页","Previous")+'</button>':'')+(data.more?'<button type="button" data-note-next>'+t("下一页","Next")+'</button>':'')+'</div>';
+      }catch{if(seq===sequence&&root.open){status.textContent=t("未能读取手记。","Could not load notes.");body.innerHTML='<button type="button" data-note-retry>'+t("重试","Retry")+'</button>';}}
+    }
+    root.addEventListener("toggle",()=>{if(root.open)void load();else{sequence++;body.replaceChildren();status.textContent=""}});
+    body.onclick=async e=>{
+      const b=e.target.closest("button");if(!b)return;
+      if(b.hasAttribute("data-note-next")){page++;return load()}
+      if(b.hasAttribute("data-note-prev")){page=Math.max(0,page-1);return load()}
+      if(b.hasAttribute("data-note-retry"))return load();
+      if(b.dataset.removeNote&&confirm(t("只删除这篇手记？原报价仍保留，手记不能恢复。","Delete only this note? The estimate remains; the note cannot be restored."))){
+        b.disabled=true;
+        try{await api("/api/me/estimates/notes/remove",{method:"POST",body:{id:b.dataset.removeNote}});if(root.isConnected&&root.open)await load();}
+        catch{status.textContent=t("删除失败，请重试。","Could not delete. Retry.");b.disabled=false;}
+      }
+    };
+  }
+
+  window.addEventListener?.("pagehide",()=>{
+    for(const f of document.querySelectorAll("[data-blind-form]")){
+      f.open=false;
+      for(const input of f.querySelectorAll("input,select")){if(input.type==="checkbox")input.checked=false;else input.value="";}
+      const fields=f.querySelector("fieldset");if(fields)fields.disabled=true;
+    }
+    for(const vault of document.querySelectorAll("[data-private-notes]")){
+      vault.open=false;vault.querySelector("[data-note-list]")?.replaceChildren();
+    }
+  });
+  return { render, refreshBadge, noteFields, readNote, bindNoteForm };
 })();

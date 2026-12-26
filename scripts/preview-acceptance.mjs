@@ -13,8 +13,8 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   bindings:{COMMUNITY_MODE:'sandbox'},host:'127.0.0.1',port:0,
   assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*']}}}
 }));
-async function api(path,method='GET',body,cookie='',status=200){
-  const res=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function api(path,method='GET',body,cookie='',status=200,fixtureIP=''){
+  const res=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{cookie,'Content-Type':'application/json',...(fixtureIP?{'CF-Connecting-IP':fixtureIP}:{})},body:JSON.stringify(body)});
   const text=await res.text();
   assert.equal(res.status,status,path+' '+text.slice(0,400));
   assert.equal(res.headers.get('x-community-mode'),'sandbox');
@@ -168,6 +168,17 @@ try {
     const routeBrowser=spawn("python3",["scripts/route-browser.py",String(await mf.ready),id],{stdio:"inherit"});
     assert.equal(await new Promise((resolve,reject)=>{routeBrowser.once("exit",resolve);routeBrowser.once("error",reject)}),0);
   }
+  // New private-note account is disjoint from the rest of this disposable sandbox.
+  const noteOwner='value_owner='+randomUUID(),noteVoter='value_voter='+randomUUID();
+  const blank=await api('posts','POST',{title:'独立判断手记演练',ask:'90',currency:'CNY',category:'闲置好物'},noteOwner,201);
+  const np='posts/'+blank.id,ctx=(await api(np)).noteContext;
+  await api(np+'/bids','POST',{amount:'100',blindNote:{basis:'spec',low:'95',high:'105',version:ctx}},noteVoter,201,'192.0.2.201');
+  assert.equal((await api('me/estimates/notes','GET',undefined,noteVoter)).items[0].relation,'waiting');
+  for(let i=0;i<5;i++)await api(np+'/bids','POST',{amount:'85'},'value_voter='+randomUUID(),201,'192.0.2.'+(202+i));
+  const notebook=(await api('me/estimates/notes','GET',undefined,noteVoter)).items[0];assert.equal(notebook.relation,'below');
+  assert.equal((await api('me/estimates/notes','GET',undefined,noteOwner)).items.length,0);
+  await api('me/estimates/notes/remove','POST',{id:notebook.id},noteVoter);
+  assert.equal((await api(np)).votes,6);console.log('PASS isolated durable-object private notebook sealing, five-other threshold, owner isolation and independent deletion');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

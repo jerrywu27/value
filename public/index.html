@@ -610,6 +610,7 @@
   .discussion-page .discussion-line { font-size:13px; gap:6px }
   .discussion-line button { font-size:13px; padding:8px }
 }
+.blind-notebook{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0;overflow-wrap:anywhere}.blind-notebook summary{cursor:pointer;font-weight:650}.blind-notebook fieldset{border:0;padding:6px 0}.blind-notebook label{display:block;margin:8px 0}.blind-notebook input:not([type=checkbox]),.blind-notebook select{max-width:100%;box-sizing:border-box}.blind-notebook .panel{margin:8px 0}
 #researchLab{margin:16px 0;min-width:0;overflow-wrap:anywhere}#researchLab input,#researchLab select{max-width:100%;min-width:0;box-sizing:border-box}.research-fields,.research-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}#researchLab label{display:block}#researchLab .research-choice{display:flex;align-items:flex-start;gap:8px}.research-choice input{width:auto;flex:none}.research-list article,.research-bench{padding:14px;border:1px solid var(--line);border-radius:14px}.research-bench{margin:12px 0}.research-bench output{display:block;margin-top:8px}.research-list article p{white-space:pre-line}#researchLab button{white-space:normal}#researchLab a{color:var(--lime)}
 </style>
 </head>
@@ -2144,6 +2145,7 @@ async function renderDetail(id) {
         </div>
         <p id="bidEvidenceProgress" role="status" aria-live="polite" style="margin:8px 0 0">已核对 0 / 4 项。清单仅帮助你独立思考，不会记录或上传勾选内容。</p>
       </details>
+      ${!revealed ? (window.ValueEstimates?.noteFields?.(post)||"") : ""}
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
       <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
@@ -2229,6 +2231,7 @@ async function renderDetail(id) {
       next.innerHTML = `<button type="button" style="margin-top:12px;max-width:100%;overflow-wrap:anywhere" data-open-post="${esc(item.id)}">${label} · ${esc(item.title)} ↗</button>`;
     }).catch(() => { /* An optional suggestion must never block the receipt. */ });
   }
+  window.ValueEstimates?.bindNoteForm?.(app.querySelector("#bidForm"));
   mountTurnstile("bidTurnstile", "create_bid");
   const bidEvidenceChecklist = document.querySelector("#bidEvidenceChecklist");
   const bidEvidenceProgress = document.querySelector("#bidEvidenceProgress");
@@ -6001,6 +6004,8 @@ function render(page = currentPage, id) {
 }
 
 function errorMessage(error, fallback) {
+  if(error.code==="BLIND_NOTE_CHANGED")return uiLocale==="en"?"The post changed or has already revealed. Neither estimate nor note was saved. Reopen the post.":"资料已变或刚刚揭晓，本次报价和手记均未保存。请重新打开原帖。";
+  if(error.code==="INVALID_BLIND_NOTE")return uiLocale==="en"?"Invalid note range. Neither estimate nor note was saved.":"手记格式不正确，本次报价和手记均未保存。";
   if (error.code === "INVALID_AMOUNT") {
     return "请输入有效估价";
   }
@@ -6082,6 +6087,8 @@ async function submitBid(event, id) {
     input.focus();
     return;
   }
+  let blindNote;
+  try{blindNote=window.ValueEstimates?.readNote?.(form,amount,posts.find(p=>p.id===id)?.currency||"CNY");}catch(error){if(status)status.textContent=error.message;toast(error.message);return;}
   const turnstileToken = getTurnstileToken("bidTurnstile");
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
@@ -6095,13 +6102,16 @@ async function submitBid(event, id) {
   try {
     bidResult = await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
-      body:JSON.stringify({ amount, turnstileToken })
+      body:JSON.stringify({ amount, turnstileToken, ...(blindNote?{blindNote}:{}) })
     });
   } catch (error) {
     const message = errorMessage(error, "提交失败，请稍后重试");
     toast(message);
     if (status) status.textContent = message;
     resetTurnstile("bidTurnstile");
+    if(error.code==="BLIND_NOTE_CHANGED"&&status&&isCurrentDetail(id)){
+      const reopen=document.createElement("button");reopen.type="button";reopen.className="secondary";reopen.textContent=uiLocale==="en"?"Reopen current post":"重新核对原帖";reopen.onclick=()=>render("detail",id);status.appendChild(reopen);
+    }
     if (error.code === "ALREADY_BID" && isCurrentDetail(id)) {
       // The server's voter cookie is authoritative. Reload the detail so the
       // already-estimated notice replaces a stale form, without exposing the

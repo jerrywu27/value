@@ -48,7 +48,8 @@ export default {
     "0045_owner_credentials.sql",
     "0046_discussion_inbox.sql",
     "0047_interest_details.sql",
-    "0048_search_alerts.sql"
+    "0048_search_alerts.sql",
+    "0049_blind_estimate_notes.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -72,6 +73,13 @@ export default {
       "created_at",
       "amount_minor",
       "reveal_seen_at"
+    ],
+    "blind_estimate_notes": [
+      "bid_id",
+      "context_version",
+      "basis",
+      "low_minor",
+      "high_minor"
     ],
     "comment_reactions": [
       "comment_id",
@@ -211,7 +219,8 @@ export default {
       "evidence_updated_at",
       "evidence_prior_estimates",
       "intake_open",
-      "intake_revision"
+      "intake_revision",
+      "note_context_version"
     ],
     "recovery_candidates": [
       "key_hash",
@@ -292,6 +301,12 @@ export default {
     "search_receipt_expiry"
   ],
   "triggers": [
+    "blind_note_immutable",
+    "blind_note_media_add",
+    "blind_note_media_change",
+    "blind_note_media_remove",
+    "blind_note_post_revision",
+    "blind_note_snapshot",
     "comment_hide_resolve_notices",
     "creator_outcomes_revoke_after_hide",
     "discovery_estimates",
