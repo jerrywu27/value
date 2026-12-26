@@ -12,6 +12,7 @@ function publicRead(url) {
 }
 async function productionFetch(request,env) {
   const url=new URL(request.url),get=request.method==="GET",path=url.pathname;
+  if(path.startsWith("/api/practice-demo/"))return json({error:"NOT_FOUND"},404);
   if(get&&path==="/api/readiness") {
     const r=await readinessState(env,true,url.hostname);
     return json(r,r.error?503:200);
@@ -48,8 +49,18 @@ export default {
       return Response.json({error:"PREVIEW_CONFIGURATION"}, {status:503});
     }
     const ns = env.PREVIEW_COMMUNITY;
-    const response = await ns.get(ns.idFromName("community")).fetch(request);
+    const url=new URL(request.url),demo=url.pathname.startsWith("/api/practice-demo/");
+    let response;
+    if(demo){
+      // Isolated, immutable factory walkthrough. Never import ordinary preview rows,
+      // route mutations or forward a visitor identity to this distinct object.
+      const kind=url.pathname.slice("/api/practice-demo/".length);
+      if(request.method!=="GET"||!["deck","card","reveal"].includes(kind))return json({error:"NOT_FOUND"},404);
+      url.pathname="/api/practice/"+kind;
+      response=await ns.get(ns.idFromName("readonly-price-practice-fixtures-v1")).fetch(new Request(url.toString()));
+    }else response=await ns.get(ns.idFromName("community")).fetch(request);
     const result = new Response(response.body, response);
+    if(demo)result.headers.set("X-Practice-Fixture","synthetic-walkthrough");
     result.headers.set("X-Robots-Tag", "noindex, nofollow");
     result.headers.set("X-Community-Mode", "sandbox");
     return result;

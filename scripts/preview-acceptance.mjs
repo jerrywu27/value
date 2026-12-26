@@ -204,6 +204,26 @@ try {
   const comparison=await api('practice/reveal?round='+practiceKey);
   assert.ok(comparison.count>=5&&comparison.medianMinor>0);
   console.log('PASS isolated durable-object daily practice without bid submission or answer on prompt');
+  let demos=await api('practice-demo/deck');
+  if(!demos.rounds.length){await new Promise(r=>setTimeout(r,1150));demos=await api('practice-demo/deck');}
+  assert.equal(demos.rounds.length,2);
+  for(const key of demos.rounds){
+    const qp='?round='+encodeURIComponent(key),response=await mf.dispatchFetch('http://localhost/api/practice-demo/card'+qp);
+    assert.equal(response.headers.get('x-practice-fixture'),'synthetic-walkthrough');assert.equal(response.headers.get('set-cookie'),null);
+    const d=await response.json();assert.ok(d.title.startsWith('【示例】'));assert.equal(d.medianMinor,undefined);
+    const answer=await api('practice-demo/reveal'+qp);
+    assert.ok(answer.count===5&&answer.medianMinor===40000||answer.count===6&&answer.medianMinor===83500);
+    await api('practice/card'+qp,'GET',undefined,'',404);
+  }
+  await api('practice-demo/card?round='+practiceKey,'GET',undefined,'',404);
+  for(const [suffix,method] of [['reveal','POST'],['posts','GET'],['me/identity','GET']]){
+    const r=await mf.dispatchFetch('http://localhost/api/practice-demo/'+suffix,{method});assert.equal(r.status,404);
+  }
+  if(process.env.RUN_BROWSER==='1'){
+    const {spawn}=await import("node:child_process");const b=spawn("python3",["scripts/practice-demo-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((resolve,reject)=>{b.once("exit",resolve);b.once("error",reject)}),0);
+  }
+  console.log('PASS explicit read-only walkthrough uses separate sandbox object; sample rounds, progress and links cannot cross into ordinary practice');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

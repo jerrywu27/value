@@ -63,6 +63,7 @@ try {
   assert.deepEqual(manifest.migrations,(await readdir(join(root,"migrations"))).sort());
   await apply(legacy);
   let db=await start(validBindings);
+  await call("/api/practice-demo/deck",{expect:404});
   const ledger=async()=> (await db.prepare("SELECT name FROM d1_migrations ORDER BY id").all()).results.map(r=>r.name);
   assert.deepEqual(await ledger(),baseNames);
   // Main's schema is the verified baseline, not a claim about the deployed DB.

@@ -7,20 +7,24 @@ export function parseGuess(s,currency){
   const n=Number(m[1])*scale+Number(((m[2]||"")+"00").slice(0,2));
   return n>0&&n<=10000000*scale?n:null;
 }
-function historyIds(){try{const v=JSON.parse(localStorage.getItem(KEY));return Array.isArray(v)?v.filter(s=>typeof s==="string"&&token.test(s)).slice(-60):[];}catch{return [];}}
-function remember(round){try{const ids=historyIds().filter(x=>x!==round);localStorage.setItem(KEY,JSON.stringify([...ids,round].slice(-60)));}catch{/* storage is optional */}}
+function historyIds(key=KEY){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v.filter(s=>typeof s==="string"&&token.test(s)).slice(-60):[];}catch{return [];}}
+function remember(round,key=KEY){try{const ids=historyIds(key).filter(x=>x!==round);localStorage.setItem(key,JSON.stringify([...ids,round].slice(-60)));}catch{/* storage is optional */}}
 const ctxs={new:["全新","New"],like_new:["近新","Like new"],used:["已使用","Used"],repair:["待修","Needs repair"],remote:["远程服务","Remote"],onsite:["现场服务","On-site"],hybrid:["混合服务","Hybrid"],idea:["想法阶段","Idea"],specified:["要求明确","Specified"],flexible:["方案灵活","Flexible"]};
 const cats={"闲置好物":"Pre-owned goods","技能服务":"Services","奇怪需求":"Unusual requests"};
-const sectionURL=round=>"#practice?round="+encodeURIComponent(round);
+const sectionURL=(round,demo)=>"#practice?"+(demo?"demo=1&":"")+"round="+encodeURIComponent(round);
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
-async function get(path,signal){
-  const r=await fetch("/api/practice/"+path,{signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
+async function read(path,signal,demo){
+  const r=await fetch((demo?"/api/practice-demo/":"/api/practice/")+path,{signal,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
+  if(demo&&r.ok&&(r.headers.get("x-community-mode")!=="sandbox"||r.headers.get("x-practice-fixture")!=="synthetic-walkthrough"))throw new Error("not a demo");
   if(!r.ok){const error=new Error("request");error.status=r.status;throw error;}return r.json();
 }
 let active;
 async function render(app,locale){
   active?.abort();active=new AbortController();const signal=active.signal;
   const en=locale==="en",t=(a,b)=>en?b:a;
+  const raw=location.hash.split("?")[1]||"",q=new URLSearchParams(raw),requested=q.get("round"),demo=q.get("demo")==="1";
+  const isSandbox=document.querySelector("#sandbox-info")?.hidden===false,key=demo?KEY+"_demo":KEY;
+  const get=(path,signal)=>read(path,signal,demo);
   const sec=el("section",null,"price-practice");sec.dataset.pricePractice="";app.replaceChildren(sec);
   const live=()=>sec.isConnected&&!signal.aborted;
   sec.setAttribute("aria-labelledby","price-practice-heading");
@@ -28,6 +32,7 @@ async function render(app,locale){
   const title=el("h1",t("今日眼力价","The daily price challenge"));title.id="price-practice-heading";
   const intro=el("p",t("先读物品或服务线索，猜一个价，再看最早一批人怎么估。没有标准答案，也不产生真实报价。","Read the clues, guess a price, then see the early crowd’s estimate. There is no correct price and this is not a real bid."));
   const body=el("div");body.dataset.practiceBody="";const foot=el("aside");sec.append(label,title,intro,body,foot);
+  if(demo){label.textContent=t("独立沙盒 · 预设演示","ISOLATED SANDBOX · SIMULATED");intro.textContent=t("这是一道交互演示。题目与报价都是仓库预置示例，不来自真实用户，不代表行情，也不会计入正式练习。","This is a walkthrough. All listings and estimates here are preset fixtures, not real users or market evidence. Demo progress is separate.");}
   function action(txt,fn){const b=el("button",txt,"secondary");b.type="button";b.addEventListener("click",fn);return b;}
   const home=()=>{if(location.hash==="#practice")render(app,locale);else location.hash="practice";};
   function state(text,again=false){const p=el("p",text);p.setAttribute("role","status");body.replaceChildren(p);
@@ -36,7 +41,7 @@ async function render(app,locale){
   function fail(e){if(!live())return;if([400,404].includes(e.status))unavailable();
     else state(t("暂时无法读取题目。请联网后重试；不会用缓存估价替代。","The round could not be loaded. Reconnect and retry; no cached price is substituted."),true);}
   const link=(txt,href)=>{const a=el("a",txt);a.href=href;return a;};
-  const shareUrl=round=>{const u=new URL("/",location.origin);u.hash=sectionURL(round);return u.href;};
+  const shareUrl=round=>{const u=new URL("/",location.origin);u.hash=sectionURL(round,demo);return u.href;};
   function share(round){
     const u=shareUrl(round),box=el("div");box.className="pp-share";
     box.append(action(t("邀请朋友猜同一题","Invite a friend to this round"),async()=>{
@@ -48,12 +53,12 @@ async function render(app,locale){
   }
   let rounds=[],day="";
   function footer(){
-    const h=historyIds();const small=el("p",t("本机已练 "+h.length+" 题（最多保留最近 60 题）。不保存金额，不跨设备同步。","This browser remembers "+h.length+" completed rounds (up to 60), not amounts. No cross-device sync."));
-    foot.replaceChildren(small);if(h.length)foot.append(action(t("清除本机练习记录","Clear local practice history"),()=>{try{localStorage.removeItem(KEY);}catch{}footer();}));
+    const h=historyIds(key);const small=el("p",(demo?t("演示 · ","Demo · "):"")+t("本机已练 "+h.length+" 题（最多保留最近 60 题）。不保存金额，不跨设备同步。","This browser remembers "+h.length+" completed rounds (up to 60), not amounts. No cross-device sync."));
+    foot.replaceChildren(small);if(h.length)foot.append(action(t("清除本机练习记录","Clear local practice history"),()=>{try{localStorage.removeItem(key);}catch{}footer();}));
   }
   function choices(selected){
     const nav=el("nav");nav.className="pp-rounds";nav.setAttribute("aria-label",t("今日题目","Today's rounds"));
-    const done=historyIds();rounds.forEach((r,i)=>{const a=link((en?"Round ":"第 ")+(i+1)+(en?"":" 题")+(done.includes(r)?" ✓":""),sectionURL(r));
+    const done=historyIds(key);rounds.forEach((r,i)=>{const a=link((en?"Round ":"第 ")+(i+1)+(en?"":" 题")+(done.includes(r)?" ✓":""),sectionURL(r,demo));
       if(r===selected)a.setAttribute("aria-current","page");nav.append(a);});return nav;
   }
   function money(n,c){return new Intl.NumberFormat(en?"en":"zh-CN",{style:"currency",currency:c,currencyDisplay:"code"}).format(n/(c==="JPY"?1:100));}
@@ -75,30 +80,34 @@ async function render(app,locale){
       if(mine==null){error.textContent=t("请输入大于 0、不超过 1000 万的金额；日元用整数，其他币种最多两位小数。","Enter a positive amount up to 10 million. Whole yen only; otherwise, up to two decimal places.");input.focus();return;}
       submit.disabled=true;input.readOnly=true;
       try{const r=await get("reveal?round="+encodeURIComponent(round),signal);if(!live())return;
-        remember(round);footer();const diff=mine-r.medianMinor;
+        remember(round,key);footer();const diff=mine-r.medianMinor;
         const result=el("section",null,"pp-result");result.dataset.practiceResult="";result.setAttribute("aria-labelledby","practice-compare");
         const hdr=el("h3",t("你的判断和当时的人群","Your guess and the early crowd"));hdr.id="practice-compare";hdr.tabIndex=-1;
         result.append(hdr,el("p",t("你猜：","Your guess: ")+money(mine,card.currency)),el("p",t("群体中位数：","Crowd median: ")+money(r.medianMinor,card.currency)),
           el("strong",diff===0?t("恰好相同","Exactly the same"):((diff>0?t("你高出 ","You were above by "):t("你低了 ","You were below by "))+money(Math.abs(diff),card.currency))),
-          el("p",t("截至第 5 位不同估价身份提交的那一秒，共 "+r.count+" 份匿名估价。差额不是对错，也不是成交价。","Includes "+r.count+" anonymous estimates through the second the fifth distinct estimator submitted. The difference is not a score or a sale price.")),
-          link(t("对照原帖与公开线索","Explore the original public post"),"#item="+encodeURIComponent(r.source)));
-        const next=rounds.find(x=>x!==round&&!historyIds().includes(x));if(next)result.append(link(t("下一道未练题 →","Next unplayed round →"),sectionURL(next)));
+          el("p",demo?t("本演示使用 "+r.count+" 份预设报价，不代表真实用户或成交。","This demonstration uses "+r.count+" preset estimates, not actual users or transactions."):t("截至第 5 位不同估价身份提交的那一秒，共 "+r.count+" 份匿名估价。差额不是对错，也不是成交价。","Includes "+r.count+" anonymous estimates through the second the fifth distinct estimator submitted. The difference is not a score or a sale price.")),
+          demo?el("p",t("示例来源：Worther 预览初始化数据。正式练习从这里打开真实原帖。","Source: Worther sandbox factory fixtures. In an ordinary round, this opens the real public listing.")):link(t("对照原帖与公开线索","Explore the original public post"),"#item="+encodeURIComponent(r.source)));
+        const next=rounds.find(x=>x!==round&&!historyIds(key).includes(x));if(next)result.append(link(t("下一道未练题 →","Next unplayed round →"),sectionURL(next,demo)));
         area.replaceChildren(result);const nav=body.querySelector(".pp-rounds");if(nav)nav.replaceWith(choices(round));hdr.focus();
       }catch(e){fail(e);}
     };
   }
   footer();state(t("正在找可练的公开题目…","Finding eligible public rounds…"));
-  const raw=location.hash.split("?")[1]||"",q=new URLSearchParams(raw),requested=q.get("round");
-  if(raw&&(q.size!==1||!requested||!token.test(requested)))return unavailable();
+  if(raw&&([...q.keys()].some(k=>!["demo","round"].includes(k)||q.getAll(k).length!==1)||(q.has("demo")&&!demo)||(q.has("round")&&!token.test(requested))))return unavailable();
+  if(demo&&!isSandbox){state(t("演示只在隔离预览中提供。","The walkthrough is available only in the isolated preview."));body.append(link(t("查看正常题库","Open regular rounds"),"#practice"));return;}
   try{
     // Deep links do not depend on a successful deck request.
     if(requested){const deckTask=get("deck",signal).catch(()=>null);
       const card=await get("card?round="+encodeURIComponent(requested),signal);await show(requested,card);
       void deckTask.then(d=>{if(!live()||!d)return;rounds=d.rounds;day=d.day;if(rounds.length&&!body.querySelector(".pp-rounds")&&body.querySelector(".pp-card"))body.prepend(choices(requested));});
-    }else{const d=await get("deck",signal);if(!live())return;rounds=d.rounds;day=d.day;
-      if(!rounds.length){state(t("今天没有合适的公开题目。要有至少 5 份估价，而且线索仍和首次估价时一致。晚些再来。","No eligible public rounds today. A round needs five estimates and clues consistent with its first estimate. Check back later."));body.append(link(t("去发现真实待估内容","Discover genuine listings"),"#discover"));return;}
-      const selected=rounds.find(x=>!historyIds().includes(x))||rounds[0];
-      const card=await get("card?round="+encodeURIComponent(selected),signal);if(!live())return;history.replaceState(history.state,"",sectionURL(selected));await show(selected,card);}
+    }else{let d=await get("deck",signal);
+      // A freshly provisioned sandbox fixture may still be in the fifth bid's clock second.
+      if(demo&&d.rounds.length===0&&live()){await new Promise(r=>setTimeout(r,1150));if(!live())return;d=await get("deck",signal);}
+      if(!live())return;rounds=d.rounds;day=d.day;
+      if(!rounds.length){state(t("今天没有合适的公开题目。要有至少 5 份估价，而且线索仍和首次估价时一致。晚些再来。","No eligible public rounds today. A round needs five estimates and clues consistent with its first estimate. Check back later."));if(isSandbox&&!demo){const a=link(t("试做预设演示题（非真实行情）","Try a simulated walkthrough (not market data)"),"#practice?demo=1");a.dataset.practiceDemo="";body.append(a,el("br"));}
+        body.append(link(t("去发现真实待估内容","Discover genuine listings"),"#discover"));return;}
+      const selected=rounds.find(x=>!historyIds(key).includes(x))||rounds[0];
+      const card=await get("card?round="+encodeURIComponent(selected),signal);if(!live())return;history.replaceState(history.state,"",sectionURL(selected,demo));await show(selected,card);}
   }catch(e){fail(e);}
 }
 if(typeof window!=="undefined"){window.ValuePractice={render};window.addEventListener("pagehide",()=>active?.abort());document.addEventListener("visibilitychange",()=>{if(!document.hidden && location.hash.startsWith("#practice") && document.querySelector("[data-price-practice]"))window.ValuePractice.render(document.querySelector("[data-price-practice]").parentElement,document.documentElement.lang.startsWith("en")?"en":"zh-CN");});window.addEventListener("pageshow",e=>{if(e.persisted&&location.hash.startsWith("#practice"))location.reload();});}
