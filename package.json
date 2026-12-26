@@ -1,0 +1,23 @@
+{
+  "name": "value-check",
+  "private": true,
+  "version": "1.0.0",
+  "description": "\u503c\u4e0d\u503c \u2014 Cloudflare Worker and static assets",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:migrations": "python -m unittest discover -s tests -v",
+    "check:worker": "node --check src/index.js && wrangler deploy --dry-run",
+    "check": "npm test && npm run test:migrations && npm run check:worker",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev",
+    "test:acceptance": "node scripts/preview-acceptance.mjs && node scripts/local-acceptance.mjs && npm run test:upgrade",
+    "test:upgrade": "node scripts/upgrade-acceptance.mjs",
+    "bench:routes": "node scripts/route-benchmark.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "wrangler": "4.176.0",
+    "miniflare": "5.20261216.0"
+  },
+  "type": "module"
+}

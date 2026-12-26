@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" fill="none">
+  <title>Worther geometric price-sense mascot</title>
+  <g stroke="#121b13" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="91" cy="78" rx="79" ry="36" transform="rotate(-19 91 78)" stroke-dasharray="3 7" opacity=".65"/>
+    <path d="M40 30 115 18l41 35-15 66-80 12-37-35 16-66Z" fill="#141b14"/>
+    <path d="m39 23 75-12 41 35-15 66-80 12-37-35 16-66Z" fill="#e5ffc1"/>
+    <path d="m114 11 41 35-39 5-2-40Z" fill="#b1a1ff"/>
+    <circle cx="133" cy="32" r="5" fill="#171d17"/>
+    <path d="M33 72c16-22 39-32 59-29 14 2 26 12 35 24-17 22-41 35-63 31-13-2-23-11-31-26Z" fill="#fffef4"/>
+    <ellipse cx="79" cy="72" rx="18" ry="23" transform="rotate(-15 79 72)" fill="#121b13"/>
+    <ellipse cx="72" cy="64" rx="5" ry="6" fill="#fffef4" stroke="none"/>
+    <path d="M56 107c14 4 35 1 47-4" stroke-width="3.4"/>
+    <path d="M9 34v-15m-7 8h14M163 88v18m-9-9h18" stroke-width="3.4"/>
+    <path d="M56 145 50 125m72 13 1-19" stroke="#141b14" stroke-width="5"/>
+    <path d="M15 111c-9 1-14-2-14-8M163 19c11-1 15-5 15-11" stroke-width="2"/>
+  </g>
+</svg>

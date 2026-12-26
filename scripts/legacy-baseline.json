@@ -1,0 +1,8 @@
+{
+  "commit": "a94a646324952233a3349fb0c9f980f87cc467d2",
+  "migrations": {
+    "0001_initial.sql": "206a06e02f7f97c06539ebc15ae92f501fdd98c6256939a65bafcf383d1abde7",
+    "0002_prevent_duplicate_bids.sql": "8ab633c29156c60cb3c65d35c897bdf310d0c03c95be889f57cda100617015bc",
+    "0003_unique_post_views.sql": "554c4314bd68690bd4bfdf358178c0f217d0aba52c39c35061f3eeeb92c92bbd"
+  }
+}
