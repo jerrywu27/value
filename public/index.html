@@ -622,6 +622,20 @@
 .pp-rounds [aria-current]{background:#e2eee1;font-weight:700}.pp-form,.pp-share,.pp-result{display:grid;gap:10px;margin-top:14px}
 .pp-form input,.pp-share input{min-width:0;width:100%;box-sizing:border-box;font-size:16px}
 .price-practice button{white-space:normal}.price-practice aside{margin-top:20px;border-top:1px solid #bec8bc;padding-top:4px}
+
+.entry-choices{display:grid;gap:8px;margin:18px 0 12px}
+.entry-choice{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;text-align:left;gap:11px;width:100%;border-radius:14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:10px 12px;min-height:66px}
+.entry-choice.primary{background:var(--lime);color:#15170f}.entry-choice.primary small{color:#24321c}.entry-choice small{color:var(--muted);display:block;line-height:1.3;font-weight:500;font-size:13px;margin-top:2px}
+.entry-choice i{font-style:normal;font-size:23px}.entry-choice b{font-size:17px}.entry-choice:focus-visible,.inv-link:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.entry-placeholder{margin-top:16px}.invitation-page{max-width:690px;margin:1.5rem auto;padding:clamp(10px,3vw,24px);overflow-wrap:anywhere}
+.invitation-page h1{font-size:clamp(32px,7vw,56px);letter-spacing:-1.5px;line-height:1.06}
+.inv-card,.inv-receipt{border:1px solid var(--line);background:var(--panel2);border-radius:18px;padding:clamp(14px,3vw,24px);margin:12px 0}
+.inv-card img{width:100%;max-height:340px;object-fit:contain;border-radius:12px;background:var(--bg);margin:8px 0}
+.inv-link{display:block;color:var(--lime);text-decoration:underline;text-underline-offset:4px;font-weight:650;padding:13px 4px}
+.inv-form{display:grid;gap:10px;margin-top:16px}.inv-form input,.invitation-dialog textarea{font-size:16px;min-width:0;width:100%}
+.invitation-dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:20px;max-width:min(92vw,34rem);padding:20px;overflow-wrap:anywhere}
+.invitation-dialog::backdrop{background:rgba(0,0,0,.7)}.invitation-dialog textarea{min-height:114px}.invitation-dialog p{margin:10px 0}.invitation-dialog button{white-space:normal}
+@media(max-width:600px){.home-start .hero .entry-choices{margin-top:10px}.entry-choice{min-height:56px;gap:8px;padding:9px 10px}.entry-choice i{font-size:19px}}
 </style>
 </head>
 <body>
@@ -672,6 +686,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  invite:()=>import("/invitation.js"),
   practice:()=>import("/price-practice.js"),
   market:()=>import("/market-tools.js"),
   research:()=>import("/research.js"),
@@ -971,7 +986,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -992,7 +1007,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1064,6 +1079,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "invite") return routeFromHash();
   if (currentPage === "practice") return render("practice");
   if (currentPage === "subscriptions") return render("subscriptions");
   if (currentPage === "discover") return render("discover");
@@ -1240,11 +1256,11 @@ async function mountTurnstile(containerId, action) {
     if(document.getElementById(containerId)!==container)return;
   }
   if (!turnstileConfig.enabled) {
-    container.innerHTML = '<p class="muted">人机验证未启用（开发模式）。</p>';
+    container.innerHTML = '<p class="muted">'+(containerId==="inviteTurnstile"&&uiLocale==="en"?"Verification is disabled (development mode).":"人机验证未启用（开发模式）。")+'</p>';
     return;
   }
   if (!turnstileConfig.siteKey) {
-    container.innerHTML = '<p class="muted">服务器已要求人机验证，但尚未配置公开 Site Key。</p>';
+    container.innerHTML = '<p class="muted">'+(containerId==="inviteTurnstile"&&uiLocale==="en"?"Verification is required but the public site key is not configured.":"服务器已要求人机验证，但尚未配置公开 Site Key。")+'</p>';
     return;
   }
   try {
@@ -1266,7 +1282,7 @@ async function mountTurnstile(containerId, action) {
     });
     turnstileWidgets.set(containerId, widgetId);
   } catch {
-    container.innerHTML = '<p class="muted">验证码加载失败，请刷新页面后重试。</p>';
+    container.innerHTML = '<p class="muted">'+(containerId==="inviteTurnstile"&&uiLocale==="en"?"Verification could not load. Reload this page and retry.":"验证码加载失败，请刷新页面后重试。")+'</p>';
   }
 }
 
@@ -1347,7 +1363,7 @@ function invitePanelMarkup(post) {
     : (unlocked ? "分享结果，邀请更多估价 ↗" : "邀请朋友估价 ↗");
   return `<section class="invite-panel" aria-label="邀请朋友参与估价">
     <div class="invite-panel-copy"><h3>${heading}</h3><p>${description} ${privacyNote}</p></div>
-    <button type="button" data-share-post="${esc(post.id)}">${buttonLabel}</button>
+    <div class="actions"><button type="button" data-invite-post="${esc(post.id)}">${uiLocale==="en"?"Invite a spoiler-free estimate":"发独立盲估邀请"}</button><button type="button" class="secondary" data-share-post="${esc(post.id)}">${buttonLabel}</button></div>
   </section>`;
 }
 
@@ -2075,13 +2091,8 @@ function renderPublish() {
     }
     clearPublishDraft();
     resetTurnstile("postTurnstile");
-    let refreshed = true;
-    try {
-      await loadPosts();
-    } catch {
-      refreshed = false;
-    }
-    toast(refreshed ? "发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。" : "发布成功；列表暂未刷新，你仍可分享这条内容。");
+    homeLoaded=false; // The real write is authoritative; no feed fetch delays the next step.
+    toast("发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。");
     if (stillPublishing()) go("detail", createdPost.id);
   });
 }
@@ -2893,7 +2904,39 @@ function selectHomeFeatured(items, limit = 6) {
   return selected;
 }
 
+function homeEntryMarkup(en) {
+  const draft=readPublishDraft(),resume=!!(draft&&(draft.title||draft.ask||draft.evidence?.description));
+  return `<section class="hero" data-home-entry>
+    <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
+    <h1>${en?"What is it worth?":"它到底值多少？"}<br><em>${en?"Ask the community.":"先听大家的判断。"}</em></h1>
+    <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>
+    <div class="entry-choices" aria-label="${en?"Choose what to do":"选择你想做的事"}">
+      <button data-go="publish" class="entry-choice primary"><i aria-hidden="true">＋</i><span><b>${resume?(en?"Continue your draft":"继续上次草稿"):(en?"Ask what mine is worth":"我有东西，想问价值")}</b><small>${en?"Publish an item, skill or request · free":"物品、技能、需求 · 免费发布"}</small></span><i aria-hidden="true">→</i></button>
+      <button type="button" data-entry-estimate class="entry-choice"><i aria-hidden="true">◇</i><span><b>${en?"Give my own estimate":"我来帮别人估个价"}</b><small>${en?"Find listings awaiting a real estimate":"直达等待独立估价的公开内容"}</small></span><i aria-hidden="true">→</i></button>
+      <button data-go="practice" class="entry-choice"><i aria-hidden="true">◎</i><span><b>${en?"Play the daily price challenge":"挑战今日眼力价"}</b><small>${en?"Practice without a real bid · invite a friend":"先猜价再对照 · 可邀好友 · 不提交真实估价"}</small></span><i aria-hidden="true">→</i></button>
+    </div>
+    <form class="home-find" id="home-find">
+      <input type="search" maxlength="100" aria-label="${en?'Search posts':'搜索内容'}" placeholder="${en?'Search items or services':'搜索物品、技能或需求'}" required>
+      <button type="submit">${en?'Search':'搜索'}</button>
+    </form>
+  </section>`;
+}
+function bindHomeEntry(){
+  const form=app.querySelector("#home-find");if(!form)return;
+  form.onsubmit=e=>{e.preventDefault();const q=form.querySelector("input").value.trim();if(q)exploreFromHome({q,sort:"relevance"});else form.querySelector("input").focus();};
+  app.querySelector("[data-entry-estimate]").onclick=()=>exploreFromHome({reveal:"eligible",sort:"near-reveal"});
+}
+function homePendingShell(error=false){
+  const en=uiLocale==="en";
+  if(!app.querySelector("[data-entry-status]")||app.querySelector("[data-entry-status]").dataset.locale!==uiLocale){
+    app.innerHTML='<div class="home-start">'+homeEntryMarkup(en)+'<section class="panel entry-placeholder" data-entry-status></section></div>';
+    bindHomeEntry();
+  }
+  const slot=app.querySelector("[data-entry-status]");
+  if(slot){slot.dataset.locale=uiLocale;slot.innerHTML='<p role="status">'+(error?(en?"Listings could not load. All three entry points remain available.":"列表暂时加载失败，三个入口仍然可用。"):(en?"Loading community listings independently…":"社区内容独立加载中…"))+'</p>'+(error?'<button type="button" data-route-retry>'+(en?"Retry listings":"重试列表")+'</button>':"");slot.querySelector("button")?.addEventListener("click",()=>render("home"));}
+}
 function renderHome(sorted) {
+  const pendingSearch=app.querySelector("#home-find input"),searchTerm=pendingSearch?.value||"",searchFocused=document.activeElement===pendingSearch;
   const featured = selectHomeFeatured(sorted, 6);
   const en = uiLocale === "en";
   const activeCount = sorted.length;
@@ -2914,21 +2957,7 @@ function renderHome(sorted) {
           ${practice ? `<button type="button" class="secondary" data-open-post="${esc(practice.id)}">${en ? "View a sample result" : "查看已揭晓示例"}</button>` : ""}
           <button type="button" class="secondary" data-go="estimates">${en ? "My estimates" : "我的估价"}</button>
         </div></section>` : "";
-  app.innerHTML = `<section id="home-updates" aria-label="${en ? "Your updates" : "与你有关"}" hidden></section><div class="home-start"><section class="hero">
-    <div class="eyebrow">VALUE COMMUNITY</div>
-    <h1>${en ? "What’s it worth?" : "一件东西值不值，"}<br><em>${en ? "Ask the community." : "让大家来估价。"}</em></h1>
-    <p>${en ? "Estimate independently. Five estimates unlock the community median." : "先给出自己的判断。集齐 5 份估价，就能看到大家的报价中位数。"}</p>
-    <form class="home-find" id="home-find">
-      <input type="search" maxlength="100" aria-label="${en ? 'Search posts' : '搜索内容'}" placeholder="${en ? 'Search items or services' : '搜索物品、技能或需求'}" required>
-      <button type="submit">${en ? 'Search' : '搜索'}</button>
-    </form>
-    <div class="hero-actions">
-      <button data-go="publish">发布内容，开始估价 ↗</button>
-      <button class="secondary" data-go="discover">探索社区内容</button>
-      <button class="secondary" data-go="practice">${en ? "Play the daily price challenge" : "挑战今日眼力价"}</button>
-    </div>
-    <div class="hero-proof"><span>独立估价</span><span>达到门槛再揭晓</span><span>个人报价保持私密</span></div>
-  </section>
+  app.innerHTML = `<section id="home-updates" aria-label="${en ? "Your updates" : "与你有关"}" hidden></section><div class="home-start">${homeEntryMarkup(en)}
   <section class="panel" id="home-pick">
     <div class="section-title"><h2>${en ? "Your turn" : "等你来估"}</h2><select aria-label="${en ? "Estimate category" : "待估分类"}" data-board-category><option value="">${en ? "All categories" : "全部分类"}</option></select></div>
     <div class="board-tabs" data-board-tabs></div>
@@ -2995,13 +3024,8 @@ function renderHome(sorted) {
   communityBoard(app.querySelector("#home-week"),"summary");
   app.querySelector("[data-home-accepting]").onclick = () => exploreFromHome({reveal:"accepting",sort:"quality",cat:app.querySelector("#home-pick select").value});
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
-  const form = app.querySelector("#home-find");
-  form.onsubmit = event => {
-    event.preventDefault();
-    const q = form.querySelector("input").value.trim();
-    if (q) exploreFromHome({q, sort:"relevance"});
-    else form.querySelector("input").focus();
-  };
+  bindHomeEntry();
+  const searchInput=app.querySelector("#home-find input");if(searchTerm)searchInput.value=searchTerm;if(searchFocused)searchInput.focus({preventScroll:true});
 }
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
   const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
@@ -4528,7 +4552,7 @@ function creatorCardMarkup(item) {
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
-        ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button>' : ""}
+        ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button><button type="button" class="secondary" data-invite-post="' + esc(item.id) + '">发独立盲估邀请</button>' : ""}
         <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
       </div>
       <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
@@ -5996,17 +6020,20 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="invite"?["invite"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
-    app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
+    if(page==="home")homePendingShell();
+    else app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
     void Promise.all(needs).then(()=>{if(generation===routeGeneration)render(page,id)}).catch(()=>{
       if(generation!==routeGeneration)return;
+      if(page==="home"){homePendingShell(true);return;}
       app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not load this page.":"此页暂时加载失败。")+' <button data-route-retry></button></div>';
       const retry=app.querySelector("[data-route-retry]");retry.textContent=uiLocale==="en"?"Retry":"重试";retry.onclick=()=>render(page,id);
     });
     return;
   }
+  if(page==="invite"){clearTimeout(deferredNavTimer);return window.ValueInvite.render(app,id,uiLocale);}
   if(page==="practice"){clearTimeout(deferredNavTimer);return window.ValuePractice.render(app,uiLocale);}
   queueOptionalNavigation(page);
   if (page === "compare") return renderCompareWorkspace();
@@ -6268,7 +6295,9 @@ function routeFromHash() {
   }
 
   const routeParams = new URLSearchParams(hash);
-  if (routeParams.has("item")) {
+  if (routeParams.has("invite")&&routeParams.size===1){
+    currentPage="invite";render("invite",routeParams.get("invite")||"");
+  } else if (routeParams.has("item")) {
     const id = routeParams.get("item") || "";
     currentPage = "detail";
     render("detail", id);
@@ -6891,6 +6920,8 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const inviteButton=event.target.closest("[data-invite-post]");
+  if(inviteButton){const id=inviteButton.dataset.invitePost;try{await ensureRouteAsset("invite");if(inviteButton.isConnected)window.ValueInvite.compose(id,uiLocale);}catch{toast(uiLocale==="en"?"Could not open invitation. Try again.":"邀请暂时打不开，请重试。");}return;}
   const shareButton = event.target.closest("[data-share-post]");
   if (shareButton) {
     sharePost(shareButton.dataset.sharePost);
@@ -7092,7 +7123,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});
+    if(location.hash.startsWith("#invite="))void ensureRouteAsset("invite").catch(()=>{});
+    else if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});
     else if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});
     if(location.hash==="#market")void Promise.allSettled([
       ensureRouteAsset("market"),ensureRouteAsset("research"),import("/research-math.js")

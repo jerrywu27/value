@@ -3581,6 +3581,24 @@ export default {
         );
       }
 
+      const invitationMatch=url.pathname.match(/^\/api\/invitation\/([A-Za-z0-9_-]{1,100})$/);
+      if(invitationMatch && method==="GET"){
+        if(url.searchParams.size)return json({error:"INVALID_INVITATION"},400);
+        const owner=await resolveOwnerHash(request,env.DB),voter=getCookie(request,"value_voter")||"";
+        const p=await env.DB.prepare(`SELECT p.id,p.title,p.category,p.subcategory,p.currency,p.evidence_description,
+          p.evidence_limits,p.evidence_context,p.evidence_prior_estimates,p.note_context_version,
+          (p.owner_hash=? AND p.owner_hash IS NOT NULL) own,
+          EXISTS(SELECT 1 FROM bids b WHERE b.post_id=p.id AND b.voter_id=?) done,
+          COALESCE((SELECT GROUP_CONCAT(m.media_key,'|') FROM (SELECT media_key FROM post_media WHERE post_id=p.id ORDER BY position) m),p.image_key) images
+          FROM posts p WHERE p.id=? AND p.status='active'`).bind(owner||"",voter,invitationMatch[1]).first();
+        if(!p)return json({error:"NOT_FOUND"},404);
+        return json({id:p.id,title:p.title,category:p.category,subcategory:p.subcategory,currency:p.currency,
+          description:p.evidence_description,limits:p.evidence_limits,context:p.evidence_context,
+          changedEvidence:!!p.evidence_prior_estimates,version:p.note_context_version,
+          imageUrls:(p.images||"").split("|").filter(Boolean).map(key=>"/media/"+key),
+          state:p.own?"owner":p.done?"submitted":"open"});
+      }
+
       const bidMatch = url.pathname.match(/^\/api\/posts\/([^/]+)\/bids$/);
       if (bidMatch && method === "POST") {
         // A short burst ceiling complements the hourly network ceiling and
@@ -3617,29 +3635,37 @@ export default {
 
         const voterId = getCookie(request, "value_voter") || crypto.randomUUID();
 
+        const hasInvitation=Object.hasOwn(body||{},"invitationContext");
+        const invitationVersion=body?.invitationContext;
+        if(hasInvitation&&(!Number.isSafeInteger(invitationVersion)||invitationVersion<0))
+          return json({error:"INVALID_INVITATION"},400);
         const hasNote=Object.hasOwn(body||{},"blindNote");
         const note=hasNote?parseBlindNote(body.blindNote,amountMinor,currency,parseMinorAmount):null;
-        if(hasNote&&!note)return json({error:"INVALID_BLIND_NOTE"},400);
+        if(hasNote&&(!note||hasInvitation))return json({error:"INVALID_BLIND_NOTE"},400);
         const newBidId=crypto.randomUUID();
         // Keep the accepted estimate, aggregate read, and threshold notification
         // in one D1 batch. If a later statement fails, D1 rolls the whole batch back,
         // so a retry cannot be stranded behind an already-inserted estimate.
         const statements = [
+          hasInvitation?env.DB.prepare(
+            "INSERT INTO bids (post_id,amount,voter_id,amount_minor,id) SELECT id,?,?,?,? FROM posts WHERE id=? AND status='active' AND note_context_version=? AND currency=? AND (owner_hash IS NULL OR owner_hash<>?)"
+          ).bind(legacyMajorAmount(amountMinor,currency),voterId,amountMinor,newBidId,id,invitationVersion,currency,creatorId||""):
           env.DB.prepare(
             "INSERT INTO bids (post_id, amount, voter_id, amount_minor, id) VALUES (?, ?, ?, ?, ?)"
           ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor, newBidId),
           env.DB.prepare(`
             SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
+              ${hasInvitation?", COALESCE(MAX(CASE WHEN id=? THEN 1 ELSE 0 END),0) AS accepted":""}
             FROM bids
             WHERE post_id = ?
-          `).bind(id)
+          `).bind(...(hasInvitation?[newBidId,id]:[id]))
         ];
         if (post.owner_hash) {
           // The notification is committed with the fifth estimate; the partial unique
           // index keeps concurrent threshold crossings idempotent.
           statements.push(env.DB.prepare(
-            "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"
-          ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES));
+            "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"+(hasInvitation?" AND EXISTS(SELECT 1 FROM bids WHERE id=?)":"")
+          ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES,...(hasInvitation?[newBidId]:[])));
         }
 
         if(note)statements.push(env.DB.prepare("INSERT INTO blind_estimate_notes(bid_id,context_version,basis,low_minor,high_minor) VALUES(?,?,?,?,?)").bind(newBidId,note.version,note.basis,note.lo,note.hi));
@@ -3659,6 +3685,9 @@ export default {
 
         const result = batchResults?.[1]?.results?.[0];
         if (!result) throw new Error("Estimate aggregate missing after atomic D1 batch");
+        // D1 and the preview adapter count trigger writes differently. Authoritatively
+        // confirm this exact new bid ID in the same transaction instead of meta.changes.
+        if(hasInvitation&&Number(result.accepted)!==1)return json({error:"INVITATION_CHANGED"},409);
         const votes = Number(result.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
 
@@ -4559,6 +4588,16 @@ export default {
 
         const locale = url.searchParams.get("lang") === "en" ? "en" : "zh-CN";
         const isEnglish = locale === "en";
+        if(url.searchParams.get("invite")==="1"){
+          if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return new Response("Not found",{status:404});
+          // Deliberately don't include creator-supplied title, photos, counters or prices
+          // in share previews; link previews should never anchor a new participant.
+          const title=isEnglish?"What is it worth? Make your own estimate.":"你觉得它值多少？先按自己的判断估一次。";
+          const desc=isEnglish?"Read the publicly supplied clues first. Reference prices are not shown here before you decide.":"先看公开线索，不附心理价或群体统计。由你独立判断。";
+          const target="/?lang="+locale+"#invite="+encodeURIComponent(id);
+          const meta=escapeHtml(title),copy=escapeHtml(desc);
+          return new Response(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>${meta} | Worther</title><meta property="og:title" content="${meta}"><meta property="og:description" content="${copy}"><meta property="og:type" content="website"><meta name="description" content="${copy}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${meta}"><meta name="twitter:description" content="${copy}"><meta http-equiv="refresh" content="0;url=${escapeHtml(target)}"></head><body style="font:18px/1.5 system-ui;margin:2rem;max-width:38rem"><h1>${meta}</h1><p>${copy}</p><a href="${escapeHtml(target)}">${isEnglish?"Open the spoiler-free estimate":"打开估价邀请"} →</a></body></html>`,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, follow","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"}});
+        }
         const title = escapeHtml(post.title);
         const category = escapeHtml(post.category || (isEnglish ? "Community valuation" : "社区估价"));
         const descriptionText = isEnglish

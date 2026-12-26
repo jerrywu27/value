@@ -224,6 +224,13 @@ try {
     assert.equal(await new Promise((resolve,reject)=>{b.once("exit",resolve);b.once("error",reject)}),0);
   }
   console.log('PASS explicit read-only walkthrough uses separate sandbox object; sample rounds, progress and links cannot cross into ordinary practice');
+  const inv=await api('invitation/'+typed.id,'GET',undefined,noteOwner);
+  assert.equal(inv.state,'owner');assert.equal(inv.ask,undefined);
+  const newPeer='value_voter='+randomUUID();
+  const activePrompt=await api('invitation/'+typed.id);assert.equal(activePrompt.state,'open');
+  const invResult=await api('posts/'+typed.id+'/bids','POST',{amount:'133',invitationContext:activePrompt.version},newPeer,201,'192.0.2.219');
+  assert.equal(invResult.ok,true);assert.equal((await api('invitation/'+typed.id,'GET',undefined,newPeer)).state,'submitted');
+  console.log('PASS isolated durable-object spoiler-free invitation uses the same actual bid ledger');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

@@ -103,10 +103,12 @@ test("opening an unread creator notification immediately synchronizes the global
 });
 
 test("homepage presents the valuation journey, category discovery, and transparent community signals", () => {
-  const start = html.indexOf("function renderHome(sorted)");
+  const start = html.indexOf("function homeEntryMarkup(en)");
   const end = html.indexOf("function filterDiscoverPosts", start);
   const home = html.slice(start, end);
-  assert.match(home, /一件东西值不值/);
+  assert.match(home, /它到底值多少/);
+  assert.match(home, /data-entry-estimate/);
+  assert.match(home, /data-go="practice"/);
   assert.match(home, /独立估价/);
   assert.match(home, /达到至少 5 人/);
   assert.match(home, /data-home-category=/);
@@ -132,7 +134,7 @@ test("publish workflow autosaves and restores safe text-only drafts with progres
   assert.match(html, /setTimeout\(\(\) => \{/);
   assert.match(html, /clearPublishDraft\(\);/);
   assert.match(html, /toast\("发布草稿已清空"\)/);
-  assert.match(html, /toast\(refreshed \?/);
+  assert.match(html, /homeLoaded=false; \/\/ The real write is authoritative/);
   assert.doesNotMatch(html.slice(html.indexOf("function savePublishDraft"), html.indexOf("function clearPublishDraft")), /imageKeys|turnstileToken/);
 });
 

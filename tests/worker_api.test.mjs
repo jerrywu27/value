@@ -2320,8 +2320,9 @@ test("successful publish and bid writes keep success independent from optional f
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const publishFlow = html.slice(publishStart, publishEnd);
   assert.ok(publishFlow.includes("catch (error)") && publishFlow.includes("return;"));
-  assert.match(publishFlow, /let refreshed = true;[\s\S]*?await loadPosts\(\);[\s\S]*?refreshed = false;/);
-  assert.match(publishFlow, /发布成功；列表暂未刷新/);
+  assert.match(publishFlow, /homeLoaded=false/);
+  assert.doesNotMatch(publishFlow, /await loadPosts\(/);
+  assert.match(publishFlow, /发布成功/);
 
   const bidStart = html.indexOf("async function submitBid(event, id)");
   const bidEnd = html.indexOf("\nfunction shareText", bidStart);
