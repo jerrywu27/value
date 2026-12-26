@@ -131,7 +131,8 @@ test("publish workflow autosaves and restores safe text-only drafts with progres
   assert.match(html, /id="publishProgressText"/);
   assert.match(html, /id="publishDraftClear"/);
   assert.match(html, /已恢复上次草稿 · 不含图片/);
-  assert.match(html, /setTimeout\(\(\) => \{/);
+  assert.match(html, /input\.addEventListener\("input", persistPublishDraft\)/);
+  assert.match(html, /input\.addEventListener\("change", persistPublishDraft\)/);
   assert.match(html, /clearPublishDraft\(\);/);
   assert.match(html, /toast\("发布草稿已清空"\)/);
   assert.match(html, /homeLoaded=false; \/\/ The real write is authoritative/);
@@ -754,7 +755,7 @@ test("abandoned publish image uploads are deleted when a selection changes or a 
   assert.match(html, /const discardUploadedImages = async keys =>/);
   assert.match(html, /fetch\("\/api\/media\/" \+ key, \{ method:"DELETE" \}\)/);
   assert.match(html, /const selectionKeys = \[\]/);
-  assert.match(html, /if \(uploadSequence !== imageUploadSequence\) \{[\s\S]*?discardUploadedImages\(selectionKeys\)/);
+  assert.match(html, /if \(uploadSequence !== imageUploadSequence \|\| !postForm\.isConnected\) \{[\s\S]*?discardUploadedImages\(selectionKeys\)/);
   assert.match(html, /if \(selectionKeys\.length\) await discardUploadedImages\(selectionKeys\)/);
   assert.match(html, /if \(previouslyUploadedKeys\.length\) discardUploadedImages\(previouslyUploadedKeys\)/);
 });

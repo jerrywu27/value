@@ -911,6 +911,14 @@
 .site-mast #primary-navigation .atlas-grid .navbtn{font-size:13px;padding:6px}.atlas-top h2{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.site-mast *{transition:none!important;animation:none!important}}
 
+.studio-hero{padding:25px 0 8px}.studio-hero h1{font-size:clamp(30px,5vw,53px);letter-spacing:-.04em}.studio-hero h1 br{display:none}.studio-hero p{font-size:15px;margin:6px 0 12px}
+.creator-studio{max-width:720px;margin:7px 0 16px;padding:18px;color:#172c27;background:#bce8d7;border:1px solid #c7f7dd;border-radius:16px;overflow-wrap:anywhere;box-shadow:3px 4px 0 #365348}
+.studio-head small,.studio-paper small{font-size:11px;font-weight:780;letter-spacing:.05em}.studio-head h2{font-size:clamp(23px,4vw,33px);line-height:1.15;letter-spacing:-.03em;margin:5px 0}.studio-head p{font-size:14px;line-height:1.45;margin:5px 0}.studio-links{margin:7px 0}.studio-links button,.studio-warning button,.studio-media-controls button{min-height:44px;font-size:13px;padding:7px 10px}.studio-links button{background:#25493a;color:#e5ffec}
+.studio-questions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.studio-question{background:#e5fff2;border:1px solid #78aa96;color:#18372d;display:grid;grid-template-columns:auto 1fr;gap:1px 6px;text-align:left;line-height:1.32;padding:9px;min-width:0;white-space:normal}.studio-question span{font:750 11px monospace;align-self:start;padding-top:2px}.studio-question strong{font-size:14px}.studio-question small{grid-column:2;font-size:12px;font-weight:500}
+.studio-review{margin-top:9px;border-top:1px dashed #5c8977;padding-top:4px}.studio-review summary{cursor:pointer;display:list-item;min-height:44px;padding-top:8px;font-weight:760;font-size:14px}.studio-paper{background:#f3fff7;border-radius:9px;padding:10px 12px}.studio-paper h3{font-size:20px;margin:3px 0}.studio-paper p{margin:4px 0 9px;white-space:pre-wrap;font-size:14px}.studio-meta{display:block;color:#42584d;font-size:12px}.studio-paper b{font-size:13px}.studio-warning{background:#3a2920;color:#fff2df;border:1px solid #d39968;border-radius:10px;padding:10px;overflow-wrap:anywhere}.studio-warning[hidden]{display:none}.studio-warning p{font-size:13px}.studio-warning button{margin:3px;background:#ffd5a0;color:#382313}
+.studio-thumbs,.studio-media-controls{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.studio-thumbs img{border-radius:7px;object-fit:contain;background:#141713}.creator-studio :is(button,summary):focus-visible{outline:3px solid #772f99;outline-offset:2px}
+@media(max-width:560px){.creator-studio{padding:11px}.studio-questions{grid-template-columns:1fr}.studio-question{padding:7px 9px}.studio-question small{font-size:12px}.studio-links{margin:5px 0}.studio-hero{padding:15px 0 4px}.studio-hero h1{font-size:30px}.studio-head h2{font-size:23px}}
+
 </style>
 </head>
 <body>
@@ -978,6 +986,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  studio:()=>import("/creator-studio.js"),
   flip:()=>import("/flip-desk.js"),
   topics:()=>import("/topics.js"),
   playground:()=>import("/playground.js"),
@@ -1284,7 +1293,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk], [data-creator-studio]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1305,7 +1314,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk], [data-creator-studio]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1381,7 +1390,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
-  if(currentPage==="publish")document.querySelector("[data-publish-flip]")?.flipLocale?.(uiLocale);
+  if(currentPage==="publish"){document.querySelector("[data-publish-flip]")?.flipLocale?.(uiLocale);document.querySelector("#postForm")?.studioLocale?.(uiLocale);}
   if (currentPage === "case" || currentPage === "topics" || currentPage === "playground" || currentPage === "duel") return routeFromHash();
   if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
@@ -2144,17 +2153,18 @@ async function openPost(id, section = "") {
 }
 
 function renderPublish() {
-  app.innerHTML = `<section class="hero">
+  app.innerHTML = `<section class="hero studio-hero">
     <h1>把它发出来，<br><em>看看值多少。</em></h1>
     <p>发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。</p>
   </section>
-  <section class="panel" style="max-width:650px">
+  <div id="creator-studio-slot"></div>
+  <section class="panel" style="max-width:720px">
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
     <form class="form" id="postForm">
       <div class="card" style="padding:12px;margin-bottom:4px">
         <div class="card-top"><strong>发布进度</strong><span id="publishDraftStatus" class="muted" role="status" aria-live="polite">草稿仅保存在当前浏览器</span></div>
         <div style="height:7px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0"><div id="publishProgressBar" style="height:100%;width:0%;background:var(--lime);transition:width .2s"></div></div>
-        <div class="card-top"><span id="publishProgressText" class="muted">完成 0/4 项</span><button class="secondary" type="button" id="publishDraftClear">清空草稿</button></div>
+        <div class="card-top"><span id="publishProgressText" class="muted">完成 0/3 项</span><button class="secondary" type="button" id="publishDraftClear">清空草稿</button></div>
       </div>
       <input id="title" type="text" maxlength="60" autocomplete="off" aria-label="内容标题，最多 60 字" placeholder="标题，例如：用了两年的机械键盘" required>
       <input id="ask" type="number" inputmode="decimal" min="0.01" max="10000000" step="0.01" autocomplete="off" aria-label="你的心理价，按所选币种填写" placeholder="你的心理价（所选币种）" required>
@@ -2184,12 +2194,13 @@ function renderPublish() {
           <small class="muted">${uiLocale==="en"?"Optional. Visitors can select a topic. Reply privately in My space or close intake at any time. No orders or payments. This choice is not saved in drafts.":"可选。访客可以选择关心的问题，你可在我的空间单独回应或随时关闭。不涉及下单或付款，草稿不保存此选项。"}</small>
         </span>
       </label>
+      <div data-studio-issues hidden></div>
       <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
     </form>
     <section class="panel" aria-label="发布内容实时预览" style="margin-top:18px;background:var(--surface-2,rgba(255,255,255,.025))">
-      <div class="section-title"><h3 style="margin:0">发布预览</h3><span class="pill">仅本地显示</span></div>
-      <p class="muted" style="margin:0 0 12px">检查标题、分类和价格展示是否准确。提交前可随时修改，预览不会提前公开。</p>
+      <div class="section-title"><h3 data-studio-proof-title data-creator-studio style="margin:0"></h3><span class="pill" data-studio-proof-badge data-creator-studio></span></div>
+      <p class="muted" style="margin:0 0 12px" data-studio-proof-help data-creator-studio></p>
       <article style="border:1px solid var(--line);border-radius:14px;padding:14px">
         <div class="card-top"><span id="publishPreviewCategory">闲置好物</span><span id="publishPreviewImages" class="muted">尚未添加图片</span></div>
         <strong id="publishPreviewTitle" style="display:block;margin:10px 0;font-size:1.08rem;overflow-wrap:anywhere">你的内容标题会显示在这里</strong>
@@ -2238,30 +2249,28 @@ function renderPublish() {
   const evidenceShell=document.querySelector("#publishEvidence");
   const evidenceWidget=window.ValueEvidence.fields(evidenceShell,categoryInput.value,()=>categoryInput.value,restoredDraft?.evidence);
   categoryInput.addEventListener("change",()=>evidenceWidget.category());
-  let publishDraftTimer = null;
+  let studio=null;
   const updatePublishProgress = () => {
-    const steps = [titleInput.value.trim().length >= 8, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value)];
-    if (mediaEnabled) steps.push(uploadedImageKeys.length > 0);
+    const steps = [titleInput.value.trim().length > 0, validMoneyInput(askInput.value, currencyInput.value), Boolean(categoryInput.value)];
     const completed = steps.filter(Boolean).length;
     if (progressBar) progressBar.style.width = Math.round(completed / steps.length * 100) + "%";
     if (progressText) progressText.textContent = uiLocale === "en"
-      ? `${completed}/${steps.length} complete`
-      : `完成 ${completed}/${steps.length} 项 · ${completed === steps.length ? "内容已准备充分" : "补充信息可帮助社区更准确估价"}`;
+      ? `${completed}/${steps.length} required fields ready; images optional`
+      : `必填项 ${completed}/${steps.length} · 图片、引导和信息卡均可选`;
   };
   const persistPublishDraft = () => {
-    if (publishDraftTimer) clearTimeout(publishDraftTimer);
-    publishDraftTimer = setTimeout(() => {
-      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value,subcategory:subcategoryInput.value,evidence:evidenceWidget.value()});
-      if (draftStatus) draftStatus.textContent = saved ? "草稿已自动保存到此浏览器" : "浏览器存储不可用，草稿无法保存";
-    }, 250);
+    if(!titleInput.isConnected)return;
+    const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value,subcategory:subcategoryInput.value,evidence:evidenceWidget.value()});
+    if (draftStatus) draftStatus.textContent = saved ? (uiLocale==="en"?"Draft saved on this browser":"草稿已自动保存到此浏览器") : (uiLocale==="en"?"Storage unavailable. Draft could not be saved.":"浏览器存储不可用，草稿无法保存");
   };
   document.querySelector("#publishDraftClear").addEventListener("click", () => {
-    clearTimeout(publishDraftTimer);
     clearPublishDraft();
     titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
     ValueTaxonomy.fill(subcategoryInput,categoryInput.value);
     document.querySelector("#acceptInterest").checked = false;
     evidenceWidget.clear();
+    resetSelection(true);
+    document.querySelector("[data-studio-issues]").hidden=true;
     flipSlot?.flipLocale?.(uiLocale);
     setMoneyInputCurrency(askInput, currencyInput.value);
     updatePublishPreview(); updatePublishProgress();
@@ -2284,7 +2293,7 @@ function renderPublish() {
       : "填写有效价格后显示";
     titleCount.textContent = `标题 ${titleInput.value.length}/60 字 · ${titleInput.value.length < 8 ? "建议补充品牌、型号、成色或服务范围，让大家更容易准确估价" : "标题信息已比较充分，发布前再核对一次即可"}`;
     previewImages.textContent = !mediaEnabled ? (uiLocale === "en" ? "Text only" : "纯文字") : uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
-    updatePublishProgress();
+    updatePublishProgress();studio?.update();
   };
   [titleInput, askInput, currencyInput, categoryInput, subcategoryInput, evidenceShell].forEach(input => {
     input.addEventListener("input", updatePublishPreview);
@@ -2296,60 +2305,72 @@ function renderPublish() {
   updatePublishPreview();
   let imageUploadSequence = 0;
   let imageUploadPending = false;
-  const imageInput = document.querySelector("#postImage");
+  let stagedFiles=[],urls=[];
+  const imageInput = document.querySelector("#postImage"),imagePanel=document.querySelector("#postImagePreview"),postForm=document.querySelector("#postForm");
+  const tx=(zh,en)=>uiLocale==="en"?en:zh;
+  // Only keys from this new selection, never a user's existing asset library.
   const discardUploadedImages = async keys => {
     await Promise.allSettled(keys.map(key => fetch("/api/media/" + key, { method:"DELETE" })));
   };
-  imageInput.addEventListener("change", async () => {
-    if (!mediaEnabled) return;
-    const uploadSequence = ++imageUploadSequence;
-    const previouslyUploadedKeys = uploadedImageKeys;
-    uploadedImageKeys = [];
+  const releaseURLs=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[];};
+  const drawMedia=()=>{
+    if(!postForm.isConnected||!mediaEnabled)return;imagePanel.replaceChildren();
+    if(!stagedFiles.length)return;
+    const note=document.createElement("p");note.setAttribute("role","status");
+    note.textContent=imageUploadPending?tx("正在上传已确认的图片…","Uploading the images you confirmed…"):uploadedImageKeys.length?tx("已上传 "+uploadedImageKeys.length+"/6 张；第一张将作为封面。","Uploaded "+uploadedImageKeys.length+"/6; the first is the cover."):tx("本机预览 "+stagedFiles.length+"/6 张，尚未上传。确认后原图会传到服务器，拿到图片链接的人可以查看。请先检查人脸、住址、定位信息和价格标签。","Local preview "+stagedFiles.length+"/6, not uploaded. Confirming sends the originals to the server. Anyone with an image link can view it. Check faces, addresses, location metadata and price tags first.");
+    imagePanel.append(note);
+    const thumbs=document.createElement("div");thumbs.className="studio-thumbs";
+    urls.forEach((u,i)=>{const im=document.createElement("img");im.src=u;im.alt=tx("本机选图 ","Local image ")+(i+1);im.width=88;im.height=72;thumbs.append(im);});imagePanel.append(thumbs);
+    const controls=document.createElement("div");controls.className="studio-media-controls";
+    if(!uploadedImageKeys.length&&!imageUploadPending){const upload=document.createElement("button");upload.type="button";upload.dataset.confirmMedia="";upload.textContent=tx("确认上传这 "+stagedFiles.length+" 张图","Confirm upload of "+stagedFiles.length+" image(s)");upload.onclick=uploadSelection;controls.append(upload);}
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.dataset.discardMedia="";cancel.textContent=tx("移除本次选图，改用文字","Remove these images and use text");cancel.onclick=()=>resetSelection(true);controls.append(cancel);imagePanel.append(controls);
+  };
+  function resetSelection(clearInput){
+    ++imageUploadSequence;imageUploadPending=false;const previouslyUploadedKeys=uploadedImageKeys;uploadedImageKeys=[];
     if (previouslyUploadedKeys.length) discardUploadedImages(previouslyUploadedKeys);
-    imageUploadPending = false;
-    const files = [...(imageInput.files || [])];
-    const preview = document.querySelector("#postImagePreview");
-    preview.replaceChildren();
-    updatePublishPreview();
-    if (!files.length) { preview.textContent = ""; updatePublishPreview(); return; }
-    if (files.length > 6) { toast("每条内容最多上传 6 张图片"); imageInput.value = ""; return; }
-    if (files.some(file => file.size > 5 * 1024 * 1024 || !["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))) { toast("图片格式不支持或单张超过 5MB"); imageInput.value = ""; return; }
-    imageUploadPending = true;
+    stagedFiles=[];releaseURLs();if(clearInput)imageInput.value="";drawMedia();updatePublishPreview();studio?.update();
+  }
+  imageInput.addEventListener("change", () => {
+    if (!mediaEnabled||postForm.dataset.submitting==="true") return;
+    const files=[...(imageInput.files||[])];resetSelection(false);if(!files.length)return;
+    if(files.length>6||files.some(f=>f.size>5*1024*1024||!["image/jpeg","image/png","image/webp","image/gif"].includes(f.type))){
+      imageInput.value="";imagePanel.textContent=tx("最多 6 张 JPEG/PNG/WebP/GIF，每张不超过 5MB。本次没有上传。","Select up to six JPEG/PNG/WebP/GIF files, at most 5MB each. Nothing uploaded.");return;}
+    stagedFiles=files;try{urls=files.map(f=>URL.createObjectURL(f));}catch{releaseURLs();}
+    drawMedia();studio?.update();
+  });
+  async function uploadSelection(){
+    if(!mediaEnabled||!postForm.isConnected||postForm.dataset.submitting==="true"||imageUploadPending||uploadedImageKeys.length||!stagedFiles.length)return;
+    const uploadSequence = ++imageUploadSequence, files=[...stagedFiles];
     const selectionKeys = [];
-    preview.textContent = `正在安全上传 ${files.length} 张图片…`;
-    try {
-      for (const file of files) {
-        const response = await fetch("/api/media", {method:"POST", body:file, headers:{"Content-Type":file.type}});
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || "图片上传失败");
-        if (typeof result.key === "string") selectionKeys.push(result.key);
-        if (uploadSequence !== imageUploadSequence) {
-          await discardUploadedImages(selectionKeys);
-          return;
-        }
-        if (!result.key) throw new Error("图片上传失败");
-        uploadedImageKeys = [...selectionKeys];
+    imageUploadPending = true;drawMedia();
+    try{
+      for(const file of files){
+        const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
+        const result=await response.json().catch(()=>({}));if(!response.ok||typeof result.key!=="string")throw Error(result.error||"UPLOAD_FAILED");
+        selectionKeys.push(result.key);
+        if (uploadSequence !== imageUploadSequence || !postForm.isConnected) { await discardUploadedImages(selectionKeys);return; }
       }
-      if (uploadSequence !== imageUploadSequence) {
-        await discardUploadedImages(selectionKeys);
-        return;
-      }
-      imageUploadPending = false;
-      updatePublishPreview();
-      preview.innerHTML = uploadedImageKeys.map((key, index) => `<div style="display:inline-flex;flex-direction:column;gap:4px;margin:8px 8px 0 0"><img src="/media/${esc(key)}" alt="待发布商品图片 ${index+1}" style="width:112px;height:96px;object-fit:cover;border-radius:10px"><span class="muted">${index === 0 ? "封面图片" : "图片 " + (index+1)}</span></div>`).join("") + `<p class="muted">已上传 ${uploadedImageKeys.length}/6 张；第一张将作为封面。</p>`;
-    } catch (error) {
+      uploadedImageKeys=[...selectionKeys];imageUploadPending=false;drawMedia();updatePublishPreview();studio?.update();
+    }catch(error){
       if (selectionKeys.length) await discardUploadedImages(selectionKeys);
       if (uploadSequence !== imageUploadSequence) return;
-      imageUploadPending = false;
-      uploadedImageKeys = [];
-      preview.textContent = error.message === "MEDIA_STORAGE_UNAVAILABLE"
-        ? (uiLocale === "en" ? "Images are unavailable. You can still publish a text post." : "当前暂不支持图片上传，可以直接发布文字内容。")
-        : (uiLocale === "en" ? "Upload failed. Try another image or publish without one." : "图片上传失败，请重新选择或不上传图片。");
-      updatePublishPreview();
-      imageInput.value = "";
+      uploadedImageKeys=[];imageUploadPending=false;drawMedia();updatePublishPreview();
+      const errorNote=document.createElement("p");errorNote.setAttribute("role","alert");errorNote.textContent=tx("上传未完成。可以重试，或移除图片后发布文字。","Upload did not finish. Retry or remove the images and publish text.");imagePanel.prepend(errorNote);
     }
-  });
+  }
+  const unlink=new MutationObserver(()=>{if(postForm.isConnected)return;unlink.disconnect();++imageUploadSequence;releaseURLs();stagedFiles=[];if(postForm.dataset.submitting!=="true"&&uploadedImageKeys.length)void discardUploadedImages(uploadedImageKeys);});
+  unlink.observe(app,{childList:true});
 
+  const actions={title:titleInput,category:categoryInput,description:evidenceShell.querySelector("[name=evidenceDescription]"),limits:evidenceShell.querySelector("[name=evidenceLimits]")};
+  studio=window.ValueCreatorStudio.mount(document.querySelector("#creator-studio-slot"),{
+    locale:()=>uiLocale,focus:key=>actions[key]?.focus(),
+    read:()=>({title:titleInput.value.trim(),category:categoryInput.value,currency:currencyInput.value,subcategory:subcategoryInput.value?ValueTaxonomy.label(categoryInput.value,subcategoryInput.value):"",
+     ...evidenceWidget.value(),context:evidenceShell.querySelector("select").value?evidenceShell.querySelector("select").selectedOptions[0]?.textContent:"",images:stagedFiles.length})
+  });
+  const proofCopy=()=>{app.querySelector("[data-studio-proof-title]").textContent=tx("作者校对 · 含你的心理价","Creator proof · includes your asking price");app.querySelector("[data-studio-proof-badge]").textContent=tx("仅本机","Local only");app.querySelector("[data-studio-proof-help]").textContent=tx("预览不会提前公开。这里供你核对金额与币种，不是陌生人估价前看到的页面。想看公开视角，请展开上方的「试映」。","Check the amount and currency here. This is not the visitor’s blind view; use Rehearse above for that.");};
+  proofCopy();
+  postForm.studioLocale=l=>{studio?.locale(l);drawMedia();updatePublishProgress();proofCopy();const w=postForm.querySelector("[data-studio-issues]");if(!w.hidden)studio?.check(w,false);};
+  postForm.addEventListener("input",()=>{const w=postForm.querySelector("[data-studio-issues]");if(w&&!w.hidden){w.hidden=true;w.replaceChildren();}});
   document.querySelector("#postForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -2369,6 +2390,9 @@ function renderPublish() {
       toast("请填写有效标题和价格");
       return;
     }
+    if(!studio){toast(tx("发布检查尚未加载。草稿仍在，请刷新重试。","The review is not ready. Your draft is kept. Refresh and retry."));return;}
+    if(!studio.check(form.querySelector("[data-studio-issues]")))return;
+    if(stagedFiles.length&&!uploadedImageKeys.length){toast(tx("图片尚在本机。请明确上传，或移除后发布文字。","Images are still local. Confirm upload or remove them to publish text."));imagePanel.querySelector("[data-confirm-media]")?.focus();return;}
 
     const turnstileToken = getTurnstileToken("postTurnstile");
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -2393,11 +2417,10 @@ function renderPublish() {
         resetTurnstile("postTurnstile");
         controls.forEach(control => { control.disabled = false; });
         form.dataset.submitting = "false";
-      }
+      } else if(uploadedImageKeys.length){void discardUploadedImages(uploadedImageKeys);}
       return;
     }
 
-    clearTimeout(publishDraftTimer);
     if (!stillPublishing()) {
       toast(uiLocale === "en" ? "Published. Find it in My space." : "发布成功，可在我的空间查看。");
       return;
@@ -6362,7 +6385,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="publish"?["taxonomy","studio"]:page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();

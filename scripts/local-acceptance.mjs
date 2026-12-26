@@ -1198,6 +1198,9 @@ try {
     assert.deepEqual(await snapshot(),before);pass("first-visit editorial flip, bilingual sharing, category-matched real journeys; no writes to posts, bids, discussions or views");
     const atlas=spawn("python3",["scripts/atlas-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{atlas.once("exit",ok);atlas.once("error",no)}),0);
     assert.deepEqual(await snapshot(),before);pass("full site navigation and fallback, keyboard route access, four viewports and restricted mode; no posts, estimates, discussions or views written");
+    const studio=spawn("python3",["scripts/creator-studio-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{studio.once("exit",ok);studio.once("error",no)}),0);
+    const after=await snapshot();assert.equal(after.posts,before.posts+1);assert.equal(after.bids,before.bids);assert.equal(after.comments,before.comments);pass("creator studio: three optional briefs, immediate local draft recovery, blind rehearsal, contact/price guard, deliberate staged media then exactly one real publication");
+
   }
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');

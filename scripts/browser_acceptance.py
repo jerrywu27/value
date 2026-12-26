@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.locator('nav [data-page="publish"]').click();expect(p.locator('#postForm')).to_be_visible()
     p.locator('#title').fill('浏览器验收合成物品');p.locator('#ask').fill('88.88');p.locator('#category').select_option(label='闲置好物')
     png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLuoAAAAASUVORK5CYII=')
-    p.locator('#postImage').set_input_files({'name':'synthetic.png','mimeType':'image/png','buffer':png});expect(p.locator('#postImagePreview')).to_contain_text('已上传 1/6')
+    p.locator('#postImage').set_input_files({'name':'synthetic.png','mimeType':'image/png','buffer':png});expect(p.locator('#postImagePreview')).to_contain_text('本机预览 1/6');p.locator('[data-confirm-media]').click();expect(p.locator('#postImagePreview')).to_contain_text('已上传 1/6')
     with p.expect_response(lambda r:r.url.endswith('/api/posts') and r.request.method=='POST') as resp:
         p.locator('#postForm button[type=submit]').click()
     assert resp.value.status==201,resp.value.text();created=resp.value.json()['id'];expect(p.locator('.detail-title')).to_have_text('浏览器验收合成物品');expect(p.locator('[data-gallery-main]')).to_be_visible();p.wait_for_function("document.querySelector('[data-gallery-main]').naturalWidth > 0")
