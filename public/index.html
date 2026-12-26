@@ -643,6 +643,33 @@
 .factor-card select{font-size:16px;min-width:0;max-width:100%;width:100%}.factor-group{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
 .factor-signal{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;flex-wrap:wrap}
 .factor-band{font-size:12px;color:var(--lime);border:1px solid var(--line);padding:4px 10px;border-radius:999px}.factor-withdraw{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+
+.value-dossier{max-width:820px;margin:24px auto;padding:clamp(12px,3vw,28px);min-width:0;overflow-wrap:anywhere}.value-dossier h1{font-size:clamp(34px,6vw,55px);line-height:1.07;letter-spacing:-1px}
+.dossier-actions{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0}.dossier-actions button{white-space:normal}.dossier-actions .dossier-link{padding:12px 6px}
+.dossier-overview{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);padding:11px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}.dossier-overview strong{font-size:22px;color:var(--lime)}
+.dossier-document{display:grid;gap:14px}.dossier-listing,.dossier-peers,.dossier-notes{padding:clamp(12px,3vw,22px);border-radius:17px;background:var(--panel);border:1px solid var(--line);min-width:0}
+.dossier-peers .dossier-listing{margin:12px 0}.dossier-price{display:grid;gap:4px;padding:12px 0}.dossier-price strong{font-size:clamp(26px,6vw,40px);color:var(--lime)}
+.dossier-price span{color:var(--muted);font-size:14px}.dossier-version,.dossier-band,.dossier-alert{padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.dossier-stamp,.dossier-check{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dossier-link{display:inline-block;color:var(--lime);font-weight:650;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}.dossier-notes .dossier-link{font-size:12px}.dossier-notes p{white-space:pre-line}.dossier-print-guard{display:none}
+[data-dossier-copy] textarea{width:100%;min-height:130px;font-size:16px}
+@media(max-width:560px){.dossier-actions{display:grid;grid-template-columns:1fr}.value-dossier h1{margin-bottom:12px}}
+@page{margin:12mm}
+@media print{
+ html:has([data-dossier-page]){background:#fff!important;color-scheme:light!important}
+ body:has([data-dossier-page]){background:#fff!important;color:#121212!important;margin:0}
+ body:has([data-dossier-page]) header,body:has([data-dossier-page]) footer,body:has([data-dossier-page]) #sandbox-info,body:has([data-dossier-page]) .skip-link,body:has([data-dossier-page]) #toast{display:none!important}
+ body:has([data-dossier-page]) .wrap{max-width:none;padding:0}
+ body:has([data-dossier-page]) .value-dossier{max-width:none;margin:0;padding:0;font-size:11pt}
+ body:has([data-dossier-page]) .dossier-actions,body:has([data-dossier-page]) .dossier-overview,body:has([data-dossier-page]) [data-dossier-copy]{display:none!important}
+ body:has([data-dossier-page]):not(.dossier-printing) .dossier-content{display:none!important}
+ body:has([data-dossier-page]):not(.dossier-printing) .dossier-print-guard{display:block}
+ .dossier-printing .dossier-print-guard{display:none}.dossier-printing .dossier-listing,.dossier-printing .dossier-notes,.dossier-printing .dossier-peers,.dossier-printing .dossier-version,.dossier-printing .dossier-band{background:white!important;color:#111!important;border:1px solid #999}
+ .dossier-printing .dossier-listing{break-inside:avoid}.dossier-printing .dossier-price strong,.dossier-printing .dossier-link,.dossier-printing .eyebrow,.dossier-printing .muted,.dossier-printing .dossier-price span,.dossier-printing .dossier-stamp,.dossier-printing .dossier-check{color:#222!important}
+ .dossier-printing .dossier-document{display:block}.dossier-printing .value-dossier h1{font-size:24pt}
+ .dossier-printing .dossier-listing,.dossier-printing .dossier-peers,.dossier-printing .dossier-notes{padding:4mm;margin:0 0 4mm}.dossier-printing .dossier-listing p,.dossier-printing .dossier-notes p{margin:4pt 0}
+ .dossier-printing .dossier-price{padding:5pt 0}.dossier-printing .dossier-price strong{font-size:21pt}.dossier-printing .dossier-version{padding:5pt}.dossier-printing h2,.dossier-printing h3{font-size:14pt}
+}
 </style>
 </head>
 <body>
@@ -693,6 +720,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  dossier:()=>import("/value-dossier.js"),
   factors:()=>import("/valuation-factors.js"),
   invite:()=>import("/invitation.js"),
   practice:()=>import("/price-practice.js"),
@@ -994,7 +1022,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1015,7 +1043,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1087,6 +1115,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
   if (currentPage==="detail"){const id=new URLSearchParams(location.hash.slice(1)).get("item"),p=posts.find(x=>x.id===id);if(p){window.ValueFactors?.report(app.querySelector("[data-factor-report]"),p,uiLocale==="en");window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),p.category,p.factorContext,uiLocale==="en");}}
   if (currentPage === "practice") return render("practice");
@@ -2164,6 +2193,7 @@ async function renderDetail(id) {
     ${result}
     ${invitePanelMarkup(post)}
     ${revealed ? '<div data-detail-report-slot></div>' : ""}
+    ${revealed&&Number.isSafeInteger(post.factorVersion)&&/^[A-Za-z0-9_-]{1,100}$/.test(post.id)?'<button class="secondary" type="button" data-open-dossier>'+(uiLocale==="en"?"Build a traceable value dossier":"生成可核对价值档案")+' ↗</button>':""}
     ${revealed ? `<button class="secondary" type="button" data-research-start>${uiLocale==="en"?"Research other comparable posts":"查找同规格估价样本"} ↗</button>` : ""}
     ${revealed ? '<div data-detail-history-slot></div>' : ""}
     ${revealed ? '<details class="outcome-public" data-outcome-public></details><section class="intent-panel" data-intake-panel data-intent-content></section>' : ""}
@@ -2226,6 +2256,7 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
+  app.querySelector("[data-open-dossier]")?.addEventListener("click",async()=>{try{await ensureRouteAsset("dossier");if(isCurrentDetail(post.id))window.ValueDossier.open(post);}catch{toast(uiLocale==="en"?"Dossier unavailable. Try again.":"档案暂时不可用，请重试。");}});
   app.querySelector("[data-research-start]")?.addEventListener("click",async()=>{
     try {
       if(!routeAssetsReady.has("research"))await ensureRouteAsset("research");
@@ -5606,7 +5637,7 @@ function syncMarketUrl(currency, days, category) {
   // Preserve explicit public research filters across refreshes; the private
   // what-if price and manually selected posts never belong in this URL.
   const originalQuery = new URLSearchParams(location.search);
-  for (const field of ["q","category","currency","context","days","omit","subcategory"]) {
+  for (const field of ["q","category","currency","context","days","omit","subcategory","sourceVersion"]) {
     const k = "research_" + field;
     if (originalQuery.has(k)) params.set(k, originalQuery.get(k));
   }
@@ -6035,7 +6066,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6048,6 +6079,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="dossier"){clearTimeout(deferredNavTimer);return window.ValueDossier.render(app,uiLocale);}
   if(page==="invite"){clearTimeout(deferredNavTimer);return window.ValueInvite.render(app,id,uiLocale);}
   if(page==="practice"){clearTimeout(deferredNavTimer);return window.ValuePractice.render(app,uiLocale);}
   queueOptionalNavigation(page);
@@ -6304,6 +6336,7 @@ async function sharePost(id) {
 }
 
 function routeFromHash() {
+  if(location.hash.startsWith("#dossier=")){currentPage="dossier";render("dossier");return;}
   let hash;
   try {
     hash = decodeURIComponent(location.hash.slice(1));
@@ -7140,7 +7173,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash.startsWith("#invite="))void ensureRouteAsset("invite").catch(()=>{});
+    if(location.hash.startsWith("#dossier="))void ensureRouteAsset("dossier").catch(()=>{});
+    else if(location.hash.startsWith("#invite="))void ensureRouteAsset("invite").catch(()=>{});
     else if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});
     else if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});
     if(location.hash==="#market")void Promise.allSettled([

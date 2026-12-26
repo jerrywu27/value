@@ -245,6 +245,18 @@ try {
   assert.equal((await api('me/valuation-factors/'+factorFixture,'DELETE',undefined,contributors[0],200,'198.51.100.24')).removed,true);
   assert.equal((await api(factorPath)).state,'withdrawn');assert.equal((await api('posts/'+factorFixture)).votes,12);
   console.log('PASS isolated durable-object voluntary fixed aggregate, no partial disclosure and full report withdrawal without changing votes');
+  const docs=[];
+  for(let i=0;i<4;i++){
+   const r=await api("posts","POST",{title:"DossierSandbox model "+i,ask:"500",category:"闲置好物",currency:"CNY",evidence:{context:"used",description:"DossierSandbox tactile"}},'value_owner='+randomUUID(),201,'203.0.113.'+(20+i));
+   for(let j=0;j<5;j++)await api("posts/"+r.id+"/bids","POST",{amount:String(100+j*10)},'value_voter='+randomUUID(),201,'203.0.113.'+(30+i*5+j));
+   docs.push(r.id+"~0");
+  }
+  const param=new URLSearchParams({source:docs[0],q:"DossierSandbox tactile"});for(const peer of docs.slice(1))param.append("peer",peer);
+  const dossier=await api("value-dossier?"+param);
+  assert.equal(dossier.source.count,5);assert.equal(dossier.summary.posts,3);assert.equal(dossier.source.evidenceStatus,"consistent");
+  param.set("check",dossier.check);assert.equal((await api("value-dossier?"+param)).check,dossier.check);
+  assert.equal((await api("value-dossier?"+param)).source.ask,undefined);
+  console.log("PASS isolated durable-object coherent version-pinned dossier and deterministic current public checksum");
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

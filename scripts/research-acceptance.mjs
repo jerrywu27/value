@@ -21,7 +21,7 @@ export async function verifyResearch({db,call,mf,pass}){
   assert.deepEqual(r.items.map(i=>i.id).sort(),ids.slice(0,4).sort());
   assert.deepEqual([r.coverage.matched,r.coverage.pending,r.coverage.revised,r.coverage.eligible],[7,2,1,4]);
   assert.equal(r.items.find(row=>row.id===ids[0]).votes,30);
-  assert.ok(r.items.every(row=>Object.keys(row).sort().join(",")==="context,description,id,limits,medianMinor,postedAt,title,votes"));
+  assert.ok(r.items.every(row=>Object.keys(row).sort().join(",")==="context,description,evidenceVersion,id,limits,medianMinor,postedAt,title,votes"));
   assert.doesNotMatch(JSON.stringify(r),/EXCLUDED|123456|owner_hash|voter_id|amount_minor|creator_outcomes/);
   assert.equal((await call(route({omit:ids[0]}))).summary.posts,3);
   assert.equal((await call(route({days:"365"}))).items.length,5);

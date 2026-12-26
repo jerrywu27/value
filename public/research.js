@@ -44,6 +44,7 @@ function mount(root) {
   fields.q.value=String(f0.q||"").slice(0,48);
   const omit=/^[A-Za-z0-9_-]{1,100}$/.test(f0.omit||"")?f0.omit:"";
   if(omit)root.querySelector("[data-research-omit]").innerHTML='<p class="muted">'+t("已排除进入研究台时查看的原帖。","The source post is excluded from this search.")+'</p>';
+  const sourceVersion=/^(0|[1-9][0-9]{0,14})$/.test(f0.sourceVersion||"")?Number(f0.sourceVersion):null;
   let sequence=0;
   const invalidate=()=>{sequence++;results.replaceChildren();results.removeAttribute("aria-busy");status.textContent="";};
   fields.category.addEventListener("change",()=>{refreshContext();ValueTaxonomy.fill(fields.subcategory,fields.category.value,"",true);invalidate();});
@@ -59,7 +60,7 @@ function mount(root) {
       const data=await api("/api/market/research?"+new URLSearchParams(f));
       if(id!==sequence||!root.isConnected)return;
       status.textContent=t("找到 "+data.items.length+" 件可核对样本。","Found "+data.items.length+" reviewable posts.");
-      showResults(results,data);
+      showResults(results,data,sourceVersion);
     } catch(e) {
       if(id!==sequence||!root.isConnected)return;
       status.textContent=e.status===429?t("查询频繁，请稍后重试。","Too many searches. Try again later."):
@@ -71,15 +72,16 @@ function mount(root) {
   if(f0.q)void run();
   if(f0.omit&&!f0.q){fields.q.focus({preventScroll:true});root.scrollIntoView({block:"start"});}
 }
-function showResults(root,data) {
+function showResults(root,data,sourceVersion=null) {
   const c=data.coverage,f=data.filters,items=data.items,selected=new Set(items.map(r=>r.id));
-  const link=queryURL(f);
+  const link=queryURL({...f,...(f.omit&&sourceVersion!==null?{sourceVersion:String(sourceVersion)}:{})});
   root.innerHTML=`<p class="research-coverage" data-research-coverage>${t(
     "核查近 "+f.days+" 天该分类/币种最新 "+c.pool+" 帖；命中 "+c.matched+" 帖，核对其中最新 "+c.examined+" 帖。未满 5 份报价 "+c.pending+" 帖，已有报价后改过规格 "+c.revised+" 帖，均不纳入。",
     "Checked the "+c.pool+" newest posts in this category/currency over "+f.days+" days. "+c.matched+" matched; reviewed the newest "+c.examined+". Excluded "+c.pending+" below five estimates and "+c.revised+" revised after estimates.")}${c.poolClipped?t(" 仅扫描最近 200 帖，并非全站普查。"," Only the newest 200 posts were scanned; not an exhaustive search."):""}</p>
     ${f.subcategory?`<p>${t("仅限细分类：","Subcategory: ")}${esc(subcategoryLabel(f.category,f.subcategory,uiLocale))}</p>`:""}
     <p class="muted">${t("每帖取累计报价的中位数，各帖等权。参考带描述所选帖子中位数的分布，不是个体报价区间、置信区间或真实成交行情。","Each post contributes one median of its lifetime estimates. The band describes selected post medians, not individual bids, statistical confidence or verified sale prices.")}</p>
     <a href="${esc(link.href)}" data-research-link>${t("当前筛选链接（重新查询，不含手选样本与试算价）","Link to these filters (live results, no manual selection or test price)")}</a>
+    ${items.length&&f.omit&&sourceVersion!==null?`<div class="actions"><button type="button" data-research-dossier>${t("用手选样本生成价值档案","Build a dossier from selected samples")}</button><p class="muted">${t("选择 1–4 件；仅分享公开关键词和手选帖，不含试算价。档案重新核对原帖与每项证据版本。","Select 1–4 posts. Only public terms and selected listings are shared, not your test price. The dossier rechecks evidence versions for every item.")}</p><p role="status" data-dossier-research-status></p></div>`:""}
     ${items.length?`<section class="research-bench"><div data-research-summary aria-live="polite"></div>
       <label>${t("本地试算价格（选填）","Test a price locally (optional)")} · ${esc(f.currency)}<input data-research-price autocomplete="off" inputmode="${f.currency==="JPY"?"numeric":"decimal"}" maxlength="18"></label><output data-research-position aria-live="polite"></output></section>
       <div class="market-line"><h3>${t("样本证据 · 取消勾选不可比条目","Evidence · uncheck unsuitable posts")}</h3><button type="button" class="secondary" data-research-all>${t("重新全选","Select all")}</button></div>
@@ -108,8 +110,14 @@ function showResults(root,data) {
   }
   for(const cb of root.querySelectorAll('input[type="checkbox"]'))cb.onchange=()=>{if(cb.checked)selected.add(cb.value);else selected.delete(cb.value);calculate();};
   root.querySelector("[data-research-all]").onclick=()=>{for(const cb of root.querySelectorAll('input[type="checkbox"]')){cb.checked=true;selected.add(cb.value);}calculate();};
+  const dossier=root.querySelector("[data-research-dossier]");
+  if(dossier)dossier.onclick=async()=>{
+    const picked=items.filter(row=>selected.has(row.id)),status=root.querySelector("[data-dossier-research-status]");
+    if(picked.length<1||picked.length>4){status.textContent=t("请选择 1 至 4 件参考帖，不会自动截去其他选择。","Choose 1–4 reference posts. Extra selections are never silently dropped.");return;}
+    try{await ensureRouteAsset("dossier");if(root.isConnected)window.ValueDossier.fromResearch(f.omit,sourceVersion,picked,f.q);}catch{if(root.isConnected)status.textContent=t("档案暂时不可用，请重试。","Dossier unavailable. Retry.");}
+  };
   price.oninput=calculate;calculate();
 }
-window.ValueResearch={mount,fromPost(post){const u=queryURL({category:post.category,currency:post.currency,context:post.evidence?.context||"",subcategory:post.subcategory||"",omit:post.id});
+window.ValueResearch={mount,fromPost(post){const u=queryURL({category:post.category,currency:post.currency,context:post.evidence?.context||"",subcategory:post.subcategory||"",omit:post.id,...(Number.isSafeInteger(post.factorVersion)?{sourceVersion:String(post.factorVersion)}:{})});
   history.pushState(null,"",u);render("market");}};
 mount(document.querySelector("#researchLab"));

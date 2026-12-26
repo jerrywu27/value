@@ -1,3 +1,4 @@
+import {parseDossier,dossierReport} from "./value-dossier.js";
 import {parseFactors,factorInsert,factorReport,deleteFactor,personalFactors,deleteFactorReference} from "./valuation-factors.js";
 import {practiceDeck,practiceRound,practiceToken} from "./price-practice.js";
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
@@ -2793,6 +2794,12 @@ export default {
         if(params.size!==1||!practiceToken(round))return json({error:"INVALID_PRACTICE_REQUEST"},400);
         const data=await practiceRound(env.DB,round,url.pathname.endsWith("/reveal"));
         return data?json(data):json({error:"ROUND_UNAVAILABLE"},404);
+      }
+      if(url.pathname==="/api/value-dossier"&&method==="GET"){
+        const scope=parseDossier(url.searchParams);
+        if(!scope)return json({error:"INVALID_DOSSIER_SCOPE"},400);
+        const report=await dossierReport(env.DB,scope);
+        return report.error?json({error:report.error},report.status):json(report.data);
       }
       if (url.pathname === "/api/market/research" && method === "GET") {
         const filters = researchFilter(url.searchParams);
