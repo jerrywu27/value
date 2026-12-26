@@ -2081,7 +2081,7 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
   assert.match(html, /if \(requestedLocale === "en"\) return "en"/);
   assert.match(html, /Skip to main content/);
   assert.match(html, /Verify transaction details independently/);
-  assert.match(html, /"Home","Explore","Rankings","Market","Compare",/);
+  assert.match(html, /"Home","Explore","Play","Rankings","Market","Compare",/);
 });
 
 test("share copy and native share title follow the selected interface language", async () => {

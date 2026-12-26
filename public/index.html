@@ -695,6 +695,97 @@
 @keyframes duel-stamp{from{opacity:.55;transform:scale(.87) rotate(-4deg)}to{opacity:1;transform:none}}
 @media(max-width:560px){.duel-hero{align-items:flex-start}.duel-mark{font-size:22px}.duel-actions{display:grid;grid-template-columns:1fr}.duel-seats{gap:5px}}
 @media(prefers-reduced-motion:reduce){.price-duel *, .duel-home-link{animation:none!important;transition:none!important}}
+
+/* Price Play: bright editorial ticket, original vector mascot, three distinct
+   spaces (practice / local notebook / real contribution). No external fonts
+   or graphics, continuous motion or price promises. */
+.play-nav{color:#e4ff9c;border-color:#53612e;background:#22291a}
+.play-home-ticket,.playground-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(76px,32%);gap:8px;align-items:center;overflow:hidden;border:1px solid #b9f34f;border-radius:19px;background:#caff63;color:#1c2919;padding:15px;box-shadow:0 3px 0 #7a9740}
+.play-home-ticket{margin:14px 0 16px}
+.play-home-ticket::before,.playground-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(135deg,transparent 0 26px,#f0ffbc55 26px 28px);mask-image:linear-gradient(90deg,transparent 35%,#000)}
+.play-ticket-copy,.playground-hero-copy{min-width:0;overflow-wrap:anywhere}
+.play-kicker{font-size:11px;letter-spacing:.12em;font-weight:850;line-height:1.2;color:#354c20}
+.play-home-ticket h2{font-size:clamp(22px,3.6vw,33px);line-height:1.13;margin:6px 0 9px;letter-spacing:-.7px}
+.play-ticket-main{background:#18251a;color:#f1ffd4;min-height:44px;padding:10px 14px;text-align:left;font-size:15px;box-shadow:0 2px 0 #425a30}
+.play-mascot{display:block;max-width:100%;width:100%;height:auto;aspect-ratio:180/140;animation:play-peek .56s cubic-bezier(.15,.75,.35,1) both;transform-origin:55% 65%}
+.play-ticket-quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:1px dashed #597b36;padding-top:9px}
+.play-ticket-quick>*{display:flex;align-items:center;justify-content:center;min-height:44px;background:#f4ffdc;color:#1d3220;border:1px solid #759a4b;border-radius:10px;font-size:14px;font-weight:750;text-align:center;padding:8px;overflow-wrap:anywhere}
+.play-home-ticket>small{grid-column:1/-1;color:#314d23;font-size:12px;line-height:1.3}
+.play-home-ticket+.entry-choices{margin-top:12px}.play-home-ticket+.entry-choices .primary{background:var(--panel2);color:var(--text);border-color:#4e5d35}.play-home-ticket+.entry-choices .primary small{color:var(--muted)}
+.play-home-ticket+.entry-choices .primary i{color:var(--lime)}
+.discovery-play{display:flex;align-items:center;gap:9px;background:#e6ffb8;color:#20341c;border:1px solid #bdee75;font-size:14px;min-height:44px;max-width:100%;text-align:left}
+.discovery-play span:first-child{font-size:21px}
+.play-back{display:inline-flex;align-items:center;color:#e0ffa0;text-decoration:underline;text-underline-offset:4px;min-height:44px;font-weight:700;font-size:14px;margin-bottom:9px}
+.playground{max-width:940px;margin:24px auto;overflow-wrap:anywhere}
+.playground-hero{padding:clamp(18px,4vw,38px);grid-template-columns:minmax(0,1fr) minmax(100px,26%);min-height:180px}
+.playground-hero h1{font-size:clamp(32px,5.8vw,64px);letter-spacing:-1.5px;line-height:1.04;margin:7px 0 12px}
+.playground-hero p{font-size:clamp(15px,2vw,22px);font-weight:700;margin:0 0 8px;line-height:1.35}
+.playground-hero small{color:#314d23;font-size:13px}
+.play-top-actions,.play-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+.play-top-actions{justify-content:space-between}
+.play-link{display:inline-flex;align-items:center;min-height:44px;color:var(--lime);font-size:14px;font-weight:750;text-decoration:underline;text-underline-offset:3px;padding:7px 4px}
+.play-solid,.play-outline{min-height:44px;display:flex;align-items:center;justify-content:center;padding:9px 12px;border-radius:10px;font-weight:800;text-align:center;font-size:14px;line-height:1.3}
+.play-solid{background:#caff63;color:#172718;border:1px solid #a5bb5c}.play-outline{background:#2a2437;color:#eee6ff;border:1px solid #8070af}
+.play-panel{margin:16px 0;padding:clamp(14px,3vw,24px);border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.play-panel h2{font-size:clamp(24px,4vw,31px);line-height:1.15;margin-top:5px;letter-spacing:-.6px}
+.play-section-label{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;color:#c8f886}
+.play-sub{font-size:14px;color:var(--muted);margin:7px 0 15px;line-height:1.5}
+.play-date{font-size:12px;font-variant-numeric:tabular-nums;color:#aeb9a7;margin:4px 0 12px}
+.play-clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:stretch;gap:12px;margin-bottom:12px}
+.play-clue{display:flex;flex-direction:column;min-width:0;padding:13px;border:1px solid #777d64;border-radius:15px;background:#f1f5e3;color:#1e2c1d}
+.play-clue:nth-child(2){background:#f1eaff;border-color:#a69abf}.play-clue:nth-child(3){background:#fff2d5;border-color:#b6a77e}
+.play-card-meta{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.3;color:#374438}
+.play-card-meta span:first-child{font-weight:850;border:1px solid #8a9580;padding:3px 7px;border-radius:999px}
+.play-clue h3{font-size:clamp(19px,2.3vw,23px);line-height:1.25;margin:14px 0;min-width:0}
+.play-done{font-size:12px;line-height:1.35;font-weight:650;color:#43543e;margin:auto 0 7px}
+.play-clue .play-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:0}
+.play-clue .play-solid{background:#1c3520;color:#f2ffd7;border-color:#223820}
+.play-clue .play-outline{background:#e5d9ff;color:#302549;border-color:#9786b0}
+.play-notice{border:1px dashed #59624e;border-radius:12px;padding:14px;color:#e0e7d8;background:#232a20;font-weight:650}
+.play-record-count{font-weight:700;color:#d7e9b9}
+.play-records-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.play-records-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+.play-records-list li button{font-size:13px}
+.play-real-panel{background:#202620;border-color:#57704a}.play-real-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:12px 0}
+.play-real-list article{padding:13px;border:1px solid #53634e;border-radius:12px;background:#151c16;min-width:0}
+.play-real-list h3{font-size:18px;margin:0 0 8px}.play-real-list article p{margin:0}
+.play-real-panel>.play-link{margin-top:8px}
+.play-demo-panel{border-color:#84734f;background:#29251b}.play-demo-panel .play-section-label{color:#edcf92}
+.play-copy:empty{display:none}.play-copy textarea{min-height:94px}
+.playground button,.playground a,.play-home-ticket button,.play-home-ticket a,.play-back,.discovery-play{white-space:normal;overflow-wrap:anywhere}
+.playground :is(a,button):focus-visible,.play-home-ticket :is(a,button):focus-visible,.play-back:focus-visible,.discovery-play:focus-visible{outline:3px solid #f4a8ff;outline-offset:3px}
+.play-home-ticket :is(a,button):focus-visible,.play-clue :is(a,button):focus-visible{outline-color:#6432a3}
+.price-practice .pp-card{background:#f1f5e3;color:#1c2b1b;border-color:#bac69d}.pp-card .eyebrow{color:#3e6228}.pp-card .muted{color:#4c5943}
+.price-practice .pp-rounds a{color:#f0f6e8;border-color:#718466;background:#242e21;min-height:44px;display:inline-flex;align-items:center}
+.price-practice .pp-rounds [aria-current]{background:#caff63;color:#1c2d17;border-color:#bce948}
+.price-practice .pp-form input{background:#fffef6;color:#18231c;border-color:#617450}
+.price-practice .pp-form input:focus{outline:2px solid #436522;outline-offset:2px}
+.price-practice .pp-result a{color:#245128;border-color:#72816c}
+.price-practice [data-practice-body]>a{color:var(--lime);display:inline-flex;min-height:44px;align-items:center;text-decoration:underline;text-underline-offset:3px}
+@keyframes play-peek{from{transform:rotate(-10deg) translateY(8px);opacity:.72}to{transform:none;opacity:1}}
+@media(max-width:760px){
+  #primary-navigation{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #primary-navigation .navbtn{font-size:clamp(11px,3.2vw,14px)}
+  .playground{margin:12px 0 22px}.playground-hero{grid-template-columns:minmax(0,1fr) minmax(70px,26%);padding:15px;min-height:0}
+  .playground-hero h1{letter-spacing:-1px}
+  .play-clues,.play-real-list{grid-template-columns:1fr}
+  .play-clue .play-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .play-home-ticket{padding:12px;margin:12px 0}
+  .play-home-ticket h2{font-size:25px}
+  .play-home-ticket+.entry-choices .entry-choice{min-height:51px}
+  .play-home-ticket .play-ticket-main{font-size:14px}
+  .discover-hero{padding-top:23px;padding-bottom:18px}.discover-hero h1{font-size:clamp(33px,8vw,44px);margin-bottom:10px}
+}
+@media(max-width:350px){
+  .play-home-ticket h2{font-size:21px}.play-ticket-quick>*{font-size:12px;padding:7px 4px}
+  .playground-hero h1{font-size:30px}.playground-hero{grid-template-columns:minmax(0,1fr) 72px;gap:4px}
+  .play-top-actions{justify-content:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+ .play-mascot,.play-home-ticket *,.playground *,.play-back,.discovery-play,.price-practice *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .playground button:hover,.play-home-ticket button:hover,.discovery-play:hover{transform:none}
+}
+
 </style>
 </head>
 <body>
@@ -706,6 +797,7 @@
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
       <button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button>
       <button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
+      <button class="navbtn play-nav" data-page="playground" data-go="playground"><span class="nav-label">游乐场</span></button>
       <button class="navbtn" data-page="rank" data-go="rank"><span class="nav-label">排行榜</span></button>
       <button class="navbtn" data-page="market" data-go="market"><span class="nav-label">市场行情</span></button>
       <button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
@@ -745,6 +837,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  playground:()=>import("/playground.js"),
   duel:()=>import("/price-duel.js"),
   dossier:()=>import("/value-dossier.js"),
   factors:()=>import("/valuation-factors.js"),
@@ -906,12 +999,12 @@ const estimateHistory = window.ValueEstimates || {
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Play","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Community data is stored on the server. Quote comparisons stay on this page.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
@@ -1048,7 +1141,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1069,7 +1162,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1141,7 +1234,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
-  if (currentPage === "duel") return routeFromHash();
+  if (currentPage === "playground" || currentPage === "duel") return routeFromHash();
   if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
   if (currentPage==="detail"){const id=new URLSearchParams(location.hash.slice(1)).get("item"),p=posts.find(x=>x.id===id);if(p){window.ValueFactors?.report(app.querySelector("[data-factor-report]"),p,uiLocale==="en");window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),p.category,p.factorContext,uiLocale==="en");}}
@@ -1379,14 +1472,15 @@ function go(page, id, section = "") {
 
   if (location.hash !== hash) history.pushState(null, "", hash);
   render(page, id);
-  window.scrollTo({ top:0, behavior:"smooth" });
+  window.scrollTo({ top:0, behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth" });
 }
 
 function updateNavigation(page) {
   document.querySelectorAll("nav [data-page]").forEach(button => {
-    const isCurrentPage = button.dataset.page === page;
+    const isCurrentPage = button.dataset.page === page || (button.dataset.page==="playground"&&["practice","duel"].includes(page));
     button.classList.toggle("active", isCurrentPage);
-    if (isCurrentPage) button.setAttribute("aria-current", "page");
+    if (button.dataset.page === page) button.setAttribute("aria-current", "page");
+    else if(isCurrentPage) button.setAttribute("aria-current", "location");
     else button.removeAttribute("aria-current");
   });
 }
@@ -2983,12 +3077,18 @@ function homeEntryMarkup(en) {
     <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
     <h1>${en?"What is it worth?":"它到底值多少？"}<br><em>${en?"Ask the community.":"先听大家的判断。"}</em></h1>
     <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>
+    <section class="play-home-ticket" aria-label="${en?"Price Playground":"价值游乐场"}">
+      <div class="play-ticket-copy"><span class="play-kicker">WORTHER / PRICE PLAY</span>
+        <h2>${en?"Give your intuition a workout.":"给直觉过个秤。"}</h2>
+        <button type="button" class="play-ticket-main" data-go="playground">${en?"What's worth playing? →":"今天玩什么？ →"}</button>
+      </div><img class="play-mascot" src="/play-mark.svg" alt="" width="180" height="140" decoding="async">
+      <div class="play-ticket-quick"><button type="button" data-go="practice">${en?"◎ Solo guess":"◎ 单人眼力价"}</button><a href="#duel">${en?"⇄ Friend duel":"⇄ 好友擂台"}</a></div>
+      <small>${en?"Guess for fun · no real estimates or stakes":"纯练习 · 不提交真实估价 · 无赌注"}</small>
+    </section>
     <div class="entry-choices" aria-label="${en?"Choose what to do":"选择你想做的事"}">
       <button data-go="publish" class="entry-choice primary"><i aria-hidden="true">＋</i><span><b>${resume?(en?"Continue your draft":"继续上次草稿"):(en?"Ask what mine is worth":"我有东西，想问价值")}</b><small>${en?"Publish an item, skill or request · free":"物品、技能、需求 · 免费发布"}</small></span><i aria-hidden="true">→</i></button>
       <button type="button" data-entry-estimate class="entry-choice"><i aria-hidden="true">◇</i><span><b>${en?"Give my own estimate":"我来帮别人估个价"}</b><small>${en?"Find listings awaiting a real estimate":"直达等待独立估价的公开内容"}</small></span><i aria-hidden="true">→</i></button>
-      <button data-go="practice" class="entry-choice"><i aria-hidden="true">◎</i><span><b>${en?"Play the daily price challenge":"挑战今日眼力价"}</b><small>${en?"Practice without a real bid · invite a friend":"先猜价再对照 · 可邀好友 · 不提交真实估价"}</small></span><i aria-hidden="true">→</i></button>
     </div>
-    <a class="duel-home-link" href="#duel"><span aria-hidden="true">◎ × ◎</span><strong>${en?"Friendly price duel →":"好友眼力擂台 · 一人发题，一人接招 →"}</strong><small>${en?"Two guesses, one clue. Just for fun.":"同题比较 · 练习而已 · 无赌注"}</small></a>
     <form class="home-find" id="home-find">
       <input type="search" maxlength="100" aria-label="${en?'Search posts':'搜索内容'}" placeholder="${en?'Search items or services':'搜索物品、技能或需求'}" required>
       <button type="submit">${en?'Search':'搜索'}</button>
@@ -3007,10 +3107,12 @@ function homePendingShell(error=false){
     bindHomeEntry();
   }
   const slot=app.querySelector("[data-entry-status]");
-  if(slot){slot.dataset.locale=uiLocale;slot.innerHTML='<p role="status">'+(error?(en?"Listings could not load. All three entry points remain available.":"列表暂时加载失败，三个入口仍然可用。"):(en?"Loading community listings independently…":"社区内容独立加载中…"))+'</p>'+(error?'<button type="button" data-route-retry>'+(en?"Retry listings":"重试列表")+'</button>':"");slot.querySelector("button")?.addEventListener("click",()=>render("home"));}
+  if(slot){slot.dataset.locale=uiLocale;slot.innerHTML='<p role="status">'+(error?(en?"Listings could not load. Publishing, estimates and the Playground remain available.":"列表暂时加载失败，发布、估价和游乐场入口仍然可用。"):(en?"Loading community listings independently…":"社区内容独立加载中…"))+'</p>'+(error?'<button type="button" data-route-retry>'+(en?"Retry listings":"重试列表")+'</button>':"");slot.querySelector("button")?.addEventListener("click",()=>render("home"));}
 }
 function renderHome(sorted) {
   const pendingSearch=app.querySelector("#home-find input"),searchTerm=pendingSearch?.value||"",searchFocused=document.activeElement===pendingSearch;
+  const pendingAction=document.activeElement?.closest("[data-home-entry] button[data-go], [data-home-entry] button[data-entry-estimate], [data-home-entry] .play-ticket-quick a");
+  const focusSelector=pendingAction?(pendingAction.dataset.go?'[data-go="'+pendingAction.dataset.go+'"]':pendingAction.hasAttribute("data-entry-estimate")?"[data-entry-estimate]":".play-ticket-quick a"):null;
   const featured = selectHomeFeatured(sorted, 6);
   const en = uiLocale === "en";
   const activeCount = sorted.length;
@@ -3099,7 +3201,7 @@ function renderHome(sorted) {
   app.querySelector("[data-home-accepting]").onclick = () => exploreFromHome({reveal:"accepting",sort:"quality",cat:app.querySelector("#home-pick select").value});
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
   bindHomeEntry();
-  const searchInput=app.querySelector("#home-find input");if(searchTerm)searchInput.value=searchTerm;if(searchFocused)searchInput.focus({preventScroll:true});
+  const searchInput=app.querySelector("#home-find input");if(searchTerm)searchInput.value=searchTerm;if(searchFocused)searchInput.focus({preventScroll:true});else if(focusSelector)app.querySelector("[data-home-entry] "+focusSelector)?.focus({preventScroll:true});
 }
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
   const normalized = String(query ?? "").normalize("NFKC").trim().toLocaleLowerCase("zh-CN");
@@ -3169,7 +3271,8 @@ function openSubscriptions(updates=false){
   window.scrollTo({top:0});
 }
 function renderDiscover() {
-  app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
+  const en=uiLocale==="en";
+  app.innerHTML = `<section class="hero discover-hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p><button class="discovery-play" type="button" data-go="playground"><span aria-hidden="true">◎</span><span>${en?"Just looking around? Try the Playground →":"先随便看看？去游乐场猜个价 →"}</span></button></section>
   <section class="panel">
     <div class="filters">
       <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、规格或分类…" aria-label="搜索标题、规格或分类">
@@ -6094,7 +6197,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6107,6 +6210,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="playground"){clearTimeout(deferredNavTimer);return window.ValuePlayground.render(app,uiLocale);}
   if(page==="duel"){clearTimeout(deferredNavTimer);return window.ValueDuel.render(app,uiLocale);}
   if(page==="dossier"){clearTimeout(deferredNavTimer);return window.ValueDossier.render(app,uiLocale);}
   if(page==="invite"){clearTimeout(deferredNavTimer);return window.ValueInvite.render(app,id,uiLocale);}
@@ -6385,7 +6489,7 @@ function routeFromHash() {
     currentPage="practice";render("practice");
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
+  } else if (["home", "discover", "playground", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -6645,6 +6749,8 @@ document.addEventListener("submit", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const playRouteLink=event.target.closest(".playground a[href^='#'],.play-back,.play-ticket-quick a[href^='#']");
+  if(playRouteLink&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey)window.scrollTo({top:0,behavior:"instant"});
   const homeCategoryButton = event.target.closest("[data-home-category]");
   if (homeCategoryButton) {
     exploreFromHome({cat:homeCategoryButton.dataset.homeCategory});
@@ -7203,7 +7309,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash==="#duel"||location.hash.startsWith("#duel?"))void ensureRouteAsset("duel").catch(()=>{});
+    if(location.hash==="#playground")void ensureRouteAsset("playground").catch(()=>{});
+    else if(location.hash==="#duel"||location.hash.startsWith("#duel?"))void ensureRouteAsset("duel").catch(()=>{});
     else if(location.hash.startsWith("#dossier="))void ensureRouteAsset("dossier").catch(()=>{});
     else if(location.hash.startsWith("#invite="))void ensureRouteAsset("invite").catch(()=>{});
     else if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});

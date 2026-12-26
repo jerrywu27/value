@@ -257,6 +257,13 @@ try {
   param.set("check",dossier.check);assert.equal((await api("value-dossier?"+param)).check,dossier.check);
   assert.equal((await api("value-dossier?"+param)).source.ask,undefined);
   console.log("PASS isolated durable-object coherent version-pinned dossier and deterministic current public checksum");
+  const ordinaryDeck=await api("practice/deck"),lineup=await api("practice/lineup");
+  assert.deepEqual(lineup.cards.map(c=>c.round),ordinaryDeck.rounds);
+  assert.ok(lineup.cards.every(c=>Object.keys(c).sort().join(",")==="category,context,currency,round,title"));
+  for(const name of ["practice-demo","practice-duel-demo"]){
+    const blocked=await mf.dispatchFetch("http://localhost/api/"+name+"/lineup");assert.equal(blocked.status,404);
+  }
+  console.log("PASS ordinary sandbox daily public lineup distinct from both simulation namespaces");
   let duelDeck=await api("practice-duel-demo/deck");
   if(!duelDeck.rounds.length){await new Promise(r=>setTimeout(r,1150));duelDeck=await api("practice-duel-demo/deck");}
   assert.equal(duelDeck.rounds.length,2);

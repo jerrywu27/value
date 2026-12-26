@@ -23,12 +23,26 @@ export function pickPractice(rows,day){
   return out.map(x=>x.round);
 }
 const fifth="(SELECT created_at FROM bids WHERE post_id=p.id ORDER BY created_at ASC,id ASC LIMIT 1 OFFSET 4)";
-export async function practiceDeck(db){
+async function dailyPool(db){
   const day=practiceDay();
-  const rows=(await db.prepare(`WITH pool AS MATERIALIZED (SELECT id,category,note_context_version,title,evidence_description,evidence_limits FROM posts INDEXED BY practice_current_pool
+  const rows=(await db.prepare(`WITH pool AS MATERIALIZED (SELECT id,category,currency,evidence_context,note_context_version,title,evidence_description,evidence_limits FROM posts INDEXED BY practice_current_pool
     WHERE status='active' AND evidence_prior_estimates=0 AND practice_first_context=note_context_version ORDER BY created_at DESC,id DESC LIMIT ${POOL})
     SELECT p.* FROM pool p WHERE ${fifth} < CURRENT_TIMESTAMP`).all()).results;
-  return {day,rounds:pickPractice(rows,day)};
+  return {day,rows,rounds:pickPractice(rows,day)};
+}
+export async function practiceDeck(db){
+  const {day,rounds}=await dailyPool(db);
+  return {day,rounds};
+}
+// Same bounded snapshot and selection as the practice deck, without answer,
+// amount, media, creator, score or participation data. Avoids one GET per card.
+export async function practiceLineup(db){
+  const {day,rows,rounds}=await dailyPool(db);
+  const byRound=new Map(rows.map(row=>[row.id+"~"+row.note_context_version,row]));
+  return {day,cards:rounds.map(round=>{
+    const {title,category,currency,evidence_context:context}=byRound.get(round);
+    return {round,title,category,currency,context};
+  })};
 }
 export async function practiceRound(db,token,answer){
   const m=practiceToken(token);if(!m)return null;

@@ -20,6 +20,9 @@ with sync_playwright() as w:
  p.locator(".duel-consent input").check();p.locator(".duel-form button").click()
  expect(p.locator("[data-duel-body]")).to_contain_text("第一把尺子")
  assert "id=" in p.url and not p.locator("[data-duel-result]").count()
+ key="value_practice_duel_links_v1"+("_demo" if demo else "")
+ assert p.evaluate("k=>JSON.parse(localStorage.getItem(k)).length",key)==1
+ if demo:assert p.evaluate("localStorage.getItem('value_practice_duel_links_v1')")==None
  p.locator(".duel-copy button").click();ta=p.locator(".duel-copy textarea");expect(ta).to_be_visible()
  payload=ta.input_value();shared=re.search(r'http[^\s]+',payload)[0]
  assert "103" not in payload.replace(shared,"") and "#duel?" in shared and "id=" in shared and "guess" not in shared
@@ -50,6 +53,8 @@ with sync_playwright() as w:
  assert "12345.67" not in result_card and "103.00" not in result_card and "round=" in result_card and "id=" not in result_card
  q.get_by_role("button",name="撤回本局").click();q.get_by_role("button",name="确认撤回").click();expect(q.locator("[data-duel-body]")).to_contain_text("已撤回")
  p.reload();expect(p.locator("[data-duel-body]")).to_contain_text("暂时不可用");expect(p.locator("[data-duel-result]")).to_have_count(0)
+ assert p.evaluate("k=>localStorage.getItem(k)",key)==None
+ assert q.evaluate("k=>localStorage.getItem(k)",key)==None
  for m,u,v in seen+guest_seen:
   assert "/api/posts/" not in u and "/api/me/" not in u and "/view" not in u
  assert not errors,errors

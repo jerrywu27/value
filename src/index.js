@@ -1,7 +1,7 @@
 import {duelHash,duelSnapshot,duelView,createDuel,joinDuel,removeDuel,duelCookieName,setDuelCookie} from "./price-duel.js";
 import {parseDossier,dossierReport} from "./value-dossier.js";
 import {parseFactors,factorInsert,factorReport,deleteFactor,personalFactors,deleteFactorReference} from "./valuation-factors.js";
-import {practiceDeck,practiceRound,practiceToken} from "./price-practice.js";
+import {practiceDeck,practiceLineup,practiceRound,practiceToken} from "./price-practice.js";
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
 import {experimentStartInput,startExperiment,listExperiments,transitionExperiment} from "./creator-experiments.js";
@@ -2825,10 +2825,11 @@ export default {
         }
         return duelJson({error:"METHOD_NOT_ALLOWED"},405);
       }
-      if (["/api/practice/deck","/api/practice/card","/api/practice/reveal"].includes(url.pathname)) {
+      if (["/api/practice/deck","/api/practice/lineup","/api/practice/card","/api/practice/reveal"].includes(url.pathname)) {
         if(method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
         const params=url.searchParams;
         if(url.pathname.endsWith("/deck"))return params.size?json({error:"INVALID_PRACTICE_REQUEST"},400):json(await practiceDeck(env.DB));
+        if(url.pathname.endsWith("/lineup"))return params.size?json({error:"INVALID_PRACTICE_REQUEST"},400):json(await practiceLineup(env.DB));
         const round=params.get("round");
         if(params.size!==1||!practiceToken(round))return json({error:"INVALID_PRACTICE_REQUEST"},400);
         const data=await practiceRound(env.DB,round,url.pathname.endsWith("/reveal"));

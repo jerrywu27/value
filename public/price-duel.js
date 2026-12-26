@@ -1,5 +1,6 @@
 // Two consenting participants, one stable practice reference. No real bid or public leaderboard.
-import {parseGuess} from "/price-practice.js";
+import {parseGuess} from "./price-practice.js";
+import {rememberDuel,forgetDuel} from "./play-records.js";
 const idPattern=/^[a-f0-9]{32}$/,roundPattern=/^[A-Za-z0-9_-]{1,100}~(?:0|[1-9][0-9]{0,14})$/;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const b=(label,fn,cls)=>{const n=el("button",label,cls);n.type="button";n.onclick=fn;return n;};
@@ -31,13 +32,14 @@ function render(app,locale){
  const hero=el("header",null,"duel-hero");
  const intro=el("div");intro.append(el("p","WORTHER  /  FRIENDLY DUEL","eyebrow"),el("h1",t("眼力擂台","Price sense duel")),
   el("p",t("两个人，一道题。看看谁的判断更接近群体参照。","Two people, one clue. See whose estimate is closer to the crowd reference.")));
+ page.append(a(t("← 今天玩什么 · 价值游乐场","← Playground · choose what to play"),"#playground","play-back"));
  hero.append(intro,el("div","◎ × ◎","duel-mark"));hero.lastChild.setAttribute("aria-hidden","true");page.append(hero);
  if(demo)page.append(el("p",t("隔离模拟擂台 · 全部题目与参照均为预设样例，不代表真实行情。","ISOLATED SIMULATED DUEL · Preset listings and references, not real market evidence."),"duel-demo-banner"));
  const main=el("div");main.dataset.duelBody="";page.append(main);
  const rules=el("details",null,"duel-rules");rules.append(el("summary",t("怎么玩？规则与隐私","How to play · rules and privacy")),
  el("p",t("自愿猜价，不是真实报价，不下单、不付费、不设赌注或奖励。先锁定双方判断，再对照首次 5 份估价所在完整秒的群体中位数。同秒报价一并计入。","Voluntary practice only: no real bid, order, fee, stake or prize. Both guesses are locked before comparing with the median through the completed second of the fifth estimate.")),
  el("p",t("按猜价与参照的绝对相对差四舍五入到整数百分比，数值较小的一方更接近；相同则平手。参照不是标准答案，公开结果也可以查找，本局不是防作弊比赛。","Absolute relative difference is rounded to a whole percent. Lower is closer; equal scores tie. The reference is not a correct price, and public results can be looked up. This is not an anti-cheat contest.")),
- el("p",t("参与时仅为本局计算误差分值，不保存原猜价或其他身份；对方看不到你的具体金额或分值。邀请链接可由一位持有者接受一次，完成后只有本局原浏览器参与者能看自己的结果。24 小时后不可访问；任一方可撤回整局。","The server computes only this duel's difference score, without storing the original amount or other identity. Opponents never see your amount or score. Anyone holding the invitation can take the one guest slot; once complete only participating browsers can see their own result. Access expires after 24 hours. Either participant can withdraw the whole duel.")));
+ el("p",t("参与时仅为本局计算误差分值，不保存原猜价或其他身份；对方看不到你的具体金额或分值。邀请链接可由一位持有者接受一次，完成后只有本局原浏览器参与者能看自己的结果。本机最多保留六个未过期的快捷入口，不存战绩，可在游乐场清除。24 小时后不可访问；任一方可撤回整局。","The server computes only this duel's difference score, without storing the original amount or other identity. Opponents never see your amount or score. Anyone holding the invitation can take the one guest slot; once complete only participating browsers can see their own result. This browser remembers up to six unexpired shortcuts, not results; clear them in the Playground. Access expires after 24 hours. Either participant can withdraw the whole duel.")));
  page.append(rules);
  const dest=(type,id)=>duelURL(type,id,demo);
  const full=(type,id)=>{const u=new URL("/",location.origin);u.searchParams.set("lang",locale);u.hash=dest(type,id);return u.href;};
@@ -49,11 +51,12 @@ function render(app,locale){
   const slot=el("section",null,"duel-withdraw");
   slot.append(b(t("撤回本局","Withdraw this duel"),()=>{
    slot.replaceChildren(el("p",t("确认撤回？对决记录和双方结果将不可访问，真实估价不受影响。","Withdraw the entire duel? Neither participant will have access to the result; real estimates are unaffected.")),
-    b(t("确认撤回","Confirm withdrawal"),async e=>{e.target.disabled=true;try{await request(demo,"duels/"+id,"DELETE");if(live()){message(t("本局已撤回。","This duel was withdrawn."));actions(b(t("回到擂台","Back to duels"),goNew));}}catch{if(live()){slot.append(el("p",t("无法确认撤回。只有本局参与浏览器可以撤回，请稍后重试。","Withdrawal could not be confirmed. Only a participating browser can withdraw; retry later.")));e.target.disabled=false;}}},
+    b(t("确认撤回","Confirm withdrawal"),async e=>{e.target.disabled=true;try{await request(demo,"duels/"+id,"DELETE");forgetDuel(id,demo);if(live()){message(t("本局已撤回。","This duel was withdrawn."));actions(b(t("回到擂台","Back to duels"),goNew));}}catch{if(live()){slot.append(el("p",t("无法确认撤回。只有本局参与浏览器可以撤回，请稍后重试。","Withdrawal could not be confirmed. Only a participating browser can withdraw; retry later.")));e.target.disabled=false;}}},
     "secondary"),b(t("取消","Cancel"),()=>render(app,locale),"secondary"));
   },"secondary"));return slot;
  }
  function unavailable(id=s?.id){
+  if(id)forgetDuel(id,demo);
   message(t("这局暂时不可用。可能已过期、撤回，或原题不再符合公开证据条件。不会显示旧题、旧金额或旧结果。","This duel is unavailable. It may have expired, been withdrawn or lost its eligible public evidence. No stale clue, amount or result is shown."));
   actions(b(t("重新选题","Choose another round"),goNew));
   if(id)main.append(withdraw(id));
@@ -92,7 +95,7 @@ function render(app,locale){
  function form(clue,mode,id){
   const box=el("form",null,"duel-form");const label=el("label",t("你的练习猜价","Your practice guess")+" ("+clue.currency+")");label.htmlFor="duel-guess";
   const input=el("input");input.id="duel-guess";input.required=true;input.inputMode=clue.currency==="JPY"?"numeric":"decimal";input.autocomplete="off";input.maxLength=12;
-  const consent=el("label",null,"duel-consent"),check=el("input");check.type="checkbox";check.required=true;consent.append(check,el("span",t("自愿参与，同意只为本局计算并短期保存误差分值。原猜价不保存，不会变成公开估价。","I opt in to calculating and temporarily storing this duel's difference score. The original guess is not stored and this is not a public bid.")));
+  const consent=el("label",null,"duel-consent"),check=el("input");check.type="checkbox";check.required=true;consent.append(check,el("span",t("自愿参与，同意只为本局计算并短期保存误差分值。原猜价不保存，不会变公开估价；本机保留短期续局入口。","I opt in to calculating and temporarily storing this duel's difference score. The original guess is not stored; this is not a public bid. A short-lived resume link is kept on this browser.")));
   const submit=el("button",mode==="host"?t("锁定判断，发起对决","Lock guess and invite a friend"):t("接招！锁定判断","Accept and lock my guess"));submit.type="submit";
   const info=el("p");info.setAttribute("role","status");info.id="duel-status";input.setAttribute("aria-describedby",info.id);
   box.append(label,input,consent,submit,info);box.onsubmit=async e=>{
@@ -120,6 +123,7 @@ function render(app,locale){
  let currentExpiry="";
  function show(data){
   if(!live())return;
+  if(data.role==="visitor")forgetDuel(data.id,demo);else rememberDuel(data,demo);
   if(data.role==="visitor"&&data.state==="complete"){message(t("本局已经完成。只有原参与浏览器可看自己的结果；邀请链接不会显示他人的战绩。","This duel is complete. Only participating browsers can see their own result; the invitation link reveals no private scores."));actions(b(t("开一局新的","Start a new duel"),goNew));return;}
   currentExpiry=data.expiresAt;
   if(data.role==="visitor"){play(data.card,"guest",data.id);return;}
@@ -128,7 +132,7 @@ function render(app,locale){
    main.replaceChildren(seats(data.role,false),waitingTitle,card(data.card),expiry(data.expiresAt));waitingTitle.focus({preventScroll:true});
    const payload=fixturePrefix+t("我已锁定一道眼力题。你觉得它值多少？来同题对决（练习而已，没有标准答案）：","I've locked my guess. Think you can get closer to the crowd? Join this practice duel, no correct answer:")+" "+full("id",data.id);
    main.append(copyBox(t("复制无剧透邀请","Copy spoiler-free invitation"),payload,t("好友邀请链接","Friend invitation")));
-   actions(b(t("核对好友是否已完成","Check whether your friend is done"),()=>render(app,locale),"secondary"),a(t("先去逛逛","Explore for now"),"#home"));
+   actions(b(t("核对好友是否已完成","Check whether your friend is done"),()=>render(app,locale),"secondary"),a(t("先去逛逛 · 可在游乐场续局","Explore for now · resume in Playground"),"#playground"));
    main.append(withdraw(data.id));return;
   }
   const r=data.result,game=el("section",null,"duel-result");game.dataset.duelResult="";
