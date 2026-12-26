@@ -928,6 +928,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  flip:()=>import("/flip-desk.js"),
   topics:()=>import("/topics.js"),
   playground:()=>import("/playground.js"),
   duel:()=>import("/price-duel.js"),
@@ -1233,7 +1234,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1254,7 +1255,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1326,7 +1327,8 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
-  if (currentPage === "topics" || currentPage === "playground" || currentPage === "duel") return routeFromHash();
+  if(currentPage==="publish")document.querySelector("[data-publish-flip]")?.flipLocale?.(uiLocale);
+  if (currentPage === "case" || currentPage === "topics" || currentPage === "playground" || currentPage === "duel") return routeFromHash();
   if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
   if (currentPage==="detail"){const id=new URLSearchParams(location.hash.slice(1)).get("item"),p=posts.find(x=>x.id===id);if(p){window.ValueFactors?.report(app.querySelector("[data-factor-report]"),p,uiLocale==="en");window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),p.category,p.factorContext,uiLocale==="en");window.ValueTopics?.mountStarter(p,uiLocale);}}
@@ -1569,7 +1571,7 @@ function go(page, id, section = "") {
 
 function updateNavigation(page) {
   document.querySelectorAll("nav [data-page]").forEach(button => {
-    const isCurrentPage = button.dataset.page === page || (button.dataset.page==="playground"&&["practice","duel"].includes(page));
+    const isCurrentPage = button.dataset.page === page || (button.dataset.page==="playground"&&["practice","duel"].includes(page))||(button.dataset.page==="home"&&page==="case");
     button.classList.toggle("active", isCurrentPage);
     if (button.dataset.page === page) button.setAttribute("aria-current", "page");
     else if(isCurrentPage) button.setAttribute("aria-current", "location");
@@ -2118,6 +2120,7 @@ function renderPublish() {
         <option value="奇怪需求">奇怪需求</option>
       </select>
       <label data-taxonomy-ui><span data-taxonomy-label>${uiLocale==="en"?"Subcategory (optional)":"细分类（可选）"}</span><select id="subcategory"></select></label>
+      <div data-publish-flip></div>
       <div class="evidence-widget" id="publishEvidence" data-evidence-widget></div>
       <label class="intake-opt" data-intent-content>
         <input type="checkbox" id="acceptInterest" autocomplete="off">
@@ -2174,6 +2177,8 @@ function renderPublish() {
   const subcategoryInput=document.querySelector("#subcategory");
   ValueTaxonomy.fill(subcategoryInput,categoryInput.value,restoredDraft?.subcategory||history.state?.publishFrom?.subcategory||"");
   categoryInput.addEventListener("change",()=>ValueTaxonomy.fill(subcategoryInput,categoryInput.value));
+  const flipSlot=app.querySelector("[data-publish-flip]"),flipFrom=history.state?.flipFrom;
+  if(typeof flipFrom==="string"&&/^[a-z-]{1,40}$/.test(flipFrom))void ensureRouteAsset("flip").then(()=>{if(flipSlot.isConnected)window.ValueFlip.mountPublish(flipSlot,uiLocale,flipFrom)}).catch(()=>{});
   const evidenceShell=document.querySelector("#publishEvidence");
   const evidenceWidget=window.ValueEvidence.fields(evidenceShell,categoryInput.value,()=>categoryInput.value,restoredDraft?.evidence);
   categoryInput.addEventListener("change",()=>evidenceWidget.category());
@@ -2201,6 +2206,7 @@ function renderPublish() {
     ValueTaxonomy.fill(subcategoryInput,categoryInput.value);
     document.querySelector("#acceptInterest").checked = false;
     evidenceWidget.clear();
+    flipSlot?.flipLocale?.(uiLocale);
     setMoneyInputCurrency(askInput, currencyInput.value);
     updatePublishPreview(); updatePublishProgress();
     if (draftStatus) draftStatus.textContent = "草稿已清空";
@@ -3170,8 +3176,9 @@ function homeEntryMarkup(en) {
   const draft=readPublishDraft(),resume=!!(draft&&(draft.title||draft.ask||draft.evidence?.description));
   return `<section class="hero" data-home-entry>
     <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
-    <h1>${en?"What is it worth?":"它到底值多少？"}<br><em>${en?"Ask the community.":"先听大家的判断。"}</em></h1>
+    <h1>${en?"What is it worth?":"它到底值多少？"}</h1>
     <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>
+    <div class="flip-home-slot" data-flip-slot></div>
     <section class="play-home-ticket" aria-label="${en?"Price Playground":"价值游乐场"}">
       <div class="play-ticket-copy"><span class="play-kicker">WORTHER / PRICE PLAY</span>
         <h2>${en?"Give your intuition a workout.":"给直觉过个秤。"}</h2>
@@ -3191,7 +3198,11 @@ function homeEntryMarkup(en) {
     </form>
   </section>`;
 }
-function bindHomeEntry(){
+function bindHomeEntry(flipFocus=""){
+  const slot=app.querySelector("[data-flip-slot]");
+  if(slot){const mount=()=>{if(!slot.isConnected||currentPage!=="home")return;const root=window.ValueFlip.mountHome(slot,uiLocale);
+    if(flipFocus&&document.activeElement===document.body){const target=flipFocus==="answer"?root?.querySelector("[data-case-answer]"):Array.from(root?.querySelectorAll("[data-case-key]")||[]).find(x=>x.dataset.caseKey===flipFocus);target?.focus({preventScroll:true});}};
+    if(window.ValueFlip)mount();else void ensureRouteAsset("flip").then(mount).catch(()=>{});}
   const form=app.querySelector("#home-find");if(!form)return;
   form.onsubmit=e=>{e.preventDefault();const q=form.querySelector("input").value.trim();if(q)exploreFromHome({q,sort:"relevance"});else form.querySelector("input").focus();};
   app.querySelector("[data-entry-estimate]").onclick=()=>exploreFromHome({reveal:"eligible",sort:"near-reveal"});
@@ -3206,6 +3217,8 @@ function homePendingShell(error=false){
   if(slot){slot.dataset.locale=uiLocale;slot.innerHTML='<p role="status">'+(error?(en?"Listings could not load. Publishing, estimates and the Playground remain available.":"列表暂时加载失败，发布、估价和游乐场入口仍然可用。"):(en?"Loading community listings independently…":"社区内容独立加载中…"))+'</p>'+(error?'<button type="button" data-route-retry>'+(en?"Retry listings":"重试列表")+'</button>':"");slot.querySelector("button")?.addEventListener("click",()=>render("home"));}
 }
 function renderHome(sorted) {
+  const flipElement=document.activeElement?.closest("[data-flip-slot] [data-case-key],[data-flip-slot] [data-case-answer]");
+  const flipFocus=flipElement?(flipElement.dataset.caseKey||"answer"):"";
   const pendingSearch=app.querySelector("#home-find input"),searchTerm=pendingSearch?.value||"",searchFocused=document.activeElement===pendingSearch;
   const pendingAction=document.activeElement?.closest("[data-home-entry] button[data-go], [data-home-entry] button[data-entry-estimate], [data-home-entry] .play-ticket-quick a");
   const focusSelector=pendingAction?(pendingAction.dataset.go?'[data-go="'+pendingAction.dataset.go+'"]':pendingAction.hasAttribute("data-entry-estimate")?"[data-entry-estimate]":".play-ticket-quick a"):null;
@@ -3296,7 +3309,7 @@ function renderHome(sorted) {
   communityBoard(app.querySelector("#home-week"),"summary");
   app.querySelector("[data-home-accepting]").onclick = () => exploreFromHome({reveal:"accepting",sort:"quality",cat:app.querySelector("#home-pick select").value});
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
-  bindHomeEntry();
+  bindHomeEntry(flipFocus);
   const searchInput=app.querySelector("#home-find input");if(searchTerm)searchInput.value=searchTerm;if(searchFocused)searchInput.focus({preventScroll:true});else if(focusSelector)app.querySelector("[data-home-entry] "+focusSelector)?.focus({preventScroll:true});
 }
 function filterDiscoverPosts(items, query = "", category = "", reveal = "all", currency = "") {
@@ -6293,7 +6306,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6306,6 +6319,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="case"){clearTimeout(deferredNavTimer);return window.ValueFlip.shared(app,uiLocale);}
   if(page==="topics"){clearTimeout(deferredNavTimer);return window.ValueTopics.render(app,uiLocale);}
   if(page==="playground"){clearTimeout(deferredNavTimer);return window.ValuePlayground.render(app,uiLocale);}
   if(page==="duel"){clearTimeout(deferredNavTimer);return window.ValueDuel.render(app,uiLocale);}
@@ -6566,6 +6580,7 @@ async function sharePost(id) {
 }
 
 function routeFromHash() {
+  if(location.hash.startsWith("#case=")){currentPage="case";render("case");return;}
   if(location.hash==="#topics"||location.hash.startsWith("#topics?")||location.hash.startsWith("#topic=")){currentPage="topics";render("topics");return;}
   if(location.hash==="#duel"||location.hash.startsWith("#duel?")){currentPage="duel";render("duel");return;}
   if(location.hash.startsWith("#dossier=")){currentPage="dossier";render("dossier");return;}
@@ -7409,7 +7424,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash==="#topics"||location.hash.startsWith("#topics?")||location.hash.startsWith("#topic="))void ensureRouteAsset("topics").catch(()=>{});
+    if(location.hash.startsWith("#case="))void ensureRouteAsset("flip").catch(()=>{});
+    else if(location.hash==="#topics"||location.hash.startsWith("#topics?")||location.hash.startsWith("#topic="))void ensureRouteAsset("topics").catch(()=>{});
     else if(location.hash==="#playground")void ensureRouteAsset("playground").catch(()=>{});
     else if(location.hash==="#duel"||location.hash.startsWith("#duel?"))void ensureRouteAsset("duel").catch(()=>{});
     else if(location.hash.startsWith("#dossier="))void ensureRouteAsset("dossier").catch(()=>{});

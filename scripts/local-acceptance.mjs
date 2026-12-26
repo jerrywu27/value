@@ -1191,6 +1191,12 @@ try {
   await verifyPlayground({db,call,mf,pass});
   await verifyPosters({db,call,mf,pass});
   await verifyTopics({db,call,mf,pass});
+  if(process.env.RUN_BROWSER==="1"){
+    const snapshot=()=>db.prepare("SELECT (SELECT COUNT(*) FROM bids) AS bids, (SELECT COUNT(*) FROM posts) AS posts,(SELECT COUNT(*) FROM post_comments) AS comments,(SELECT TOTAL(views) FROM posts) AS views").first();
+    const before=await snapshot();
+    const child=spawn("python3",["scripts/flip-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{child.once("exit",ok);child.once("error",no)}),0);
+    assert.deepEqual(await snapshot(),before);pass("first-visit editorial flip, bilingual sharing, category-matched real journeys; no writes to posts, bids, discussions or views");
+  }
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);
