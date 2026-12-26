@@ -3,7 +3,7 @@ export async function verifyInvitation({db,mf,call,pass}){
  const owner='value_owner='+randomUUID(),id=(await call('/api/posts',{method:'POST',cookie:owner,ip:'192.0.2.186',expect:201,body:{title:'InviteFixture Mark 734231',ask:'181811.34',category:'闲置好物',currency:'CNY',evidence:{description:'Version A — blue switch',context:'used'}}})).id;
  const path='/api/invitation/'+id,bidPath='/api/posts/'+id+'/bids';
  for(let i=0;i<4;i++)await db.prepare("INSERT INTO bids(id,post_id,voter_id,amount,amount_minor) VALUES(?,?,?,100,7654321)").bind(randomUUID(),id,randomUUID()).run();
- const prompt=await call(path);assert.deepEqual(Object.keys(prompt).sort(),['id','title','category','subcategory','currency','description','limits','context','changedEvidence','version','imageUrls','state'].sort());
+ const prompt=await call(path);assert.deepEqual(Object.keys(prompt).sort(),['id','title','category','subcategory','currency','description','limits','context','changedEvidence','version','imageUrls','state','factorOpen'].sort());
  const count=()=>db.prepare('SELECT COUNT(*) n FROM bids WHERE post_id=?').bind(id).first();assert.equal((await count()).n,4);
  assert.equal((await call(path,{cookie:owner})).state,'owner');
  const meta=await mf.dispatchFetch('http://localhost/share/'+id+'?invite=1&lang=en');assert.equal(meta.status,200);assert.equal(meta.headers.get('cache-control'),'no-store');const html=await meta.text();

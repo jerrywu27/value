@@ -36,6 +36,7 @@ async function render(app,id,locale){
   const box=el("section",null,"inv-receipt");box.dataset.inviteReceipt="";const own=p.state==="owner";
   const h=el("h2",own?t("这是你自己的内容","This is your own listing"):result?t("你的真实估价已提交","Your real estimate was submitted"):t("你已估过这条内容","You already estimated this listing"));h.tabIndex=-1;
   box.append(h,sub(own?t("不能估自己的帖子，可以转发独立邀请。","You cannot estimate your own listing; you can share an invitation."):t("个人报价不会公开，也不用再报一次。","Your individual estimate stays private. No need to bid again.")));
+  if(result?.factorAccepted===false)box.append(sub(t("线索汇总人数已满，报价已保存，可选贡献未保存。","The clue cohort is full. Your estimate was saved; the optional contribution was not stored.")));
   if(result)box.append(el("p",result.revealed?t("群体结果已揭晓，可选择查看。","The community result is available when you choose to open it."):t("目前有 "+result.votes+" 份估价；达到 5 份才公开统计。",result.votes+" estimates so far; statistics are displayed at five.")));
   box.append(link(t("查看当前原帖与结果 →","Open the public listing and result →"),"#item="+id),link(t("我的估价与回访","My estimates and revisits"),"#estimates"),btn(t("邀请另一位朋友独立估价","Invite another friend to estimate"),()=>compose(id,locale)),explore());
   body.replaceChildren(box);h.focus({preventScroll:true});
@@ -58,15 +59,17 @@ async function render(app,id,locale){
  const verification=el("div");verification.id="inviteTurnstile";
  const submit=el("button",t("提交真实估价","Submit my real estimate"));submit.type="submit";
  const info=el("p");info.setAttribute("role","status");info.id="invitation-status";input.setAttribute("aria-describedby",info.id);
- form.append(lab,input,verification,submit,info);body.replaceChildren(privacy,card,form,link(t("不提交，直接查看公开原帖","Skip and view the public listing"),"#item="+id),link(t("先做练习，不提交真实估价","Try practice instead; no real bid"),"#practice"));
+ const factorSlot=el("div");if(p.factorOpen)window.ValueFactors?.field(factorSlot,p.category,p.version,en);
+ form.append(lab,input,factorSlot,verification,submit,info);body.replaceChildren(privacy,card,form,link(t("不提交，直接查看公开原帖","Skip and view the public listing"),"#item="+id),link(t("先做练习，不提交真实估价","Try practice instead; no real bid"),"#practice"));
  void mountTurnstile("inviteTurnstile","create_bid");
  form.onsubmit=async e=>{
   e.preventDefault();if(submit.disabled)return;
   if(!validMoneyInput(input.value,p.currency)){info.textContent=t("请输入有效金额（日元为整数，其它币种最多两位小数）。","Enter a valid amount (whole yen; up to two decimals otherwise).");input.focus();return;}
   const turnstileToken=getTurnstileToken("inviteTurnstile");
   if(!configLoaded||(turnstileConfig.enabled&&!turnstileToken)){info.textContent=t("须先完成验证才能提交。","Verification must be ready before submission.");return;}
+  let valuationFactors;try{valuationFactors=window.ValueFactors?.read(form);}catch(e){info.textContent=e.message;return;}
   submit.disabled=true;input.readOnly=true;
-  try{const result=await api("/api/posts/"+id+"/bids",{method:"POST",body:{amount:input.value,invitationContext:p.version,turnstileToken}});homeLoaded=false;if(live())receipt(p,result);}
+  try{const result=await api("/api/posts/"+id+"/bids",{method:"POST",body:{amount:input.value,invitationContext:p.version,turnstileToken,...(valuationFactors?{valuationFactors}:{})}});homeLoaded=false;if(live())receipt(p,result);}
   catch(e){if(!live())return;resetTurnstile("inviteTurnstile");
    if(e.status===404){unavailable();return;}
    if(e.code==="INVITATION_CHANGED"){state(t("你阅读的线索已变化。请重新核对，之前的金额没有提交。","The clues changed. Review the latest listing first; your old amount was not submitted."),true);return;}

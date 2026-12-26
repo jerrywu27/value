@@ -231,6 +231,20 @@ try {
   const invResult=await api('posts/'+typed.id+'/bids','POST',{amount:'133',invitationContext:activePrompt.version},newPeer,201,'192.0.2.219');
   assert.equal(invResult.ok,true);assert.equal((await api('invitation/'+typed.id,'GET',undefined,newPeer)).state,'submitted');
   console.log('PASS isolated durable-object spoiler-free invitation uses the same actual bid ledger');
+  const factorFixture=(await api('posts','POST',{title:'隔离线索汇总验收',ask:'120',category:'闲置好物',currency:'CNY'},'value_owner='+randomUUID(),201,'198.51.100.10')).id;
+  const factorPath='valuation-factors/'+factorFixture;
+  const contributors=Array.from({length:12},()=> 'value_voter='+randomUUID());
+  assert.deepEqual(await api(factorPath),{state:'waiting',myContribution:false,version:0});
+  for(let i=0;i<12;i++){
+    const result=await api('posts/'+factorFixture+'/bids','POST',{amount:'110',valuationFactors:{version:0,factor:i<8?'condition':'comparables',gap:'proof'}},contributors[i],201,'198.51.100.'+(11+i));
+    assert.equal(result.factorAccepted,true);
+    if(i<11)assert.equal((await api(factorPath)).state,'waiting');
+  }
+  const published=await api(factorPath);assert.equal(published.state,'published');assert.equal(published.sampleSize,12);
+  assert.deepEqual(published.factors,[{code:'comparables',band:'several'},{code:'condition',band:'many'}]);
+  assert.equal((await api('me/valuation-factors/'+factorFixture,'DELETE',undefined,contributors[0],200,'198.51.100.24')).removed,true);
+  assert.equal((await api(factorPath)).state,'withdrawn');assert.equal((await api('posts/'+factorFixture)).votes,12);
+  console.log('PASS isolated durable-object voluntary fixed aggregate, no partial disclosure and full report withdrawal without changing votes');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

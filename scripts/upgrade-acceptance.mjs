@@ -87,6 +87,7 @@ try {
   await call("/api/posts",{method:"POST",body:{title:"blocked",ask:1,category:"闲置好物"},expect:503});
   await call("/api/posts",{expect:503});
   await call("/api/invitation/legacy-visible",{expect:503});
+  await call("/api/valuation-factors/legacy-visible",{expect:503});
   const unauthorized=await call("/api/admin/release-preflight",{expect:401});assert.equal(unauthorized.data.error,"UNAUTHORIZED");
   const pre=(await call("/api/admin/release-preflight",{auth:admin})).data;
   assert.equal(pre.ledgerComplete,false);assert.equal(pre.releaseMode,"catalog");

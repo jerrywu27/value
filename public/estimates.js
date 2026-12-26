@@ -111,6 +111,10 @@ window.ValueEstimates = (() => {
         <p>${t("只对比原始区间与至少五份其他报价的中位数，不含你自己。其他报价可能在揭晓后提交。群体不是真值，这不是正确率、成交价或评分。资料变化后停止对照。清除报价 Cookie 或使用另一浏览器将无法查看。","Compares your original range against at least five other estimates, excluding yours. Some may have been submitted after reveal. Consensus is not truth, a sale price or a score. Changes to the post stop comparison. A different browser or cleared voter cookie cannot access these notes.")}</p>
         <p role="status" data-note-status></p><div data-note-list></div>
       </details>
+      <details class="factor-card" data-my-factor-contributions>
+        <summary>${t("管理我自愿分享的价值线索","Manage my voluntary value-clue contributions")}</summary>
+        <p class="muted">${t("可撤回自己的线索贡献，即使原帖已隐藏。真实报价和私密手记不会删除。","Withdraw your own clue contributions, even for unavailable posts. Real estimates and private notes remain.")}</p><div data-my-factor-list></div>
+      </details>
       <details class="estimate-review" hidden>
         <summary>${t("估价复盘 · 我与群体的判断差多少？", "My estimates compared with the crowd")}</summary>
         <div data-review-body aria-live="polite"></div>
@@ -135,6 +139,11 @@ window.ValueEstimates = (() => {
     </section>`;
     const root = app.querySelector(".estimate-page");
     noteVault(root.querySelector("[data-private-notes]"));
+    const factorDetails=root.querySelector("[data-my-factor-contributions]");
+    factorDetails.ontoggle=async()=>{if(!factorDetails.open)return;const slot=factorDetails.querySelector("[data-my-factor-list]");
+      try{await ensureRouteAsset("factors");if(slot.isConnected&&factorDetails.open)window.ValueFactors.personal(slot,uiLocale==="en");}
+      catch{if(slot.isConnected)slot.textContent=t("暂时不可用，关闭后重试。","Unavailable. Close and reopen to retry.");}
+    };
     const list = root.querySelector(".estimate-list");
     const message = root.querySelector("[data-estimate-message]");
     const buttons = [...root.querySelectorAll("[data-estimate-filter]")];

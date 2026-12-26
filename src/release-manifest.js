@@ -52,7 +52,8 @@ export default {
     "0049_blind_estimate_notes.sql",
     "0050_creator_experiments.sql",
     "0051_post_taxonomy.sql",
-    "0052_practice_context.sql"
+    "0052_practice_context.sql",
+    "0053_valuation_factors.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -270,6 +271,20 @@ export default {
     "search_receipts": [
       "search_id",
       "event_seq"
+    ],
+    "valuation_factor_publications": [
+      "post_id",
+      "context_version",
+      "cutoff_seq",
+      "revoked"
+    ],
+    "valuation_factors": [
+      "seq",
+      "bid_id",
+      "post_id",
+      "context_version",
+      "factor",
+      "gap"
     ]
   },
   "indexes": [
@@ -278,6 +293,7 @@ export default {
     "creator_outcomes_recorded",
     "discovery_by_milestone",
     "discovery_expiry",
+    "factor_context",
     "idx_admin_audit_created",
     "idx_api_rate_limits_window",
     "idx_bids_market_time_post_amount",
@@ -361,6 +377,10 @@ export default {
     "practice_record_first_context",
     "saved_watch_cap",
     "saved_watch_initialize",
-    "search_quota"
+    "search_quota",
+    "valuation_factor_immutable",
+    "valuation_factor_publish",
+    "valuation_factor_validate",
+    "valuation_factor_withdraw"
   ]
 };

@@ -1,3 +1,4 @@
+import {parseFactors,factorInsert,factorReport,deleteFactor,personalFactors,deleteFactorReference} from "./valuation-factors.js";
 import {practiceDeck,practiceRound,practiceToken} from "./price-practice.js";
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
@@ -3420,7 +3421,8 @@ export default {
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_name,
             COALESCE((SELECT 1 FROM bids viewer_bid WHERE viewer_bid.post_id = p.id AND viewer_bid.voter_id = ? LIMIT 1), 0) AS viewer_has_estimated,
-            p.owner_hash,p.note_context_version,p.subcategory
+            p.owner_hash,p.note_context_version,p.subcategory,
+            NOT EXISTS(SELECT 1 FROM valuation_factor_publications f WHERE f.post_id=p.id AND f.context_version=p.note_context_version) factor_open
           FROM posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
@@ -3438,6 +3440,8 @@ export default {
           id: post.id, title: post.title, category: post.category,...(post.subcategory?{subcategory:post.subcategory}:{}), imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
           imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency, evidence:evidenceView(post),
           ...(!revealed?{noteContext:Number(post.note_context_version||0)}:{}),
+          ...(post.factor_open!==undefined?{factorVersion:Number(post.note_context_version||0)}:{}),
+          ...(post.factor_open===1?{factorContext:Number(post.note_context_version||0)}:{}),
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
           viewerHasEstimated: Boolean(post.viewer_has_estimated),
           viewerCanEstimate: !viewerIsCreator,
@@ -3581,12 +3585,39 @@ export default {
         );
       }
 
+      const factorsMatch=url.pathname.match(/^\/api\/valuation-factors\/([A-Za-z0-9_-]{1,100})$/);
+      if(factorsMatch&&method==="GET"){
+        if(url.searchParams.size)return json({error:"INVALID_FACTOR_FILTER"},400);
+        const data=await factorReport(env.DB,factorsMatch[1],getCookie(request,"value_voter")||"");
+        return data?json(data):json({error:"NOT_FOUND"},404);
+      }
+      if(url.pathname==="/api/me/valuation-factor-contributions"&&method==="GET"){
+        const page=url.searchParams.get("page")||"0";
+        if([...url.searchParams.keys()].some(k=>k!=="page"||url.searchParams.getAll(k).length!==1)||! /^(0|[1-9][0-9]{0,3})$/.test(page))return json({error:"INVALID_FACTOR_FILTER"},400);
+        return json(await personalFactors(env.DB,getCookie(request,"value_voter")||"",Number(page)));
+      }
+      const factorRef=url.pathname.match(/^\/api\/me\/valuation-factor-contributions\/([A-Za-z0-9_-]{1,100})$/);
+      if(factorRef&&method==="DELETE"){
+        const voter=getCookie(request,"value_voter");if(!voter)return json({error:"VOTER_REQUIRED"},401);
+        const rate=await enforceRateLimit(env,request,"delete-valuation-factor",30,3600);
+        if(!rate.allowed)return rateLimited(rate.retryAfter);
+        return json({removed:await deleteFactorReference(env.DB,factorRef[1],voter)});
+      }
+      const factorDelete=url.pathname.match(/^\/api\/me\/valuation-factors\/([A-Za-z0-9_-]{1,100})$/);
+      if(factorDelete&&method==="DELETE"){
+        const voter=getCookie(request,"value_voter");
+        if(!voter)return json({error:"VOTER_REQUIRED"},401);
+        const rate=await enforceRateLimit(env,request,"delete-valuation-factor",30,3600);
+        if(!rate.allowed)return rateLimited(rate.retryAfter);
+        return json({removed:await deleteFactor(env.DB,factorDelete[1],voter)});
+      }
       const invitationMatch=url.pathname.match(/^\/api\/invitation\/([A-Za-z0-9_-]{1,100})$/);
       if(invitationMatch && method==="GET"){
         if(url.searchParams.size)return json({error:"INVALID_INVITATION"},400);
         const owner=await resolveOwnerHash(request,env.DB),voter=getCookie(request,"value_voter")||"";
         const p=await env.DB.prepare(`SELECT p.id,p.title,p.category,p.subcategory,p.currency,p.evidence_description,
           p.evidence_limits,p.evidence_context,p.evidence_prior_estimates,p.note_context_version,
+          NOT EXISTS(SELECT 1 FROM valuation_factor_publications f WHERE f.post_id=p.id AND f.context_version=p.note_context_version) factor_open,
           (p.owner_hash=? AND p.owner_hash IS NOT NULL) own,
           EXISTS(SELECT 1 FROM bids b WHERE b.post_id=p.id AND b.voter_id=?) done,
           COALESCE((SELECT GROUP_CONCAT(m.media_key,'|') FROM (SELECT media_key FROM post_media WHERE post_id=p.id ORDER BY position) m),p.image_key) images
@@ -3594,7 +3625,7 @@ export default {
         if(!p)return json({error:"NOT_FOUND"},404);
         return json({id:p.id,title:p.title,category:p.category,subcategory:p.subcategory,currency:p.currency,
           description:p.evidence_description,limits:p.evidence_limits,context:p.evidence_context,
-          changedEvidence:!!p.evidence_prior_estimates,version:p.note_context_version,
+          changedEvidence:!!p.evidence_prior_estimates,version:p.note_context_version,factorOpen:!!p.factor_open,
           imageUrls:(p.images||"").split("|").filter(Boolean).map(key=>"/media/"+key),
           state:p.own?"owner":p.done?"submitted":"open"});
       }
@@ -3639,36 +3670,44 @@ export default {
         const invitationVersion=body?.invitationContext;
         if(hasInvitation&&(!Number.isSafeInteger(invitationVersion)||invitationVersion<0))
           return json({error:"INVALID_INVITATION"},400);
+        const hasFactors=Object.hasOwn(body||{},"valuationFactors");
+        const factor=hasFactors?parseFactors(body.valuationFactors,post.category):null;
+        if(hasFactors&&(!factor||(hasInvitation&&factor.version!==invitationVersion)))return json({error:"INVALID_VALUATION_FACTORS"},400);
+        const useContext=hasInvitation||hasFactors,contextVersion=hasInvitation?invitationVersion:factor?.version;
         const hasNote=Object.hasOwn(body||{},"blindNote");
         const note=hasNote?parseBlindNote(body.blindNote,amountMinor,currency,parseMinorAmount):null;
-        if(hasNote&&(!note||hasInvitation))return json({error:"INVALID_BLIND_NOTE"},400);
+        if(hasNote&&(!note||hasInvitation||(hasFactors&&note.version!==factor.version)))return json({error:"INVALID_BLIND_NOTE"},400);
         const newBidId=crypto.randomUUID();
         // Keep the accepted estimate, aggregate read, and threshold notification
         // in one D1 batch. If a later statement fails, D1 rolls the whole batch back,
         // so a retry cannot be stranded behind an already-inserted estimate.
         const statements = [
-          hasInvitation?env.DB.prepare(
+          useContext?env.DB.prepare(
             "INSERT INTO bids (post_id,amount,voter_id,amount_minor,id) SELECT id,?,?,?,? FROM posts WHERE id=? AND status='active' AND note_context_version=? AND currency=? AND (owner_hash IS NULL OR owner_hash<>?)"
-          ).bind(legacyMajorAmount(amountMinor,currency),voterId,amountMinor,newBidId,id,invitationVersion,currency,creatorId||""):
+          ).bind(legacyMajorAmount(amountMinor,currency),voterId,amountMinor,newBidId,id,contextVersion,currency,creatorId||""):
           env.DB.prepare(
             "INSERT INTO bids (post_id, amount, voter_id, amount_minor, id) VALUES (?, ?, ?, ?, ?)"
           ).bind(id, legacyMajorAmount(amountMinor, currency), voterId, amountMinor, newBidId),
           env.DB.prepare(`
             SELECT COUNT(*) AS votes, ROUND(AVG(amount_minor)) AS average_minor
-              ${hasInvitation?", COALESCE(MAX(CASE WHEN id=? THEN 1 ELSE 0 END),0) AS accepted":""}
+              ${useContext?", COALESCE(MAX(CASE WHEN id=? THEN 1 ELSE 0 END),0) AS accepted":""}
             FROM bids
             WHERE post_id = ?
-          `).bind(...(hasInvitation?[newBidId,id]:[id]))
+          `).bind(...(useContext?[newBidId,id]:[id]))
         ];
         if (post.owner_hash) {
           // The notification is committed with the fifth estimate; the partial unique
           // index keeps concurrent threshold crossings idempotent.
           statements.push(env.DB.prepare(
-            "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"+(hasInvitation?" AND EXISTS(SELECT 1 FROM bids WHERE id=?)":"")
-          ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES,...(hasInvitation?[newBidId]:[])));
+            "INSERT OR IGNORE INTO creator_notifications (id, owner_hash, type, post_id, comment_id, message) SELECT ?, ?, 'new_reveal', ?, NULL, '你的内容已达到 5 份有效估价，群体估价结果现已揭晓' WHERE (SELECT COUNT(*) FROM bids WHERE post_id = ?) >= ?"+(useContext?" AND EXISTS(SELECT 1 FROM bids WHERE id=?)":"")
+          ).bind(crypto.randomUUID(), post.owner_hash, id, id, MIN_REVEAL_VOTES,...(useContext?[newBidId]:[])));
         }
 
         if(note)statements.push(env.DB.prepare("INSERT INTO blind_estimate_notes(bid_id,context_version,basis,low_minor,high_minor) VALUES(?,?,?,?,?)").bind(newBidId,note.version,note.basis,note.lo,note.hi));
+        if(factor){
+          statements.push(factorInsert(env.DB,id,newBidId,factor));
+          statements.push(env.DB.prepare("SELECT EXISTS(SELECT 1 FROM valuation_factors WHERE bid_id=?) stored").bind(newBidId));
+        }
         let batchResults;
         try {
           batchResults = await env.DB.batch(statements);
@@ -3687,13 +3726,15 @@ export default {
         if (!result) throw new Error("Estimate aggregate missing after atomic D1 batch");
         // D1 and the preview adapter count trigger writes differently. Authoritatively
         // confirm this exact new bid ID in the same transaction instead of meta.changes.
-        if(hasInvitation&&Number(result.accepted)!==1)return json({error:"INVITATION_CHANGED"},409);
+        if(useContext&&Number(result.accepted)!==1)return json({error:hasInvitation?"INVITATION_CHANGED":"FACTOR_CONTEXT_CHANGED"},409);
+        const factorStored=!!(factor&&batchResults.at(-1)?.results?.[0]?.stored);
         const votes = Number(result.votes || 0);
         const revealed = votes >= MIN_REVEAL_VOTES;
 
         return setVoterCookie(
           json({
             ok: true,
+            ...(factor?{factorAccepted:factorStored}:{}),
             votes,
             revealed,
             average: revealed && result?.average_minor !== null

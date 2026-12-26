@@ -636,6 +636,13 @@
 .invitation-dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:20px;max-width:min(92vw,34rem);padding:20px;overflow-wrap:anywhere}
 .invitation-dialog::backdrop{background:rgba(0,0,0,.7)}.invitation-dialog textarea{min-height:114px}.invitation-dialog p{margin:10px 0}.invitation-dialog button{white-space:normal}
 @media(max-width:600px){.home-start .hero .entry-choices{margin-top:10px}.entry-choice{min-height:56px;gap:8px;padding:9px 10px}.entry-choice i{font-size:19px}}
+
+.factor-card,.factor-report{padding:15px;border:1px solid var(--line);background:var(--panel2);border-radius:14px;margin:14px 0;overflow-wrap:anywhere;min-width:0;width:100%}
+.factor-card summary{font-weight:750;cursor:pointer}.factor-card fieldset{border:0;display:grid;gap:10px;padding:10px 0}
+.factor-card label{display:grid;gap:6px}.factor-card .factor-consent{display:flex;align-items:flex-start;gap:9px}.factor-consent input{width:auto;min-width:20px;flex:none}
+.factor-card select{font-size:16px;min-width:0;max-width:100%;width:100%}.factor-group{border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
+.factor-signal{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;flex-wrap:wrap}
+.factor-band{font-size:12px;color:var(--lime);border:1px solid var(--line);padding:4px 10px;border-radius:999px}.factor-withdraw{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
 </style>
 </head>
 <body>
@@ -686,6 +693,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  factors:()=>import("/valuation-factors.js"),
   invite:()=>import("/invitation.js"),
   practice:()=>import("/price-practice.js"),
   market:()=>import("/market-tools.js"),
@@ -986,7 +994,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1007,7 +1015,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1080,6 +1088,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
   if (currentPage === "invite") return routeFromHash();
+  if (currentPage==="detail"){const id=new URLSearchParams(location.hash.slice(1)).get("item"),p=posts.find(x=>x.id===id);if(p){window.ValueFactors?.report(app.querySelector("[data-factor-report]"),p,uiLocale==="en");window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),p.category,p.factorContext,uiLocale==="en");}}
   if (currentPage === "practice") return render("practice");
   if (currentPage === "subscriptions") return render("subscriptions");
   if (currentPage === "discover") return render("discover");
@@ -1169,7 +1178,7 @@ function requiresOwnerBootstrap(path,method) {
   if(!path.startsWith("/api/me/"))return false;
   // Recovery and independent voter/discussion flows must never be converted
   // into fresh creator sessions. A revoked identity must still recover.
-  return !/^\/api\/me\/(?:identity|recovery-code|recover|session|estimates|discussions)(?:\/|$|\?)/.test(path);
+  return !/^\/api\/me\/(?:identity|recovery-code|recover|session|estimates|discussions|valuation-factors|valuation-factor-contributions)(?:\/|$|\?)/.test(path);
 }
 async function api(path, options = {}) {
   // Secondary modules may react to focus even before startup has finished.
@@ -2180,12 +2189,14 @@ async function renderDetail(id) {
         <p id="bidEvidenceProgress" role="status" aria-live="polite" style="margin:8px 0 0">已核对 0 / 4 项。清单仅帮助你独立思考，不会记录或上传勾选内容。</p>
       </details>
       ${!revealed ? (window.ValueEstimates?.noteFields?.(post)||"") : ""}
+      ${Number.isSafeInteger(post.factorContext)?'<div data-factor-slot></div>':""}
       <div id="bidTurnstile"></div>
       <button type="submit">提交估价</button>
       <p id="bidStatus" class="muted" role="status" aria-live="polite"></p>
     </form>`}
     <div class="actions"><button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button><button class="secondary" type="button" data-add-compare="${esc(post.id)}">${uiLocale === "en" ? "Add to compare" : "加入对比"}</button><button class="secondary" type="button" data-run-compare>${uiLocale === "en" ? "Build comparison" : "生成对比报告"} (${readComparePostIds().length}/4)</button><button class="secondary" data-share-post="${esc(post.id)}">分享这条</button></div>
     <div id="comparePanel" aria-live="polite"></div>
+    <section data-factor-report></section>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
       <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
       <div class="actions" style="margin:0 0 12px"><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My comments and replies" : "我的留言与收到的回复"} ↗</button></div>
@@ -2266,6 +2277,10 @@ async function renderDetail(id) {
     }).catch(() => { /* An optional suggestion must never block the receipt. */ });
   }
   window.ValueEstimates?.bindNoteForm?.(app.querySelector("#bidForm"));
+  window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),post.category,post.factorContext,uiLocale==="en");
+  const factorReportRoot=app.querySelector("[data-factor-report]");
+  void window.ValueFactors?.report(factorReportRoot,post,uiLocale==="en");
+  if(section==="factors"&&factorReportRoot){factorReportRoot.tabIndex=-1;factorReportRoot.focus({preventScroll:true});factorReportRoot.scrollIntoView({behavior:"instant"});}
   mountTurnstile("bidTurnstile", "create_bid");
   const bidEvidenceChecklist = document.querySelector("#bidEvidenceChecklist");
   const bidEvidenceProgress = document.querySelector("#bidEvidenceProgress");
@@ -4552,7 +4567,7 @@ function creatorCardMarkup(item) {
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
         ${mediaEnabled ? `<button class="secondary" type="button" data-gallery-open="${esc(item.id)}">管理图片</button>` : ""}
         <button class="secondary" type="button" data-creator-status="${esc(item.id)}" data-next-status="${item.status === "active" ? "closed" : "active"}">${item.status === "active" ? "暂停展示" : "重新公开"}</button>
-        ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button><button type="button" class="secondary" data-invite-post="' + esc(item.id) + '">发独立盲估邀请</button>' : ""}
+        ${item.status === "active" ? '<button class="secondary" type="button" data-share-creator-post="' + esc(item.id) + '">分享并邀请估价</button><button type="button" class="secondary" data-invite-post="' + esc(item.id) + '">发独立盲估邀请</button><a class="secondary" href="#item=' + encodeURIComponent(item.id) + '&amp;section=factors">' + (uiLocale==="en"?"View value clues":"查看价值线索") + ' ↗</a>' : ""}
         <button class="secondary" type="button" data-creator-delete="${esc(item.id)}">删除内容</button>
       </div>
       <form class="form" data-creator-edit="${esc(item.id)}" hidden style="margin-top:12px">
@@ -6020,7 +6035,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="invite"?["invite"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6064,6 +6079,7 @@ function render(page = currentPage, id) {
 }
 
 function errorMessage(error, fallback) {
+  if(error.code==="FACTOR_CONTEXT_CHANGED")return uiLocale==="en"?"Clues changed. Neither estimate nor contribution was saved. Reopen and review.":"线索已改变，报价及贡献均未保存，请重新核对。";
   if(error.code==="BLIND_NOTE_CHANGED")return uiLocale==="en"?"The post changed or has already revealed. Neither estimate nor note was saved. Reopen the post.":"资料已变或刚刚揭晓，本次报价和手记均未保存。请重新打开原帖。";
   if(error.code==="INVALID_BLIND_NOTE")return uiLocale==="en"?"Invalid note range. Neither estimate nor note was saved.":"手记格式不正确，本次报价和手记均未保存。";
   if (error.code === "INVALID_AMOUNT") {
@@ -6147,8 +6163,8 @@ async function submitBid(event, id) {
     input.focus();
     return;
   }
-  let blindNote;
-  try{blindNote=window.ValueEstimates?.readNote?.(form,amount,posts.find(p=>p.id===id)?.currency||"CNY");}catch(error){if(status)status.textContent=error.message;toast(error.message);return;}
+  let blindNote,valuationFactors;
+  try{valuationFactors=window.ValueFactors?.read(form);blindNote=window.ValueEstimates?.readNote?.(form,amount,posts.find(p=>p.id===id)?.currency||"CNY");}catch(error){if(status)status.textContent=error.message;toast(error.message);return;}
   const turnstileToken = getTurnstileToken("bidTurnstile");
   if (turnstileConfig.enabled && !turnstileToken) {
     toast("请先完成人机验证");
@@ -6162,14 +6178,14 @@ async function submitBid(event, id) {
   try {
     bidResult = await api(`/api/posts/${encodeURIComponent(id)}/bids`, {
       method:"POST",
-      body:JSON.stringify({ amount, turnstileToken, ...(blindNote?{blindNote}:{}) })
+      body:JSON.stringify({ amount, turnstileToken, ...(blindNote?{blindNote}:{}),...(valuationFactors?{valuationFactors}:{}) })
     });
   } catch (error) {
     const message = errorMessage(error, "提交失败，请稍后重试");
     toast(message);
     if (status) status.textContent = message;
     resetTurnstile("bidTurnstile");
-    if(error.code==="BLIND_NOTE_CHANGED"&&status&&isCurrentDetail(id)){
+    if(["BLIND_NOTE_CHANGED","FACTOR_CONTEXT_CHANGED"].includes(error.code)&&status&&isCurrentDetail(id)){
       const reopen=document.createElement("button");reopen.type="button";reopen.className="secondary";reopen.textContent=uiLocale==="en"?"Reopen current post":"重新核对原帖";reopen.onclick=()=>render("detail",id);status.appendChild(reopen);
     }
     if (error.code === "ALREADY_BID" && isCurrentDetail(id)) {
@@ -6206,7 +6222,8 @@ async function submitBid(event, id) {
   const progressMessage = revealed
     ? `估价已提交！群体结果已达到揭晓门槛（${voteCount} 份报价）。`
     : `估价已提交！目前已有 ${voteCount} 份报价，再有 ${remaining} 份即可揭晓；可以分享邀请更多人参与。`;
-  toast(progressMessage);
+  if(bidResult.factorAccepted===false)toast(uiLocale==="en"?"Estimate saved; the clue cohort is full, so your optional contribution was not stored.":"报价已提交；线索汇总人数已满，本次可选贡献未保存。");
+  else toast(progressMessage);
 }
 
 function shareText(post, locale = "zh-CN") {
