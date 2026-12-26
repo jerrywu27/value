@@ -29,6 +29,9 @@ try {
   const viewer='value_owner='+randomUUID();
   const {id}=await api('posts','POST',{title:'隔离测试键盘',ask:'125',category:'闲置好物',currency:'CNY',evidence:{context:'used',description:'隔离专用白轴规格',limits:'无原装线'}},owner,201);
   const post='posts/'+id;
+  const labQuery='market/research?'+new URLSearchParams({q:'隔离测试键盘 白轴',category:'闲置好物',currency:'CNY',context:'used'});
+  assert.equal((await api(labQuery)).coverage.pending,1);
+  assert.deepEqual((await api(labQuery)).items,[]);
   const initialEvidence=(await api(post)).evidence;
   assert.equal(initialEvidence.description,'隔离专用白轴规格');
   assert.equal(initialEvidence.context,'used');
@@ -43,6 +46,10 @@ try {
     assert.equal(data.revealed,i===4);
     if(i<4) assert.equal((await api(post)).ask,null);
   }
+  const study=await api(labQuery);
+  assert.deepEqual(study.items.map(r=>[r.id,r.medianMinor,r.votes]),[[id,12000,5]]);
+  assert.equal(study.summary,null);
+  console.log('PASS isolated sandbox evidence research: pending-to-revealed sample with suppressed cohort band');
   await api(post+'/bids','POST',{amount:'99'},voters[0],409);
   assert.equal((await api(post)).median,120);
   assert.equal((await api('me/estimates','GET',undefined,voters[0])).items[0].myEstimate,100);

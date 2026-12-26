@@ -610,6 +610,7 @@
   .discussion-page .discussion-line { font-size:13px; gap:6px }
   .discussion-line button { font-size:13px; padding:8px }
 }
+#researchLab{margin:16px 0;min-width:0;overflow-wrap:anywhere}#researchLab input,#researchLab select{max-width:100%;min-width:0;box-sizing:border-box}.research-fields,.research-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}#researchLab label{display:block}#researchLab .research-choice{display:flex;align-items:flex-start;gap:8px}.research-choice input{width:auto;flex:none}.research-list article,.research-bench{padding:14px;border:1px solid var(--line);border-radius:14px}.research-bench{margin:12px 0}.research-bench output{display:block;margin-top:8px}.research-list article p{white-space:pre-line}#researchLab button{white-space:normal}#researchLab a{color:var(--lime)}
 </style>
 </head>
 <body>
@@ -640,6 +641,7 @@
 <script src="/estimates.js"></script>
 <script src="/discussions.js"></script>
 <script src="/market-tools.js"></script>
+<script type="module" src="/research.js"></script>
 <script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
 <script src="/watchlist.js"></script>
@@ -2054,6 +2056,7 @@ async function renderDetail(id) {
     ${result}
     ${invitePanelMarkup(post)}
     ${valuationReportMarkup(valuationReport)}
+    ${revealed ? `<button class="secondary" type="button" data-research-start>${uiLocale==="en"?"Research other comparable posts":"查找同规格估价样本"} ↗</button>` : ""}
     ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
     ${revealed ? '<details class="outcome-public" data-outcome-public></details><section class="intent-panel" data-intake-panel data-intent-content></section>' : ""}
     ${post.viewerHasEstimated
@@ -2112,6 +2115,7 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
+  app.querySelector("[data-research-start]")?.addEventListener("click",()=>window.ValueResearch?.fromPost(post));
   window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
   window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
   window.ValueIntents?.renderPanel(app.querySelector("[data-intake-panel]"),post.id);
@@ -5434,6 +5438,13 @@ async function shareMarketView() {
 
 function syncMarketUrl(currency, days, category) {
   const params = new URLSearchParams({lang:uiLocale});
+  // Preserve explicit public research filters across refreshes; the private
+  // what-if price and manually selected posts never belong in this URL.
+  const originalQuery = new URLSearchParams(location.search);
+  for (const field of ["q","category","currency","context","days","omit"]) {
+    const k = "research_" + field;
+    if (originalQuery.has(k)) params.set(k, originalQuery.get(k));
+  }
   params.set("market_currency", currency);
   params.set("market_days", days);
   if (category) params.set("market_category", category);
@@ -5705,6 +5716,7 @@ function renderMarket() {
       <h1>市场行情</h1>
       <p class="muted">查看同类作品的群体估价，跟踪变化。每件商品等权计算，不混合不同币种。</p>
     </section>
+    <section class="panel" id="researchLab"></section>
     <section class="panel market-control">
       <div class="market-line"><h2>市场筛选</h2><button id="save-market-preset" type="button" disabled>保存观察点</button></div>
       <div class="market-filters">
@@ -5743,6 +5755,7 @@ function renderMarket() {
     if (use) applyMarketPreset(use.dataset.marketPresetUse);
     else if (remove) deleteMarketPreset(remove.dataset.marketPresetDelete);
   });
+  window.ValueResearch?.mount(app.querySelector("#researchLab"));
   renderMarketPresets();
   loadMarketData();
 }

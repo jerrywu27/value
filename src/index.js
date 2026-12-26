@@ -1,3 +1,4 @@
+import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {searchAlerts} from "./search-alerts.js";
 import manifest from "./release-manifest.js";
 import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
@@ -764,7 +765,7 @@ async function outcomeApi(request, env, url, ownerRoute, id) {
 }
 
 // Public, creator-provided valuation context, not an inspection certificate.
-const EVIDENCE_CONTEXTS={"闲置好物":["new","like_new","used","repair"],"技能服务":["remote","onsite","hybrid"],"奇怪需求":["idea","specified","flexible"]};
+// Category-specific evidence and research use the same controlled context vocabulary.
 function evidenceInput(value,category) {
   if (value===undefined) return {description:"",limits:"",context:""};
   if (!value || typeof value!=="object" || Array.isArray(value) || !Object.hasOwn(EVIDENCE_CONTEXTS,category)) return null;
@@ -2723,6 +2724,13 @@ export default {
       }
 
 
+      if (url.pathname === "/api/market/research" && method === "GET") {
+        const filters = researchFilter(url.searchParams);
+        if (!filters) return json({error:"INVALID_RESEARCH_FILTER"},400);
+        const rate = await enforceRateLimit(env,request,"market-research",30,60);
+        if (!rate.allowed) return rateLimited(rate.retryAfter);
+        return json(await researchReport(env.DB,filters));
+      }
       if (url.pathname === "/api/market/overview" && method === "GET") {
         const currency = url.searchParams.get("currency") || "CNY";
         const category = url.searchParams.get("category") || "";

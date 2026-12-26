@@ -2,6 +2,8 @@
 
 一个让大家独立估价、在达到人数门槛后揭晓群体判断的价格社交产品。
 
+[同规格估价研究台：筛选、样本口径与局限](docs/RESEARCH_LAB.md)
+
 ## 本地开发
 
 项目使用 Cloudflare Worker、静态 Assets 和 D1。Worker 入口为 `src/worker.js`，业务在 `src/index.js`，网页为 `public/index.html`，数据库迁移位于 `migrations/`。
