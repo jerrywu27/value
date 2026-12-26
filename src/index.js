@@ -1,3 +1,4 @@
+import {duelHash,duelSnapshot,duelView,createDuel,joinDuel,removeDuel,duelCookieName,setDuelCookie} from "./price-duel.js";
 import {parseDossier,dossierReport} from "./value-dossier.js";
 import {parseFactors,factorInsert,factorReport,deleteFactor,personalFactors,deleteFactorReference} from "./valuation-factors.js";
 import {practiceDeck,practiceRound,practiceToken} from "./price-practice.js";
@@ -22,6 +23,8 @@ export function json(data, status = 200) {
     }
   });
 }
+
+function duelJson(data,status=200){const response=json(data,status);response.headers.set("X-Robots-Tag","noindex, nofollow");response.headers.set("Referrer-Policy","no-referrer");return response;}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -2786,6 +2789,42 @@ export default {
       }
 
 
+      if(url.pathname==="/api/practice/duels"&&method==="POST"){
+        if(url.searchParams.size)return duelJson({error:"INVALID_DUEL_REQUEST"},400);
+        const rate=await enforceRateLimit(env,request,"practice-duel-create",10,3600);
+        if(!rate.allowed)return rateLimited(rate.retryAfter);
+        const body=await readJson(request);
+        if(!body||Array.isArray(body)||Object.keys(body).sort().join(",")!=="guess,round"||!practiceToken(body.round)||typeof body.guess!=="string")return duelJson({error:"INVALID_DUEL_REQUEST"},400);
+        const result=await createDuel(env.DB,body.round,body.guess,parseMinorAmount);
+        if(result.error)return duelJson({error:result.error},result.status);
+        return setDuelCookie(duelJson(result.data,201),result.id,result.secret,result.expires);
+      }
+      const duelMatch=url.pathname.match(/^\/api\/practice\/duels\/([a-f0-9]{32})(\/join)?$/);
+      if(duelMatch){
+        const id=duelMatch[1],joining=!!duelMatch[2];
+        if(url.searchParams.size)return duelJson({error:"INVALID_DUEL_REQUEST"},400);
+        const hash=await duelHash(getCookie(request,duelCookieName(id)));
+        if(method==="GET"&&!joining){
+          const row=await duelSnapshot(env.DB,id);
+          return row?duelJson({id,...duelView(row,hash)}):duelJson({error:"DUEL_UNAVAILABLE"},404);
+        }
+        if(method==="POST"&&joining){
+          const rate=await enforceRateLimit(env,request,"practice-duel-join",24,3600);
+          if(!rate.allowed)return rateLimited(rate.retryAfter);
+          const body=await readJson(request);
+          if(!body||Array.isArray(body)||Object.keys(body).join(",")!=="guess"||typeof body.guess!=="string")return duelJson({error:"INVALID_DUEL_REQUEST"},400);
+          const result=await joinDuel(env.DB,id,body.guess,hash,parseMinorAmount);
+          const response=result.error?duelJson({error:result.error},result.status):duelJson(result.data,201);
+          return result.secret?setDuelCookie(response,id,result.secret,result.expires):response;
+        }
+        if(method==="DELETE"&&!joining){
+          if(!hash)return duelJson({error:"DUEL_UNAVAILABLE"},404);
+          const rate=await enforceRateLimit(env,request,"practice-duel-withdraw",30,3600);
+          if(!rate.allowed)return rateLimited(rate.retryAfter);
+          return await removeDuel(env.DB,id,hash)?setDuelCookie(duelJson({removed:true}),id,null):duelJson({error:"DUEL_UNAVAILABLE"},404);
+        }
+        return duelJson({error:"METHOD_NOT_ALLOWED"},405);
+      }
       if (["/api/practice/deck","/api/practice/card","/api/practice/reveal"].includes(url.pathname)) {
         if(method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
         const params=url.searchParams;

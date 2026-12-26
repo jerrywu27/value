@@ -55,6 +55,7 @@ import m49 from "../migrations/0050_creator_experiments.sql";
 import m50 from "../migrations/0051_post_taxonomy.sql";
 import m51 from "../migrations/0052_practice_context.sql";
 import m52 from "../migrations/0053_valuation_factors.sql";
+import m53 from "../migrations/0054_price_duels.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -110,4 +111,5 @@ export default [
   ["0051_post_taxonomy.sql", m50],
   ["0052_practice_context.sql", m51],
   ["0053_valuation_factors.sql", m52],
+  ["0054_price_duels.sql", m53],
 ];

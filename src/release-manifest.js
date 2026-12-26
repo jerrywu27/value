@@ -53,7 +53,8 @@ export default {
     "0050_creator_experiments.sql",
     "0051_post_taxonomy.sql",
     "0052_practice_context.sql",
-    "0053_valuation_factors.sql"
+    "0053_valuation_factors.sql",
+    "0054_price_duels.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -246,6 +247,18 @@ export default {
       "taxonomy_revision",
       "practice_first_context"
     ],
+    "practice_duels": [
+      "id",
+      "post_id",
+      "context_version",
+      "reference_minor",
+      "reference_count",
+      "host_hash",
+      "host_score",
+      "guest_hash",
+      "guest_score",
+      "expires_at"
+    ],
     "recovery_candidates": [
       "key_hash",
       "expires_at"
@@ -340,6 +353,8 @@ export default {
     "posts_active_subcategory",
     "posts_open_intake",
     "practice_current_pool",
+    "practice_duels_expiry",
+    "practice_duels_scope",
     "recovery_candidates_expiration",
     "search_receipt_expiry"
   ],
@@ -374,6 +389,7 @@ export default {
     "post_taxonomy_changed",
     "posts_media_deletion_guard_insert",
     "posts_media_deletion_guard_update",
+    "practice_duels_no_rewrite",
     "practice_record_first_context",
     "saved_watch_cap",
     "saved_watch_initialize",

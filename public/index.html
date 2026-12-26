@@ -670,6 +670,31 @@
  .dossier-printing .dossier-listing,.dossier-printing .dossier-peers,.dossier-printing .dossier-notes{padding:4mm;margin:0 0 4mm}.dossier-printing .dossier-listing p,.dossier-printing .dossier-notes p{margin:4pt 0}
  .dossier-printing .dossier-price{padding:5pt 0}.dossier-printing .dossier-price strong{font-size:21pt}.dossier-printing .dossier-version{padding:5pt}.dossier-printing h2,.dossier-printing h3{font-size:14pt}
 }
+
+.duel-home-link{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 9px;text-decoration:none;color:var(--text);border:1px solid #5d6a42;border-radius:13px;padding:9px 12px;margin:0 0 12px;background:linear-gradient(120deg,#272c1d,var(--panel))}
+.duel-home-link span{grid-row:span 2;font-size:19px;color:var(--lime);white-space:nowrap}.duel-home-link strong{font-size:14px;color:var(--lime)}.duel-home-link small{font-size:12px;color:var(--muted)}
+.price-duel{max-width:720px;margin:24px auto;padding:clamp(12px,3vw,26px);overflow-wrap:anywhere;min-width:0;color:var(--text)}
+.duel-hero{display:flex;align-items:center;justify-content:space-between;gap:15px;border:1px solid #596341;border-radius:22px;background:radial-gradient(ellipse at 100% 0%,#45542a,transparent 75%),var(--panel);padding:clamp(14px,4vw,28px);margin-bottom:16px}
+.duel-hero h1{font-size:clamp(36px,8vw,56px);line-height:1.05;letter-spacing:-2px;margin:6px 0}.duel-hero p{margin:5px 0;color:var(--muted)}.duel-hero .eyebrow{color:var(--lime);font-weight:750}
+.duel-mark{font-size:clamp(20px,6vw,43px);font-weight:800;color:var(--lime);white-space:nowrap;letter-spacing:-3px}
+.duel-clue,.duel-rules,.duel-result,.duel-notice,.duel-demo-banner,.duel-withdraw{border:1px solid var(--line);background:var(--panel2);padding:clamp(13px,3vw,22px);border-radius:16px;margin:12px 0}
+.duel-clue h2{font-size:clamp(23px,4vw,32px)}.duel-clue p,.duel-rules p{margin:9px 0}.duel-form{display:grid;gap:11px;margin:16px 0}.duel-form input:not([type=checkbox]),.duel-copy textarea{width:100%;min-width:0;font-size:16px}.duel-consent{display:flex;align-items:flex-start;gap:9px;font-size:14px;color:var(--muted)}.duel-consent input{width:auto;min-width:19px;flex:none;margin-top:4px}
+.duel-seats{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:15px 0}
+.duel-seat{display:grid;gap:7px;text-align:center;justify-items:center;min-width:0;padding:14px 5px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.duel-avatar{font-size:clamp(30px,8vw,52px);color:var(--lime);line-height:1}.duel-seat small{color:var(--muted)}.duel-seat-closer{border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}.duel-vs{font-size:13px;font-weight:800;color:#d4d6b9}
+.duel-result{position:relative;overflow:hidden;border-color:#72844c;background:radial-gradient(ellipse at 90% 0%,#3b4927,transparent 65%),var(--panel2)}
+.duel-reveal-mark{display:block;color:var(--lime);font-size:13px;letter-spacing:2px;text-align:center;animation:duel-stamp .48s ease-out both}
+.duel-result h2{font-size:clamp(27px,5vw,40px);line-height:1.1;margin-top:14px}
+.duel-reference{display:grid;gap:7px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin:14px 0}
+.duel-reference strong{font-size:clamp(29px,7vw,48px);color:var(--lime);line-height:1.05;animation:duel-rise .50s ease-out both}.duel-reference small,.duel-reference span{color:var(--muted)}
+.duel-band{font-weight:750;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.duel-actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0;align-items:stretch}.duel-actions button,.duel-copy button{white-space:normal}
+.duel-link{color:var(--lime);text-decoration:underline;text-underline-offset:4px;font-weight:700;display:inline-block;padding:11px 4px;overflow-wrap:anywhere}
+.duel-copy{display:grid;gap:8px;margin-top:14px}.duel-copy textarea{min-height:108px}.duel-demo-banner{border-color:#8e7e51;color:#f2dfb5;font-size:14px}.duel-rules summary{font-weight:750;cursor:pointer}.duel-rules p{font-size:14px;color:var(--muted)}
+@keyframes duel-rise{from{opacity:.45;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes duel-stamp{from{opacity:.55;transform:scale(.87) rotate(-4deg)}to{opacity:1;transform:none}}
+@media(max-width:560px){.duel-hero{align-items:flex-start}.duel-mark{font-size:22px}.duel-actions{display:grid;grid-template-columns:1fr}.duel-seats{gap:5px}}
+@media(prefers-reduced-motion:reduce){.price-duel *, .duel-home-link{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -720,6 +745,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  duel:()=>import("/price-duel.js"),
   dossier:()=>import("/value-dossier.js"),
   factors:()=>import("/valuation-factors.js"),
   invite:()=>import("/invitation.js"),
@@ -1022,7 +1048,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1043,7 +1069,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1115,6 +1141,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "duel") return routeFromHash();
   if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
   if (currentPage==="detail"){const id=new URLSearchParams(location.hash.slice(1)).get("item"),p=posts.find(x=>x.id===id);if(p){window.ValueFactors?.report(app.querySelector("[data-factor-report]"),p,uiLocale==="en");window.ValueFactors?.field(app.querySelector("[data-factor-slot]"),p.category,p.factorContext,uiLocale==="en");}}
@@ -2961,6 +2988,7 @@ function homeEntryMarkup(en) {
       <button type="button" data-entry-estimate class="entry-choice"><i aria-hidden="true">◇</i><span><b>${en?"Give my own estimate":"我来帮别人估个价"}</b><small>${en?"Find listings awaiting a real estimate":"直达等待独立估价的公开内容"}</small></span><i aria-hidden="true">→</i></button>
       <button data-go="practice" class="entry-choice"><i aria-hidden="true">◎</i><span><b>${en?"Play the daily price challenge":"挑战今日眼力价"}</b><small>${en?"Practice without a real bid · invite a friend":"先猜价再对照 · 可邀好友 · 不提交真实估价"}</small></span><i aria-hidden="true">→</i></button>
     </div>
+    <a class="duel-home-link" href="#duel"><span aria-hidden="true">◎ × ◎</span><strong>${en?"Friendly price duel →":"好友眼力擂台 · 一人发题，一人接招 →"}</strong><small>${en?"Two guesses, one clue. Just for fun.":"同题比较 · 练习而已 · 无赌注"}</small></a>
     <form class="home-find" id="home-find">
       <input type="search" maxlength="100" aria-label="${en?'Search posts':'搜索内容'}" placeholder="${en?'Search items or services':'搜索物品、技能或需求'}" required>
       <button type="submit">${en?'Search':'搜索'}</button>
@@ -6066,7 +6094,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?["taxonomy","factors"]:page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6079,6 +6107,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="duel"){clearTimeout(deferredNavTimer);return window.ValueDuel.render(app,uiLocale);}
   if(page==="dossier"){clearTimeout(deferredNavTimer);return window.ValueDossier.render(app,uiLocale);}
   if(page==="invite"){clearTimeout(deferredNavTimer);return window.ValueInvite.render(app,id,uiLocale);}
   if(page==="practice"){clearTimeout(deferredNavTimer);return window.ValuePractice.render(app,uiLocale);}
@@ -6336,6 +6365,7 @@ async function sharePost(id) {
 }
 
 function routeFromHash() {
+  if(location.hash==="#duel"||location.hash.startsWith("#duel?")){currentPage="duel";render("duel");return;}
   if(location.hash.startsWith("#dossier=")){currentPage="dossier";render("dossier");return;}
   let hash;
   try {
@@ -7173,7 +7203,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash.startsWith("#dossier="))void ensureRouteAsset("dossier").catch(()=>{});
+    if(location.hash==="#duel"||location.hash.startsWith("#duel?"))void ensureRouteAsset("duel").catch(()=>{});
+    else if(location.hash.startsWith("#dossier="))void ensureRouteAsset("dossier").catch(()=>{});
     else if(location.hash.startsWith("#invite="))void ensureRouteAsset("invite").catch(()=>{});
     else if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});
     else if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});

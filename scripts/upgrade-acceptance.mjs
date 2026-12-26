@@ -89,6 +89,8 @@ try {
   await call("/api/invitation/legacy-visible",{expect:503});
   await call("/api/valuation-factors/legacy-visible",{expect:503});
   await call("/api/value-dossier?source=legacy-visible~0",{expect:503});
+  await call("/api/practice/duels",{method:"POST",body:{round:"legacy-visible~0",guess:"100"},expect:503});
+  await call("/api/practice-duel-demo/deck",{expect:404});
   const unauthorized=await call("/api/admin/release-preflight",{expect:401});assert.equal(unauthorized.data.error,"UNAUTHORIZED");
   const pre=(await call("/api/admin/release-preflight",{auth:admin})).data;
   assert.equal(pre.ledgerComplete,false);assert.equal(pre.releaseMode,"catalog");

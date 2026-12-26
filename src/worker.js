@@ -12,7 +12,7 @@ function publicRead(url) {
 }
 async function productionFetch(request,env) {
   const url=new URL(request.url),get=request.method==="GET",path=url.pathname;
-  if(path.startsWith("/api/practice-demo/"))return json({error:"NOT_FOUND"},404);
+  if(path.startsWith("/api/practice-demo/")||path.startsWith("/api/practice-duel-demo/"))return json({error:"NOT_FOUND"},404);
   if(get&&path==="/api/readiness") {
     const r=await readinessState(env,true,url.hostname);
     return json(r,r.error?503:200);
@@ -49,7 +49,7 @@ export default {
       return Response.json({error:"PREVIEW_CONFIGURATION"}, {status:503});
     }
     const ns = env.PREVIEW_COMMUNITY;
-    const url=new URL(request.url),demo=url.pathname.startsWith("/api/practice-demo/");
+    const url=new URL(request.url),demo=url.pathname.startsWith("/api/practice-demo/"),duelDemo=url.pathname.startsWith("/api/practice-duel-demo/");
     let response;
     if(demo){
       // Isolated, immutable factory walkthrough. Never import ordinary preview rows,
@@ -58,9 +58,27 @@ export default {
       if(request.method!=="GET"||!["deck","card","reveal"].includes(kind))return json({error:"NOT_FOUND"},404);
       url.pathname="/api/practice/"+kind;
       response=await ns.get(ns.idFromName("readonly-price-practice-fixtures-v1")).fetch(new Request(url.toString()));
+    }else if(duelDemo){
+      // Synthetic duel object has separate fixtures and ephemeral duel storage.
+      // Only the narrow practice/duel routes are forwarded; ordinary writes,
+      // owner/voter cookies and outside identity headers never enter.
+      const kind=url.pathname.slice("/api/practice-duel-demo/".length),m=kind.match(/^duels\/([a-f0-9]{32})(\/join)?$/);
+      const allowed=(request.method==="GET"&&["deck","card"].includes(kind))||(request.method==="POST"&&kind==="duels")||
+        !!(m&&(m[2]?request.method==="POST":["GET","DELETE"].includes(request.method)));
+      if(!allowed)return json({error:"NOT_FOUND"},404);
+      url.pathname="/api/practice/"+kind;
+      const headers=new Headers();
+      for(const name of ["Content-Type","CF-Connecting-IP"]){const value=request.headers.get(name);if(value)headers.set(name,value);}
+      if(m){const cookie=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("value_duel_"+m[1]+"="));if(cookie)headers.set("Cookie",cookie);}
+      response=await ns.get(ns.idFromName("synthetic-friendly-duels-v1")).fetch(new Request(url.toString(),{method:request.method,headers,...(request.method==="POST"?{body:request.body}:{})}));
     }else response=await ns.get(ns.idFromName("community")).fetch(request);
     const result = new Response(response.body, response);
     if(demo)result.headers.set("X-Practice-Fixture","synthetic-walkthrough");
+    if(duelDemo){
+      result.headers.set("X-Duel-Fixture","synthetic-duel");
+      const cookie=result.headers.get("Set-Cookie");
+      if(cookie)result.headers.set("Set-Cookie",cookie.replace("Path=/api/practice/duels/","Path=/api/practice-duel-demo/duels/"));
+    }
     result.headers.set("X-Robots-Tag", "noindex, nofollow");
     result.headers.set("X-Community-Mode", "sandbox");
     return result;

@@ -72,6 +72,7 @@ async function render(app,locale){
     if(!card.description&&!card.limits)panel.append(el("p",t("发布者未提供更多规格，请按现有线索判断。","No additional specifications were supplied. Use the clues available."),"muted"));
     const area=el("div");panel.append(area);
     body.replaceChildren();if(day)body.append(el("p",day+" · UTC+8","muted"));if(rounds.length)body.append(choices(round));body.append(panel,share(round));
+    body.append(link(demo?t("去独立模拟擂台 · 好友对决","Try the separate simulated friend duel"):t("同一道题，发个好友对决 →","Challenge a friend on this clue →"),demo?"#duel?demo=1":"#duel?round="+encodeURIComponent(round)));
     const form=el("form");form.className="pp-form";const lab=el("label",t("你觉得值多少？","What's your estimate?")+" ("+card.currency+")");lab.htmlFor="practice-guess";
     const input=el("input");input.id="practice-guess";input.inputMode=card.currency==="JPY"?"numeric":"decimal";input.autocomplete="off";input.maxLength=12;input.required=true;
     const submit=el("button",t("锁定我的猜价，看对照","Lock my guess and compare"));submit.type="submit";const error=el("p");error.setAttribute("role","status");error.id="practice-error";input.setAttribute("aria-describedby",error.id);
@@ -105,6 +106,7 @@ async function render(app,locale){
       if(demo&&d.rounds.length===0&&live()){await new Promise(r=>setTimeout(r,1150));if(!live())return;d=await get("deck",signal);}
       if(!live())return;rounds=d.rounds;day=d.day;
       if(!rounds.length){state(t("今天没有合适的公开题目。要有至少 5 份估价，而且线索仍和首次估价时一致。晚些再来。","No eligible public rounds today. A round needs five estimates and clues consistent with its first estimate. Check back later."));if(isSandbox&&!demo){const a=link(t("试做预设演示题（非真实行情）","Try a simulated walkthrough (not market data)"),"#practice?demo=1");a.dataset.practiceDemo="";body.append(a,el("br"));}
+        if(isSandbox&&!demo)body.append(link(t("进入独立模拟好友擂台","Try the separate simulated friend duel"),"#duel?demo=1"),el("br"));
         body.append(link(t("去发现真实待估内容","Discover genuine listings"),"#discover"));return;}
       const selected=rounds.find(x=>!historyIds(key).includes(x))||rounds[0];
       const card=await get("card?round="+encodeURIComponent(selected),signal);if(!live())return;history.replaceState(history.state,"",sectionURL(selected,demo));await show(selected,card);}

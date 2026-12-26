@@ -257,6 +257,27 @@ try {
   param.set("check",dossier.check);assert.equal((await api("value-dossier?"+param)).check,dossier.check);
   assert.equal((await api("value-dossier?"+param)).source.ask,undefined);
   console.log("PASS isolated durable-object coherent version-pinned dossier and deterministic current public checksum");
+  let duelDeck=await api("practice-duel-demo/deck");
+  if(!duelDeck.rounds.length){await new Promise(r=>setTimeout(r,1150));duelDeck=await api("practice-duel-demo/deck");}
+  assert.equal(duelDeck.rounds.length,2);
+  const dh=await mf.dispatchFetch("http://localhost/api/practice-duel-demo/duels",{method:"POST",headers:{"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.130"},body:JSON.stringify({round:duelDeck.rounds[0],guess:"100"})});
+  assert.equal(dh.status,201,await dh.clone().text());assert.equal(dh.headers.get("x-duel-fixture"),"synthetic-duel");
+  const d=await dh.json(),duelCookie=dh.headers.get("set-cookie").split(";")[0];
+  assert.match(dh.headers.get("set-cookie"),/Path=\/api\/practice-duel-demo\/duels\//);
+  assert.equal(d.role,"host");assert.equal(d.result,undefined);
+  await api("practice/duels/"+d.id,"GET",undefined,duelCookie,404);
+  assert.equal((await api("practice-duel-demo/duels/"+d.id,"GET",undefined,duelCookie)).role,"host");
+  const dg=await mf.dispatchFetch("http://localhost/api/practice-duel-demo/duels/"+d.id+"/join",{method:"POST",headers:{"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.131"},body:JSON.stringify({guess:"120"})});
+  assert.equal(dg.status,201,await dg.clone().text());const guestData=await dg.json();
+  assert.equal(guestData.role,"guest");assert.ok(guestData.result.medianMinor>0);
+  assert.deepEqual(await api("practice-duel-demo/duels/"+d.id),{id:d.id,state:"complete",role:"visitor"});
+  const deleted=await api("practice-duel-demo/duels/"+d.id,"DELETE",undefined,duelCookie,200,"203.0.113.132");assert.equal(deleted.removed,true);
+  const blockedDemo=await mf.dispatchFetch("http://localhost/api/practice-duel-demo/posts",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});assert.equal(blockedDemo.status,404);
+  if(process.env.RUN_BROWSER==="1"){
+    const {spawn}=await import("node:child_process");const dBrowser=spawn("python3",["scripts/duel-browser.py",String(await mf.ready),"demo"],{stdio:"inherit"});
+    assert.equal(await new Promise((resolve,reject)=>{dBrowser.once("exit",resolve);dBrowser.once("error",reject)}),0);
+  }
+  console.log("PASS synthetic duel deep isolation, scoped controls, private reveal, delete and blocked normal mutations");
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;
