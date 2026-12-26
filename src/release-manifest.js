@@ -51,7 +51,8 @@ export default {
     "0048_search_alerts.sql",
     "0049_blind_estimate_notes.sql",
     "0050_creator_experiments.sql",
-    "0051_post_taxonomy.sql"
+    "0051_post_taxonomy.sql",
+    "0052_practice_context.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -241,7 +242,8 @@ export default {
       "intake_revision",
       "note_context_version",
       "subcategory",
-      "taxonomy_revision"
+      "taxonomy_revision",
+      "practice_first_context"
     ],
     "recovery_candidates": [
       "key_hash",
@@ -321,6 +323,7 @@ export default {
     "post_intents_visitor_recent",
     "posts_active_subcategory",
     "posts_open_intake",
+    "practice_current_pool",
     "recovery_candidates_expiration",
     "search_receipt_expiry"
   ],
@@ -355,6 +358,7 @@ export default {
     "post_taxonomy_changed",
     "posts_media_deletion_guard_insert",
     "posts_media_deletion_guard_update",
+    "practice_record_first_context",
     "saved_watch_cap",
     "saved_watch_initialize",
     "search_quota"

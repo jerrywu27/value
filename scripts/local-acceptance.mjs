@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {verifyResearch} from './research-acceptance.mjs';
 import {verifyBlindNotes} from './blind-note-acceptance.mjs';
 import {verifyExperiments} from './experiment-acceptance.mjs';
+import {verifyPractice} from './practice-acceptance.mjs';
 import {verifyTaxonomy} from './taxonomy-acceptance.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -1175,6 +1176,7 @@ try {
   await verifyBlindNotes({db,call,mf,pass});
   await verifyExperiments({db,call,mf,pass});
   await verifyTaxonomy({db,call,mf,pass});
+  await verifyPractice({db,call,mf,pass});
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);

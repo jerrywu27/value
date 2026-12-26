@@ -4,11 +4,13 @@ class TaxonomySchema(unittest.TestCase):
  def test_migration_preserves_legacy_post_and_events_and_index_matches_filter(self):
   db=sqlite3.connect(":memory:");db.execute("PRAGMA foreign_keys=ON")
   files=sorted((Path(__file__).resolve().parents[1]/"migrations").glob("*.sql"))
-  for p in files[:-1]:db.executescript(p.read_text())
+  for p in files:
+   if p.name.startswith("0051_"):break
+   db.executescript(p.read_text())
   db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,currency) VALUES('a','Old keyboard','闲置好物',30,3000,'CNY')")
   old=db.execute("SELECT id,title,category,ask_minor FROM posts").fetchall()
   count=db.execute("SELECT count(*) FROM discovery_events").fetchone()[0]
-  db.executescript(files[-1].read_text())
+  db.executescript(p.read_text())
   self.assertEqual(db.execute("SELECT id,title,category,ask_minor FROM posts").fetchall(),old)
   self.assertEqual(db.execute("SELECT subcategory,taxonomy_revision FROM posts").fetchone(),("",0))
   self.assertEqual(db.execute("SELECT count(*) FROM discovery_events").fetchone()[0],count)

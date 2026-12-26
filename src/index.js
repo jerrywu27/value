@@ -1,3 +1,4 @@
+import {practiceDeck,practiceRound,practiceToken} from "./price-practice.js";
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
 import {experimentStartInput,startExperiment,listExperiments,transitionExperiment} from "./creator-experiments.js";
@@ -2783,6 +2784,15 @@ export default {
       }
 
 
+      if (["/api/practice/deck","/api/practice/card","/api/practice/reveal"].includes(url.pathname)) {
+        if(method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
+        const params=url.searchParams;
+        if(url.pathname.endsWith("/deck"))return params.size?json({error:"INVALID_PRACTICE_REQUEST"},400):json(await practiceDeck(env.DB));
+        const round=params.get("round");
+        if(params.size!==1||!practiceToken(round))return json({error:"INVALID_PRACTICE_REQUEST"},400);
+        const data=await practiceRound(env.DB,round,url.pathname.endsWith("/reveal"));
+        return data?json(data):json({error:"ROUND_UNAVAILABLE"},404);
+      }
       if (url.pathname === "/api/market/research" && method === "GET") {
         const filters = researchFilter(url.searchParams);
         if (!filters) return json({error:"INVALID_RESEARCH_FILTER"},400);

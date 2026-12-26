@@ -614,6 +614,14 @@
 }
 .blind-notebook{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;min-width:0;overflow-wrap:anywhere}.blind-notebook summary{cursor:pointer;font-weight:650}.blind-notebook fieldset{border:0;padding:6px 0}.blind-notebook label{display:block;margin:8px 0}.blind-notebook input:not([type=checkbox]),.blind-notebook select{max-width:100%;box-sizing:border-box}.blind-notebook .panel{margin:8px 0}
 #researchLab{margin:16px 0;min-width:0;overflow-wrap:anywhere}#researchLab input,#researchLab select{max-width:100%;min-width:0;box-sizing:border-box}.research-fields,.research-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}#researchLab label{display:block}#researchLab .research-choice{display:flex;align-items:flex-start;gap:8px}.research-choice input{width:auto;flex:none}.research-list article,.research-bench{padding:14px;border:1px solid var(--line);border-radius:14px}.research-bench{margin:12px 0}.research-bench output{display:block;margin-top:8px}.research-list article p{white-space:pre-line}#researchLab button{white-space:normal}#researchLab a{color:var(--lime)}
+.price-practice{max-width:720px;margin:1rem auto;padding:clamp(12px,3vw,28px);overflow-wrap:anywhere}
+.price-practice h1{margin:.3em 0;font-size:clamp(30px,6vw,50px)}
+.price-practice .pp-card{padding:clamp(14px,3vw,24px);border:1px solid #c5cdc3;border-radius:18px;background:#fff;color:#18231c;margin:12px 0}
+.price-practice .pp-rounds{position:static;display:flex;gap:8px;flex-wrap:wrap;padding:0;background:none;box-shadow:none}
+.pp-rounds a,.pp-result a{display:inline-block;padding:8px 12px;margin:2px;border:1px solid #a6b6a7;border-radius:12px;color:#194b33}
+.pp-rounds [aria-current]{background:#e2eee1;font-weight:700}.pp-form,.pp-share,.pp-result{display:grid;gap:10px;margin-top:14px}
+.pp-form input,.pp-share input{min-width:0;width:100%;box-sizing:border-box;font-size:16px}
+.price-practice button{white-space:normal}.price-practice aside{margin-top:20px;border-top:1px solid #bec8bc;padding-top:4px}
 </style>
 </head>
 <body>
@@ -664,6 +672,7 @@ let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
 let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
 const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
+  practice:()=>import("/price-practice.js"),
   market:()=>import("/market-tools.js"),
   research:()=>import("/research.js"),
   outcomes:()=>import("/outcomes.js"),
@@ -962,7 +971,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -983,7 +992,7 @@ function localizeAppContent() {
     if (translated !== node.nodeValue) node.nodeValue = translated;
   }
   app.querySelectorAll("[placeholder],[aria-label],[title]").forEach(element => {
-    if(element.closest("[data-evidence-widget], [data-identity-content]"))return;
+    if(element.closest("[data-evidence-widget], [data-identity-content], [data-price-practice]"))return;
     let originals = localizedOriginalAttributes.get(element);
     if (!originals) { originals = new Map(); localizedOriginalAttributes.set(element, originals); }
     for (const attr of ["placeholder","aria-label","title"]) {
@@ -1055,6 +1064,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "practice") return render("practice");
   if (currentPage === "subscriptions") return render("subscriptions");
   if (currentPage === "discover") return render("discover");
   if (currentPage === "discussions") return render("discussions");
@@ -2915,6 +2925,7 @@ function renderHome(sorted) {
     <div class="hero-actions">
       <button data-go="publish">发布内容，开始估价 ↗</button>
       <button class="secondary" data-go="discover">探索社区内容</button>
+      <button class="secondary" data-go="practice">${en ? "Play the daily price challenge" : "挑战今日眼力价"}</button>
     </div>
     <div class="hero-proof"><span>独立估价</span><span>达到门槛再揭晓</span><span>个人报价保持私密</span></div>
   </section>
@@ -5985,7 +5996,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
@@ -5996,6 +6007,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="practice"){clearTimeout(deferredNavTimer);return window.ValuePractice.render(app,uiLocale);}
   queueOptionalNavigation(page);
   if (page === "compare") return renderCompareWorkspace();
   if (page === "publish") return renderPublish();
@@ -6260,6 +6272,8 @@ function routeFromHash() {
     const id = routeParams.get("item") || "";
     currentPage = "detail";
     render("detail", id);
+  } else if (hash==="practice" || hash.startsWith("practice?")) {
+    currentPage="practice";render("practice");
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
   } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
@@ -7078,7 +7092,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});
+    if(location.hash==="#practice"||location.hash.startsWith("#practice?"))void ensureRouteAsset("practice").catch(()=>{});
+    else if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});
     if(location.hash==="#market")void Promise.allSettled([
       ensureRouteAsset("market"),ensureRouteAsset("research"),import("/research-math.js")
     ]);

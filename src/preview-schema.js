@@ -53,6 +53,7 @@ import m47 from "../migrations/0048_search_alerts.sql";
 import m48 from "../migrations/0049_blind_estimate_notes.sql";
 import m49 from "../migrations/0050_creator_experiments.sql";
 import m50 from "../migrations/0051_post_taxonomy.sql";
+import m51 from "../migrations/0052_practice_context.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -106,4 +107,5 @@ export default [
   ["0049_blind_estimate_notes.sql", m48],
   ["0050_creator_experiments.sql", m49],
   ["0051_post_taxonomy.sql", m50],
+  ["0052_practice_context.sql", m51],
 ];

@@ -196,6 +196,14 @@ try {
   await api('me/posts/'+typed.id+'/taxonomy','PUT',{subcategory:'goods-home',revision:taxonomy.revision},noteOwner,200,'192.0.2.224');
   assert.equal((await api(facetQuery)).total,0);
   console.log('PASS isolated durable-object typed publication, exact facet search and owner reclassification');
+  let deck=await api('practice/deck');
+  if(!deck.rounds.length){await new Promise(r=>setTimeout(r,1100));deck=await api('practice/deck');}
+  assert.ok(deck.rounds.length>0&&deck.rounds.length<=3);const practiceKey=encodeURIComponent(deck.rounds[0]);
+  const practiceCard=await api('practice/card?round='+practiceKey);
+  assert.deepEqual(Object.keys(practiceCard).sort(),['category','context','currency','description','limits','round','title'].sort());
+  const comparison=await api('practice/reveal?round='+practiceKey);
+  assert.ok(comparison.count>=5&&comparison.medianMinor>0);
+  console.log('PASS isolated durable-object daily practice without bid submission or answer on prompt');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;
