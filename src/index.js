@@ -1,5 +1,6 @@
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
+import {experimentStartInput,startExperiment,listExperiments,transitionExperiment} from "./creator-experiments.js";
 import {searchAlerts} from "./search-alerts.js";
 import manifest from "./release-manifest.js";
 import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
@@ -1265,6 +1266,27 @@ export default {
       if(evidencePath) {
         let id;try{id=decodeURIComponent(evidencePath[1])}catch{return json({error:"INVALID_POST_ID"},400)}
         return await manageEvidence(request,env,id);
+      }
+      if(url.pathname==="/api/me/experiments" || url.pathname==="/api/me/experiments/start" || url.pathname==="/api/me/experiments/action"){
+        const list=url.pathname==="/api/me/experiments",start=url.pathname.endsWith("/start");
+        if(method!==(list?"GET":"POST"))return json({error:"METHOD_NOT_ALLOWED"},405);
+        const owner=await resolveOwnerHash(request,env.DB);
+        if(!owner)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+        const rate=await enforceRateLimit(env,request,list?"experiment-read":"experiment-write",list?90:30,15*60);
+        if(!rate.allowed)return rateLimited(rate.retryAfter);
+        if(list){
+          if([...url.searchParams.keys()].some(k=>k!=="page")||url.searchParams.getAll("page").length>1)return json({error:"INVALID_PAGE"},400);
+          const page=url.searchParams.get("page")??"0";if(!/^(0|[1-9][0-9]{0,5})$/.test(page))return json({error:"INVALID_PAGE"},400);
+          return json(await listExperiments(env.DB,owner,Number(page)*12));
+        }
+        if(url.search)return json({error:"INVALID_REQUEST"},400);
+        const body=await readJson(request);
+        if(start){
+          const input=experimentStartInput(body,validId);if(!input)return json({error:"INVALID_EXPERIMENT"},400);
+          const result=await startExperiment(env.DB,owner,input,crypto.randomUUID());return json(result.value,result.status);
+        }
+        if(!body||typeof body!=="object"||Object.keys(body).sort().join(",")!=="id,op"||!validId(body.id)||!["complete","cancel","delete"].includes(body.op))return json({error:"INVALID_EXPERIMENT"},400);
+        const result=await transitionExperiment(env.DB,owner,body.id,body.op);return json(result.value,result.status);
       }
       if (url.pathname === "/api/me/outcomes") return await outcomeApi(request, env, url, true, null);
       const outcomePath = url.pathname.match(/^\/api\/(me\/)?posts\/([^/]+)\/outcome$/);

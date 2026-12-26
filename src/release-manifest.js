@@ -49,7 +49,8 @@ export default {
     "0046_discussion_inbox.sql",
     "0047_interest_details.sql",
     "0048_search_alerts.sql",
-    "0049_blind_estimate_notes.sql"
+    "0049_blind_estimate_notes.sql",
+    "0050_creator_experiments.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -95,6 +96,23 @@ export default {
       "details",
       "status",
       "created_at"
+    ],
+    "creator_experiments": [
+      "id",
+      "post_id",
+      "action",
+      "days",
+      "state",
+      "started_at",
+      "baseline_full",
+      "baseline_views",
+      "baseline_bids",
+      "start_context",
+      "start_intake",
+      "finished_at",
+      "follow_views",
+      "follow_bids",
+      "additional_change"
     ],
     "creator_follows": [
       "follower_hash",
@@ -250,6 +268,8 @@ export default {
     ]
   },
   "indexes": [
+    "creator_experiment_active",
+    "creator_experiment_recent",
     "creator_outcomes_recorded",
     "discovery_by_milestone",
     "discovery_expiry",
@@ -308,6 +328,9 @@ export default {
     "blind_note_post_revision",
     "blind_note_snapshot",
     "comment_hide_resolve_notices",
+    "creator_experiment_interruption",
+    "creator_experiment_limit",
+    "creator_experiment_terminal",
     "creator_outcomes_revoke_after_hide",
     "discovery_estimates",
     "discovery_intake",

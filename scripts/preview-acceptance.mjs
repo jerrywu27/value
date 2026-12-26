@@ -179,6 +179,15 @@ try {
   assert.equal((await api('me/estimates/notes','GET',undefined,noteOwner)).items.length,0);
   await api('me/estimates/notes/remove','POST',{id:notebook.id},noteVoter);
   assert.equal((await api(np)).votes,6);console.log('PASS isolated durable-object private notebook sealing, five-other threshold, owner isolation and independent deletion');
+  const observing=await api('me/experiments/start','POST',{postId:blank.id,action:'title',days:7},noteOwner,201,'192.0.2.211');
+  let desk=await api('me/experiments','GET',undefined,noteOwner);assert.equal(desk.items[0].state,'observing');
+  assert.equal(desk.items[0].baseline.full,false);
+  assert.equal((await api('me/experiments','GET',undefined,viewer)).items.length,0);
+  await api('me/experiments/action','POST',{id:observing.id,op:'complete'},noteOwner,409,'192.0.2.211');
+  await api('me/experiments/action','POST',{id:observing.id,op:'cancel'},noteOwner,200,'192.0.2.211');
+  assert.equal((await api('me/experiments','GET',undefined,noteOwner)).items[0].state,'cancelled');
+  await api('me/experiments/action','POST',{id:observing.id,op:'delete'},noteOwner,200,'192.0.2.211');
+  console.log('PASS isolated durable-object private observation: baseline, due gate, owner isolation, cancellation and deletion');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

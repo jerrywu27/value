@@ -505,6 +505,7 @@
   #marketContent .valuation-metric strong {font-size:19px}
   #marketContent .valuation-metric:last-child {grid-column:1/-1}
 }
+#creator-experiments{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}#creator-experiments summary{cursor:pointer;font-weight:650}.experiment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}.experiment-grid>div{border:1px solid var(--line);border-radius:9px;padding:10px}.experiment-form select{max-width:100%;min-width:0}.experiment-entry{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px}.experiment-entry progress{width:100%;height:12px}
 #creator-outcomes,.outcome-public,.outcome-entry {margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 #creator-outcomes summary,.outcome-public summary {cursor:pointer;font-weight:bold}
 .outcome-dialog {width:min(460px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}
@@ -664,7 +665,8 @@ const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
   market:()=>import("/market-tools.js"),
   research:()=>import("/research.js"),
-  outcomes:()=>import("/outcomes.js")
+  outcomes:()=>import("/outcomes.js"),
+  experiments:()=>import("/creator-experiments.js")
 });
 function ensureRouteAsset(name) {
   if(routeAssetsReady.has(name))return Promise.resolve();
@@ -1043,6 +1045,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   applyChromeLocale();
   if (catalogOnly) return renderCatalog();
   window.ValueOutcomes?.refreshLocale();
+  window.ValueExperiments?.refreshLocale();
   window.ValueEvidence?.refreshLocale();
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
@@ -4493,6 +4496,7 @@ function creatorCardMarkup(item) {
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         ${window.ValueOutcomes?.manage(item.id) || ""}
+        ${item.status==="active" ? window.ValueExperiments?.button(item.id,item.title)||"" : ""}
         ${window.ValueEvidence?.button(item.id) || ""}
         ${item.status==="active" ? window.ValueIntents?.creatorButton(item.id) || "" : ""}
         <button class="secondary" type="button" data-creator-edit-toggle="${esc(item.id)}">编辑标题</button>
@@ -5254,6 +5258,7 @@ async function renderSpace() {
     <section class="panel space-section" id="identity-center" data-identity-content></section>
     <details id="creator-benchmarks"></details>
     <details id="creator-outcomes"></details>
+    <details id="creator-experiments" data-experiment-desk></details>
     <details id="intent-hub" data-intent-content></details>
     <section class="panel space-section">
       <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
@@ -5331,6 +5336,7 @@ async function renderSpace() {
     <p class="muted" style="margin-top:14px">隐私说明：收藏和关注保存在服务端。启用安全恢复码后可更换创作者会话；最近浏览记录仅存于当前浏览器；估价设备身份不随恢复迁移。</p>`;
   window.ValueIdentity?.mount(app.querySelector("#identity-center"));
   window.ValueOutcomes?.ledger(app.querySelector("#creator-outcomes"));
+  window.ValueExperiments?.mount(app.querySelector("#creator-experiments"));
   const bench = app.querySelector("#creator-benchmarks");
   if (history.state?.bench) app.prepend(bench);
   if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);
@@ -5964,7 +5970,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="market"?["market","research"]:page==="space"?["market","outcomes"]:[];
+  const assets=page==="market"?["market","research"]:page==="space"?["market","outcomes","experiments"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {verifyResearch} from './research-acceptance.mjs';
 import {verifyBlindNotes} from './blind-note-acceptance.mjs';
+import {verifyExperiments} from './experiment-acceptance.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -1171,6 +1172,7 @@ try {
   // Exercise the full research UI on a healthy schema, before destructive release-gate fixtures.
   await verifyResearch({db,call,mf,pass});
   await verifyBlindNotes({db,call,mf,pass});
+  await verifyExperiments({db,call,mf,pass});
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);

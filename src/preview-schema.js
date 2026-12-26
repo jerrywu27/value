@@ -51,6 +51,7 @@ import m45 from "../migrations/0046_discussion_inbox.sql";
 import m46 from "../migrations/0047_interest_details.sql";
 import m47 from "../migrations/0048_search_alerts.sql";
 import m48 from "../migrations/0049_blind_estimate_notes.sql";
+import m49 from "../migrations/0050_creator_experiments.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -102,4 +103,5 @@ export default [
   ["0047_interest_details.sql", m46],
   ["0048_search_alerts.sql", m47],
   ["0049_blind_estimate_notes.sql", m48],
+  ["0050_creator_experiments.sql", m49],
 ];

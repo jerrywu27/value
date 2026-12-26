@@ -129,6 +129,8 @@ try {
   assert.equal(denied.headers.get("set-cookie"),null);
   await call("/api/market/overview",{expect:503});
   await call("/api/me/estimates/notes",{expect:503});
+  await call("/api/me/experiments",{expect:503});
+  await call("/api/me/experiments/start",{method:"POST",body:{},expect:503});
   await call("/api/me/estimates/notes/remove",{method:"POST",body:{id:"fixture"},expect:503});
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM api_rate_limits").first()).n,0);
   pass("fully migrated but gated production exposes intended public reads without any write or identity issuance");
