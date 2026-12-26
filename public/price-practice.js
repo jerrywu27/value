@@ -1,5 +1,6 @@
 // No bid, view or analytics events. The practice amount never leaves this tab.
 import {practiceHistory,rememberPractice,clearPractice} from "./play-records.js";
+import {posterTrigger,comparisonBand} from "./poster-trigger.js";
 const token=/^[A-Za-z0-9_-]{1,100}~(?:0|[1-9][0-9]{0,14})$/;
 export function parseGuess(s,currency){
   s=String(s).trim();const scale=currency==="JPY"?1:100;
@@ -71,7 +72,8 @@ async function render(app,locale){
     if(card.limits)panel.append(el("p",t("限制或瑕疵：","Limitations: ")+card.limits));
     if(!card.description&&!card.limits)panel.append(el("p",t("发布者未提供更多规格，请按现有线索判断。","No additional specifications were supplied. Use the clues available."),"muted"));
     const area=el("div");panel.append(area);
-    body.replaceChildren();if(day)body.append(el("p",day+" · UTC+8","muted"));if(rounds.length)body.append(choices(round));body.append(panel,share(round));
+    body.replaceChildren();if(day)body.append(el("p",day+" · UTC+8","muted"));if(rounds.length)body.append(choices(round));const posterBox=el("div",null,"pp-poster");const challenge={kind:"practice",round,demo};
+    posterBox.append(posterTrigger(locale,[challenge]));body.append(panel,share(round),posterBox);
     body.append(link(demo?t("去独立模拟擂台 · 好友对决","Try the separate simulated friend duel"):t("同一道题，发个好友对决 →","Challenge a friend on this clue →"),demo?"#duel?demo=1":"#duel?round="+encodeURIComponent(round)));
     const form=el("form");form.className="pp-form";const lab=el("label",t("你觉得值多少？","What's your estimate?")+" ("+card.currency+")");lab.htmlFor="practice-guess";
     const input=el("input");input.id="practice-guess";input.inputMode=card.currency==="JPY"?"numeric":"decimal";input.autocomplete="off";input.maxLength=12;input.required=true;
@@ -89,7 +91,13 @@ async function render(app,locale){
           el("p",demo?t("本演示使用 "+r.count+" 份预设报价，不代表真实用户或成交。","This demonstration uses "+r.count+" preset estimates, not actual users or transactions."):t("截至第 5 位不同估价身份提交的那一秒，共 "+r.count+" 份匿名估价。差额不是对错，也不是成交价。","Includes "+r.count+" anonymous estimates through the second the fifth distinct estimator submitted. The difference is not a score or a sale price.")),
           demo?el("p",t("示例来源：Worther 预览初始化数据。正式练习从这里打开真实原帖。","Source: Worther sandbox factory fixtures. In an ordinary round, this opens the real public listing.")):link(t("对照原帖与公开线索","Explore the original public post"),"#item="+encodeURIComponent(r.source)));
         const next=rounds.find(x=>x!==round&&!practiceHistory(demo).includes(x));if(next)result.append(link(t("下一道未练题 →","Next unplayed round →"),sectionURL(next,demo)));
-        area.replaceChildren(result);const nav=body.querySelector(".pp-rounds");if(nav)nav.replaceWith(choices(round));hdr.focus();
+        area.replaceChildren(result);
+        const band=comparisonBand(mine,r.medianMinor);
+        posterBox.replaceChildren(posterTrigger(locale,[challenge,{kind:"solo-result",round,demo,band,verify:async signal=>{
+          const fresh=await get("reveal?round="+encodeURIComponent(round),signal);
+          return fresh.round===round&&fresh.medianMinor===r.medianMinor&&fresh.count===r.count;
+        }}],t("制作挑战海报 / 匿名战报","Make challenge poster / anonymous recap")));
+        const nav=body.querySelector(".pp-rounds");if(nav)nav.replaceWith(choices(round));hdr.focus();
       }catch(e){fail(e);}
     };
   }

@@ -283,6 +283,8 @@ try {
   if(process.env.RUN_BROWSER==="1"){
     const {spawn}=await import("node:child_process");const dBrowser=spawn("python3",["scripts/duel-browser.py",String(await mf.ready),"demo"],{stdio:"inherit"});
     assert.equal(await new Promise((resolve,reject)=>{dBrowser.once("exit",resolve);dBrowser.once("error",reject)}),0);
+    const posterBrowser=spawn("python3",["scripts/poster-browser.py",String(await mf.ready),"demo","unused"],{stdio:"inherit"});
+    assert.equal(await new Promise((resolve,reject)=>{posterBrowser.once("exit",resolve);posterBrowser.once("error",reject)}),0);
   }
   console.log("PASS synthetic duel deep isolation, scoped controls, private reveal, delete and blocked normal mutations");
   // End with credential changes so prior browser fixtures can retain their

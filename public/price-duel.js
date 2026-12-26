@@ -1,6 +1,7 @@
 // Two consenting participants, one stable practice reference. No real bid or public leaderboard.
 import {parseGuess} from "./price-practice.js";
 import {rememberDuel,forgetDuel} from "./play-records.js";
+import {posterTrigger} from "./poster-trigger.js";
 const idPattern=/^[a-f0-9]{32}$/,roundPattern=/^[A-Za-z0-9_-]{1,100}~(?:0|[1-9][0-9]{0,14})$/;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const b=(label,fn,cls)=>{const n=el("button",label,cls);n.type="button";n.onclick=fn;return n;};
@@ -14,10 +15,10 @@ function scope(){
  return {demo,id,round};
 }
 let serial=0;
-async function request(demo,path,method="GET",body){
+async function request(demo,path,method="GET",body,signal){
  if(bootPending||catalogOnly)throw Object.assign(new Error("release"),{code:"RELEASE_READ_ONLY"});
  const prefix=demo?"/api/practice-duel-demo/":"/api/practice/";
- const init={method,credentials:"same-origin",cache:"no-store",referrerPolicy:"no-referrer"};
+ const init={method,credentials:"same-origin",cache:"no-store",referrerPolicy:"no-referrer",signal};
  if(body){init.headers={"Content-Type":"application/json"};init.body=JSON.stringify(body);}
  const r=await fetch(prefix+path,init),data=await r.json().catch(()=>({}));
  if(!r.ok)throw Object.assign(new Error("duel request"),{code:data.error,status:r.status});
@@ -119,6 +120,7 @@ function render(app,locale){
  function play(clue,mode,id){
   main.replaceChildren(card(clue),el("p",mode==="host"?t("先锁定你的猜价，再把同题链接发给一个朋友。","Lock a guess first, then share the same challenge with a friend."):t("你是接题人。第一位成功提交的受邀者锁定这个席位。","You are the invited challenger. The first successful guest submission takes this slot."),"muted"),form(clue,mode,id));
   if(id&&currentExpiry)main.append(expiry(currentExpiry));
+  main.append(posterTrigger(locale,[{kind:"duel",round:clue.round,demo}],t("制作公开同题海报（不进入本局）","Make public challenge poster (not this duel)")));
  }
  let currentExpiry="";
  function show(data){
@@ -132,6 +134,7 @@ function render(app,locale){
    main.replaceChildren(seats(data.role,false),waitingTitle,card(data.card),expiry(data.expiresAt));waitingTitle.focus({preventScroll:true});
    const payload=fixturePrefix+t("我已锁定一道眼力题。你觉得它值多少？来同题对决（练习而已，没有标准答案）：","I've locked my guess. Think you can get closer to the crowd? Join this practice duel, no correct answer:")+" "+full("id",data.id);
    main.append(copyBox(t("复制无剧透邀请","Copy spoiler-free invitation"),payload,t("好友邀请链接","Friend invitation")));
+   main.append(posterTrigger(locale,[{kind:"duel",round:data.card.round,demo}],t("制作公开同题海报（不进入本局）","Make public challenge poster (not this duel)")));
    actions(b(t("核对好友是否已完成","Check whether your friend is done"),()=>render(app,locale),"secondary"),a(t("先去逛逛 · 可在游乐场续局","Explore for now · resume in Playground"),"#playground"));
    main.append(withdraw(data.id));return;
   }
@@ -145,6 +148,10 @@ function render(app,locale){
   game.append(el("p",t("对方的具体分值和原猜价不会显示。","The other participant's exact score and original guess are not shown."),"muted"));main.replaceChildren(game,card(data.card),expiry(data.expiresAt));title.focus({preventScroll:true});
   const resultText=fixturePrefix+t("Worther 眼力擂台：","Worther price sense duel: ")+subtitle+" "+band+" "+t("没有标准答案，不含原金额，来猜同一题：","No correct price or original amount included. Try the same clue:")+" "+full("round",data.card.round);
   main.append(copyBox(t("复制我的匿名战绩（不含金额）","Copy my anonymous result (no amounts)"),resultText,t("我的匿名战绩","My anonymous result")));
+  main.append(posterTrigger(locale,[{kind:"duel",round:data.card.round,demo},{kind:"duel-result",round:data.card.round,demo,band:r.band,verify:async signal=>{
+   const fresh=await request(demo,"duels/"+data.id,"GET",undefined,signal);
+   return fresh.role===data.role&&fresh.state==="complete"&&fresh.card?.round===data.card.round&&fresh.result?.band===r.band&&fresh.result?.medianMinor===r.medianMinor&&fresh.result?.count===r.count;
+  }}],t("制作挑战海报 / 匿名战报","Make challenge poster / anonymous recap")));
   actions(a(t("同题再玩一局","Play the same clue again"),dest("round",data.card.round)),b(t("换一道题看看","Choose another clue"),goNew,"secondary"));
   if(!demo)actions(a(t("去核对公开原帖","Inspect the original public post"),"#item="+encodeURIComponent(data.card.round.split("~")[0])));
   main.append(withdraw(data.id));

@@ -1,4 +1,5 @@
 import {practiceHistory,clearPractice,duelHistory,forgetDuel,clearDuels} from "./play-records.js";
+import {posterTrigger} from "./poster-trigger.js";
 
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const a=(text,href,cls)=>{const n=el("a",text,cls||"play-link");n.href=href;return n;};
@@ -46,7 +47,7 @@ function render(app,locale){
    const input=el("textarea");input.readOnly=true;input.value=payload;input.setAttribute("aria-label",t("游乐场分享文字","Playground share text"));
    copyField.replaceChildren(status,input);if(!copied){input.focus();input.select();}
  });
- top.append(a(t("← 返回首页","← Home"),"#home"),copy);page.append(top,copyField);
+ top.append(a(t("← 返回首页","← Home"),"#home"),copy,posterTrigger(locale,[{kind:"playground"}],t("制作游乐场海报","Make Playground poster")));page.append(top,copyField);
  const panel=(id,index,headline,description)=>{
   const section=el("section",null,"play-panel");section.setAttribute("aria-labelledby",id);
   const label=el("span",index,"play-section-label"),h=el("h2",headline);h.id=id;

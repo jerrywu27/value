@@ -1,3 +1,4 @@
+import {posterTrigger} from "./poster-trigger.js";
 // An intentionally spoiler-free experience, not an anti-cheat boundary.
 const allowed=/^[A-Za-z0-9_-]{1,100}$/;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -19,6 +20,7 @@ function compose(id,locale){
  const message=el("p");message.setAttribute("role","status");const row=el("div",null,"actions");
  const clipboard=btn(t("复制邀请","Copy invitation"),async()=>{try{await navigator.clipboard.writeText(copy);message.textContent=t("邀请文案和链接已复制","Invitation and link copied");}catch{field.focus();field.select();message.textContent=t("请手动复制选中文字。","Select and copy the message manually.");}});row.append(clipboard);
  if(navigator.share)row.append(btn(t("打开分享","Open share sheet"),async()=>{try{await navigator.share({title:t("你觉得它值多少？","What is it worth?"),text:intro,url});message.textContent=t("已完成分享操作","Share action completed");}catch(e){if(e.name!=="AbortError"){field.focus();field.select();message.textContent=t("请复制文案后手动发送","Copy the message to share manually.");}}},"secondary"));
+ row.append(posterTrigger(locale,[{kind:"estimate",id}],t("制作独立估价邀请海报","Make independent estimate poster")));
  row.append(btn(t("关闭","Close"),()=>dlg.close(),"secondary"));
  dlg.append(title,el("p",t("朋友先看公开线索，按自己的判断提交估价，不附心理价或群体统计。不自动发送。","Friends see public clues first, without the asking price or statistics attached. Nothing is sent automatically.")),el("p",t("不防查公开结果；原帖文字或照片可能本身含价格。","Public results remain searchable; creator-supplied text or photos may themselves mention prices."),"muted"),field,row,message);
  dlg.addEventListener("close",()=>dlg.remove());document.body.append(dlg);dlg.showModal();clipboard.focus();

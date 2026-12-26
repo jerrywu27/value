@@ -6,6 +6,7 @@ import {verifyBlindNotes} from './blind-note-acceptance.mjs';
 import {verifyExperiments} from './experiment-acceptance.mjs';
 import {verifyDuel} from './duel-acceptance.mjs';
 import {verifyPlayground} from './playground-acceptance.mjs';
+import {verifyPosters} from './poster-acceptance.mjs';
 import {verifyDossier} from './dossier-acceptance.mjs';
 import {verifyFactors} from './factors-acceptance.mjs';
 import {verifyInvitation} from './invitation-acceptance.mjs';
@@ -1187,6 +1188,7 @@ try {
   await verifyDossier({db,call,mf,pass});
   await verifyDuel({db,call,mf,pass});
   await verifyPlayground({db,call,mf,pass});
+  await verifyPosters({db,call,mf,pass});
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);

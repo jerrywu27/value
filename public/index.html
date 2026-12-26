@@ -786,6 +786,36 @@
  .playground button:hover,.play-home-ticket button:hover,.discovery-play:hover{transform:none}
 }
 
+
+/* Local visual sharing: deliberately no server upload, no private screenshot,
+   no continuous animation. A real PNG preview plus equivalent accessible copy. */
+.play-ticket-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#314d23;min-width:0}
+.play-ticket-footer small{font-size:12px;line-height:1.3}
+.play-ticket-footer button{background:transparent;border:1px solid #7e9f4b;color:#21351e;min-height:44px;font-size:13px;padding:6px 11px;white-space:nowrap}
+.poster-trigger{margin:8px 0;color:var(--lime)!important;border-color:#6b8450!important;min-height:44px;max-width:100%;white-space:normal}
+.play-top-actions .poster-trigger{margin:0}
+.poster-studio{box-sizing:border-box;width:min(730px,calc(100vw - 20px));max-height:min(93vh,93dvh);max-width:100%;overflow:auto;margin:auto;padding:clamp(14px,3vw,24px);border:1px solid #61734e;border-radius:18px;background:var(--panel);color:var(--text);font:16px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;overflow-wrap:anywhere;overscroll-behavior:contain}
+.poster-studio::backdrop{background:#040705c7}
+.poster-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2;background:var(--panel);padding:5px 0 10px;border-bottom:1px solid var(--line)}
+.poster-heading h2{font-size:clamp(19px,4vw,26px);line-height:1.2;margin:0;min-width:0}.poster-close{flex:none}
+.poster-explainer{font-size:13px;color:#bdc7b7;margin:10px 0;line-height:1.5}
+.poster-design-form fieldset{margin:12px 0;padding:9px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.poster-design-form legend{color:var(--lime);padding:0 5px;font-size:14px;font-weight:750}
+.poster-option,.poster-consent{display:flex;align-items:flex-start;gap:10px;padding:9px 7px;border-radius:8px;color:var(--text);min-height:44px;cursor:pointer}
+.poster-option:has(input:checked){background:#29351e;color:#e7ffb8}
+.poster-consent{border:1px solid #8272ab;background:#282438;margin:10px 0;font-size:13px}
+.poster-option input,.poster-consent input{accent-color:var(--lime);width:19px;height:19px;flex:none;margin-top:2px}
+.poster-consent[hidden],.poster-actions[hidden],.poster-studio [hidden]{display:none!important}
+.poster-preview img{display:block;width:min(100%,410px);height:auto;margin:9px auto;border-radius:9px;box-shadow:0 3px 13px #0006;background:#caff63}
+.poster-preview p{text-align:center}
+.poster-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.poster-actions button{flex:1 1 145px;min-width:0;font-size:14px}
+.poster-studio textarea{min-height:62px;resize:vertical;font-size:13px}
+.poster-studio [data-poster-status]:not(:empty){padding:10px;border:1px solid #50633a;border-radius:9px;color:#e5ffbb;background:#28331f;font-size:14px}
+.poster-studio :is(button,input,textarea):focus-visible{outline:3px solid #caff63;outline-offset:2px}
+@media(max-width:400px){.poster-actions{display:grid;grid-template-columns:minmax(0,1fr)}.play-ticket-footer small{font-size:11px}.play-ticket-footer button{padding:5px 8px;font-size:12px}.poster-studio{padding:12px}}
+@media(prefers-reduced-motion:reduce){.poster-studio *,.poster-trigger{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body>
@@ -3083,7 +3113,7 @@ function homeEntryMarkup(en) {
         <button type="button" class="play-ticket-main" data-go="playground">${en?"What's worth playing? →":"今天玩什么？ →"}</button>
       </div><img class="play-mascot" src="/play-mark.svg" alt="" width="180" height="140" decoding="async">
       <div class="play-ticket-quick"><button type="button" data-go="practice">${en?"◎ Solo guess":"◎ 单人眼力价"}</button><a href="#duel">${en?"⇄ Friend duel":"⇄ 好友擂台"}</a></div>
-      <small>${en?"Guess for fun · no real estimates or stakes":"纯练习 · 不提交真实估价 · 无赌注"}</small>
+      <div class="play-ticket-footer"><small>${en?"Guess for fun · no real estimates or stakes":"纯练习 · 不提交真实估价 · 无赌注"}</small><button type="button" data-open-play-poster>${en?"Poster ↗":"海报 ↗"}</button></div>
     </section>
     <div class="entry-choices" aria-label="${en?"Choose what to do":"选择你想做的事"}">
       <button data-go="publish" class="entry-choice primary"><i aria-hidden="true">＋</i><span><b>${resume?(en?"Continue your draft":"继续上次草稿"):(en?"Ask what mine is worth":"我有东西，想问价值")}</b><small>${en?"Publish an item, skill or request · free":"物品、技能、需求 · 免费发布"}</small></span><i aria-hidden="true">→</i></button>
@@ -6749,6 +6779,8 @@ document.addEventListener("submit", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const playPoster=event.target.closest("[data-open-play-poster]");
+  if(playPoster){try{const {openPoster}=await import("/poster-trigger.js");if(playPoster.isConnected)await openPoster(playPoster,uiLocale,[{kind:"playground"}]);}catch{toast(uiLocale==="en"?"Poster studio unavailable. Retry.":"海报工作台暂时打不开，请重试。");}return;}
   const playRouteLink=event.target.closest(".playground a[href^='#'],.play-back,.play-ticket-quick a[href^='#']");
   if(playRouteLink&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey)window.scrollTo({top:0,behavior:"instant"});
   const homeCategoryButton = event.target.closest("[data-home-category]");
