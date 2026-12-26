@@ -47,7 +47,8 @@ export default {
     "0044_post_intents.sql",
     "0045_owner_credentials.sql",
     "0046_discussion_inbox.sql",
-    "0047_interest_details.sql"
+    "0047_interest_details.sql",
+    "0048_search_alerts.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -121,6 +122,13 @@ export default {
       "is_public",
       "created_at",
       "updated_at"
+    ],
+    "discovery_events": [
+      "seq",
+      "token",
+      "post_id",
+      "milestone",
+      "recorded_at"
     ],
     "media_deletions": [
       "media_key",
@@ -216,10 +224,26 @@ export default {
       "watch_progress",
       "watch_revision",
       "watch_generation"
+    ],
+    "saved_searches": [
+      "id",
+      "owner_hash",
+      "criteria",
+      "ordering",
+      "start_seq",
+      "paused",
+      "revision",
+      "created_at"
+    ],
+    "search_receipts": [
+      "search_id",
+      "event_seq"
     ]
   },
   "indexes": [
     "creator_outcomes_recorded",
+    "discovery_by_milestone",
+    "discovery_expiry",
     "idx_admin_audit_created",
     "idx_api_rate_limits_window",
     "idx_bids_market_time_post_amount",
@@ -264,11 +288,17 @@ export default {
     "post_intents_post_state",
     "post_intents_visitor_recent",
     "posts_open_intake",
-    "recovery_candidates_expiration"
+    "recovery_candidates_expiration",
+    "search_receipt_expiry"
   ],
   "triggers": [
     "comment_hide_resolve_notices",
     "creator_outcomes_revoke_after_hide",
+    "discovery_estimates",
+    "discovery_intake",
+    "discovery_posted",
+    "discovery_prune",
+    "discovery_unavailable",
     "intake_explicit_close",
     "intake_hidden_close",
     "intents_clear_closed_response",
@@ -283,6 +313,7 @@ export default {
     "posts_media_deletion_guard_insert",
     "posts_media_deletion_guard_update",
     "saved_watch_cap",
-    "saved_watch_initialize"
+    "saved_watch_initialize",
+    "search_quota"
   ]
 };

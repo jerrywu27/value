@@ -8,6 +8,7 @@
     try{for(const key of localCreatorKeys)localStorage.removeItem(key)}catch{}
     window.ValueWatchlist?.invalidate();
     window.ValueIntents?.invalidate();
+    window.ValueSearches?.invalidate();
   }
   function changed(clear){
     if(clear)clearCreatorLocal();
@@ -30,6 +31,7 @@
         try{localStorage.removeItem("value_saved_posts_v1")}catch{}
         window.ValueWatchlist?.invalidate();
         window.ValueIntents?.invalidate();
+        window.ValueSearches?.invalidate();
         location.reload();
       }
     }catch{}finally{checking=false}

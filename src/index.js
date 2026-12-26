@@ -1,3 +1,4 @@
+import {searchAlerts} from "./search-alerts.js";
 import manifest from "./release-manifest.js";
 import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
 
@@ -1070,6 +1071,93 @@ async function privateIntents(request,env,url,id,action) {
   return row?json({ok:true}):json({error:"INTENT_CHANGED_OR_UNAVAILABLE"},409);
 }
 
+// Search results and saved-search alerts share the same visibility and matching rules.
+function discoveryFilters(params) {
+  const query = (params.get("q") || "").normalize("NFKC").trim().slice(0, 100);
+  // Treat space-separated terms as an AND query across title, category, currency and optional evidence.
+  // This makes multi-word product searches useful without requiring a heavyweight search service.
+  const searchTerms = [...new Set(query.split(/\s+/).filter(Boolean))].slice(0, 5);
+  const category = params.get("category") || "";
+  const currency = params.get("currency") || "";
+  const reveal = params.get("reveal") || "all";
+  const media = params.get("media") || "all";
+  const minVotesRaw = params.get("minVotes") || "0";
+  const age = params.get("age") || "all";
+  const sort = params.get("sort") || "newest";
+  if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
+      !["", ...ALLOWED_CURRENCIES].includes(currency) ||
+      !["all", "revealed", "waiting", "eligible", "accepting"].includes(reveal) ||
+      !["all", "with-image"].includes(media) ||
+      !["0", "5", "10", "20"].includes(minVotesRaw) ||
+      !["all", "1d", "7d", "30d", "90d", "365d"].includes(age) ||
+      !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance", "near-reveal"].includes(sort)) {
+    return null;
+  }
+
+  return {q:query,category,currency,reveal,media,minVotes:minVotesRaw,age,sort,searchTerms};
+}
+function discoveryWhere(request, viewerHash, filters, snapshotCreatedAt="", snapshotId="") {
+  const {category,currency,reveal,media,minVotes,age,sort,searchTerms}=filters;
+  const filterClauses = ["p.status = 'active'"];
+  const filterArgs = [];
+  if (snapshotCreatedAt && snapshotId) {
+    filterClauses.push("(p.created_at < ? OR (p.created_at = ? AND p.id <= ?))");
+    filterArgs.push(snapshotCreatedAt, snapshotCreatedAt, snapshotId);
+  }
+  for (const term of searchTerms) {
+    filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
+      OR instr(lower(p.category), lower(?)) > 0
+      OR instr(lower(p.currency || char(10) || p.evidence_description || char(10) || p.evidence_limits), lower(?)) > 0)`);
+    filterArgs.push(term, term, term);
+  }
+  if (category) {
+    filterClauses.push("p.category = ?");
+    filterArgs.push(category);
+  }
+  if (currency) {
+    filterClauses.push("p.currency = ?");
+    filterArgs.push(currency);
+  }
+  if (reveal === "revealed") {
+    filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ${MIN_REVEAL_VOTES}`);
+  } else if (reveal === "waiting" || reveal === "eligible") {
+    filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < ${MIN_REVEAL_VOTES}`);
+  }
+  if (reveal === "accepting") {
+    // Enforce maturity against real estimates. Do not surface counts or visitor records.
+    filterClauses.push(intentOpen);
+    filterClauses.push("NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.state='pending' LIMIT 1 OFFSET 99)");
+    if (viewerHash) {
+      filterClauses.push("p.owner_hash<>? AND NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.visitor_hash=? AND q.state<>'closed')");
+      filterArgs.push(viewerHash,viewerHash);
+    }
+  }
+  if (reveal === "eligible") {
+    const voter = getCookie(request, "value_voter");
+    if (voter) {
+      filterClauses.push("NOT EXISTS (SELECT 1 FROM bids own WHERE own.post_id = p.id AND own.voter_id = ?)");
+      filterArgs.push(voter);
+    }
+    if (viewerHash) {
+      filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
+      filterArgs.push(viewerHash);
+    }
+  }
+  if (media === "with-image") filterClauses.push("(p.image_key IS NOT NULL AND p.image_key <> '')");
+  if (minVotes > 0) {
+    filterClauses.push("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?");
+    filterArgs.push(Number(minVotes));
+  }
+  const ageModifier = { "1d": "-1 day", "7d": "-7 days", "30d": "-30 days", "90d": "-90 days", "365d": "-365 days" }[age];
+  if (ageModifier) filterClauses.push(`p.created_at >= datetime('now', '${ageModifier}')`);
+  if (sort === "for-you") {
+    filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
+    filterArgs.push(viewerHash);
+  }
+  const filterSql = filterClauses.join(" AND ");
+  return {filterSql,filterArgs};
+}
+
 // These metadata-only checks never inspect user records, secrets or binding IDs.
 export async function readinessState(env, guarded=false, hostname="") {
   try {
@@ -1095,12 +1183,17 @@ export async function readinessState(env, guarded=false, hostname="") {
         (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
         (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at','topic','response_code')) AS intents,
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap','intents_clear_closed_response')) AS intent_triggers,
+        (SELECT COUNT(*) FROM pragma_table_info('saved_searches') WHERE name IN ('id','owner_hash','criteria','ordering','start_seq','paused','revision','created_at')) AS searches,
+        (SELECT COUNT(*) FROM pragma_table_info('discovery_events') WHERE name IN ('seq','token','post_id','milestone','recorded_at')) AS events,
+        (SELECT COUNT(*) FROM pragma_table_info('search_receipts') WHERE name IN ('search_id','event_seq')) AS receipts,
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('search_quota','discovery_posted','discovery_estimates','discovery_intake','discovery_unavailable','discovery_prune')) AS search_triggers,
         (SELECT COUNT(*) FROM pragma_table_info('owner_credentials') WHERE name IN ('owner_hash','session_hash','recovery_hash','session_expires_at','updated_at')) AS credentials,
         (SELECT COUNT(*) FROM pragma_table_info('recovery_candidates') WHERE name IN ('key_hash','expires_at')) AS recovery_candidates,
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('owner_credential_consume_insert','owner_credential_consume_update')) AS credential_triggers
     `).first();
     const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
       estimates:schema.estimates === 4, saves:schema.saves === 3, discussions:schema.discussions === 4, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 11 && schema.intent_triggers === 6, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
+    checks.searches=schema.searches===8&&schema.events===5&&schema.receipts===2&&schema.search_triggers===6;
     const checksComplete = await completeSchema(env.DB);
     checks.complete=checksComplete;
     const ready=Object.values(checks).every(Boolean);
@@ -1150,6 +1243,10 @@ export default {
     const method = request.method;
 
     try {
+      const searches=url.pathname.match(/^\/api\/me\/searches(?:\/([a-z0-9-]+))?$/);
+      if(searches)return await searchAlerts(request,env,url,searches[1],{
+        json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,discoveryFilters,discoveryWhere
+      });
       const intakePath=url.pathname.match(/^\/api\/(me\/)?posts\/([^/]+)\/intake$/);
       if(intakePath){
         let id;try{id=decodeURIComponent(intakePath[2])}catch{return json({error:"INVALID_POST_ID"},400)}
@@ -2755,7 +2852,7 @@ export default {
         });
       }
 
-            if (url.pathname === "/api/discover" && method === "GET") {
+      if (url.pathname === "/api/discover" && method === "GET") {
         const rawOffset = url.searchParams.get("offset") || "0";
         const offset = Number(rawOffset);
         if (!/^(0|[1-9]\d*)$/.test(rawOffset) || !Number.isSafeInteger(offset) || offset > 100000) {
@@ -2786,18 +2883,9 @@ export default {
 
         const viewerId = await resolveOwnerHash(request,env.DB);
         const viewerHash = viewerId || "";
-        const query = (url.searchParams.get("q") || "").normalize("NFKC").trim().slice(0, 100);
-        // Treat space-separated terms as an AND query across title, category, currency and optional evidence.
-        // This makes multi-word product searches useful without requiring a heavyweight search service.
-        const searchTerms = [...new Set(query.split(/\s+/).filter(Boolean))].slice(0, 5);
-        const category = url.searchParams.get("category") || "";
-        const currency = url.searchParams.get("currency") || "";
-        const reveal = url.searchParams.get("reveal") || "all";
-        const media = url.searchParams.get("media") || "all";
-        const minVotesRaw = url.searchParams.get("minVotes") || "0";
-        const minVotes = Number(minVotesRaw);
-        const age = url.searchParams.get("age") || "all";
-        const sort = url.searchParams.get("sort") || "newest";
+        const filters=discoveryFilters(url.searchParams);
+        if (!filters) return json({ error: "INVALID_FILTER" }, 400);
+        const {q:query,reveal,sort,searchTerms}=filters;
         let personalizationHash = "";
         if (sort === "for-you") {
           const ownerId = await resolveOwnerHash(request,env.DB);
@@ -2806,73 +2894,7 @@ export default {
           }
           personalizationHash = ownerId;
         }
-        if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
-            !["", ...ALLOWED_CURRENCIES].includes(currency) ||
-            !["all", "revealed", "waiting", "eligible", "accepting"].includes(reveal) ||
-            !["all", "with-image"].includes(media) ||
-            !["0", "5", "10", "20"].includes(minVotesRaw) ||
-            !["all", "1d", "7d", "30d", "90d", "365d"].includes(age) ||
-            !["newest", "trending", "for-you", "views", "votes", "price-low", "price-high", "disagreement", "quality", "relevance", "near-reveal"].includes(sort)) {
-          return json({ error: "INVALID_FILTER" }, 400);
-        }
-
-        const filterClauses = ["p.status = 'active'"];
-        const filterArgs = [];
-        if (snapshotCreatedAt && snapshotId) {
-          filterClauses.push("(p.created_at < ? OR (p.created_at = ? AND p.id <= ?))");
-          filterArgs.push(snapshotCreatedAt, snapshotCreatedAt, snapshotId);
-        }
-        for (const term of searchTerms) {
-          filterClauses.push(`(instr(lower(p.title), lower(?)) > 0
-            OR instr(lower(p.category), lower(?)) > 0
-            OR instr(lower(p.currency || char(10) || p.evidence_description || char(10) || p.evidence_limits), lower(?)) > 0)`);
-          filterArgs.push(term, term, term);
-        }
-        if (category) {
-          filterClauses.push("p.category = ?");
-          filterArgs.push(category);
-        }
-        if (currency) {
-          filterClauses.push("p.currency = ?");
-          filterArgs.push(currency);
-        }
-        if (reveal === "revealed") {
-          filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ${MIN_REVEAL_VOTES}`);
-        } else if (reveal === "waiting" || reveal === "eligible") {
-          filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < ${MIN_REVEAL_VOTES}`);
-        }
-        if (reveal === "accepting") {
-          // Enforce maturity against real estimates. Do not surface counts or visitor records.
-          filterClauses.push(intentOpen);
-          filterClauses.push("NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.state='pending' LIMIT 1 OFFSET 99)");
-          if (viewerHash) {
-            filterClauses.push("p.owner_hash<>? AND NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.visitor_hash=? AND q.state<>'closed')");
-            filterArgs.push(viewerHash,viewerHash);
-          }
-        }
-        if (reveal === "eligible") {
-          const voter = getCookie(request, "value_voter");
-          if (voter) {
-            filterClauses.push("NOT EXISTS (SELECT 1 FROM bids own WHERE own.post_id = p.id AND own.voter_id = ?)");
-            filterArgs.push(voter);
-          }
-          if (viewerHash) {
-            filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
-            filterArgs.push(viewerHash);
-          }
-        }
-        if (media === "with-image") filterClauses.push("(p.image_key IS NOT NULL AND p.image_key <> '')");
-        if (minVotes > 0) {
-          filterClauses.push("(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ?");
-          filterArgs.push(minVotes);
-        }
-        const ageModifier = { "1d": "-1 day", "7d": "-7 days", "30d": "-30 days", "90d": "-90 days", "365d": "-365 days" }[age];
-        if (ageModifier) filterClauses.push(`p.created_at >= datetime('now', '${ageModifier}')`);
-        if (sort === "for-you") {
-          filterClauses.push("COALESCE(p.owner_hash, '') <> ?");
-          filterArgs.push(personalizationHash);
-        }
-        const filterSql = filterClauses.join(" AND ");
+        const {filterSql,filterArgs}=discoveryWhere(request, viewerHash, filters, snapshotCreatedAt, snapshotId);
         const totalRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total
           FROM posts p

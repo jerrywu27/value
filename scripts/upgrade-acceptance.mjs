@@ -111,6 +111,9 @@ try {
   assert.equal(limited.ready,true);assert.equal(limited.releaseMode,"catalog");
   assert.equal(limited.checks.complete,true);
   assert.equal(limited.checks.discussions,true);
+  assert.equal(limited.checks.searches,true);
+  await call("/api/me/searches",{expect:503});
+  await call("/api/me/searches",{method:"POST",body:{filters:{reveal:"accepting"}},expect:503});
   await call("/api/discover?reveal=accepting",{expect:503});
   await call("/api/me/intents?role=creator",{expect:503});
   await call("/api/me/discussions",{expect:503});

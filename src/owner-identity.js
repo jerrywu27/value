@@ -65,10 +65,11 @@ async function hasLegacyData(env,hash){
     EXISTS(SELECT 1 FROM posts WHERE owner_hash=?) OR
     EXISTS(SELECT 1 FROM creator_profiles WHERE owner_hash=?) OR
     EXISTS(SELECT 1 FROM saved_posts WHERE owner_hash=?) OR
+    EXISTS(SELECT 1 FROM saved_searches WHERE owner_hash=?) OR
     EXISTS(SELECT 1 FROM creator_follows WHERE follower_hash=?) OR
     EXISTS(SELECT 1 FROM creator_notifications WHERE owner_hash=?) OR
     EXISTS(SELECT 1 FROM post_intents WHERE visitor_hash=?) OR
-    EXISTS(SELECT 1 FROM media_deletions WHERE owner_hash=?) AS present`).bind(...Array(7).fill(hash)).first();
+    EXISTS(SELECT 1 FROM media_deletions WHERE owner_hash=?) AS present`).bind(...Array(8).fill(hash)).first();
   if(r?.present)return true;
   if(!env.MEDIA)return false;
   // An old creator with only unposted uploaded assets still has recoverable

@@ -162,7 +162,7 @@ test("personal space keeps authoritative saved state and validated bounded recen
   assert.match(html, /data-toggle-save=/);
   assert.match(html, /recordRecentPost\(id\)/);
   assert.match(html, /"space"\) return renderSpace\(\)/);
-  assert.match(html, /"admin", "space", "estimates", "discussions"\]/);
+  assert.match(html, /"admin", "space", "estimates", "discussions", "subscriptions"\]/);
   assert.match(html, /data-page="space" data-go="space"/);
   assert.match(html, /nav:\["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论"\]/);
   assert.match(html, /nav:\["Home","Explore","Rankings","Market","Compare",/);

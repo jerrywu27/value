@@ -80,6 +80,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0045_owner_credentials.sql").read_text())
         self.db.executescript((MIGRATIONS / "0046_discussion_inbox.sql").read_text())
         self.db.executescript((MIGRATIONS / "0047_interest_details.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0048_search_alerts.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -814,12 +815,47 @@ class MigrationTests(unittest.TestCase):
                                     "WHERE id='a'").fetchone(), ('closed',None,1))
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
+    def test_discovery_milestones_ignore_legacy_posts_and_retire_old_receipts(self):
+        # post-1 existed before the migration. Adding a rule should not replay it.
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM discovery_events").fetchone()[0], 0)
+        self.db.execute("INSERT INTO posts(id,title,category,ask,ask_minor) VALUES('fresh','Fresh','闲置好物',1,100)")
+        event, token = self.db.execute("SELECT seq,token FROM discovery_events WHERE post_id='fresh'").fetchone()
+        self.assertEqual(len(token), 32)
+        self.db.execute("INSERT INTO saved_searches(id,owner_hash,criteria,ordering,start_seq,revision) "
+                        "VALUES('r','owner','{}','newest',0,'v')")
+        self.db.execute("INSERT INTO search_receipts VALUES('r',?)", (event,))
+        self.db.execute("UPDATE discovery_events SET recorded_at=datetime('now','-31 days')")
+        self.db.execute("INSERT INTO posts(id,title,category,ask,ask_minor) VALUES('new','After','技能服务',1,100)")
+        self.assertEqual(self.db.execute("SELECT post_id FROM discovery_events").fetchall(), [('new',)])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM search_receipts").fetchone()[0], 0)
+        self.db.execute("UPDATE posts SET status='hidden' WHERE id='new'")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM discovery_events").fetchone()[0], 0)
+        self.db.execute("INSERT INTO posts(id,title,category,ask,ask_minor) VALUES('next','Next','技能服务',1,100)")
+        self.assertGreater(self.db.execute("SELECT seq FROM discovery_events").fetchone()[0], event+1)
+        self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_discovery_milestones_are_bounded_and_independent_of_cached_vote_count(self):
+        self.db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,votes) "
+                        "VALUES('hot','Hot','闲置好物',1,100,9999)")
+        def milestones():
+            return [r[0] for r in self.db.execute("SELECT milestone FROM discovery_events WHERE post_id='hot' ORDER BY seq")]
+        self.assertEqual(milestones(), ['posted'])
+        self.db.executemany("INSERT INTO bids(id,post_id,voter_id,amount,amount_minor) VALUES(?,'hot',?,1,100)",
+                            [('milestone-bid-'+str(i),'milestone-voter-'+str(i)) for i in range(60)])
+        self.assertEqual(milestones(), ['posted','5','10','20'])
+        for _ in range(3):
+            self.db.execute("UPDATE posts SET intake_open=1 WHERE id='hot'")
+            self.db.execute("UPDATE posts SET intake_open=0 WHERE id='hot'")
+        self.assertEqual(milestones(), ['posted','5','10','20','intake'])
+        self.db.execute("UPDATE posts SET status='hidden' WHERE id='hot'")
+        self.assertEqual(milestones(), [])
+
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 47)
+        self.assertEqual(len(migration_files), 48)
 
 
 if __name__ == "__main__":

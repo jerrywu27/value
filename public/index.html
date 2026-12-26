@@ -542,6 +542,37 @@
 .intent-response a {display:inline-block;margin-top:6px;text-decoration:underline}
 .intent-metrics {display:flex;gap:8px;flex-wrap:wrap}
 .intent-metrics span {padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:.9em}
+.search-pitch,.search-heading,.search-meta {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.search-pitch {background:var(--panel2);border:1px solid var(--line);padding:14px;border-radius:14px}
+.search-pitch>div:first-child {flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.search-pitch small {display:block;margin-top:4px}
+.search-pitch .actions,.search-heading .actions {margin:0}
+[data-search-message]:not(:empty),[data-search-status]:not(:empty) {margin:12px 0;color:var(--lime)}
+.search-inbox {margin:36px auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.search-heading h1 {margin:0;font-size:clamp(32px,5vw,50px);letter-spacing:-1px;line-height:1.15}
+.search-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;align-items:start;margin-top:22px}
+.search-list {display:grid;gap:9px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.search-rule.secondary {display:grid;text-align:left;gap:5px;line-height:1.55;padding:14px;background:var(--panel);overflow-wrap:anywhere}
+.search-rule.secondary[aria-pressed=true] {border-color:var(--lime);background:#22291a}
+.search-rule small,.search-match .search-meta span {color:var(--lime)}
+.search-meta {font-size:14px;color:var(--muted)}
+.search-meta strong {color:var(--text)}
+.search-detail,.search-detail button,.search-pitch button,.search-starters button {min-width:0;max-width:100%;white-space:normal}
+.search-read {margin-top:16px}
+.search-match {padding:18px 0;border-top:1px solid var(--line)}
+.search-match h3 a:hover {text-decoration:underline}
+.search-match:last-child {padding-bottom:0}
+#search-focus {scroll-margin-top:16px}
+@media(max-width:720px){
+  .search-layout {grid-template-columns:minmax(0,1fr);gap:14px}
+  .search-list {max-height:245px;overflow-y:auto;padding:2px}
+  .search-rule.secondary {padding:10px;font-size:14px}
+  .search-pitch .actions {width:100%}
+  .search-pitch .actions button {flex:1 1 115px;font-size:14px;padding:9px}
+  .search-detail .actions button {padding:10px}
+  .search-match .search-meta {gap:5px}
+  .search-heading h1 {font-size:34px}
+}
 .discussion-page { max-width:840px; margin:34px auto; font-variant-numeric:tabular-nums }
 .discussion-page h1 { font-size:clamp(30px,5vw,48px); letter-spacing:-1px; line-height:1.15; margin:4px 0 }
 .discussion-page button { font-size:14px }
@@ -612,6 +643,7 @@
 <script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
 <script src="/watchlist.js"></script>
+<script src="/search-alerts.js"></script>
 <script src="/intents.js"></script>
 <script src="/identity.js"></script>
 <script>
@@ -891,7 +923,7 @@ function localizeAppContent() {
     if(node.parentElement?.closest("[data-identity-content]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content], [data-identity-content]")) continue;
+    if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -979,6 +1011,8 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "subscriptions") return render("subscriptions");
+  if (currentPage === "discover") return render("discover");
   if (currentPage === "discussions") return render("discussions");
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
@@ -2507,6 +2541,8 @@ function exploreFromHome(filters = {}) {
   window.scrollTo({ top: 0 });
 }
 
+let homeSearchCount = 0;
+window.addEventListener("search-updates",e=>{homeSearchCount=e.detail;paintHomeUpdates()});
 let homeDiscussionCount = 0;
 window.addEventListener("discussion-counts", event => {
   homeDiscussionCount = event.detail;
@@ -2531,6 +2567,7 @@ function paintHomeUpdates() {
     ["comments", unanswered, en ? "Awaiting reply" : "待回复评论"],
     ["notifications", unreadCount, en ? "Unread notices" : "未读通知"],
     ["watchlist", homeWatchCounts.unread, en ? "Saved updates" : "收藏新动态"],
+    ["subscriptions", homeSearchCount, en ? "Searches with updates" : "组订阅有更新"],
     ["intent-in",homeIntentCounts.creatorPending,en?"Pending interest":"待确认意向"],
     ["intent-out",homeIntentCounts.visitorUnread,en?"Interest responses":"意向新状态"]
   ].filter(([,n]) => Number.isSafeInteger(n) && n > 0);
@@ -2540,6 +2577,10 @@ function paintHomeUpdates() {
   panel.onclick = event => {
     const view = event.target.closest("[data-resume]")?.dataset.resume;
     if (!view) return;
+    if(view==="subscriptions"){
+      openSubscriptions(true);
+      return;
+    }
     if (view === "discussions") {
       history.pushState({discussion:"unread"},"","#discussions");
       render("discussions");
@@ -2827,6 +2868,7 @@ function renderHome(sorted) {
   void refreshGlobalNotificationCount(true);
   void window.ValueWatchlist?.refreshBadge(true);
   void window.ValueIntents?.refreshBadge(true);
+  void window.ValueSearches?.refresh();
   communityBoard(app.querySelector("#home-pick"),"waiting");
   communityBoard(app.querySelector("#home-week"),"summary");
   app.querySelector("[data-home-accepting]").onclick = () => exploreFromHome({reveal:"accepting",sort:"quality",cat:app.querySelector("#home-pick select").value});
@@ -2901,6 +2943,11 @@ function sortDiscoverPosts(items, sort, newestOrder) {
   return ordered;
 }
 
+function openSubscriptions(updates=false){
+  history.pushState(updates?{resume:"subscriptions"}:null,"","/?lang="+encodeURIComponent(uiLocale)+"#subscriptions");
+  render("subscriptions");
+  window.scrollTo({top:0});
+}
 function renderDiscover() {
   app.innerHTML = `<section class="hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p></section>
   <section class="panel">
@@ -2950,6 +2997,7 @@ function renderDiscover() {
       <button class="secondary" id="copyDiscoverLink" data-copy-discover type="button">复制筛选链接</button>
       <button class="secondary" id="resetDiscover" type="button">清除筛选</button>
     </div>
+    <div data-search-offer></div>
     <div id="results" aria-live="polite"></div>
   </section>`;
   const search=document.querySelector("#search"), category=document.querySelector("#filter");
@@ -3048,6 +3096,8 @@ function renderDiscover() {
     if(snapshot)values.snapshot=snapshot;
     return new URLSearchParams(values);
   };
+  const offer=app.querySelector("[data-search-offer]");
+  window.ValueSearches?.offer(offer,params);
   const draw=()=>{
     resultCount.textContent=uiLocale==="en"?`${total} matching posts · ${items.length} loaded${hasMore?" · more available":""}`:`共 ${total} 条匹配内容 · 已加载 ${items.length} 条${hasMore?" · 可继续加载":""}`;
     if(items.length){
@@ -3111,6 +3161,7 @@ function renderDiscover() {
   const update=()=>{
     minVotes.disabled = reveal.value === "waiting" || reveal.value === "eligible";
     if (minVotes.disabled) minVotes.value = "0";
+    offer?.updateOffer?.();
     syncUrl();
     const active=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||age.value!=="all"||sort.value!=="newest");
     const coldStart=document.querySelector("#discover-cold-start");
@@ -5096,7 +5147,8 @@ document.addEventListener("click", async event => {
 });
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
-    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My discussions" : "我的讨论与回复"} ↗</button></div>
+    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My discussions" : "我的讨论与回复"} ↗</button>
+      <button type="button" class="secondary" data-go="subscriptions">${uiLocale==="en"?"My searches":"我的订阅"} ↗</button></div>
     <div class="space-intro">
       <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
@@ -5797,6 +5849,11 @@ function render(page = currentPage, id) {
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
+  if (page === "subscriptions") {
+    if(window.ValueSearches)return window.ValueSearches.render();
+    app.innerHTML='<div class="empty">订阅组件暂时无法加载，请刷新页面。</div>';
+    return;
+  }
   if (page === "discussions") {
     if (window.ValueDiscussions) return window.ValueDiscussions.render();
     app.innerHTML = '<div class="space-empty">讨论列表暂时不可用，请刷新页面。<button type="button">刷新</button></div>';
@@ -6045,7 +6102,7 @@ function routeFromHash() {
     render("detail", id);
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -6313,7 +6370,8 @@ document.addEventListener("click", async event => {
 
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
-    if (goButton.dataset.go === "discover" && currentPage === "home") exploreFromHome();
+    if(goButton.dataset.go==="subscriptions")openSubscriptions();
+    else if (goButton.dataset.go === "discover" && currentPage === "home") exploreFromHome();
     else go(goButton.dataset.go);
     return;
   }
