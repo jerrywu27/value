@@ -1,6 +1,7 @@
 """Fault-injected network and history tests, only for a local disposable sandbox."""
 import asyncio, os, sys
 from urllib.parse import urlsplit
+from atlas_nav import nav_to,nav_to_async
 from playwright.async_api import async_playwright, expect
 origin,post=sys.argv[1:];assert urlsplit(origin).hostname=="127.0.0.1"
 async def main():
@@ -18,7 +19,7 @@ async def main():
    await route.fulfill(status=200,json={"ready":True,"sandbox":False,"releaseMode":"catalog","checks":{"catalog":True}})
   await p.route("**/api/readiness",limited)
   await p.goto(origin+"#publish",wait_until="domcontentloaded")
-  await p.locator('nav [data-go="space"]').click();await p.evaluate("window.dispatchEvent(new Event('focus'))")
+  await nav_to_async(p,"space");await p.evaluate("window.dispatchEvent(new Event('focus'))")
   assert await p.locator("#postForm,#identity-center").count()==0
   assert all(path=="/api/readiness" for _,path in hits if path.startswith("/api/")),hits
   gate.set();await expect(p.locator("#basic-catalog")).to_be_visible()
@@ -31,7 +32,7 @@ async def main():
   await p.wait_for_timeout(1250)
   assert not set(["/api/posts","/api/me/saved","/api/config","/outcomes.js"])&set(hits),hits
   await p.locator('nav [data-go="home"]').click();await expect(p.locator("#home-find")).to_be_visible()
-  await p.locator('nav [data-go="market"]').click();await expect(p.locator("#researchLab [name=q]")).to_be_visible()
+  await nav_to_async(p,"market");await expect(p.locator("#researchLab [name=q]")).to_be_visible()
   await p.go_back();await expect(p.locator("#home-find")).to_be_visible()
   assert hits.count("/api/posts")==1,hits
   await ctx.close()

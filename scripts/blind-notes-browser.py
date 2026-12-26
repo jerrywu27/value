@@ -1,6 +1,7 @@
 """Only exercise private reasoning notes on a disposable local Worker."""
 import os,sys,uuid
 from urllib.parse import urlsplit
+from atlas_nav import nav_to,nav_to_async
 from playwright.sync_api import sync_playwright,expect
 url,item=sys.argv[1:];assert urlsplit(url).hostname=="127.0.0.1"
 with sync_playwright() as w:
@@ -14,7 +15,7 @@ with sync_playwright() as w:
  expect(form.locator("#bidStatus")).to_contain_text("包含");form.locator("#bidAmount").fill("101.01")
  with p.expect_response(lambda r:r.url.endswith("/bids") and r.request.method=="POST") as posted:form.locator("button[type=submit]").click()
  assert posted.value.status==201,posted.value.text();expect(form).to_have_count(0)
- p.locator('nav [data-page=estimates]').click();vault=p.locator("[data-private-notes]");vault.locator("summary").click()
+ nav_to(p,"estimates");vault=p.locator("[data-private-notes]");vault.locator("summary").click()
  expect(vault.locator("[data-private-note]")).to_contain_text("83.45")
  expect(vault.locator("[data-note-relation]")).to_contain_text("等待至少五份")
  assert not p.evaluate("'83.45' in localStorage || JSON.stringify({...localStorage}).includes('135.82') || JSON.stringify({...sessionStorage}).includes('83.45')") and "83.45" not in p.url

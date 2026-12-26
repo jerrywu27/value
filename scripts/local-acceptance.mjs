@@ -1196,6 +1196,8 @@ try {
     const before=await snapshot();
     const child=spawn("python3",["scripts/flip-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{child.once("exit",ok);child.once("error",no)}),0);
     assert.deepEqual(await snapshot(),before);pass("first-visit editorial flip, bilingual sharing, category-matched real journeys; no writes to posts, bids, discussions or views");
+    const atlas=spawn("python3",["scripts/atlas-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{atlas.once("exit",ok);atlas.once("error",no)}),0);
+    assert.deepEqual(await snapshot(),before);pass("full site navigation and fallback, keyboard route access, four viewports and restricted mode; no posts, estimates, discussions or views written");
   }
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');

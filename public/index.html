@@ -876,35 +876,85 @@
 @media(max-width:760px){.topic-page{margin:12px 0}.topic-grid{grid-template-columns:1fr}.topic-hero{padding:15px;grid-template-columns:minmax(0,1fr) 90px;gap:8px}.topic-mark{min-height:90px}.topic-hero h1{font-size:32px;letter-spacing:-.6px}.topic-lenses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.topic-lens{font-size:13px;padding:7px 5px}.topic-home-link{font-size:13px}.topic-actions button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.topic-page *,.topic-starter *,.topic-home-link{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+/* A compact four-route rail; the remaining destinations have one canonical
+   control each in a native disclosure. The header never scrolls sideways. */
+.site-mast{display:flex;align-items:center;flex-direction:row;position:relative;gap:14px;padding-bottom:8px}
+.site-mast .logo{background:transparent;color:var(--text);padding:0;text-align:left;border:0;min-height:44px;line-height:1.15}
+.site-mast #primary-navigation{display:flex;width:auto;flex:1;align-items:center;justify-content:flex-end;gap:7px;min-width:0;flex-wrap:nowrap}
+.atlas-primary{display:flex;align-items:center;gap:4px;min-width:0}
+.site-mast #primary-navigation .navbtn,.site-mast #primary-navigation #language-toggle{position:static;grid-row:auto;flex:none;min-height:44px;min-width:0;padding:7px 10px;font-size:14px}
+.site-mast #primary-navigation [data-page=discussions]{position:relative;top:auto;right:auto}
+.site-mast #primary-navigation .atlas-primary [data-page=publish]{background:var(--lime);border-color:var(--lime);color:#182111}
+#site-atlas{position:relative;min-width:0}
+#site-atlas:not([open])>.atlas-panel,#site-atlas[hidden],#site-atlas [data-atlas-off],#site-atlas [hidden]{display:none!important}
+#atlas-toggle{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #6e725f;border-radius:10px;background:#26291f;color:var(--text);padding:6px 11px;min-height:44px;font-weight:760;line-height:1.15;font-size:14px}
+#atlas-toggle::-webkit-details-marker{display:none}
+#site-atlas:not(.atlas-ready) :is(.atlas-field,[data-atlas-close],[data-atlas-go],[data-atlas-now],[data-atlas-group=start]){display:none}
+.atlas-bars{width:15px;height:10px;display:inline-block;border-block:2px solid currentColor;position:relative}
+.atlas-bars::before{content:"";width:9px;height:2px;background:currentColor;position:absolute;left:0;top:2px}
+#atlas-toggle.atlas-current,#site-atlas[open]>#atlas-toggle{border-color:var(--lime);color:var(--lime)}
+#atlas-dot{width:8px;height:8px;border-radius:50%;background:#ffb598;outline:1px solid #fff0df}
+.atlas-panel{position:absolute;z-index:15;right:0;top:calc(100% + 6px);width:min(530px,calc(100vw - 28px));max-height:min(75vh,630px);max-height:min(75dvh,630px);overflow:auto;overscroll-behavior:contain;background:#20231e;color:var(--text);padding:15px;border:1px solid #72834d;border-radius:16px;box-shadow:0 12px 32px #0009}
+.atlas-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.atlas-top small{font:700 10px monospace;letter-spacing:.12em;color:var(--lime)}.atlas-top h2{font-size:24px;line-height:1.2}.atlas-top button{min-height:44px;font-size:13px}
+.atlas-now{color:var(--muted);margin:5px 0;font-size:13px}.atlas-field{display:block;margin-block:8px 10px;font-size:13px;font-weight:700}.atlas-field input{margin-top:3px;min-height:44px;padding:7px 10px}
+.atlas-groups{display:grid;grid-template-columns:1fr 1fr;gap:10px}.atlas-groups section{border-top:1px dashed #666b54;padding-top:5px;min-width:0}.atlas-groups h3{margin:0 0 4px;color:#d5e4ab;font-size:13px}.atlas-grid{display:grid;gap:3px;grid-template-columns:minmax(0,1fr)}
+.site-mast #primary-navigation .atlas-grid .navbtn{position:relative;display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);background:#191c17;min-width:0;text-align:left;font-size:14px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.site-mast #primary-navigation .atlas-grid .navbtn[aria-current]{border-color:var(--lime);color:var(--lime)}
+.site-mast .atlas-grid .nav-unread{position:static;margin:0;flex:none}.atlas-none{color:var(--muted);font-size:14px}.site-mast :is(button,a,summary,input):focus-visible{outline:3px solid #bd9aff;outline-offset:2px}
+@media(min-width:621px){.site-mast #primary-navigation #language-toggle{order:2}#site-atlas{order:1}.site-mast .logo{min-width:85px}}
+@media(max-width:620px){.site-mast{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:1px 5px;align-items:center;padding-bottom:4px}
+.site-mast #primary-navigation{display:contents}.site-mast .logo{grid-column:1;grid-row:1;font-size:21px}
+.site-mast #primary-navigation #language-toggle{grid-column:2;grid-row:1;font-size:12px;padding:5px 7px}#site-atlas{grid-column:3;grid-row:1;position:static}
+#atlas-toggle{font-size:13px;min-width:65px}.atlas-primary{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.site-mast #primary-navigation .atlas-primary .navbtn{font-size:13px;line-height:1.15;padding:4px 3px;text-align:center;min-height:44px}
+.atlas-panel{width:100%;right:0;top:calc(100% + 3px);padding:11px;max-height:calc(100vh - 124px);max-height:calc(100dvh - 124px)}.atlas-groups{gap:8px}
+.site-mast #primary-navigation .atlas-grid .navbtn{font-size:13px;padding:6px}.atlas-top h2{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.site-mast *{transition:none!important;animation:none!important}}
+
 </style>
 </head>
 <body>
 <a class="skip-link" href="#app" id="skip-link">跳转到主要内容</a>
 <div class="wrap">
-  <header>
-    <div class="logo" data-go="home">值不值<span>®</span></div>
+  <header class="site-mast">
+    <button class="logo" type="button" data-go="home" id="brand-home" aria-label="值不值首页">值不值<span aria-hidden="true">®</span></button>
     <nav id="primary-navigation" aria-label="主导航">
+      <div class="atlas-primary"><button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button>
+<button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
+<button class="navbtn play-nav" data-page="playground" data-go="playground"><span class="nav-label">游乐场</span></button>
+<button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button></div>
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
-      <button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button>
-      <button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
-      <button class="navbtn topic-nav" data-page="topics" data-go="topics"><span class="nav-label">话题场</span></button>
-      <button class="navbtn play-nav" data-page="playground" data-go="playground"><span class="nav-label">游乐场</span></button>
-      <button class="navbtn" data-page="rank" data-go="rank"><span class="nav-label">排行榜</span></button>
-      <button class="navbtn" data-page="market" data-go="market"><span class="nav-label">市场行情</span></button>
-      <button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button>
-      <button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button>
-      <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
-      <button class="navbtn" data-page="estimates" data-go="estimates"><span class="nav-label">我的估价</span><span class="nav-unread" id="estimate-unread" hidden aria-label="未读估价结果"></span></button>
-      <button class="navbtn" data-page="discussions" data-go="discussions"><span class="nav-label">我的讨论</span><span class="nav-unread" id="discussion-unread" hidden aria-label="未读回复"></span></button>
+      <details id="site-atlas">
+        <summary aria-controls="atlas-panel" id="atlas-toggle"><span class="atlas-bars" aria-hidden="true"></span><span data-atlas-label>导航</span><i id="atlas-dot" hidden aria-hidden="true"></i></summary>
+        <section class="atlas-panel" id="atlas-panel" aria-labelledby="atlas-heading">
+          <div class="atlas-top"><div><small>WORTHER / DIRECTORY</small><h2 id="atlas-heading">站内地图</h2></div><button type="button" class="secondary" data-atlas-close>关闭</button></div>
+          <p class="atlas-now" data-atlas-now></p>
+          <label class="atlas-field"><span id="atlas-find-label">找入口</span><input type="search" id="atlas-find" maxlength="40" autocomplete="off" placeholder="试试：行情、草稿、回复"></label>
+          <div class="atlas-groups"><section data-atlas-group="start"><h3>开始</h3><div class="atlas-grid"><button type="button" class="navbtn" data-atlas-go="home"><span class="nav-label">首页</span></button>
+<button type="button" class="navbtn" data-atlas-go="discover"><span class="nav-label">逛逛</span></button>
+<button type="button" class="navbtn" data-atlas-go="publish"><span class="nav-label">＋ 发布</span></button></div></section>
+<section data-atlas-group="play"><h3>玩与聊</h3><div class="atlas-grid"><button type="button" class="navbtn" data-atlas-go="playground"><span class="nav-label">游乐场</span></button>
+<button class="navbtn topic-nav" data-page="topics" data-go="topics"><span class="nav-label">话题场</span></button>
+<button class="navbtn" data-page="rank" data-go="rank"><span class="nav-label">排行榜</span></button></div></section>
+<section data-atlas-group="research"><h3>研究价值</h3><div class="atlas-grid"><button class="navbtn" data-page="market" data-go="market"><span class="nav-label">市场行情</span></button>
+<button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button></div></section>
+<section data-atlas-group="mine"><h3>我的</h3><div class="atlas-grid"><button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
+<button class="navbtn" data-page="estimates" data-go="estimates"><span class="nav-label">我的估价</span><span class="nav-unread" id="estimate-unread" hidden aria-label="未读估价结果"></span></button>
+<button class="navbtn" data-page="discussions" data-go="discussions"><span class="nav-label">我的讨论</span><span class="nav-unread" id="discussion-unread" hidden aria-label="未读回复"></span></button>
+<button class="navbtn" data-page="subscriptions" data-go="subscriptions"><span class="nav-label">搜索订阅</span></button></div></section></div>
+          <p class="atlas-none" id="atlas-none" role="status" hidden>没有匹配入口。</p>
+        </section>
+      </details>
     </nav>
   </header>
 
   <aside id="sandbox-info" class="notice" style="margin:12px auto;max-width:1100px" hidden></aside>
-  <main id="app"></main>
+  <main id="app" tabindex="-1"></main>
   <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="/site-atlas.js" defer></script>
 <script src="/estimates.js"></script>
 <script src="/discussions.js"></script>
 <script src="/evidence.js"></script>
@@ -1092,12 +1142,12 @@ const estimateHistory = window.ValueEstimates || {
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","话题场","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","话题场","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论","搜索订阅"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Topics","Play","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Topics","Play","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions","Search alerts"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Community data is stored on the server. Quote comparisons stay on this page.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
@@ -1294,7 +1344,8 @@ function applyChromeLocale() {
   }
   const primaryNavigation = document.querySelector("#primary-navigation");
   if (primaryNavigation) primaryNavigation.setAttribute("aria-label", copy.navLabel);
-  document.querySelectorAll('nav [data-page]').forEach((button, index) => {
+  document.querySelectorAll('nav [data-page]').forEach(button => {
+    const index=["home","discover","topics","playground","rank","market","compare","publish","space","estimates","discussions","subscriptions"].indexOf(button.dataset.page);
     if (copy.nav[index]) { const label = button.querySelector(".nav-label"); if (label) label.textContent = copy.nav[index]; else button.textContent = copy.nav[index]; }
   });
   const skip = document.querySelector("#skip-link");
@@ -1314,9 +1365,12 @@ function applyChromeLocale() {
     toggle.setAttribute("aria-pressed", String(uiLocale === "en"));
   }
   localizeAppContent();
+  window.ValueAtlas?.refresh();
 }
 document.querySelector("#language-toggle").addEventListener("click", () => {
   uiLocale = uiLocale === "zh-CN" ? "en" : "zh-CN";
+  const localeUrl=new URL(location.href);localeUrl.searchParams.set("lang",uiLocale);
+  history.replaceState(history.state,"",localeUrl);
   try { localStorage.setItem(UI_LOCALE_KEY, uiLocale); } catch {}
   applyChromeLocale();
   if (catalogOnly) return renderCatalog();
@@ -1577,6 +1631,8 @@ function updateNavigation(page) {
     else if(isCurrentPage) button.setAttribute("aria-current", "location");
     else button.removeAttribute("aria-current");
   });
+  if(window.ValueAtlas)window.ValueAtlas.route(page);
+  else document.querySelector("#site-atlas").open=false;
 }
 
 function revealProgress(post) {
@@ -7250,6 +7306,7 @@ document.addEventListener("click", async event => {
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const target = event.target;
+  if(target?.closest?.("#site-atlas[open]"))return;
   const isTyping = target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
   if (event.key === "/" && !isTyping && currentPage === "home") {
@@ -7396,6 +7453,7 @@ function setCatalogMode(enabled) {
     button.hidden = enabled && (!catalogAvailable || !["home","discover","rank"].includes(button.dataset.page));
   });
   document.querySelector("#admin-footer-button").hidden = enabled || !document.querySelector("#sandbox-info").hidden;
+  window.ValueAtlas?.availability();
 }
 
 function queueOptionalNavigation(page) {

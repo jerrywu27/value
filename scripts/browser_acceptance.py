@@ -1,4 +1,5 @@
 import sys, base64, os
+from atlas_nav import nav_to,nav_to_async
 from playwright.sync_api import sync_playwright, expect
 url = sys.argv[1]
 with sync_playwright() as pw:
@@ -40,7 +41,7 @@ with sync_playwright() as pw:
     expect(m.locator('#minVotesFilter')).to_be_disabled()
     expect(m.locator('#filter option').nth(1)).to_have_attribute('value','闲置好物')
     expect(m.locator('#resultCount')).to_contain_text('0 matching posts')
-    m.locator('nav [data-go=estimates]').click()
+    nav_to(m,"estimates")
     expect(m.locator('[data-my-price]')).to_be_visible()
     for amount in ['85', '91', '95', '120']:
         visitor = pw.request.new_context()
@@ -59,7 +60,7 @@ with sync_playwright() as pw:
     expect(m.locator('.estimate-page h1')).to_have_text('我的估价')
     expect(m.locator('.estimate-gap')).to_contain_text('低于中位数')
     m.locator('[data-estimate-read]').click()
-    expect(m.locator('#estimate-unread')).to_be_hidden()
+    expect(m.locator('#estimate-unread')).to_have_js_property("hidden",True)
     expect(m.locator('.estimate-list .space-empty')).to_be_visible()
     m.reload()
     expect(m.locator('[data-crowd-price]')).to_contain_text('91')
@@ -68,7 +69,7 @@ with sync_playwright() as pw:
     expect(m.locator('.detail-title')).to_have_text('浏览器验收合成物品')
     expect(m.locator('#valuationReportTitle')).to_be_visible()
     expect(m.locator('#bidForm')).to_have_count(0)
-    p.locator('nav [data-page="estimates"]').click()
+    nav_to(p,"estimates")
     expect(p.locator('.estimate-list .space-empty')).to_be_visible()
     print('BROWSER private history: eligibility, waiting, one away, unread, median, locale, receipt, detail and owner isolation')
     p.locator('nav [data-page="discover"]').click();expect(p.locator('#search')).to_be_visible();p.keyboard.press('/');expect(p.locator('#search')).to_be_focused();p.locator('#search').fill('浏览器验收合成物品');expect(p.get_by_text('浏览器验收合成物品',exact=True).first).to_be_visible();p.keyboard.press('Escape');expect(p.locator('#search')).to_have_value('');print('BROWSER desktop: discovery keyboard and search')
@@ -98,7 +99,7 @@ with sync_playwright() as pw:
     assert len(writes)==1, writes
     q.wait_for_timeout(350)
     assert q.evaluate("localStorage.getItem('value_publish_draft_v1')") is None
-    q.locator('nav [data-page="space"]').click()
+    nav_to(q,"space")
     expect(q.locator('#creator-media-library')).to_be_hidden()
     expect(q.locator('#creator-posts')).to_contain_text('纯文字发布测试物品')
     expect(q.locator('[data-gallery-open]')).to_have_count(0)
@@ -130,7 +131,7 @@ with sync_playwright() as pw:
     h.locator('[data-home-category="技能服务"]').click()
     expect(h.locator('#search')).to_have_value('')
     expect(h.locator('#filter')).to_have_value('技能服务')
-    h.locator('nav [data-go=rank]').click()
+    nav_to(h,"rank")
     h.locator('#rank-board [data-mode=day]').click()
     h.locator('[data-board-category]').select_option('技能服务')
     expect(h.locator('#rank-board [data-board-title]')).to_have_text('纯文字发布测试物品')
@@ -141,7 +142,7 @@ with sync_playwright() as pw:
     print('BROWSER home, blind estimates, history, clean search, categories and ranking deep links')
     # The independent identity center is reachable even when a legacy session
     # has been revoked. Key values remain synthetic and are never printed.
-    q.locator('nav [data-page="space"]').click()
+    nav_to(q,"space")
     expect(q.locator('[data-identity-prepare="activate"]')).to_be_visible()
     q.locator('[data-identity-prepare="activate"]').click()
     expect(q.locator('[data-identity-code]')).to_be_visible()
@@ -158,7 +159,7 @@ with sync_playwright() as pw:
     assert q.evaluate("(key)=>!JSON.stringify(localStorage).includes(key)&&!JSON.stringify(sessionStorage).includes(key)",first)
     cookie_row=next(c for c in q.context.cookies() if c["name"]=="value_owner")
     assert cookie_row['httpOnly'] and cookie_row['secure'] and cookie_row['value'].startswith('ws1_')
-    m.locator('nav [data-page="space"]').click()
+    nav_to(m,"space")
     expect(m.locator('[data-identity-restore-panel]')).to_be_visible()
     if m.locator('[data-identity-restore-panel]').get_attribute('open') is None:m.locator('[data-identity-restore-panel] summary').click()
     m.locator('[data-identity-old]').fill(first)
@@ -182,7 +183,7 @@ with sync_playwright() as pw:
     expect(q.locator('[data-identity-prepare="activate"]')).to_have_count(0)
     expect(q.locator('[data-identity-restore-panel]')).to_be_visible()
     assert not q.locator('#creator-posts').inner_text().count('纯文字发布测试物品')
-    m.locator('nav [data-go=estimates]').click()
+    nav_to(m,"estimates")
     expect(m.locator('[data-my-price]')).to_contain_text('90.5')
     print('BROWSER independent recovery: explicit backup, mobile replacement, old session invalidation, no key persistence, separate estimates')
     assert not errors,errors

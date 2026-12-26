@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from urllib.parse import urlparse
+from atlas_nav import nav_to,nav_to_async
 from playwright.sync_api import sync_playwright, expect
 
 url = sys.argv[1]
@@ -21,7 +22,7 @@ with sync_playwright() as pw:
         expect(p.locator("[data-try-estimate]")).to_be_visible()
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if width == 390:
-            p.locator('nav [data-page="market"]').click()
+            nav_to(p,"market")
             p.locator("#marketCategory").select_option("闲置好物")
             expect(p.locator(".market-coverage .market-tile")).to_have_count(1)
             expect(p.locator(".market-price")).to_have_text("还差 1 件揭晓")
@@ -54,7 +55,7 @@ with sync_playwright() as pw:
             p.locator('nav [data-page="home"]').click()
             expect(p.locator("[data-resume=all] b")).to_have_text("1")
             expect(p.locator("[data-resume=unread]")).to_have_count(0)
-            p.locator('nav [data-page="market"]').click()
+            nav_to(p,"market")
             p.locator("[data-market-preset-use]").click()
             expect(p.locator("#marketObservation")).to_contain_text("已达到展示门槛")
             expect(p.locator("#marketObservation")).to_contain_text("已揭晓 +1")
@@ -200,7 +201,7 @@ with sync_playwright() as pw:
     p.locator('nav [data-page="home"]').click()
     expect(p.locator("#home-pick [data-board-title]")).to_be_visible()
     expect(p.locator("#home-updates")).to_be_hidden()
-    p.locator('nav [data-page="market"]').click()
+    nav_to(p,"market")
     p.locator("[data-market-narrow=闲置好物]").click()
     p.locator("#marketDays").select_option("365")
     expect(p.locator(".market-coverage")).to_contain_text("近 365 天")
@@ -248,7 +249,7 @@ with sync_playwright() as pw:
     p.locator("#language-toggle").click()
     expect(panel.locator("summary")).to_have_text("Creator-reported outcome")
     expect(panel).to_contain_text("Reported sale minus median")
-    p.locator('nav [data-page="space"]').click()
+    nav_to(p,"space")
     journal = p.locator("#creator-outcomes")
     journal.locator("summary").click()
     expect(journal).to_contain_text("Sharing enabled after reveal")
@@ -262,7 +263,7 @@ with sync_playwright() as pw:
     panel.locator("summary").click()
     expect(panel).to_contain_text("No shared outcome.")
     print("PASS bilingual narrow-screen editor, private ledger, explicit public sharing, frozen median and withdrawal")
-    p.locator('nav [data-page="space"]').click()
+    nav_to(p,"space")
     card.locator("[data-evidence-edit]").click()
     e = p.locator("#evidence-dialog")
     expect(e).to_contain_text("Edit valuation evidence")
@@ -307,7 +308,7 @@ with sync_playwright() as pw:
     fixture_headers={"Cookie":"value_owner="+os.environ["TEST_OWNER"],"Content-Type":"application/json"}
     pause=p.request.post(url.rstrip("/")+"/api/me/posts/"+target+"/status",headers=fixture_headers,data={"status":"closed"})
     assert pause.ok, (pause.status,pause.text())
-    w.locator('nav [data-page="space"]').click()
+    nav_to(w,"space")
     root=w.locator("#saved-posts")
     row=root.locator("[data-watch-id='"+target+"']")
     expect(row).to_contain_text("unavailable")
@@ -341,7 +342,7 @@ with sync_playwright() as pw:
     expect(w.locator(".search-detail")).to_contain_text("No unread matches")
     assert "q=" not in w.url and "reveal=" not in w.url
     assert w.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    p.locator('nav [data-page="space"]').click()
+    nav_to(p,"space")
     card=p.locator("[data-creator-card]").filter(has_text="隔离测试键盘").first
     card.locator("[data-intake-manage]").click()
     settings=p.locator("#intake-dialog")
@@ -383,8 +384,8 @@ with sync_playwright() as pw:
     expect(w.locator("#revealFilter")).to_have_value("accepting")
     w.locator("[data-search-create]").click()
     expect(w.locator("[data-search-message]")).to_contain_text("Already subscribed")
-    w.locator('nav [data-page="space"]').click()
-    w.locator("[data-go=subscriptions]").click()
+    nav_to(w,"space")
+    w.locator("#app [data-go=subscriptions]").click()
     w.once("dialog",lambda d:d.accept())
     w.locator("[data-search-delete]").click()
     expect(w.locator("[data-search-preset=accepting]")).to_be_visible()
@@ -477,7 +478,7 @@ with sync_playwright() as pw:
         guest.wait_for_function("async id=>(await api('/api/posts/'+id+'/intake')).ownIntent?.responseCode==='capacity'",arg=intent_post)
     other_visitor.close()
     print("PASS two independent visitors, mobile bulk selection, cancel, confirm and private decline receipts")
-    p.locator('nav [data-page="space"]').click()
+    nav_to(p,"space")
     card.locator("[data-intake-manage]").click()
     expect(settings).to_contain_text("已开启意向")
     p.once("dialog",lambda d:d.accept())
@@ -502,10 +503,11 @@ with sync_playwright() as pw:
     expect(received).to_contain_text("有原盒,感谢参与估价")
     expect(received.locator("blockquote")).to_contain_text("测试留言")
     assert v.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert not v.evaluate("""() => {
-        const buttons = [...document.querySelectorAll("header button:not([hidden]),header .logo")].map(el=>el.getBoundingClientRect())
-        return buttons.some((a,i)=>buttons.slice(i+1).some(b=>Math.min(a.right,b.right)>Math.max(a.left,b.left) && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)))
+    overlaps=v.evaluate("""() => {
+        const buttons=[...document.querySelectorAll("header button:not([hidden]),header .logo,header summary")].map(e=>({label:e.textContent.trim(),box:e.getBoundingClientRect(),visible:e.checkVisibility()}));
+        return buttons.flatMap((a,i)=>buttons.slice(i+1).filter(b=>Math.min(a.box.right,b.box.right)>Math.max(a.box.left,b.box.left)&&Math.min(a.box.bottom,b.box.bottom)>Math.max(a.box.top,b.box.top)).map(b=>[a.label,a.visible,b.label,b.visible,a.box.toJSON(),b.box.toJSON()]));
     }""")
+    assert not overlaps,overlaps
     received.locator("h2 a").click()
     expect(v.locator(".comment[data-linked]")).to_be_focused()
     expect(v.locator(".comment[data-linked] .creator-comment-reply")).to_contain_text("有原盒")
@@ -519,9 +521,9 @@ with sync_playwright() as pw:
     other_tab.goto(url+"#discussions")
     expect(other_tab.locator(".discussion-entry")).to_have_count(1)
     received.locator("[data-discussion-read]").click()
-    expect(v.locator("#discussion-unread")).to_be_hidden()
+    expect(v.locator("#discussion-unread")).to_have_js_property("hidden",True)
     expect(v.locator(".space-empty")).to_contain_text("未读回复已全部处理")
-    expect(other_tab.locator("#discussion-unread")).to_be_hidden()
+    expect(other_tab.locator("#discussion-unread")).to_have_js_property("hidden",True)
     other_tab.locator("[data-discussion-changed]").click()
     expect(other_tab.locator(".discussion-entry")).to_have_attribute("data-unread","false")
     other_tab.close()
@@ -537,11 +539,11 @@ with sync_playwright() as pw:
     expect(v.locator("[data-linked] em")).to_have_count(0)
     expect(v.locator("#commentContent")).to_have_value("")
     assert "respond=" not in v.url
-    v.locator('nav [data-page="discussions"]').click()
+    nav_to(v,"discussions")
     v.locator("[data-discussion-filter=mine]").click()
     expect(v.locator(".discussion-entry")).to_have_count(2)
     expect(v.locator("[data-discussion-list]")).to_contain_text(followup)
-    expect(v.locator("#discussion-unread")).to_be_hidden()
+    expect(v.locator("#discussion-unread")).to_have_js_property("hidden",True)
     assert not v.evaluate("Object.values(localStorage).some(x=>x.includes('收到,谢谢'))")
     visitor_context.close()
     print("PASS 320px visitor reply, linked thread reload and back, cross-tab read, follow-up and escaped history")
@@ -561,7 +563,7 @@ with sync_playwright() as pw:
     expect(desk.locator(".discussion-page h1")).to_have_text("My discussions")
     desk.locator("[data-discussion-bulk]").click()
     expect(desk.locator(".discussion-entry[data-unread=false]")).to_have_count(2)
-    expect(desk.locator("#discussion-unread")).to_be_hidden()
+    expect(desk.locator("#discussion-unread")).to_have_js_property("hidden",True)
     desk.reload()
     expect(desk.locator("[data-discussion-filter=guest]")).to_have_attribute("aria-pressed","true")
     expect(desk.locator(".discussion-entry[data-unread=false]")).to_have_count(2)
