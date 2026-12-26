@@ -257,6 +257,11 @@ try {
   param.set("check",dossier.check);assert.equal((await api("value-dossier?"+param)).check,dossier.check);
   assert.equal((await api("value-dossier?"+param)).source.ask,undefined);
   console.log("PASS isolated durable-object coherent version-pinned dossier and deterministic current public checksum");
+  const topics=await api("topics?lens=goods");
+  assert.ok(Object.values(topics.lanes).flat().every(p=>p.category==="闲置好物"&&!Object.hasOwn(p,"ask")&&!Object.hasOwn(p,"median")));
+  const topic=(await api("topics/post?id="+id)).post;
+  assert.equal(topic.state,"revealed");assert.ok(topic.commentCount>=1&&!Object.hasOwn(topic,"content"));
+  console.log("PASS sandbox public topic scopes and observed visible discussions, no rates or private estimates");
   const ordinaryDeck=await api("practice/deck"),lineup=await api("practice/lineup");
   assert.deepEqual(lineup.cards.map(c=>c.round),ordinaryDeck.rounds);
   assert.ok(lineup.cards.every(c=>Object.keys(c).sort().join(",")==="category,context,currency,round,title"));

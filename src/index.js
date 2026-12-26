@@ -1,3 +1,4 @@
+import {topicLens,topicId,topicBoard,topicPost,visibleCommentThread} from "./topic-board.js";
 import {duelHash,duelSnapshot,duelView,createDuel,joinDuel,removeDuel,duelCookieName,setDuelCookie} from "./price-duel.js";
 import {parseDossier,dossierReport} from "./value-dossier.js";
 import {parseFactors,factorInsert,factorReport,deleteFactor,personalFactors,deleteFactorReference} from "./valuation-factors.js";
@@ -401,10 +402,7 @@ async function reviewEstimates(request, db) {
 
 // Public discussion and the private inbox share the same visibility rules.
 // A child of a hidden root must not resurface in a quote or a read receipt.
-const visibleThread = `(c.parent_id IS NULL OR EXISTS (
-  SELECT 1 FROM post_comments root WHERE root.id = c.parent_id
-    AND root.post_id = c.post_id AND root.parent_id IS NULL AND root.status = 'visible'
-))`;
+const visibleThread = visibleCommentThread;
 // Each conditional update targets one primary key. D1 can include the
 // notification trigger's extra row in meta.changes. A miss has zero writes.
 function commentUpdated(result) {
@@ -2789,6 +2787,16 @@ export default {
       }
 
 
+      if(url.pathname==="/api/topics"||url.pathname==="/api/topics/post"){
+        if(method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
+        if(url.pathname==="/api/topics"){
+          const lens=topicLens(url.searchParams);if(lens===null)return json({error:"INVALID_TOPIC_SCOPE"},400);
+          return json(await topicBoard(env.DB,lens));
+        }
+        const id=topicId(url.searchParams);if(!id)return json({error:"INVALID_TOPIC_SCOPE"},400);
+        const data=await topicPost(env.DB,id);return data?json(data):json({error:"TOPIC_UNAVAILABLE"},404);
+      }
+
       if(url.pathname==="/api/practice/duels"&&method==="POST"){
         if(url.searchParams.size)return duelJson({error:"INVALID_DUEL_REQUEST"},400);
         const rate=await enforceRateLimit(env,request,"practice-duel-create",10,3600);
@@ -3131,12 +3139,13 @@ export default {
             SELECT pv.post_id, COUNT(*) AS recent_views FROM post_views pv
             INNER JOIN filtered_posts fp ON fp.id = pv.post_id
             WHERE pv.viewed_at >= CAST(strftime('%s', 'now', '-7 days') AS INTEGER) * 1000
+              AND pv.viewed_at <= CAST(strftime('%s', 'now') AS INTEGER) * 1000 + 999
             GROUP BY pv.post_id
           ),
           recent_bids AS (
             SELECT b.post_id, COUNT(*) AS recent_bids FROM bids b
             INNER JOIN filtered_posts fp ON fp.id = b.post_id
-            WHERE b.created_at >= datetime('now', '-7 days')
+            WHERE b.created_at >= datetime('now', '-7 days') AND b.created_at <= CURRENT_TIMESTAMP
             GROUP BY b.post_id
           ),
           recent_discussion AS (
@@ -3144,8 +3153,8 @@ export default {
               COUNT(cr.comment_id) AS helpful_reactions
             FROM post_comments c
             INNER JOIN filtered_posts fp ON fp.id = c.post_id
-            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
-            WHERE c.status = 'visible' AND c.created_at >= datetime('now', '-7 days')
+            LEFT JOIN comment_reactions cr ON cr.comment_id = c.id AND cr.created_at >= datetime('now', '-7 days') AND cr.created_at <= CURRENT_TIMESTAMP
+            WHERE c.status = 'visible' AND ${visibleThread} AND c.created_at >= datetime('now', '-7 days') AND c.created_at <= CURRENT_TIMESTAMP
             GROUP BY c.post_id
           ),
           trend_signals AS (
@@ -3170,7 +3179,7 @@ export default {
             FROM post_comments c
             INNER JOIN filtered_posts fp ON fp.id = c.post_id
             LEFT JOIN comment_reactions cr ON cr.comment_id = c.id
-            WHERE c.status = 'visible'
+            WHERE c.status = 'visible' AND ${visibleThread} AND c.created_at <= CURRENT_TIMESTAMP
             GROUP BY c.post_id
           )` : "";
         const commentSignalsJoin = needsCommentSignals ? "LEFT JOIN comment_signals cs ON cs.post_id = p.id" : "";

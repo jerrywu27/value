@@ -54,7 +54,8 @@ export default {
     "0051_post_taxonomy.sql",
     "0052_practice_context.sql",
     "0053_valuation_factors.sql",
-    "0054_price_duels.sql"
+    "0054_price_duels.sql",
+    "0055_topic_recent_index.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -348,6 +349,7 @@ export default {
     "idx_posts_status_currency_created_id",
     "idx_saved_posts_owner_created",
     "idx_saved_posts_post",
+    "idx_topic_visible_recent",
     "post_intents_post_state",
     "post_intents_visitor_recent",
     "posts_active_subcategory",
