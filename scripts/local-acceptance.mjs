@@ -244,6 +244,41 @@ try {
   assert.deepEqual(await homeCounts(), afterReply);
   const resolved = (await call('/api/me/notifications?status=read', { cookie: owner })).items;
   assert.deepEqual(resolved.map(item => item.commentId), [c.comment.id]);
+  // Independent visitors and a creator, each with a different set of rights.
+  const inbox = '/api/me/discussions';
+  const inboxPage = (cookie, query = '') => call(inbox + query, {cookie});
+  const acknowledge = (items, cookie = voters[0], expect = 200) =>
+    call(inbox + '/read', {method:'POST', cookie, body:{items}, expect});
+  const receipts = page => page.items.map(({id,kind,version}) => ({id,kind,version}));
+  const incoming = await inboxPage(voters[0]);
+  assert.deepEqual(incoming.summary, {replies:2,unread:2,creator:1,guest:1,mine:1});
+  assert.deepEqual((await inboxPage(voters[0],'/summary')),incoming.summary);
+  assert.ok(incoming.items.every(item => item.original === 'Synthetic root' && item.rootId === c.comment.id));
+  assert.ok(!/author_hash|owner_hash|voter_id|ask_minor|parent_read_at|creator_read_version/.test(JSON.stringify(incoming)));
+  assert.equal((await inboxPage(voters[1])).summary.unread,0);
+  assert.equal((await inboxPage(voters[1],'?state=mine')).items[0].original,'Synthetic root');
+  assert.equal((await inboxPage(owner)).summary.mine,0);
+  assert.equal((await acknowledge(receipts(incoming),voters[1])).updated,0);
+  assert.equal((await acknowledge(receipts(incoming),owner,401)).error,'VOTER_REQUIRED');
+  for (const query of ['?state=constructor','?before=bogus','?state=']) await call(inbox+query,{cookie:voters[0],expect:400});
+  for (const bad of [[],[null],[{kind:'guest',id:'x',version:2}],Array(25).fill(receipts(incoming)[0])])
+    await acknowledge(bad,voters[0],400);
+  assert.equal((await acknowledge(receipts(incoming))).updated,2);
+  assert.equal((await acknowledge(receipts(incoming))).updated,0);
+  assert.equal((await inboxPage(voters[0],'?state=unread')).items.length,0);
+  assert.deepEqual(await homeCounts(),afterReply);
+  pass('discussion inbox separates guests, authors and creators and scopes mixed read receipts');
+  await call(replyPath, { ...sendReply, cookie: owner });
+  assert.equal((await inboxPage(voters[0],'/summary')).unread,0);
+  await call(replyPath, { method:'POST', cookie:owner, body:{content:'Updated response'} });
+  assert.equal((await acknowledge(receipts(incoming))).updated,0);
+  const edited = await inboxPage(voters[0],'?state=creator');
+  assert.equal(edited.items[0].message,'Updated response');
+  assert.equal(edited.items[0].version,2);
+  assert.equal(edited.summary.unread,1);
+  assert.equal((await acknowledge(receipts(edited))).updated,1);
+  assert.equal((await inboxPage(voters[0],'?state=guest')).items[0].unread,false);
+  pass('unchanged creator retries stay read and edits resist stale acknowledgements');
   const unreadPath = '/api/me/notifications/' + resolved[0].id + '/unread';
   await call(unreadPath, { cookie: other, method: 'POST', body: {}, expect: 404 });
   await call(unreadPath, { cookie: owner, method: 'POST', body: {} });
@@ -897,6 +932,107 @@ try {
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);
   assert.equal(unsafeOutcomes.checks.outcomes,false);
+  const participant = cookie('value_voter');
+  const sender = cookie('value_voter');
+  const inboxHash = identity => createHash('sha256').update(identity.split('=')[1]).digest('hex');
+  const seedComment = (id, author, parent=null, text='hello', status='visible') =>
+    db.prepare("INSERT INTO post_comments(id,post_id,author_hash,parent_id,content,status,created_at) VALUES (?,'thread-test',?,?,?,?,?)")
+      .bind(id,inboxHash(author),parent,text,status,timestamp);
+  await db.prepare("INSERT INTO posts(id,title,category,ask,ask_minor,owner_hash) VALUES('thread-test','Old comments','技能服务',25,2500,?)")
+    .bind(ownerHash).run();
+  await db.batch([
+    seedComment('a-root',participant,null,'My old question'),
+    seedComment('own',participant,'a-root','Added context'),
+    seedComment('hidden',sender,'a-root','Moderated','hidden'),
+    ...Array.from({length:52},(_,i) => seedComment('z'+i,sender)),
+    ...Array.from({length:15},(_,i) => seedComment('r'+String(i).padStart(2,'0'),sender,'a-root'))
+  ]);
+  const baseThread = '/api/posts/thread-test/comments';
+  const ordinary = await call(baseThread);
+  assert.equal(ordinary.total,69);
+  assert.ok(!ordinary.comments.some(r=>r.id==='a-root'));
+  const target = await call(baseThread+'?focus=r14');
+  assert.equal(target.focusFound,true);
+  assert.equal(ordinary.nextCursor,target.nextCursor);
+  assert.ok(target.comments.some(r=>r.id==='a-root') && target.comments.some(r=>r.id==='r14'));
+  assert.equal((await call(baseThread+'?focus='+reply.comment.id)).focusFound,false);
+  await call(baseThread+'?focus=r14&offset=1',{expect:400});
+  pass('deep-linked older reply loads with its root without shifting public pagination');
+  await call('/api/me/comments/r14/reply',{...sendReply,cookie:owner});
+  const creatorToChild = await inboxPage(sender,'?state=creator');
+  assert.equal(creatorToChild.items[0].original,'hello');
+  assert.equal(creatorToChild.items[0].unread,true);
+  const firstReplies = await inboxPage(participant);
+  assert.deepEqual(firstReplies.summary,{replies:15,unread:15,guest:15,creator:0,mine:2});
+  assert.equal(firstReplies.items.length,12);
+  const remaining = await inboxPage(participant,'?before='+encodeURIComponent(firstReplies.nextCursor));
+  assert.equal(remaining.items.length,3);
+  assert.equal(remaining.nextCursor,null);
+  assert.equal(new Set([...remaining.items,...firstReplies.items].map(i=>i.id)).size,15);
+  assert.equal((await acknowledge(receipts(firstReplies),participant)).summary.unread,3);
+  assert.equal((await inboxPage(sender,'/summary')).unread,1);
+  await db.prepare("INSERT INTO comment_reactions(comment_id,voter_hash) VALUES('a-root',?)").bind(inboxHash(sender)).run();
+  assert.equal((await inboxPage(participant,'?state=mine')).items.find(i=>i.id==='a-root').helpful,1);
+  pass('discussion pagination, self-reply suppression, helpful totals and independent receipts on one child');
+  await db.prepare("UPDATE post_comments SET status='hidden' WHERE id='a-root'").run();
+  assert.equal((await inboxPage(participant)).summary.replies,0);
+  assert.equal((await inboxPage(sender,'?state=creator')).items.length,0);
+  assert.equal((await acknowledge(receipts(creatorToChild),sender)).updated,0);
+  assert.equal((await acknowledge(receipts(remaining),participant)).updated,0);
+  assert.equal((await call(baseThread+'?focus=r14')).focusFound,false);
+  assert.equal((await call(baseThread+'?offset=10')).total,52);
+  assert.ok(!(await call(baseThread+'?offset=10')).comments.some(r=>r.parentId));
+  await db.prepare("UPDATE post_comments SET status='visible' WHERE id='a-root'").run();
+  assert.equal((await inboxPage(participant,'/summary')).unread,3);
+  await db.prepare("UPDATE posts SET status='hidden' WHERE id='thread-test'").run();
+  assert.equal((await inboxPage(participant,'/summary')).mine,0);
+  assert.equal((await acknowledge(receipts(remaining),participant)).updated,0);
+  assert.equal((await acknowledge(receipts(creatorToChild),sender)).updated,0);
+  pass('hidden threads and unavailable posts vanish from feeds and cannot be marked read');
+  // A post owner may reverse their own moderation only. They cannot undo
+  // author withdrawal or a subsequent platform decision, including in bulk.
+  {
+    const who=cookie(), visitor=cookie('value_voter'), peer=cookie('value_voter');
+    const postId='discussion-lifecycle';
+    await db.prepare("INSERT INTO posts(id,title,category,ask,ask_minor,owner_hash) VALUES(?,'Lifecycle','技能服务',25,2500,?)")
+      .bind(postId,inboxHash(who)).run();
+    const say=async (identity,content,parentId=null)=>(await call('/api/posts/'+postId+'/comments',{
+      method:'POST',cookie:identity,body:{content,parentId},expect:201,ip:'192.0.2.155'
+    })).comment.id;
+    const mod=(id,action,expect=200)=>call('/api/me/comments/'+id,{method:'POST',cookie:who,body:{action},expect});
+    const bulkRestore=ids=>call('/api/me/comments/bulk',{method:'POST',cookie:who,body:{ids,action:'restore'}});
+    const todo=()=>call('/api/me/notifications/unread-count?home=1',{cookie:who});
+    const root=await say(visitor,'Question');
+    const child=await say(peer,'Reply',root);
+    assert.deepEqual(await todo(),{unreadCount:1,unanswered:2});
+    await mod(root,'hide');
+    assert.deepEqual(await todo(),{unreadCount:0,unanswered:0});
+    assert.equal((await inboxPage(visitor,'/summary')).unread,0);
+    await call('/api/me/comments/'+child+'/reply',{...sendReply,cookie:who,expect:409});
+    await call('/api/comments/'+child+'/reaction',{method:'POST',cookie:visitor,body:{},expect:404});
+    assert.equal((await bulkRestore([root])).updated,1);
+    assert.equal((await inboxPage(visitor,'/summary')).unread,1);
+    const later=await say(peer,'Second reply',root);
+    assert.deepEqual(await todo(),{unreadCount:1,unanswered:3});
+    await call('/api/comments/'+root,{method:'DELETE',cookie:visitor});
+    assert.deepEqual(await todo(),{unreadCount:0,unanswered:0});
+    await mod(root,'restore',409);
+    assert.equal((await bulkRestore([root])).updated,0);
+    assert.equal((await inboxPage(visitor,'/summary')).mine,0);
+    assert.equal((await inboxPage(peer,'/summary')).mine,0);
+    assert.equal((await call('/api/me/comments?status=all',{cookie:who})).items.length,0);
+    assert.equal((await call('/api/posts/'+postId+'/comments?focus='+later)).focusFound,false);
+    const flagged=await say(peer,'Moderated comment');
+    const rid=randomUUID();
+    await db.prepare("INSERT INTO comment_reports (id,comment_id,post_id,reporter_hash,reason) VALUES (?,?,?,?,'其他')")
+      .bind(rid,flagged,postId,inboxHash(visitor)).run();
+    await mod(flagged,'hide');
+    await call('/api/admin/comment-reports/'+rid+'/action',{method:'POST',admin:true,body:{action:'actioned'}});
+    await mod(flagged,'restore',409);
+    assert.equal((await bulkRestore([flagged])).updated,0);
+    assert.equal((await call('/api/posts/'+postId+'/comments')).total,0);
+    pass('author withdrawal, reversible creator hide, platform override and thread-specific reminder resolution');
+  }
   await db.prepare('DROP TABLE saved_posts').run();
   const partial = await call('/api/readiness');
   assert.equal(partial.ready,false);

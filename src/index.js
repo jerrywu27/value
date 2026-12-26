@@ -388,6 +388,145 @@ async function reviewEstimates(request, db) {
   return json({ limit: REVIEW_LIMIT, summary, categories: [...categories.values()] });
 }
 
+// Public discussion and the private inbox share the same visibility rules.
+// A child of a hidden root must not resurface in a quote or a read receipt.
+const visibleThread = `(c.parent_id IS NULL OR EXISTS (
+  SELECT 1 FROM post_comments root WHERE root.id = c.parent_id
+    AND root.post_id = c.post_id AND root.parent_id IS NULL AND root.status = 'visible'
+))`;
+// Each conditional update targets one primary key. D1 can include the
+// notification trigger's extra row in meta.changes. A miss has zero writes.
+function commentUpdated(result) {
+  return Number(result?.meta?.changes) > 0;
+}
+
+const myComments = `
+  SELECT c.id, c.parent_id, c.post_id, c.created_at, c.creator_replied_at,
+         c.creator_reply_version, c.creator_read_version
+  FROM post_comments c JOIN posts p ON p.id = c.post_id AND p.status = 'active'
+  WHERE c.author_hash = ?1 AND c.status = 'visible' AND ${visibleThread}`;
+
+// Only keys, versions and dates enter the sort. Resolve text and reactions
+// after pagination, keeping even a long discussion inexpensive to revisit.
+const replyEvents = `
+  SELECT m.id, m.post_id, m.id AS original_id, 'creator' AS kind,
+         m.creator_replied_at AS event_at, m.creator_reply_version AS version,
+         (m.creator_read_version < m.creator_reply_version) AS unread
+  FROM mine m WHERE m.creator_replied_at IS NOT NULL
+  UNION ALL
+  SELECT r.id, r.post_id, m.id, 'guest', r.created_at, 1, (r.parent_read_at IS NULL)
+  FROM mine m JOIN post_comments r ON r.parent_id = m.id AND r.post_id = m.post_id
+  WHERE m.parent_id IS NULL AND r.status = 'visible' AND r.author_hash <> ?1`;
+
+function discussionSummary(db, author) {
+  return db.prepare(`
+    WITH mine AS (${myComments}), events AS (${replyEvents})
+    SELECT COUNT(*) AS replies, COUNT(*) FILTER (WHERE unread) AS unread,
+      COUNT(*) FILTER (WHERE kind = 'creator') AS creator,
+      COUNT(*) FILTER (WHERE kind = 'guest') AS guest,
+      (SELECT COUNT(*) FROM mine) AS mine
+    FROM events
+  `).bind(author);
+}
+
+async function listDiscussions(request, db, url, summaryOnly) {
+  const state = url.searchParams.get("state") ?? "replies";
+  const filters = { replies:"1", unread:"unread = 1", creator:"kind = 'creator'", guest:"kind = 'guest'", mine:"1" };
+  if (!Object.hasOwn(filters, state)) return json({error:"INVALID_FILTER"}, 400);
+  const before = url.searchParams.get("before");
+  const cursor = before?.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\|([a-zA-Z0-9_-]{1,100})$/);
+  if (before !== null && !cursor) return json({error:"INVALID_CURSOR"}, 400);
+  const voter = getCookie(request, "value_voter");
+  if (!isValidOwnerId(voter)) {
+    const summary = {replies:0, unread:0, creator:0, guest:0, mine:0};
+    return json(summaryOnly ? summary : {summary, items:[], nextCursor:null});
+  }
+  const author = await sha256Hex(voter);
+  const summary = discussionSummary(db, author);
+  if (summaryOnly) return json(await summary.first());
+  // An incoming guest reply cannot also be written by this voter, so the
+  // comment ID is a unique tie-breaker even at one-second resolution.
+  const events = state === "mine" ? `
+    SELECT id, post_id, parent_id AS original_id, 'mine' AS kind,
+           created_at AS event_at, 0 AS version, 0 AS unread FROM mine` : replyEvents;
+  const limit = 12;
+  const page = db.prepare(`
+    WITH mine AS (${myComments}), events AS (${events}),
+    page AS (
+      SELECT * FROM events WHERE ${filters[state]}
+        ${cursor ? "AND (event_at,id) < (?2,?3)" : ""}
+      ORDER BY event_at DESC, id DESC LIMIT ${limit + 1}
+    )
+    SELECT e.*, p.title, p.category, COALESCE(c.parent_id,c.id) AS root_id,
+           original.content AS original,
+           CASE WHEN e.kind = 'creator' THEN c.creator_reply ELSE c.content END AS message,
+           CASE WHEN e.kind = 'creator' THEN cp.display_name END AS display_name,
+           CASE WHEN e.kind = 'mine' THEN
+             (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = e.id)
+           END AS helpful
+    FROM page e
+    JOIN posts p ON p.id = e.post_id
+    JOIN post_comments c ON c.id = e.id
+    LEFT JOIN post_comments original ON original.id = e.original_id
+    LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
+    ORDER BY e.event_at DESC, e.id DESC
+  `).bind(author, ...(cursor ? cursor.slice(1) : []));
+  const [counts, rows] = await db.batch([summary, page]);
+  const items = rows.results.slice(0, limit).map(r => ({
+    id:r.id, postId:r.post_id, rootId:r.root_id, title:r.title, category:r.category,
+    kind:r.kind, at:r.event_at, message:r.message, original:r.original ?? null,
+    unread:Boolean(r.unread), version:r.version,
+    ...(r.kind === "creator" ? {creatorName:r.display_name ?? null} : {}),
+    ...(r.kind === "mine" ? {helpful:r.helpful} : {})
+  }));
+  const last = items.at(-1);
+  return json({summary:counts.results[0], items,
+    nextCursor:rows.results.length > limit ? last.at + "|" + last.id : null});
+}
+
+async function markDiscussionsRead(request, env) {
+  const voter = getCookie(request, "value_voter");
+  if (!isValidOwnerId(voter)) return json({error:"VOTER_REQUIRED"}, 401);
+  const items = (await readJson(request))?.items;
+  if (!Array.isArray(items) || !items.length || items.length > 24 ||
+      !items.every(i => typeof i?.id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(i.id) &&
+        ((i.kind === "guest" && i.version === 1) ||
+         (i.kind === "creator" && Number.isSafeInteger(i.version) && i.version > 0)))) {
+    return json({error:"INVALID_RECEIPTS"}, 400);
+  }
+  const rate = await enforceRateLimit(env, request, "discussion-read", 90, 60);
+  if (!rate.allowed) return rateLimited(rate.retryAfter);
+  const author = await sha256Hex(voter);
+  const updates = [];
+  const creators = items.filter(i => i.kind === "creator");
+  const guests = items.filter(i => i.kind === "guest");
+  if (creators.length) {
+    // A stale tab must never acknowledge a newer edit, even within one second.
+    updates.push(env.DB.prepare(`
+      UPDATE post_comments AS c SET creator_read_version = creator_reply_version
+      WHERE c.author_hash = ?1 AND c.status = 'visible' AND ${visibleThread}
+        AND c.creator_replied_at IS NOT NULL AND c.creator_read_version < c.creator_reply_version
+        AND (c.id, c.creator_reply_version) IN (VALUES ${creators.map(() => "(?,?)").join(",")})
+        AND EXISTS (SELECT 1 FROM posts p WHERE p.id = c.post_id AND p.status = 'active')
+    `).bind(author, ...creators.flatMap(i => [i.id, i.version])));
+  }
+  if (guests.length) {
+    updates.push(env.DB.prepare(`
+      UPDATE post_comments AS c SET parent_read_at = CURRENT_TIMESTAMP
+      WHERE c.status = 'visible' AND c.parent_read_at IS NULL AND c.author_hash <> ?1
+        AND c.id IN (${guests.map(() => "?").join(",")})
+        AND EXISTS (
+          SELECT 1 FROM post_comments root JOIN posts p ON p.id = root.post_id AND p.status = 'active'
+          WHERE root.id = c.parent_id AND root.post_id = c.post_id AND root.parent_id IS NULL
+            AND root.status = 'visible' AND root.author_hash = ?1
+        )
+    `).bind(author, ...guests.map(i => i.id)));
+  }
+  const results = await env.DB.batch([...updates, discussionSummary(env.DB, author)]);
+  const counts = results.pop();
+  return json({updated:results.reduce((n,r) => n + r.meta.changes, 0), summary:counts.results[0]});
+}
+
 async function listEstimates(request, db, url, summaryOnly) {
   const state = url.searchParams.get("state") ?? "all";
   const filters = {
@@ -891,6 +1030,8 @@ export async function readinessState(env, guarded=false, hostname="") {
           ('post_id','voter_id','amount_minor','reveal_seen_at')) AS estimates,
         (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN
           ('post_id','owner_hash','created_at')) AS saves,
+        (SELECT COUNT(*) FROM pragma_table_info('post_comments') WHERE name IN
+          ('creator_reply_version','creator_read_version','parent_read_at','creator_hidden')) AS discussions,
         (SELECT COUNT(*) FROM pragma_table_info('creator_outcomes') WHERE name IN
           ('post_id','kind','amount_minor','shared','sample_count','snapshot_minor','revision','recorded_at')) AS outcomes,
         EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='creator_outcomes_revoke_after_hide') AS revokes,
@@ -906,7 +1047,7 @@ export async function readinessState(env, guarded=false, hostname="") {
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('owner_credential_consume_insert','owner_credential_consume_update')) AS credential_triggers
     `).first();
     const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-      estimates:schema.estimates === 4, saves:schema.saves === 3, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
+      estimates:schema.estimates === 4, saves:schema.saves === 3, discussions:schema.discussions === 4, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
     const checksComplete = await completeSchema(env.DB);
     checks.complete=checksComplete;
     const ready=Object.values(checks).every(Boolean);
@@ -1043,6 +1184,13 @@ export default {
       if (["/api/me/identity","/api/me/recovery-code","/api/me/recovery-code/prepare","/api/me/recover","/api/me/session/end"].includes(url.pathname)) {
         try{return await ownerIdentityApi(request,env,url.pathname,{json,readJson,enforceRateLimit,rateLimited,setOwnerCookie})}
         catch{return json({error:"IDENTITY_SERVICE_UNAVAILABLE"},503)}
+      }
+
+      if (method === "GET" && ["/api/me/discussions", "/api/me/discussions/summary"].includes(url.pathname)) {
+        return await listDiscussions(request, env.DB, url, url.pathname.endsWith("/summary"));
+      }
+      if (method === "POST" && url.pathname === "/api/me/discussions/read") {
+        return await markDiscussionsRead(request, env);
       }
 
       if (method === "GET" && url.pathname === "/api/me/estimates/review") {
@@ -1658,7 +1806,7 @@ export default {
           const counts = await env.DB.prepare(`
             SELECT (SELECT COUNT(*) FROM creator_notifications WHERE owner_hash=? AND read_at IS NULL) AS unreadCount,
               (SELECT COUNT(*) FROM post_comments c JOIN posts p ON p.id=c.post_id
-               WHERE p.owner_hash=? AND c.status='visible' AND COALESCE(c.creator_reply,'')='') AS unanswered
+               WHERE p.owner_hash=? AND p.status='active' AND c.status='visible' AND ${visibleThread} AND COALESCE(c.creator_reply,'')='') AS unanswered
           `).bind(ownerHash,ownerHash).first();
           return json(counts);
         }
@@ -1815,7 +1963,8 @@ export default {
         const rate = await enforceRateLimit(env, request, "creator-comments-read", 30, 15 * 60);
         if (!rate.allowed) return rateLimited(rate.retryAfter);
         const ownerHash = ownerId;
-        const filter = status === "all" ? "" : " AND c.status = ?";
+        const filter = (status === "all" ? "" : " AND c.status = ?") +
+          ` AND p.status='active' AND (c.status='visible' OR c.creator_hidden=1) AND ${visibleThread}`;
         const replyFilter = reply === "all" ? "" : reply === "unanswered" ? " AND COALESCE(c.creator_reply, '') = ''" : " AND COALESCE(c.creator_reply, '') <> ''";
         const searchFilter = search ? " AND (instr(lower(c.content), lower(?)) > 0 OR instr(lower(p.title), lower(?)) > 0)" : "";
         const countSql = "SELECT COUNT(*) AS total FROM post_comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.owner_hash = ?" + filter + replyFilter + searchFilter;
@@ -1862,7 +2011,7 @@ export default {
         const statements = [];
         for (const id of eligible) {
           statements.push(env.DB.prepare(
-            "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+            "UPDATE post_comments SET status = ?1, creator_hidden = (?1 = 'hidden') WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?) AND (status = 'visible' OR creator_hidden = 1)"
           ).bind(nextStatus, id, expected, ownerHash));
           if (action === "hide") {
             statements.push(env.DB.prepare(
@@ -1871,7 +2020,7 @@ export default {
           }
         }
         const results = statements.length ? await env.DB.batch(statements) : [];
-        const changedIds = new Set(eligible.filter((id, index) => Number(results[index * (action === "hide" ? 2 : 1)]?.meta?.changes || 0) === 1));
+        const changedIds = new Set(eligible.filter((id, index) => commentUpdated(results[index * (action === "hide" ? 2 : 1)])));
         const outcomes = ids.map(id => ({
           id,
           status: !byId.has(id) ? "not_found" : byId.get(id) !== expected ? "conflict" : changedIds.has(id) ? "updated" : "conflict"
@@ -1902,7 +2051,13 @@ export default {
         // hide or owner change must leave the inbox untouched.
         const [updated] = await env.DB.batch([
           env.DB.prepare(
-            "UPDATE post_comments SET creator_reply = ?, creator_replied_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'visible' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+            `UPDATE post_comments SET creator_reply = ?1,
+              creator_replied_at = CASE WHEN creator_reply = ?1 THEN creator_replied_at ELSE CURRENT_TIMESTAMP END,
+              creator_reply_version = creator_reply_version + CASE WHEN creator_reply IS NOT NULL AND creator_reply <> ?1 THEN 1 ELSE 0 END
+              WHERE id = ? AND status = 'visible' AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)
+                AND EXISTS (SELECT 1 FROM posts p WHERE p.id=post_comments.post_id AND p.status='active')
+                AND (parent_id IS NULL OR EXISTS (SELECT 1 FROM post_comments root WHERE root.id=post_comments.parent_id
+                     AND root.post_id=post_comments.post_id AND root.parent_id IS NULL AND root.status='visible'))`
           ).bind(content, commentId, ownerHash),
           env.DB.prepare(
             "UPDATE creator_notifications SET read_at = CURRENT_TIMESTAMP WHERE owner_hash = ? AND comment_id = ? AND type = 'new_comment' AND read_at IS NULL AND changes() = 1"
@@ -1934,7 +2089,7 @@ export default {
         if (existing.status !== expected) return json({ error: "COMMENT_STATE_CONFLICT", status: existing.status }, 409);
         const statements = [
           env.DB.prepare(
-            "UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)"
+            "UPDATE post_comments SET status = ?1, creator_hidden = (?1 = 'hidden') WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?) AND (status = 'visible' OR creator_hidden = 1)"
           ).bind(nextStatus, commentId, expected, ownerHash)
         ];
         if (action === "hide") {
@@ -1943,7 +2098,7 @@ export default {
           ).bind(ownerHash, commentId, ownerHash));
         }
         const results = await env.DB.batch(statements);
-        if (Number(results[0]?.meta?.changes || 0) !== 1) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
+        if (!commentUpdated(results[0])) return json({ error: "COMMENT_STATE_CONFLICT" }, 409);
         return json({ ok: true, id: commentId, status: nextStatus });
       }
 
@@ -3669,8 +3824,10 @@ export default {
           }
           cursorParts = { createdAt, commentId };
         }
+        const focus = url.searchParams.get("focus");
+        if (focus !== null && (!validId(focus) || cursorParts || offset)) return json({ error:"INVALID_FOCUS" }, 400);
         const totalRow = await env.DB.prepare(
-          "SELECT COUNT(*) AS total FROM post_comments WHERE post_id = ? AND status = 'visible'"
+          `SELECT COUNT(*) AS total FROM post_comments c WHERE c.post_id = ? AND c.status = 'visible' AND ${visibleThread}`
         ).bind(id).first();
         const viewerId = getCookie(request, "value_voter");
         const viewerHash = viewerId ? await sha256Hex(viewerId) : null;
@@ -3696,6 +3853,14 @@ export default {
           hasMore = roots.length > 50;
           const lastRoot = pageRoots[pageRoots.length - 1];
           nextCursor = hasMore && lastRoot ? lastRoot.created_at + "|" + lastRoot.id : null;
+          // Include a linked older thread without moving the regular page cursor.
+          if (focus && !pageRoots.some(r => r.id === focus)) {
+            const linkedRoot = await env.DB.prepare(`
+              SELECT COALESCE(c.parent_id, c.id) AS id FROM post_comments c
+              WHERE c.id = ? AND c.post_id = ? AND c.status = 'visible' AND ${visibleThread}
+            `).bind(focus, id).first();
+            if (linkedRoot && !pageRoots.some(r => r.id === linkedRoot.id)) pageRoots.push(linkedRoot);
+          }
           if (pageRoots.length) {
             const rootIds = pageRoots.map(root => root.id);
             // Reuse bound root IDs in both predicates; at 50 roots the old
@@ -3712,7 +3877,7 @@ export default {
                 CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
               FROM post_comments c
               LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
-              WHERE c.post_id = ? AND c.status = 'visible'
+              WHERE c.post_id = ? AND c.status = 'visible' AND ${visibleThread}
                 AND (c.id IN (${placeholders}) OR c.parent_id IN (${placeholders}))
               ORDER BY c.created_at ASC, c.id ASC
             `;
@@ -3738,7 +3903,7 @@ export default {
               CASE WHEN ? IS NOT NULL AND c.author_hash = ? THEN 1 ELSE 0 END AS authored_by_me
             FROM post_comments c
             LEFT JOIN creator_profiles cp ON cp.owner_hash = (SELECT owner_hash FROM posts WHERE id = c.post_id) AND cp.is_public = 1
-            WHERE c.post_id = ? AND c.status = 'visible'
+            WHERE c.post_id = ? AND c.status = 'visible' AND ${visibleThread}
             ORDER BY c.created_at DESC, c.id DESC LIMIT 50 OFFSET ?
           `;
           const { results = [] } = await env.DB.prepare(query)
@@ -3778,7 +3943,8 @@ export default {
             authoredByMe: Number(comment.authored_by_me || 0) === 1,
             reportedByMe: reportedCommentIds.has(comment.id)
           })),
-          total, offset, limit: 50, hasMore, nextCursor
+          total, offset, limit: 50, hasMore, nextCursor,
+          ...(focus ? { focusFound:pageRows.some(row => row.id === focus) } : {})
         });
       }
       if (commentsMatch && method === "POST") {
@@ -3845,7 +4011,7 @@ export default {
         const comment = await env.DB.prepare(`
           SELECT c.id, c.post_id FROM post_comments c
           JOIN posts p ON p.id = c.post_id
-          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active' AND ${visibleThread}
         `).bind(commentId).first();
         if (!comment) return json({ error: "NOT_FOUND" }, 404);
         const body = await readJson(request);
@@ -3888,7 +4054,7 @@ export default {
           WHERE id = ? AND author_hash = ? AND status = 'visible'
             AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.status = 'active')
         `).bind(commentId, authorHash).run();
-        if (Number(result?.meta?.changes || 0) !== 1) {
+        if (!commentUpdated(result)) {
           return json({ error: "COMMENT_NOT_FOUND_OR_NOT_OWNED" }, 404);
         }
         return json({ ok: true, deleted: true });
@@ -3905,7 +4071,7 @@ export default {
         const comment = await env.DB.prepare(`
           SELECT c.id FROM post_comments c
           JOIN posts p ON p.id = c.post_id
-          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active'
+          WHERE c.id = ? AND c.status = 'visible' AND p.status = 'active' AND ${visibleThread}
         `).bind(commentId).first();
         if (!comment) return json({ error: "NOT_FOUND" }, 404);
         const existingVoterId = getCookie(request, "value_voter");
@@ -4077,7 +4243,7 @@ export default {
           env.DB.prepare("INSERT INTO admin_audit_log (report_id, post_id, action, post_hidden) SELECT ?, ?, ?, 0 WHERE changes() = 1").bind(reportId, report.post_id, action)
         ];
         if (action === "actioned") statements.push(env.DB.prepare(
-          "UPDATE post_comments SET status = 'hidden' WHERE id = ? AND status = 'visible' AND changes() = 1"
+          "UPDATE post_comments SET status = 'hidden', creator_hidden = 0 WHERE id = ? AND changes() = 1"
         ).bind(report.comment_id));
         const results = await env.DB.batch(statements);
         if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "ALREADY_PROCESSED" }, 409);

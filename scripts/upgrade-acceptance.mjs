@@ -110,6 +110,9 @@ try {
   const limited=(await call("/api/readiness")).data;
   assert.equal(limited.ready,true);assert.equal(limited.releaseMode,"catalog");
   assert.equal(limited.checks.complete,true);
+  assert.equal(limited.checks.discussions,true);
+  await call("/api/me/discussions",{expect:503});
+  await call("/api/me/discussions/read",{method:"POST",body:{items:[]},expect:503});
   const listed=(await call("/api/posts")).data;
   assert.ok(listed.every(x=>["legacy-visible","legacy-wait"].includes(x.id)));
   assert.equal((await call("/api/posts/legacy-wait")).data.ask,null);

@@ -530,6 +530,43 @@
 .intent-row h3 {margin:5px 0}
 .intent-metrics {display:flex;gap:8px;flex-wrap:wrap}
 .intent-metrics span {padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:.9em}
+.discussion-page { max-width:840px; margin:34px auto; font-variant-numeric:tabular-nums }
+.discussion-page h1 { font-size:clamp(30px,5vw,48px); letter-spacing:-1px; line-height:1.15; margin:4px 0 }
+.discussion-page button { font-size:14px }
+.discussion-line,.discussion-links { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between }
+.discussion-links a { padding:11px 0; font-weight:700; color:var(--lime) }
+.discussion-line { font-size:14px; min-height:40px }
+.discussion-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:22px 0 12px; scroll-margin-top:10px }
+.discussion-tabs button { background:var(--panel); color:var(--muted); text-align:left; padding:13px; border:1px solid var(--line) }
+.discussion-tabs strong { display:block; font-size:24px; margin-top:2px; overflow-wrap:anywhere }
+.discussion-tabs [aria-pressed=true] { color:var(--lime); border-color:var(--lime); background:#24301a }
+.discussion-entry { padding:16px 22px; background:var(--panel); border:1px solid var(--line); border-radius:16px; margin:10px 0; overflow-wrap:anywhere }
+.discussion-entry[data-unread=true] b { color:var(--lime) }
+.discussion-entry[data-unread=true] b:before { content:"";display:inline-block; width:8px; height:8px; margin-right:8px; border-radius:50%; background:currentColor }
+.discussion-entry h2 { font-size:20px; margin:8px 0 }
+.discussion-entry blockquote,.discussion-entry p { white-space:pre-wrap; margin:14px 0; line-height:1.7 }
+.discussion-entry blockquote { padding:9px 13px; background:var(--surface); border-left:3px solid #555b4b; color:var(--muted); font-size:14px }
+.discussion-entry blockquote span { display:block; font-weight:700; margin-bottom:3px }
+.discussion-entry a:hover { text-decoration:underline }
+.comment[data-linked] { outline:2px solid var(--lime); outline-offset:2px }
+#replyingTo { overflow-wrap:anywhere }
+@media(min-width:921px) {
+  #primary-navigation .navbtn { padding-inline:7px; font-size:14px }
+}
+@media(min-width:761px) and (max-width:920px) {
+  #primary-navigation #language-toggle { grid-row:auto }
+}
+@media(max-width:760px) {
+  #primary-navigation [data-page=discussions] { position:absolute; top:0; right:98px; padding-inline:6px }
+  .discussion-page { margin:20px 0 }
+  .discussion-tabs { gap:4px }
+  .discussion-tabs button { padding:9px 2px; font-size:clamp(11px,3.2vw,14px); text-align:center; overflow-wrap:anywhere }
+  .discussion-tabs strong { font-size:19px }
+  .discussion-entry { padding:12px }
+  .discussion-entry h2 { font-size:18px }
+  .discussion-page .discussion-line { font-size:13px; gap:6px }
+  .discussion-line button { font-size:13px; padding:8px }
+}
 </style>
 </head>
 <body>
@@ -547,6 +584,7 @@
       <button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button>
       <button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
       <button class="navbtn" data-page="estimates" data-go="estimates"><span class="nav-label">我的估价</span><span class="nav-unread" id="estimate-unread" hidden aria-label="未读估价结果"></span></button>
+      <button class="navbtn" data-page="discussions" data-go="discussions"><span class="nav-label">我的讨论</span><span class="nav-unread" id="discussion-unread" hidden aria-label="未读回复"></span></button>
     </nav>
   </header>
 
@@ -557,6 +595,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/estimates.js"></script>
+<script src="/discussions.js"></script>
 <script src="/market-tools.js"></script>
 <script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
@@ -658,7 +697,7 @@ async function toggleSavedPost(id) {
       ? (uiLocale === "en" ? "Removed from saved posts" : "已从收藏移除")
       : (uiLocale === "en" ? "Saved to My space · synced" : "已收藏，已同步到云端"));
     if (currentPage === "space") renderSpace();
-    else if (currentPage === "detail") render("detail", location.hash.startsWith("#item=") ? decodeURIComponent(location.hash.slice(6)) : id);
+    else if (currentPage === "detail") render("detail", new URLSearchParams(location.hash.slice(1)).get("item") || id);
     else render(currentPage);
   } catch (error) {
     toast(error.code === "SAVED_POST_LIMIT" ? "最多收藏 30 条，请先移除部分收藏" : error.status === 404 ? "这条内容已下架，无法收藏" : "收藏同步失败，请检查网络后重试");
@@ -695,12 +734,12 @@ const estimateHistory = window.ValueEstimates || {
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["首页","逛逛","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。",
     admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space","My estimates"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Home","Explore","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Community data is stored on the server. Quote comparisons stay on this page.",
     admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
   }
@@ -840,7 +879,7 @@ function localizeAppContent() {
     if(node.parentElement?.closest("[data-identity-content]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
-    if (node.parentElement?.closest(".estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content], [data-identity-content]")) continue;
+    if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-intent-content], [data-identity-content]")) continue;
     if (node.parentElement?.closest(".detail-title, article.card h3, .leader a[data-open-post]")) continue;
     if (uiLocale !== "en") {
       if (node.nodeValue !== original) node.nodeValue = original;
@@ -928,6 +967,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
+  if (currentPage === "discussions") return render("discussions");
   if (currentPage === "home" || currentPage === "rank") {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
@@ -1896,7 +1936,7 @@ function renderPublish() {
 }
 
 function isCurrentDetail(id) {
-  return currentPage === "detail" && location.hash === "#item=" + encodeURIComponent(id);
+  return currentPage === "detail" && new URLSearchParams(location.hash.slice(1)).get("item") === id;
 }
 
 async function renderDetail(id) {
@@ -1992,6 +2032,7 @@ async function renderDetail(id) {
     <div id="comparePanel" aria-live="polite"></div>
     <section class="discussion" style="margin-top:28px;border-top:1px solid var(--line);padding-top:22px" aria-labelledby="discussionTitle">
       <div class="section-title"><h2 id="discussionTitle">讨论区</h2><span class="muted" id="commentCount">正在加载…</span></div>
+      <div class="actions" style="margin:0 0 12px"><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My comments and replies" : "我的留言与收到的回复"} ↗</button></div>
       <form class="form" id="commentForm">
         <input type="hidden" id="commentParentId" value="">
         <div id="replyingTo" class="muted" aria-live="polite"></div>
@@ -2115,6 +2156,8 @@ async function renderDetail(id) {
       deleteButton.disabled = true;
       try {
         await api(`/api/comments/${encodeURIComponent(commentId)}`, {method:"DELETE"});
+        window.ValueDiscussions?.changed();
+        if (!deleteButton.isConnected || !isCurrentDetail(post.id)) return;
         const cached = commentPages.get(post.id) || [];
         const item = cached.find(comment => comment.id === commentId);
         if (item) item.authoredByMe = false;
@@ -2236,7 +2279,9 @@ async function renderComments(postId, cursor = null) {
   }
 
   try {
-    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments${cursor ? "?before=" + encodeURIComponent(cursor) : ""}`);
+    const query = cursor ? "?before=" + encodeURIComponent(cursor) :
+      locatingTarget && targetCommentId.length <= 100 ? "?focus=" + encodeURIComponent(targetCommentId) : "";
+    const data = await api(`/api/posts/${encodeURIComponent(postId)}/comments${query}`);
     const currentList = document.querySelector("#commentsList");
     if (currentPage !== "detail" || !currentList || currentList !== list || currentList.dataset.postId !== postId) return;
 
@@ -2251,6 +2296,11 @@ async function renderComments(postId, cursor = null) {
       ? `${comments.length} / ${total} 条讨论`
       : `${total} 条讨论`;
     if (!comments.length) {
+      if (locatingTarget) {
+        list.innerHTML = '<div class="empty" role="status">这条讨论已不可见。<button type="button" data-go="discussions">返回我的讨论</button></div>';
+        list.scrollIntoView({block:"center"});
+        return;
+      }
       list.innerHTML = '<div class="empty">还没有讨论。分享你的使用体验或估价理由，开启第一条交流。</div>';
       return;
     }
@@ -2291,9 +2341,34 @@ async function renderComments(postId, cursor = null) {
       const targetComment = list.querySelector('[data-comment-id="' + CSS.escape(targetCommentId) + '"]');
       if (targetComment) {
         commentLocateAttempts.delete(locateKey);
+        targetComment.dataset.linked = "true";
+        if (cursor) return;
+        // Continue in the original root thread. No implicit submit or read.
+        if (routeParams.get("respond") === "1") {
+          routeParams.delete("respond");
+          history.replaceState(history.state,"","#"+routeParams);
+          const input = document.querySelector("#commentContent");
+          const item = comments.find(row => row.id === targetCommentId);
+          const rootId = item.parentId || item.id;
+          if (rootIds.has(rootId) && input && !input.value) {
+            document.querySelector("#commentParentId").value = rootId;
+            const context = item.creatorReply || item.content;
+            document.querySelector("#replyingTo").textContent =
+              (uiLocale === "en" ? "Public follow-up in the original thread · " : "在原讨论下公开跟进 · ") +
+              context.slice(0,90) + (context.length > 90 ? "…" : "");
+            document.querySelector("#cancelReply").hidden = false;
+            input.focus();
+            input.scrollIntoView({block:"center"});
+            return;
+          }
+        }
         targetComment.setAttribute("tabindex", "-1");
         targetComment.scrollIntoView({ behavior: "smooth", block: "center" });
         targetComment.focus({ preventScroll: true });
+      } else if (data.focusFound === false) {
+        commentLocateAttempts.delete(locateKey);
+        list.insertAdjacentHTML("afterbegin",'<p class="notice" role="status">这条留言已不可见，下面是其他公开讨论。</p>');
+        list.firstElementChild.scrollIntoView({block:"center"});
       } else if (data.hasMore && data.nextCursor) {
         const attempts = commentLocateAttempts.get(locateKey) || 0;
         if (attempts < 10) {
@@ -2369,9 +2444,15 @@ async function submitComment(event, postId) {
   button.disabled = true;
   if (status) status.textContent = "正在发布评论…";
   try {
-    await api(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+    const posted = await api(`/api/posts/${encodeURIComponent(postId)}/comments`, {
       method: "POST", body: JSON.stringify({ content, parentId, turnstileToken })
     });
+    window.ValueDiscussions?.changed();
+    if (!form.isConnected || !isCurrentDetail(postId)) return;
+    if (posted.comment?.id) {
+      const target = new URLSearchParams({item:postId, comment:posted.comment.id});
+      history.replaceState(history.state, "", "#" + target);
+    }
     contentInput.value = "";
     if (counter) counter.textContent = "0 / 500";
     document.querySelector("#commentParentId").value = "";
@@ -2383,6 +2464,7 @@ async function submitComment(event, postId) {
     await renderComments(postId);
     if (status) status.textContent = "评论已发布。";
   } catch (error) {
+    if (!form.isConnected || !isCurrentDetail(postId)) return;
     const message = errorMessage(error, "评论发布失败，请稍后重试");
     toast(message);
     if (status) status.textContent = message;
@@ -2400,6 +2482,11 @@ function exploreFromHome(filters = {}) {
   window.scrollTo({ top: 0 });
 }
 
+let homeDiscussionCount = 0;
+window.addEventListener("discussion-counts", event => {
+  homeDiscussionCount = event.detail;
+  paintHomeUpdates();
+});
 let homeEstimateCounts = {};
 let homeCreatorCounts = {};
 let homeWatchCounts = {};
@@ -2411,6 +2498,7 @@ function paintHomeUpdates() {
   const {unread, almost, waiting, total} = homeEstimateCounts;
   const {unreadCount, unanswered} = homeCreatorCounts;
   const items = [
+    ["discussions", homeDiscussionCount, en ? "New replies" : "收到新回复"],
     ["unread", unread, en ? "New results" : "新揭晓"],
     ["almost", almost, en ? "One away" : "只差一份"],
     ["waiting", !almost ? waiting : 0, en ? "Waiting" : "待揭晓"],
@@ -2427,6 +2515,12 @@ function paintHomeUpdates() {
   panel.onclick = event => {
     const view = event.target.closest("[data-resume]")?.dataset.resume;
     if (!view) return;
+    if (view === "discussions") {
+      history.pushState({discussion:"unread"},"","#discussions");
+      render("discussions");
+      window.scrollTo({top:0});
+      return;
+    }
     const creator = ["notifications","comments","watchlist","intent-in","intent-out"].includes(view);
     const page = creator ? "space" : "estimates";
     history.pushState({resume:view},"","#"+page);
@@ -2700,6 +2794,7 @@ function renderHome(sorted) {
   bindQuoteTool();
   homeCreatorCounts = {};
   paintHomeUpdates();
+  void window.ValueDiscussions?.refresh();
   void estimateHistory.refreshBadge();
   void refreshGlobalNotificationCount(true);
   void window.ValueWatchlist?.refreshBadge(true);
@@ -4379,6 +4474,10 @@ async function refreshGlobalNotificationCount(force = false) {
 }
 window.addEventListener('focus', () => refreshGlobalNotificationCount());
 window.addEventListener("focus", () => !catalogOnly && estimateHistory.refreshBadge());
+window.addEventListener("focus", () => !catalogOnly && window.ValueDiscussions?.refresh());
+document.addEventListener("visibilitychange", () => {
+  if (!catalogOnly && !document.hidden) void window.ValueDiscussions?.refresh();
+});
 document.addEventListener("visibilitychange", () => {
   if (!catalogOnly && document.visibilityState === "visible") void estimateHistory.refreshBadge();
 });
@@ -4953,7 +5052,7 @@ document.addEventListener("click", async event => {
 });
 async function renderSpace() {
   app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
-    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button></div>
+    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My discussions" : "我的讨论与回复"} ↗</button></div>
     <div class="space-intro">
       <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
       <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
@@ -4992,7 +5091,7 @@ async function renderSpace() {
       </section>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
         <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><select id="creator-comments-reply" aria-label="回复状态"><option value="all">全部回复状态</option><option value="unanswered">仅未回复</option><option value="replied">已回复</option></select><select id="creator-comments-sort" aria-label="评论排序"><option value="newest">最新评论</option><option value="helpful">最有帮助</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
-        <p class="muted">管理你发布内容下的讨论。可按评论内容或内容标题搜索；隐藏评论不会删除原始记录，之后可以恢复展示。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
+        <p class="muted">管理你发布内容下的讨论。可搜索留言或内容标题。仅支持恢复你主动隐藏且有操作记录的评论。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
         <details class="creator-template-manager"><summary>管理常用回复</summary>
           <div class="creator-reply-template-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0"><input id="creator-reply-template-input" maxlength="160" placeholder="保存一条常用回复（最多 160 字）" aria-label="常用回复内容" style="width:min(320px,100%)"><button class="secondary" type="button" id="creator-reply-template-save">保存模板</button><select id="creator-reply-template-manage" aria-label="选择要删除的常用回复"><option value="">选择要删除的模板…</option></select><button class="secondary" type="button" id="creator-reply-template-delete">删除模板</button><span class="muted">最多保存 10 条，仅保存在本浏览器</span></div>
         </details>
@@ -5654,6 +5753,12 @@ function render(page = currentPage, id) {
   if (page === "admin") return renderAdmin();
   if (page === "market") return renderMarket();
   if (page === "space") return renderSpace();
+  if (page === "discussions") {
+    if (window.ValueDiscussions) return window.ValueDiscussions.render();
+    app.innerHTML = '<div class="space-empty">讨论列表暂时不可用，请刷新页面。<button type="button">刷新</button></div>';
+    app.querySelector("button").onclick = () => location.reload();
+    return;
+  }
   if (page === "estimates" && history.state?.resume) return estimateHistory.render(history.state.resume);
   if (page === "estimates") return estimateHistory.render();
   if (page === "creator") return renderPublicCreator(id);
@@ -5896,7 +6001,7 @@ function routeFromHash() {
     render("detail", id);
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates"].includes(hash)) {
+  } else if (["home", "discover", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -6700,6 +6805,7 @@ async function startApp() {
     await loadSavedState();
     await loadPosts();
     routeFromHash();
+    if (!["home","discussions"].includes(currentPage)) void window.ValueDiscussions?.refresh();
     if (!["home","estimates"].includes(currentPage)) void estimateHistory.refreshBadge(true);
     if (currentPage !== "home") refreshGlobalNotificationCount(true);
   } catch {

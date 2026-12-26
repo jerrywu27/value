@@ -45,7 +45,8 @@ export default {
     "0042_post_evidence.sql",
     "0043_saved_watch_state.sql",
     "0044_post_intents.sql",
-    "0045_owner_credentials.sql"
+    "0045_owner_credentials.sql",
+    "0046_discussion_inbox.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -141,7 +142,11 @@ export default {
       "status",
       "created_at",
       "creator_reply",
-      "creator_replied_at"
+      "creator_replied_at",
+      "creator_reply_version",
+      "creator_read_version",
+      "parent_read_at",
+      "creator_hidden"
     ],
     "post_intents": [
       "id",
@@ -223,6 +228,7 @@ export default {
     "idx_bids_voter_history",
     "idx_comment_reactions_voter",
     "idx_comment_reports_status_created",
+    "idx_comments_by_participant",
     "idx_creator_follows_creator_created",
     "idx_creator_follows_follower_created",
     "idx_creator_notifications_owner_created",
@@ -257,6 +263,7 @@ export default {
     "recovery_candidates_expiration"
   ],
   "triggers": [
+    "comment_hide_resolve_notices",
     "creator_outcomes_revoke_after_hide",
     "intake_explicit_close",
     "intake_hidden_close",

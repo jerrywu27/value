@@ -78,6 +78,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0043_saved_watch_state.sql").read_text())
         self.db.executescript((MIGRATIONS / "0044_post_intents.sql").read_text())
         self.db.executescript((MIGRATIONS / "0045_owner_credentials.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0046_discussion_inbox.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -763,12 +764,33 @@ class MigrationTests(unittest.TestCase):
             unread_plan,
         )
 
+    def test_upgrade_discussion_history_without_guessing_hidden_ownership(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        for path in sorted(MIGRATIONS.glob("*.sql")):
+            if path.name.startswith("0046_"):
+                break
+            db.executescript(path.read_text())
+        db.execute("INSERT INTO posts(id,title,category,ask,ask_minor) VALUES('old','History','技能服务',1,100)")
+        db.executemany("INSERT INTO post_comments(id,post_id,author_hash,content,status,creator_reply,creator_replied_at) "
+                       "VALUES(?,'old','author',?,?,'Old reply','2026-12-01 12:00:00')",
+                       [('one','Original','visible'),('two','Withdrawn','hidden')])
+        db.executescript((MIGRATIONS / "0046_discussion_inbox.sql").read_text())
+        self.assertEqual(db.execute("SELECT id,content,status,creator_reply,creator_replied_at,creator_reply_version,"
+                                    "creator_read_version,parent_read_at,creator_hidden FROM post_comments ORDER BY id").fetchall(), [
+            ('one','Original','visible','Old reply','2026-12-01 12:00:00',1,0,None,0),
+            ('two','Withdrawn','hidden','Old reply','2026-12-01 12:00:00',1,0,None,0)])
+        plan = db.execute("EXPLAIN QUERY PLAN SELECT id FROM post_comments WHERE author_hash=? AND status='visible' "
+                          "ORDER BY created_at DESC, id DESC", ('author',)).fetchall()
+        self.assertIn('idx_comments_by_participant', str(plan))
+        self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
+
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 45)
+        self.assertEqual(len(migration_files), 46)
 
 
 if __name__ == "__main__":

@@ -825,20 +825,24 @@ class FakeD1 {
         const row = this.notifications.get(a[0]);
         changes = Boolean(row && row.owner_hash === a[1] && row.read_at != null) ? 1 : 0;
         if (changes) row.read_at = null;
-      } else if (q.startsWith("UPDATE post_comments SET status = ? WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?)")) {
+      } else if (q.startsWith("UPDATE post_comments SET status = ?1, creator_hidden = (?1 = 'hidden') WHERE id = ? AND status = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.owner_hash = ?) AND (status = 'visible' OR creator_hidden = 1)")) {
         const [nextStatus, id, expected, ownerHash] = a;
         const comment = this.comments.get(id);
         const post = comment && this.posts.get(comment.post_id);
-        changes = comment && post?.owner_hash === ownerHash && comment.status === expected ? 1 : 0;
-        if (changes) comment.status = nextStatus;
+        changes = comment && post?.owner_hash === ownerHash && comment.status === expected &&
+          (expected === "visible" || comment.creator_hidden === 1) ? 1 : 0;
+        if (changes) {
+          comment.status = nextStatus;
+          comment.creator_hidden = Number(nextStatus === "hidden");
+        }
       } else if (q.startsWith("UPDATE comment_reports SET status")) {
         const report = this.commentReportRows.get(a[1]);
         changes = report && report.status === "pending" ? 1 : 0;
         if (changes) report.status = a[0];
-      } else if (q.startsWith("UPDATE post_comments SET status = 'hidden' WHERE id = ? AND status = 'visible' AND changes() = 1")) {
+      } else if (q.startsWith("UPDATE post_comments SET status = 'hidden', creator_hidden = 0 WHERE id = ? AND changes() = 1")) {
         const comment = this.comments.get(a[0]);
-        const applied = changes === 1 && comment?.status === "visible" ? 1 : 0;
-        if (applied) comment.status = "hidden";
+        const applied = changes === 1 && comment ? 1 : 0;
+        if (applied) {comment.status = "hidden";comment.creator_hidden = 0;}
         changes = applied;
       } else if (q.startsWith("UPDATE post_reports SET status")) {
         const report = this.reportRows.get(a[1]);

@@ -46,7 +46,11 @@ try {
   await api(post+'/bids','POST',{amount:'99'},voters[0],409);
   assert.equal((await api(post)).median,120);
   assert.equal((await api('me/estimates','GET',undefined,voters[0])).items[0].myEstimate,100);
-  await api(post+'/comments','POST',{content:'测试留言'},voters[1],201);
+  const {comment}=await api(post+'/comments','POST',{content:'测试留言'},voters[1],201);
+  const discussion=await api('me/discussions?state=mine','GET',undefined,voters[1]);
+  assert.equal(discussion.items[0].id,comment.id);
+  assert.equal((await api('me/discussions/summary','GET',undefined,owner)).mine,0);
+  assert.equal((await api(post+'/comments?focus='+comment.id)).focusFound,true);
   assert.equal((await api(post+'/comments')).total,1);
   assert.ok((await api('me/saved','PUT',{postId:id,saved:true},viewer)).savedIds.includes(id));
   assert.ok(!(await api('me/saved','GET',undefined,owner)).savedIds.includes(id));
@@ -139,7 +143,7 @@ try {
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
-    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
+    const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_COMMENTER:voters[1].split("=")[1],TEST_COMMENT_ID:comment.id,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
   }
   // End with credential changes so prior browser fixtures can retain their
