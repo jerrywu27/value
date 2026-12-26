@@ -640,9 +640,6 @@
 
 <script src="/estimates.js"></script>
 <script src="/discussions.js"></script>
-<script src="/market-tools.js"></script>
-<script type="module" src="/research.js"></script>
-<script src="/outcomes.js"></script>
 <script src="/evidence.js"></script>
 <script src="/watchlist.js"></script>
 <script src="/search-alerts.js"></script>
@@ -656,8 +653,26 @@ let posts = [];
 let currentPage = "home";
 let toastTimer;
 let adminToken = "";
-let mediaEnabled = true;
-let turnstileConfig = { enabled: false, siteKey: "" };
+// No write form is usable while release or verification configuration is unknown.
+let bootPending=true, bootGeneration=0, routeGeneration=0;
+let mediaEnabled = false;
+let turnstileConfig = { enabled: true, siteKey: "" };
+let configLoaded=false, configPending=null, homeLoaded=false, homePending=null;
+let savedLoaded=false, savedPending=null, workspaceIdentityChecked=false, deferredNavTimer=null;
+const routeAssetsReady=new Set(), routeAssetRequests=new Map();
+const routeImports=Object.freeze({
+  market:()=>import("/market-tools.js"),
+  research:()=>import("/research.js"),
+  outcomes:()=>import("/outcomes.js")
+});
+function ensureRouteAsset(name) {
+  if(routeAssetsReady.has(name))return Promise.resolve();
+  if(!routeAssetRequests.has(name)) {
+    const pending=routeImports[name]().then(()=>{routeAssetsReady.add(name)}).finally(()=>routeAssetRequests.delete(name));
+    routeAssetRequests.set(name,pending);
+  }
+  return routeAssetRequests.get(name);
+}
 let turnstileScriptPromise = null;
 const turnstileWidgets = new Map();
 
@@ -723,19 +738,37 @@ async function loadSavedState() {
     // A successful server response for the current cookie is authoritative.
     // Never re-upload old cache entries after another recovered device removed them.
     writeLocalPostIds(SAVED_POSTS_KEY, remote.savedIds || []);
+    savedLoaded=true;
+    for(const b of document.querySelectorAll("[data-toggle-save]")){
+      const marked=(remote.savedIds||[]).includes(b.dataset.toggleSave);
+      b.setAttribute("aria-pressed",String(marked));
+      b.textContent=uiLocale==="en"?(marked?"★ Saved":"☆ Save"):(marked?"★ 已收藏":"☆ 收藏");
+    }
+    return true;
   } catch (error) {
     if(error.status===401)writeLocalPostIds(SAVED_POSTS_KEY,[]);
-    // Preserve saved indicators during a transient outage, not the private watchlist.
+    // Preserve cached indicators during a transient outage; never use them
+    // to decide a write until the current server session has responded.
+    return false;
   }
+}
+function ensureSavedState() {
+  if(savedLoaded)return Promise.resolve(true);
+  if(!savedPending)savedPending=loadSavedState().finally(()=>{savedPending=null});
+  return savedPending;
 }
 function recentPostIds() { return readLocalPostIds(RECENT_POSTS_KEY); }
 function isPostSaved(id) { return savedPostIds().includes(id); }
 
 async function toggleSavedPost(id) {
-  const exists = savedPostIds().includes(id);
   const button = document.querySelector('[data-toggle-save="' + CSS.escape(id) + '"]');
   if (button) button.disabled = true;
   try {
+    if(!await ensureSavedState()){
+      toast(uiLocale==="en"?"Could not verify your saves. Please retry.":"未能核对当前收藏，请稍后重试。");
+      if(button)button.disabled=false;return;
+    }
+    const exists = savedPostIds().includes(id);
     const result = await api("/api/me/saved", {method:"PUT", body:{postId:id, saved:!exists}});
     writeLocalPostIds(SAVED_POSTS_KEY, result.savedIds || []);
     window.ValueWatchlist?.refreshBadge(true);
@@ -1095,7 +1128,27 @@ function toast(message) {
   toastTimer = setTimeout(() => element.style.display = "none", 2600);
 }
 
+function requiresOwnerBootstrap(path,method) {
+  if(!["POST","PUT","PATCH","DELETE"].includes(method))return false;
+  if(path==="/api/posts" || /^\/api\/posts\/[^/]+\/intake$/.test(path))return true;
+  if(!path.startsWith("/api/me/"))return false;
+  // Recovery and independent voter/discussion flows must never be converted
+  // into fresh creator sessions. A revoked identity must still recover.
+  return !/^\/api\/me\/(?:identity|recovery-code|recover|session|estimates|discussions)(?:\/|$|\?)/.test(path);
+}
 async function api(path, options = {}) {
+  // Secondary modules may react to focus even before startup has finished.
+  // Don't issue business requests or writes while release authority is unknown.
+  const method=(options.method||"GET").toUpperCase();
+  if((bootPending || catalogOnly) && !(method==="GET" && (path==="/api/readiness" ||
+    (!bootPending && catalogAvailable && /^\/api\/catalog(?:\?|$)/.test(path))))){
+    const err=new Error("RELEASE_READ_ONLY");err.status=503;err.code="RELEASE_READ_ONLY";throw err;
+  }
+  // The saved-state read also issues the site's existing anonymous creator
+  // cookie. Share one handshake when a visitor acts before idle hydration.
+  if(!savedLoaded && requiresOwnerBootstrap(path,method) && !await ensureSavedState()){
+    const err=new Error("CREATOR_SESSION_UNAVAILABLE");err.status=503;err.code="CREATOR_SESSION_UNAVAILABLE";throw err;
+  }
   const headers = new Headers(options.headers || {});
   let body = options.body;
   if (body && typeof body === "object" && !(body instanceof FormData) &&
@@ -1122,8 +1175,15 @@ async function api(path, options = {}) {
 
 async function loadTurnstileConfig() {
   const data = await api("/api/config");
+  if(typeof data?.turnstile?.enabled!=="boolean")throw new Error("INVALID_VERIFICATION_CONFIG");
   mediaEnabled = data.mediaEnabled !== false;
-  turnstileConfig = data.turnstile || { enabled: false, siteKey: "" };
+  turnstileConfig = data.turnstile;
+  configLoaded=true;
+}
+function ensureVerificationConfig() {
+  if(configLoaded)return Promise.resolve();
+  if(!configPending)configPending=loadTurnstileConfig().finally(()=>{configPending=null});
+  return configPending;
 }
 
 function loadTurnstileScript() {
@@ -1148,6 +1208,18 @@ function loadTurnstileScript() {
 async function mountTurnstile(containerId, action) {
   const container = document.getElementById(containerId);
   if (!container) return;
+  if(!configLoaded) {
+    container.textContent=uiLocale==="en"?"Checking verification requirements…":"正在核对验证要求…";
+    try{await ensureVerificationConfig()}catch{
+      if(container.isConnected){
+        container.textContent=uiLocale==="en"?"Verification unavailable. Submissions are paused. ":"验证配置暂不可用，已暂停提交。";
+        const retry=document.createElement("button");retry.type="button";retry.textContent=uiLocale==="en"?"Retry":"重试";
+        retry.onclick=()=>mountTurnstile(containerId,action);container.appendChild(retry);
+      }
+      return;
+    }
+    if(document.getElementById(containerId)!==container)return;
+  }
   if (!turnstileConfig.enabled) {
     container.innerHTML = '<p class="muted">人机验证未启用（开发模式）。</p>';
     return;
@@ -1684,7 +1756,7 @@ async function loadPosts({ append = false } = {}) {
   } else {
     posts = batch;
   }
-  if (!append) latestPostIds = batch.map(item => item.id);
+  if (!append) { latestPostIds = batch.map(item => item.id); homeLoaded=true; }
   hasMorePosts = batch.length === 100;
 }
 
@@ -1995,11 +2067,12 @@ function isCurrentDetail(id) {
 }
 
 async function renderDetail(id) {
-  let post = posts.find(item => item.id === id);
+  let post = null;
 
   app.innerHTML = `<div class="empty">正在加载这条内容…</div>`;
   try {
     const freshPost = await api(`/api/posts/${encodeURIComponent(id)}`);
+    if(!freshPost||freshPost.id!==id)throw new Error("INVALID_DETAIL");
     if (freshPost && freshPost.id) {
       const existingIndex = posts.findIndex(item => item.id === id);
       if (existingIndex >= 0) posts[existingIndex] = freshPost;
@@ -2009,26 +2082,17 @@ async function renderDetail(id) {
   } catch (error) {
     if (error.status === 404) {
       posts = posts.filter(item => item.id !== id);
-      post = null;
+      if (isCurrentDetail(id)) app.innerHTML = '<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>';
+    } else if (isCurrentDetail(id)) {
+      app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not confirm the post is public.":"暂时无法核对原帖是否公开。")+' <button data-detail-retry></button></div>';
+      const retry=app.querySelector("[data-detail-retry]");retry.textContent=uiLocale==="en"?"Retry":"重试";retry.onclick=()=>render("detail",id);
     }
-    if (!post) {
-      if (isCurrentDetail(id)) app.innerHTML = `<div class="empty">找不到这条内容，或内容已被隐藏。<br><button data-go="discover" style="margin-top:14px">返回逛逛</button></div>`;
-      return;
-    }
+    return;
   }
   if (!isCurrentDetail(id)) return;
   recordRecentPost(id);
-  let valuationReport = null;
-  let valuationHistory = null;
-  if (Number(post.votes || 0) >= MIN_REVEAL_VOTES) {
-    const [reportResult, historyResult] = await Promise.allSettled([
-      api(`/api/posts/${encodeURIComponent(id)}/insights`),
-      api(`/api/posts/${encodeURIComponent(id)}/history?days=90&granularity=week`)
-    ]);
-    if (reportResult.status === "fulfilled") valuationReport = reportResult.value;
-    if (historyResult.status === "fulfilled") valuationHistory = historyResult.value;
-  }
-  if (!isCurrentDetail(id)) return;
+  // Mount the current, freshly checked post first. Optional report/history
+  // and verification requirements cannot hold its public title hostage.
 
   const votes = Number(post.votes || 0);
   const revealed = hasRevealedPrice(post);
@@ -2055,9 +2119,9 @@ async function renderDetail(id) {
     <section class="evidence-view" data-evidence-detail data-evidence-view></section>
     ${result}
     ${invitePanelMarkup(post)}
-    ${valuationReportMarkup(valuationReport)}
+    ${revealed ? '<div data-detail-report-slot></div>' : ""}
     ${revealed ? `<button class="secondary" type="button" data-research-start>${uiLocale==="en"?"Research other comparable posts":"查找同规格估价样本"} ↗</button>` : ""}
-    ${valuationHistoryMarkup(valuationHistory, post.currency || "CNY", id)}
+    ${revealed ? '<div data-detail-history-slot></div>' : ""}
     ${revealed ? '<details class="outcome-public" data-outcome-public></details><section class="intent-panel" data-intake-panel data-intent-content></section>' : ""}
     ${post.viewerHasEstimated
       ? `<div class="notice" role="status"><strong>${uiLocale === "en" ? "Thanks for contributing — you have already estimated this post." : "感谢你的参与，你已经提交过这条内容的估价。"}</strong><p>${uiLocale === "en" ? "Your individual estimate stays private. You can join the discussion or invite others to estimate independently." : "你的个人报价不会公开。你可以继续参与讨论，或分享邀请其他人独立估价。"}</p><button type="button" class="secondary" data-go="estimates">查看我的估价</button><div data-next-pick aria-live="polite"></div></div>`
@@ -2115,9 +2179,36 @@ async function renderDetail(id) {
     </form>
   </section>`;
 
-  app.querySelector("[data-research-start]")?.addEventListener("click",()=>window.ValueResearch?.fromPost(post));
+  app.querySelector("[data-research-start]")?.addEventListener("click",async()=>{
+    try {
+      if(!routeAssetsReady.has("research"))await ensureRouteAsset("research");
+      if(isCurrentDetail(post.id))window.ValueResearch.fromPost(post);
+    }catch{toast(uiLocale==="en"?"Could not open the research lab. Try again.":"研究台暂时无法打开，请重试。");}
+  });
   window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
-  window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
+  const outcomeRoot=app.querySelector("[data-outcome-public]");
+  if(outcomeRoot)void ensureRouteAsset("outcomes").then(()=>{
+    if(outcomeRoot.isConnected)window.ValueOutcomes?.publicPanel(outcomeRoot,post.id);
+  }).catch(()=>{if(outcomeRoot.isConnected)outcomeRoot.hidden=true});
+  if(revealed){
+    const detailPart=async(selector,path,markup)=>{
+      const slot=app.querySelector(selector);if(!slot)return;
+      slot.setAttribute("aria-busy","true");
+      try{
+        const value=await api(path);
+        if(slot.isConnected&&isCurrentDetail(id))slot.innerHTML=markup(value);
+      }catch{
+        if(slot.isConnected&&isCurrentDetail(id)){
+          slot.textContent=uiLocale==="en"?"This analysis is unavailable. ":"本项分析暂时无法加载。";
+          const retry=document.createElement("button");retry.type="button";retry.textContent=uiLocale==="en"?"Retry":"重试";
+          retry.onclick=()=>{slot.replaceChildren();void detailPart(selector,path,markup)};
+          slot.appendChild(retry);
+        }
+      }finally{slot.removeAttribute("aria-busy");}
+    };
+    void detailPart("[data-detail-report-slot]",`/api/posts/${encodeURIComponent(id)}/insights`,valuationReportMarkup);
+    void detailPart("[data-detail-history-slot]",`/api/posts/${encodeURIComponent(id)}/history?days=90&granularity=week`,data=>valuationHistoryMarkup(data,post.currency||"CNY",id));
+  }
   window.ValueIntents?.renderPanel(app.querySelector("[data-intake-panel]"),post.id);
   const section=new URLSearchParams(location.hash.slice(1)).get("section");
   if (section==="discussion" || section==="details") {
@@ -5852,11 +5943,36 @@ async function renderPublicCreator(publicId) {
   }
 }
 function render(page = currentPage, id) {
+  const generation=++routeGeneration;
   cleanupTurnstileWidgets();
   currentPage = page;
   updateNavigation(page);
+  if (bootPending) return;
   if (catalogOnly) return renderCatalog();
-
+  // Route-specific data/scripts are requested together, never via an unrelated
+  // homepage list. A stale completion cannot replace a newer screen.
+  const needs=[];
+  if(page==="home"&&!homeLoaded){
+    if(!homePending)homePending=loadPosts().finally(()=>{homePending=null});
+    needs.push(homePending);
+  }
+  if(["space","subscriptions"].includes(page)&&!workspaceIdentityChecked)needs.push(ensureSavedState().then(()=>{
+    // Even an invalid credential must be able to open the recovery center.
+    workspaceIdentityChecked=true;
+  }));
+  if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
+  const assets=page==="market"?["market","research"]:page==="space"?["market","outcomes"]:[];
+  for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
+  if(needs.length){
+    app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
+    void Promise.all(needs).then(()=>{if(generation===routeGeneration)render(page,id)}).catch(()=>{
+      if(generation!==routeGeneration)return;
+      app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not load this page.":"此页暂时加载失败。")+' <button data-route-retry></button></div>';
+      const retry=app.querySelector("[data-route-retry]");retry.textContent=uiLocale==="en"?"Retry":"重试";retry.onclick=()=>render(page,id);
+    });
+    return;
+  }
+  queueOptionalNavigation(page);
   if (page === "compare") return renderCompareWorkspace();
   if (page === "publish") return renderPublish();
   if (page === "admin") return renderAdmin();
@@ -6841,7 +6957,7 @@ function bindQuoteTool() {
   };
 }
 
-let catalogOnly = false;
+let catalogOnly = true;
 let catalogAvailable = true;
 function renderCatalog() {
   const en = uiLocale === "en";
@@ -6905,7 +7021,22 @@ function setCatalogMode(enabled) {
   document.querySelector("#admin-footer-button").hidden = enabled || !document.querySelector("#sandbox-info").hidden;
 }
 
+function queueOptionalNavigation(page) {
+  clearTimeout(deferredNavTimer);
+  deferredNavTimer=setTimeout(()=>{
+    if(bootPending||catalogOnly||currentPage!==page||document.hidden)return;
+    if(["home","detail","discover","creator","space"].includes(page))void ensureSavedState();
+    // On metered/data-saving connections private indicators can wait for the
+    // relevant workspace. Public route content and navigation remain usable.
+    if(navigator.connection?.saveData)return;
+    if(!["home","discussions"].includes(page))void window.ValueDiscussions?.refresh();
+    if(!["home","estimates"].includes(page))void estimateHistory.refreshBadge();
+    if(page!=="home")void refreshGlobalNotificationCount();
+  },900);
+}
 async function startApp() {
+  const generation=++bootGeneration;bootPending=true;catalogOnly=true;
+  ++routeGeneration;clearTimeout(deferredNavTimer);
   app.innerHTML = `<div class="empty">正在加载内容…</div>`;
 
   try {
@@ -6913,22 +7044,24 @@ async function startApp() {
     syncCompareNavigation();
     // Release state is authoritative on custom domains too. A failed check
     // must not leave a stale, writable interface visible.
-    const status = await api("/api/readiness").catch(() => null);
+    const readyRequest=api("/api/readiness").catch(()=>null);
+    // Safe overlap: static same-origin code only, with no form mount or API
+    // prefetch. A catalog decision still wins, including on a slow network.
+    if(location.hash==="#market")void Promise.allSettled([
+      ensureRouteAsset("market"),ensureRouteAsset("research"),import("/research-math.js")
+    ]);
+    const status = await readyRequest;
+    if(generation!==bootGeneration)return;
+    bootPending=false;
     document.querySelector("#sandbox-info").hidden = !status?.sandbox;
-    if (status?.ready !== true || status.releaseMode === "catalog") {
+    if (status?.ready !== true || !["local","sandbox","public"].includes(status.releaseMode)) {
       catalogAvailable = Boolean(status?.checks?.catalog);
       setCatalogMode(true);
       routeFromHash();
       return;
     }
     setCatalogMode(false);
-    await loadTurnstileConfig();
-    await loadSavedState();
-    await loadPosts();
     routeFromHash();
-    if (!["home","discussions"].includes(currentPage)) void window.ValueDiscussions?.refresh();
-    if (!["home","estimates"].includes(currentPage)) void estimateHistory.refreshBadge(true);
-    if (currentPage !== "home") refreshGlobalNotificationCount(true);
   } catch {
     app.innerHTML = `<div class="empty">
       内容暂时加载失败，请检查网络后重试。

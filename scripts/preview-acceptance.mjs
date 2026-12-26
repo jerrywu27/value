@@ -165,6 +165,8 @@ try {
     const {spawn}=await import("node:child_process");
     const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_COMMENTER:voters[1].split("=")[1],TEST_COMMENT_ID:comment.id,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
+    const routeBrowser=spawn("python3",["scripts/route-browser.py",String(await mf.ready),id],{stdio:"inherit"});
+    assert.equal(await new Promise((resolve,reject)=>{routeBrowser.once("exit",resolve);routeBrowser.once("error",reject)}),0);
   }
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.

@@ -11,7 +11,8 @@
     "deploy": "wrangler deploy",
     "preview": "wrangler dev",
     "test:acceptance": "node scripts/preview-acceptance.mjs && node scripts/local-acceptance.mjs && npm run test:upgrade",
-    "test:upgrade": "node scripts/upgrade-acceptance.mjs"
+    "test:upgrade": "node scripts/upgrade-acceptance.mjs",
+    "bench:routes": "node scripts/route-benchmark.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
