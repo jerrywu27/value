@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/worker.js`，业务逻辑：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 46 个迁移文件（0001–0046）
+- 数据库迁移：`migrations/`，当前共 47 个迁移文件（0001–0047）
 
 ## 开发体验区
 
@@ -93,6 +93,7 @@
 0044_post_intents.sql
 0045_owner_credentials.sql
 0046_discussion_inbox.sql
+0047_interest_details.sql
 ```
 
 执行规则：
@@ -195,7 +196,7 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 - 发布成功处理器把新内容 ID 声明在 try 块内部、在块外使用，导致真实浏览器成功写入后无法跳转；已修复并增加回归覆盖。
 - 讨论分页和 100 项媒体资产列表复用编号绑定参数，评论举报状态按批查询，不会因重复绑定或高回复量超出 D1 参数上限。
 
-**重要：** 以上是本地验收。真实 Cloudflare Preview 的 D1/R2 资源隔离、迁移 0039 至 0046、Turnstile 正式配置、真实网络及远程浏览器验收仍需在 Cloudflare 控制台核实；生产资源未经核实，不执行任何写入或迁移。
+**重要：** 以上是本地验收。真实 Cloudflare Preview 的 D1/R2 资源隔离、迁移 0039 至 0047、Turnstile 正式配置、真实网络及远程浏览器验收仍需在 Cloudflare 控制台核实；生产资源未经核实，不执行任何写入或迁移。
 
 ## 我的估价与无图发布验收
 
@@ -261,3 +262,9 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 - [ ] 检查 `idx_comments_by_participant` 和 `comment_hide_resolve_notices`，核对就绪检查中的 `discussions`、`complete` 和迁移清单。只读模式须拒绝个人列表和已读写入。
 - [ ] 用不同浏览器分别扮演留言者、其他访客和创作者。检查未读、编辑后再次提醒、旧标签页、跳转及公开跟进。撤回主评论后核对通知、公开列表与待办。平台已处理的评论不能由创作者恢复。
 - [ ] 回滚时保留评论隐藏来源和恢复权限校验，避免使用忽略 `creator_hidden` 的旧管理接口。
+
+### 0047 意向发现和回应验收
+
+- [ ] 核对新增字段 `topic`、`response_code`、索引 `posts_open_intake` 和触发器 `intents_clear_closed_response`。检查原意向的版本和已读状态，原作品的接收设置应保持不变。
+- [ ] 用不同浏览器身份验证默认不勾选、草稿恢复不授权、满五份真实估价才可发现、创作者不能给自己登记。验证只读模式阻断意向筛选与私有处理。
+- [ ] 验证按作品、类型和关注点筛选，确认同一作品的 20 条批量处理。撤回一条后旧批次应全部拒绝。核对两位访客只看到各自回应，关停后不会沿用旧回应。核对公开详情、分享和行情未包含意向记录。

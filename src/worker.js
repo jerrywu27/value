@@ -6,7 +6,7 @@ import migrations from "./preview-schema.js";
 const basicReads=new Set(["/api/health","/api/catalog","/api/config","/robots.txt"]);
 function publicRead(url) {
   return url.pathname==="/api/posts"||/^\/api\/posts\/[^/]+$/.test(url.pathname)||
-    (url.pathname==="/api/discover"&&url.searchParams.get("sort")!=="for-you"&&url.searchParams.get("reveal")!=="eligible")||
+    (url.pathname==="/api/discover"&&url.searchParams.get("sort")!=="for-you"&&!["eligible","accepting"].includes(url.searchParams.get("reveal")))||
     (url.pathname==="/api/community"&&!["suggested","waiting","first"].includes(url.searchParams.get("mode")))||
     /^\/(?:share|creator|media)\//.test(url.pathname)||/^\/sitemap(?:-[a-z]+(?:-\d+)?)?\.xml$/.test(url.pathname);
 }

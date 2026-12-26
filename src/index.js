@@ -878,14 +878,17 @@ async function watchlistApi(request,env,url,action) {
 
 // A signal of potential interest is intentionally not a message, order,
 // reservation, price offer or contract. It must never enter market statistics.
+const INTENT_TOPICS=["general","details","scope","timing","handoff"];
+const INTENT_REPLIES={acknowledged:["reviewing","see_details","discussion"],declined:["unavailable","capacity","mismatch"]};
 const INTENT_STATES=["pending","acknowledged","declined","closed"];
 const intentVersion=()=>crypto.randomUUID().replaceAll("-","");
 const validIntentVersion=value=>typeof value==="string"&&/^[a-f0-9]{32}$/.test(value);
 const intentReveal="EXISTS(SELECT 1 FROM bids b WHERE b.post_id=p.id LIMIT 1 OFFSET 4)";
-const intentOpen="p.status='active' AND p.intake_open=1 AND "+intentReveal;
+const intentOpen="p.status='active' AND p.intake_open=1 AND p.intake_revision IS NOT NULL AND p.owner_hash IS NOT NULL AND "+intentReveal;
 const intentUnread="i.state<>'pending' AND i.seen_revision IS NOT i.revision";
 function intentView(row) {
   return {id:row.id,kind:row.kind,state:row.state,revision:row.revision,createdAt:row.created_at,updatedAt:row.updated_at,
+    ...(row.post_status && row.post_status!=="active"?{}:{topic:row.topic,responseCode:row.response_code}),
     unread:row.state!=="pending"&&row.seen_revision!==row.revision};
 }
 async function intentCounts(db,hash) {
@@ -932,7 +935,8 @@ async function intakeApi(request,env,url,id,manage) {
   if(isCreator)return json({error:"OWN_POST"},403);
   if(!post.open)return json({error:"INTAKE_CLOSED"},409);
   const body=await readJson(request);
-  if(!["ready","exploring"].includes(body?.kind)||!validIntentVersion(body.intakeRevision)||
+  const topic=body?.topic===undefined?(own?.state==="pending"?own.topic:"general"):body.topic;
+  if(!INTENT_TOPICS.includes(topic)||!["ready","exploring"].includes(body?.kind)||!validIntentVersion(body.intakeRevision)||
     !(body.revision===null||validIntentVersion(body.revision)))return json({error:"INVALID_INTENT"},400);
   if(body.intakeRevision!==post.intake_revision||(own?.revision||null)!==body.revision)return json({error:"INTENT_CHANGED"},409);
   const eligible=`${intentOpen} AND p.intake_revision=? AND p.owner_hash<>?`;
@@ -942,17 +946,17 @@ async function intakeApi(request,env,url,id,manage) {
       // Pending choices can change; closed signals may be explicitly submitted
       // again. Acknowledged/declined requests are never silently reopened.
       row=await env.DB.prepare(`UPDATE post_intents SET
-        revision=CASE WHEN state='pending' AND kind=? THEN revision ELSE ? END,
-        updated_at=CASE WHEN state='pending' AND kind=? THEN updated_at ELSE CURRENT_TIMESTAMP END,
-        kind=?,state='pending',seen_revision=NULL
+        revision=CASE WHEN state='pending' AND kind=? AND topic=? THEN revision ELSE ? END,
+        updated_at=CASE WHEN state='pending' AND kind=? AND topic=? THEN updated_at ELSE CURRENT_TIMESTAMP END,
+        kind=?,topic=?,state='pending',seen_revision=NULL,response_code=NULL
         WHERE id=? AND visitor_hash=? AND revision=? AND state IN ('pending','closed')
           AND EXISTS(SELECT 1 FROM posts p WHERE p.id=post_intents.post_id AND ${eligible})
-        RETURNING *`).bind(body.kind,intentVersion(),body.kind,body.kind,own.id,hash,body.revision,body.intakeRevision,hash).first();
+        RETURNING *`).bind(body.kind,topic,intentVersion(),body.kind,topic,body.kind,topic,own.id,hash,body.revision,body.intakeRevision,hash).first();
     }else{
-      row=await env.DB.prepare(`INSERT INTO post_intents(id,post_id,visitor_hash,kind,state,revision)
-         SELECT ?,p.id,?,?,'pending',? FROM posts p WHERE p.id=? AND ${eligible}
+      row=await env.DB.prepare(`INSERT INTO post_intents(id,post_id,visitor_hash,kind,topic,state,revision)
+         SELECT ?,p.id,?,?,?,'pending',? FROM posts p WHERE p.id=? AND ${eligible}
          ON CONFLICT(post_id,visitor_hash) DO NOTHING RETURNING *`)
-        .bind(crypto.randomUUID(),hash,body.kind,intentVersion(),id,body.intakeRevision,hash).first();
+        .bind(crypto.randomUUID(),hash,body.kind,topic,intentVersion(),id,body.intakeRevision,hash).first();
     }
   }catch(e){
     const msg=String(e?.message||"");
@@ -960,6 +964,38 @@ async function intakeApi(request,env,url,id,manage) {
     throw e;
   }
   return row?json({intent:intentView(row)}):json({error:"INTENT_CHANGED"},409);
+}
+async function creatorWorkload(db,hash) {
+  const rows=await db.prepare(`SELECT p.id AS postId,p.title,COUNT(*) AS pending,
+      SUM(i.kind='ready') AS ready,SUM(i.updated_at<=datetime('now','-48 hours')) AS waiting,
+      MIN(i.updated_at) AS oldest,
+      SUM(i.topic='general') AS general,SUM(i.topic='details') AS details,SUM(i.topic='scope') AS scope,
+      SUM(i.topic='timing') AS timing,SUM(i.topic='handoff') AS handoff
+    FROM posts p JOIN post_intents i ON i.post_id=p.id AND i.state='pending'
+    WHERE p.owner_hash=? AND ${intentOpen}
+    GROUP BY p.id,p.title ORDER BY waiting DESC,oldest ASC,p.id ASC LIMIT 6`).bind(hash).all();
+  return rows.results||[];
+}
+// A single matched snapshot guards the whole selection. A withdrawn, edited,
+// already handled or out-of-scope row disqualifies the entire update.
+async function respondToSelection(db,hash,body) {
+  const rows=body?.items;
+  if(!validId(body?.postId)||!Array.isArray(rows)||rows.length<1||rows.length>20||
+      rows.some(r=>!isValidOwnerId(r?.id)||!validIntentVersion(r?.revision))||
+      new Set(rows.map(r=>r.id)).size!==rows.length||
+      !["acknowledged","declined"].includes(body.state)||!INTENT_REPLIES[body.state].includes(body.responseCode)){
+    return json({error:"INVALID_INTENT_BATCH"},400);
+  }
+  const updated=await db.prepare(`WITH chosen(id,revision) AS (VALUES ${rows.map(()=>"(?,?)").join(",")}),
+    matched AS MATERIALIZED (
+      SELECT i.id FROM chosen c JOIN post_intents i ON i.id=c.id AND i.revision=c.revision
+      JOIN posts p ON p.id=i.post_id
+      WHERE i.state='pending' AND p.id=? AND p.owner_hash=? AND ${intentOpen}
+    )
+    UPDATE post_intents SET state=?,response_code=?,revision=lower(hex(randomblob(16))),updated_at=CURRENT_TIMESTAMP
+    WHERE id IN (SELECT id FROM matched) AND (SELECT COUNT(*) FROM matched)=?
+    RETURNING id`).bind(...rows.flatMap(r=>[r.id,r.revision]),body.postId,hash,body.state,body.responseCode,rows.length).all();
+  return updated.results.length===rows.length?json({updated:rows.length}):json({error:"INTENT_BATCH_CHANGED"},409);
 }
 async function privateIntents(request,env,url,id,action) {
   const owner=await resolveOwnerHash(request,env.DB);
@@ -977,35 +1013,52 @@ async function privateIntents(request,env,url,id,action) {
     const cursor=before?.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\|([0-9a-f-]{36})$/);
     if(!["creator","visitor"].includes(role)||!(state==="all"||INTENT_STATES.includes(state)||(role==="visitor"&&state==="unread"))||
        (before!==null&&!cursor))return json({error:"INVALID_INTENT_FILTER"},400);
-    const scope=role==="creator"?"p.owner_hash=?":"i.visitor_hash=?";
-    const where=state==="all"?"":state==="unread"?" AND "+intentUnread:" AND i.state=?";
+    const kind=url.searchParams.get("kind"),topic=url.searchParams.get("topic"),post=url.searchParams.get("post");
+    if((kind!==null&&!["ready","exploring"].includes(kind))||(topic!==null&&!INTENT_TOPICS.includes(topic))||
+      (post!==null&&(!validId(post)||role!=="creator")))return json({error:"INVALID_INTENT_FILTER"},400);
+    const conditions=[role==="creator"?"p.owner_hash=?":"i.visitor_hash=?"],args=[hash];
+    if(state==="unread")conditions.push(intentUnread);
+    else if(state!=="all"){conditions.push("i.state=?");args.push(state)}
+    if(kind){conditions.push("i.kind=?");args.push(kind)}
+    if(topic){conditions.push("i.topic=? AND p.status='active'");args.push(topic)}
+    if(post){conditions.push("p.id=? AND p.status='active'");args.push(post)}
+    // Work oldest pending requests first. History and visitor updates stay newest first.
+    const fifo=role==="creator"&&state==="pending";
+    if(cursor){
+      const op=fifo?">":"<";
+      conditions.push(`(i.updated_at ${op} ? OR (i.updated_at=? AND i.id ${op} ?))`);
+      args.push(cursor[1],cursor[1],cursor[2]);
+    }
     const page=(await env.DB.prepare(`SELECT i.*,p.status AS post_status,
         CASE WHEN p.status='active' THEN p.title END AS title,
         CASE WHEN p.status='active' THEN p.category END AS category,
         CASE WHEN p.status='active' THEN p.id END AS public_id,
         ${intentOpen} AS open
-        FROM post_intents i JOIN posts p ON p.id=i.post_id WHERE ${scope}${where}
-        ${cursor?"AND (i.updated_at < ? OR (i.updated_at=? AND i.id < ?))":""}
-        ORDER BY i.updated_at DESC,i.id DESC LIMIT 21`)
-      .bind(hash,...(state!=="all"&&state!=="unread"?[state]:[]),...(cursor?[cursor[1],cursor[1],cursor[2]]:[])).all()).results||[];
+        FROM post_intents i JOIN posts p ON p.id=i.post_id WHERE ${conditions.join(" AND ")}
+        ORDER BY ${fifo?"i.updated_at ASC,i.id ASC":"i.updated_at DESC,i.id DESC"} LIMIT 21`)
+      .bind(...args).all()).results||[];
     const items=page.slice(0,20).map(r=>({ ...intentView(r),
       available:r.post_status==="active",open:!!r.open,
       ...(r.post_status==="active"?{postId:r.public_id,title:r.title,category:r.category}:{})}));
     // The responder's inbox has no visitor identity or seen-state metadata.
     if(role==="creator")for(const r of items)delete r.unread;
     const last=items.at(-1);
-    return json({items,counts:await intentCounts(env.DB,hash),nextCursor:page.length>20?last.updatedAt+"|"+last.id:null});
+    const workload=role==="creator"&&!cursor?await creatorWorkload(env.DB,hash):undefined;
+    return json({items,workload,counts:await intentCounts(env.DB,hash),nextCursor:page.length>20?last.updatedAt+"|"+last.id:null});
   }
+  if(action==="batch")return respondToSelection(env.DB,hash,await readJson(request));
   if(!isValidOwnerId(id))return json({error:"INVALID_INTENT_ID"},400);
   const body=await readJson(request);
   if(!validIntentVersion(body?.revision))return json({error:"INVALID_INTENT"},400);
   let row;
   if(action==="respond"){
     if(!["acknowledged","declined"].includes(body.state))return json({error:"INVALID_INTENT"},400);
-    row=await env.DB.prepare(`UPDATE post_intents SET state=?,revision=?,updated_at=CURRENT_TIMESTAMP
+    const code=body.responseCode??null;
+    if(code!==null&&!INTENT_REPLIES[body.state].includes(code))return json({error:"INVALID_INTENT_RESPONSE"},400);
+    row=await env.DB.prepare(`UPDATE post_intents SET state=?,response_code=?,revision=?,updated_at=CURRENT_TIMESTAMP
       WHERE id=? AND revision=? AND state='pending'
       AND EXISTS(SELECT 1 FROM posts p WHERE p.id=post_intents.post_id AND p.owner_hash=? AND ${intentOpen}) RETURNING id`)
-      .bind(body.state,intentVersion(),id,body.revision,hash).first();
+      .bind(body.state,code,intentVersion(),id,body.revision,hash).first();
   }else if(action==="withdraw"){
     row=await env.DB.prepare("DELETE FROM post_intents WHERE id=? AND visitor_hash=? AND revision=? RETURNING id")
       .bind(id,hash,body.revision).first();
@@ -1040,14 +1093,14 @@ export async function readinessState(env, guarded=false, hostname="") {
         (SELECT COUNT(*) FROM pragma_table_info('saved_posts') WHERE name IN ('watch_progress','watch_revision','watch_generation')) AS watchlist,
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('saved_watch_initialize','saved_watch_cap')) AS watch_triggers,
         (SELECT COUNT(*) FROM pragma_table_info('posts') WHERE name IN ('intake_open','intake_revision')) AS intake,
-        (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at')) AS intents,
-        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap')) AS intent_triggers,
+        (SELECT COUNT(*) FROM pragma_table_info('post_intents') WHERE name IN ('id','post_id','visitor_hash','kind','state','revision','seen_revision','created_at','updated_at','topic','response_code')) AS intents,
+        (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('intake_explicit_close','intake_hidden_close','intents_visitor_cap','intents_pending_cap','intents_reopen_cap','intents_clear_closed_response')) AS intent_triggers,
         (SELECT COUNT(*) FROM pragma_table_info('owner_credentials') WHERE name IN ('owner_hash','session_hash','recovery_hash','session_expires_at','updated_at')) AS credentials,
         (SELECT COUNT(*) FROM pragma_table_info('recovery_candidates') WHERE name IN ('key_hash','expires_at')) AS recovery_candidates,
         (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('owner_credential_consume_insert','owner_credential_consume_update')) AS credential_triggers
     `).first();
     const checks = { catalog:schema.catalog === 6, publication:schema.publication === 5,
-      estimates:schema.estimates === 4, saves:schema.saves === 3, discussions:schema.discussions === 4, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 9 && schema.intent_triggers === 5, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
+      estimates:schema.estimates === 4, saves:schema.saves === 3, discussions:schema.discussions === 4, outcomes:schema.outcomes === 8 && schema.revokes === 1, evidence:schema.evidence === 6, watchlist:schema.watchlist === 3 && schema.watch_triggers === 2, intents:schema.intake === 2 && schema.intents === 11 && schema.intent_triggers === 6, identity:schema.credentials===5&&schema.recovery_candidates===2&&schema.credential_triggers===2 };
     const checksComplete = await completeSchema(env.DB);
     checks.complete=checksComplete;
     const ready=Object.values(checks).every(Boolean);
@@ -1102,6 +1155,7 @@ export default {
         let id;try{id=decodeURIComponent(intakePath[2])}catch{return json({error:"INVALID_POST_ID"},400)}
         return await intakeApi(request,env,url,id,Boolean(intakePath[1]));
       }
+      if(url.pathname==="/api/me/intents/respond")return await privateIntents(request,env,url,null,"batch");
       if(url.pathname==="/api/me/intents")return await privateIntents(request,env,url,null,"list");
       const intentPath=url.pathname.match(/^\/api\/me\/intents\/([0-9a-f-]{36})(?:\/(respond|read))?$/i);
       if(intentPath)return await privateIntents(request,env,url,intentPath[1],intentPath[2]||"withdraw");
@@ -2754,7 +2808,7 @@ export default {
         }
         if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
             !["", ...ALLOWED_CURRENCIES].includes(currency) ||
-            !["all", "revealed", "waiting", "eligible"].includes(reveal) ||
+            !["all", "revealed", "waiting", "eligible", "accepting"].includes(reveal) ||
             !["all", "with-image"].includes(media) ||
             !["0", "5", "10", "20"].includes(minVotesRaw) ||
             !["all", "1d", "7d", "30d", "90d", "365d"].includes(age) ||
@@ -2786,6 +2840,15 @@ export default {
           filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) >= ${MIN_REVEAL_VOTES}`);
         } else if (reveal === "waiting" || reveal === "eligible") {
           filterClauses.push(`(SELECT COUNT(*) FROM bids vote_filter WHERE vote_filter.post_id = p.id) < ${MIN_REVEAL_VOTES}`);
+        }
+        if (reveal === "accepting") {
+          // Enforce maturity against real estimates. Do not surface counts or visitor records.
+          filterClauses.push(intentOpen);
+          filterClauses.push("NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.state='pending' LIMIT 1 OFFSET 99)");
+          if (viewerHash) {
+            filterClauses.push("p.owner_hash<>? AND NOT EXISTS (SELECT 1 FROM post_intents q WHERE q.post_id=p.id AND q.visitor_hash=? AND q.state<>'closed')");
+            filterArgs.push(viewerHash,viewerHash);
+          }
         }
         if (reveal === "eligible") {
           const voter = getCookie(request, "value_voter");
@@ -3028,6 +3091,7 @@ export default {
             imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: postCurrency,
             ...evidenceSummary(post),
+            ...(reveal==="accepting"?{acceptingInterest:true}:{}),
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(postCurrency) : null,
             views: Number(post.views || 0), votes, revealed,
             average: revealed && post.average_minor !== null ? Number(post.average_minor) / currencyScale(postCurrency) : null,
@@ -3296,6 +3360,10 @@ export default {
         if (!challenge.ok) return json({ error: challenge.error }, challenge.status);
 
         const title = typeof body?.title === "string" ? body.title.trim() : "";
+        if (body?.acceptInterest !== undefined && typeof body.acceptInterest !== "boolean") {
+          return json({ error: "INVALID_INTAKE" }, 400);
+        }
+        const acceptInterest = body?.acceptInterest === true;
         const requestedImageKeys = Array.isArray(body?.imageKeys) ? body.imageKeys : (typeof body?.imageKey === "string" && body.imageKey ? [body.imageKey] : []);
         const imageKeys = requestedImageKeys;
         const imageKey = imageKeys[0] || null;
@@ -3331,10 +3399,10 @@ export default {
         const publishStatements = [
           env.DB.prepare(`
             INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key,
-              evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END)
+              evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,intake_open,intake_revision)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END,?,?)
           `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey,
-            evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion),
+            evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion,+acceptInterest,acceptInterest?intentVersion():null),
           ...imageKeys.map((key, position) =>
             env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
           )

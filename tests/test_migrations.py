@@ -79,6 +79,7 @@ class MigrationTests(unittest.TestCase):
         self.db.executescript((MIGRATIONS / "0044_post_intents.sql").read_text())
         self.db.executescript((MIGRATIONS / "0045_owner_credentials.sql").read_text())
         self.db.executescript((MIGRATIONS / "0046_discussion_inbox.sql").read_text())
+        self.db.executescript((MIGRATIONS / "0047_interest_details.sql").read_text())
 
     def tearDown(self):
         self.db.close()
@@ -785,12 +786,40 @@ class MigrationTests(unittest.TestCase):
         self.assertIn('idx_comments_by_participant', str(plan))
         self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(), [])
 
+    def test_interest_details_upgrade_preserves_ownership_and_receipts(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        for path in sorted(MIGRATIONS.glob("*.sql")):
+            if path.name.startswith("0047_"):
+                break
+            db.executescript(path.read_text())
+        db.execute("INSERT INTO posts(id,title,category,ask,ask_minor,owner_hash,intake_open,intake_revision) "
+                   "VALUES('old','History','技能服务',1,100,'owner',1,'open')")
+        db.executemany("INSERT INTO post_intents(id,post_id,visitor_hash,kind,state,revision,seen_revision) "
+                       "VALUES(?,'old',?,'ready',?,'rev',?)",
+                       [('a','visitor','acknowledged','rev'),('b','other','pending',None)])
+        db.executescript((MIGRATIONS / "0047_interest_details.sql").read_text())
+        self.assertEqual(db.execute("SELECT visitor_hash,state,revision,seen_revision,topic,response_code "
+                                    "FROM post_intents ORDER BY id").fetchall(), [
+            ('visitor','acknowledged','rev','rev','general',None), ('other','pending','rev',None,'general',None)])
+        self.assertEqual(db.execute("SELECT owner_hash,intake_open,intake_revision FROM posts").fetchone(),
+                         ('owner',1,'open'))
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("UPDATE post_intents SET topic='contact' WHERE id='b'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("UPDATE post_intents SET response_code='private text' WHERE id='a'")
+        db.execute("UPDATE post_intents SET response_code='reviewing' WHERE id='a'")
+        db.execute("UPDATE posts SET intake_open=0 WHERE id='old'")
+        self.assertEqual(db.execute("SELECT state,response_code,revision<>seen_revision FROM post_intents "
+                                    "WHERE id='a'").fetchone(), ('closed',None,1))
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 46)
+        self.assertEqual(len(migration_files), 47)
 
 
 if __name__ == "__main__":

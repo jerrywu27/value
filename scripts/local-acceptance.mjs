@@ -739,7 +739,7 @@ try {
     await submit('ready',null,version,'',401);
     await submit('contact me',null,version,viewer,400);
     const r=(await submit('ready',null,version)).intent;
-    assert.deepEqual(Object.keys(r).sort(),['createdAt','id','kind','revision','state','unread','updatedAt']);
+    assert.deepEqual(Object.keys(r).sort(),['createdAt','id','kind','responseCode','revision','state','topic','unread','updatedAt']);
     assert.equal(r.state,'pending');
     assert.equal((await submit('ready',r.revision,version)).intent.revision,r.revision);
     await submit('exploring',null,version,viewer,409);
@@ -807,6 +807,8 @@ try {
     assert.equal((await raced.find(r=>r.status===409).json()).error,'INTENT_POST_LIMIT');
     const capped=await list('creator',owner,'&state=pending');
     assert.equal(capped.counts.creatorPending,100);
+    assert.equal((await call('/api/discover?reveal=accepting',{ip})).posts.some(p=>p.id===capId),false);
+    assert.equal(capped.workload[0].pending,100);
     assert.equal(capped.items.length,20);
     const second=await list('creator',owner,'&state=pending&before='+encodeURIComponent(capped.nextCursor));
     assert.equal(second.items.length,20);
@@ -824,6 +826,117 @@ try {
     assert.equal(tooMany.status,409);
     assert.equal((await tooMany.json()).error,'INTENT_VISITOR_LIMIT');
     pass('intent creator inbox pagination and transactional visitor/post caps under concurrent demand');
+    const batch=(rows,expect,who=owner,postId=capId,responseCode='reviewing')=>call('/api/me/intents/respond',{
+      method:'POST',cookie:who,ip,expect,body:{postId,state:'acknowledged',responseCode,items:rows.map(({id,revision})=>({id,revision}))}});
+    const twenty=second.items;
+    await batch([],400);
+    await batch([twenty[0],twenty[0]],400);
+    await batch([...twenty,capped.items[1]],400);
+    await batch(twenty,400,owner,capId,'capacity');
+    await batch(twenty,409,other);
+    await batch(twenty,409,owner,id);
+    await batch([capped.items[0],...twenty.slice(1)],409); // one withdrawn
+    await batch([{...twenty[0],revision:'0'.repeat(32)},...twenty.slice(1)],409);
+    assert.equal((await list('creator',owner,'&state=pending&post='+capId)).counts.creatorPending,99);
+    assert.deepEqual(await batch(twenty,200),{updated:20});
+    await batch(twenty,409);
+    const receipts=(await list('creator',owner,'&state=acknowledged&post='+capId)).items;
+    assert.equal(receipts.length,20);
+    assert.ok(receipts.every(r=>r.responseCode==='reviewing'&&twenty.some(t=>t.id===r.id&&t.revision!==r.revision)));
+    assert.equal(new Set(receipts.map(r=>r.revision)).size,20);
+    assert.equal((await list('creator',owner,'&state=pending&post='+capId)).counts.creatorPending,79);
+    pass('creator selection validates 20 revisions atomically, blocks mismatched scope, duplicates, withdrawn items and stale replay');
+  }
+  {
+    const ip='192.0.2.176',maker=cookie(),first=cookie(),second=cookie(),stranger=cookie();
+    const create=(acceptInterest,expect=201)=>call('/api/posts',{method:'POST',ip,cookie:maker,expect,
+      body:{...postPayload('Studio ceramic service','90'),acceptInterest}});
+    await create('yes',400);
+    const {id}=await create(true),disabled=(await create(false)).id;
+    const publicPath='/api/posts/'+id+'/intake',settings='/api/me/posts/'+id+'/intake';
+    const get=(url,who=first,expect=200)=>call(url,{cookie:who,ip,expect});
+    const find=async who=>(await get('/api/discover?reveal=accepting&sort=quality&q=ceramic&currency=CNY',who)).posts;
+    const me=who=>get(publicPath,who);
+    const bid=post=>db.prepare('INSERT INTO bids(id,post_id,voter_id,amount,amount_minor) VALUES(?,?,?,90,9000)').bind(randomUUID(),post,randomUUID());
+    await db.batch([...Array.from({length:4},()=>bid(id)),...Array.from({length:5},()=>bid(disabled))]);
+    const pref=await get(settings,maker);
+    assert.equal(pref.open,true);assert.equal(pref.mature,false);
+    assert.equal((await find()).length,0);
+    assert.equal((await me()).open,false);
+    await bid(id).run();
+    const [listed]=await find(first);
+    assert.equal(listed.id,id);assert.equal(listed.acceptingInterest,true);
+    assert.equal((await find(first)).length,1);
+    assert.equal((await find(maker)).length,0);
+    assert.equal((await me()).open,true);
+    const send=(who,topic,revision=null,expect=200,kind='ready',intakeRevision=pref.revision)=>
+      call(publicPath,{ip,cookie:who,method:'POST',body:{kind,topic,revision,intakeRevision},expect});
+    await send(first,'contact',null,400);
+    const original=(await send(first,'scope')).intent;
+    const edited=(await send(first,'timing',original.revision)).intent;
+    assert.notEqual(edited.revision,original.revision);
+    assert.equal(edited.topic,'timing');
+    assert.deepEqual((await send(first,'timing',edited.revision)).intent,edited);
+    assert.deepEqual((await send(first,undefined,edited.revision)).intent,edited);
+    await send(first,'details',original.revision,409);
+    assert.equal((await find(first)).length,0);
+    assert.equal((await find(second)).length,1);
+    const later=(await send(second,'details',null,200,'exploring')).intent;
+    await db.prepare("UPDATE post_intents SET updated_at=datetime('now','-49 hours') WHERE id=?").bind(edited.id).run();
+    const queue='/api/me/intents?role=creator&state=pending&post='+id;
+    const inbox=await get(queue,maker);
+    assert.equal(inbox.items[0].id,edited.id);
+    assert.equal(inbox.workload.length,1);
+    assert.equal(inbox.workload[0].timing,1);assert.equal(inbox.workload[0].details,1);
+    const {pending,waiting,ready,postId}=inbox.workload[0];
+    assert.deepEqual({pending,waiting,ready,postId},{pending:2,waiting:1,ready:1,postId:id});
+    assert.deepEqual((await get(queue+'&kind=ready&topic=timing',maker)).items.map(i=>i.id),[edited.id]);
+    assert.equal((await get(queue+'&kind=exploring&topic=timing',maker)).items.length,0);
+    assert.deepEqual((await get(queue,stranger)).workload,[]);
+    assert.deepEqual((await get(queue,stranger)).items,[]);
+    const visitor='/api/me/intents?role=visitor';
+    assert.ok(!('workload' in await get(visitor)));
+    await get(visitor+'&post='+id,first,400);
+    await get(queue+'&kind=buyer',maker,400);
+    await get(queue+'&topic=direct',maker,400);
+    assert.equal((await me(stranger)).ownIntent,null);
+    for(const data of [await get('/api/posts/'+id),await find(stranger),await get('/api/me/intents?summary=1',maker)]){
+      assert.doesNotMatch(JSON.stringify(data),/responseCode|intakeRevision|visitor_hash|workload|"topic"|intake_revision/);
+    }
+    pass('opt-in publish, discover eligibility and capacity, topic revision, private FIFO workload and filters');
+    const reply=(r,state,responseCode,expect=200,who=maker)=>call('/api/me/intents/'+r.id+'/respond',
+      {ip,cookie:who,method:'POST',body:{state,responseCode,revision:r.revision},expect});
+    await reply(edited,'acknowledged','capacity',400);
+    await reply(later,'declined','see_details',400);
+    await reply(later,'declined','arbitrary message',400);
+    await reply(edited,'acknowledged','discussion',409,stranger);
+    await reply(original,'acknowledged','reviewing',409);
+    await reply(edited,'acknowledged','discussion');
+    await reply(edited,'declined','capacity',409);
+    await reply(later,'declined','capacity');
+    assert.equal((await get(queue,maker)).workload.length,0);
+    const receipt=(await get(visitor+'&state=unread&topic=timing')).items[0];
+    assert.equal(receipt.responseCode,'discussion');
+    assert.equal((await me(second)).ownIntent.responseCode,'capacity');
+    assert.equal((await find(second)).length,0);
+    assert.equal((await me(stranger)).ownIntent,null);
+    const set=(open,revision)=>call(settings,{ip,cookie:maker,method:'PUT',body:{open,revision}});
+    const close=await set(false,pref.revision);
+    const closed=(await me()).ownIntent;
+    assert.equal(closed.state,'closed');assert.equal(closed.responseCode,null);
+    const reopened=await set(true,close.revision);
+    assert.equal((await find(first)).length,1);
+    const next=(await send(first,'handoff',closed.revision,200,'exploring',reopened.revision)).intent;
+    assert.equal(next.responseCode,null);
+    assert.equal(next.state,'pending');
+    await db.prepare("UPDATE posts SET status='hidden' WHERE id=?").bind(id).run();
+    const hidden=(await get(visitor,second)).items[0];
+    assert.equal(hidden.available,false);
+    for(const key of ['topic','responseCode','postId','title','category'])assert.ok(!(key in hidden));
+    assert.equal((await get(visitor+'&topic=details',second)).items.length,0);
+    assert.equal((await find(stranger)).length,0);
+    assert.equal((await get(queue,maker)).workload.length,0);
+    pass('state-specific response codes, revision conflicts, role isolation, closure reset and hidden redaction');
   }
   {
     // Actual legacy-format cookies and stable historical ownership records.

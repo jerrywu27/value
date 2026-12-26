@@ -46,7 +46,8 @@ export default {
     "0043_saved_watch_state.sql",
     "0044_post_intents.sql",
     "0045_owner_credentials.sql",
-    "0046_discussion_inbox.sql"
+    "0046_discussion_inbox.sql",
+    "0047_interest_details.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -157,7 +158,9 @@ export default {
       "revision",
       "seen_revision",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "topic",
+      "response_code"
     ],
     "post_media": [
       "media_key",
@@ -260,6 +263,7 @@ export default {
     "idx_saved_posts_post",
     "post_intents_post_state",
     "post_intents_visitor_recent",
+    "posts_open_intake",
     "recovery_candidates_expiration"
   ],
   "triggers": [
@@ -267,6 +271,7 @@ export default {
     "creator_outcomes_revoke_after_hide",
     "intake_explicit_close",
     "intake_hidden_close",
+    "intents_clear_closed_response",
     "intents_pending_cap",
     "intents_reopen_cap",
     "intents_visitor_cap",

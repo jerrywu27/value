@@ -528,6 +528,18 @@
 #intent-hub summary {font-weight:bold;cursor:pointer}
 .intent-row {margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 .intent-row h3 {margin:5px 0}
+.intent-panel,#discussionTitle,[data-evidence-detail] {scroll-margin-top:96px}
+.intake-opt {display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:12px;padding:14px;line-height:1.6;cursor:pointer}
+.intake-opt input[type=checkbox] {flex:none;width:19px;height:19px;margin:3px 0}
+.intake-opt small {display:block}
+.intent-workload,.intent-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:10px;margin:12px 0}
+.intent-workload button {display:grid;text-align:left;gap:6px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.intent-workload [aria-pressed=true],#intent-hub [data-intent-role][aria-pressed=true] {outline:2px solid currentColor;outline-offset:-2px}
+.intent-workload strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.intent-controls label,.intent-panel label {display:grid;gap:6px;min-width:0}
+#intent-hub select,.intent-panel select {width:100%;min-width:0;max-width:100%}
+.intent-response {margin:10px 0;padding:12px;background:var(--surface-2,rgba(128,128,128,.09));border-radius:10px}
+.intent-response a {display:inline-block;margin-top:6px;text-decoration:underline}
 .intent-metrics {display:flex;gap:8px;flex-wrap:wrap}
 .intent-metrics span {padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:.9em}
 .discussion-page { max-width:840px; margin:34px auto; font-variant-numeric:tabular-nums }
@@ -1151,10 +1163,10 @@ function cleanupTurnstileWidgets() {
   turnstileWidgets.clear();
 }
 
-function go(page, id) {
+function go(page, id, section = "") {
   currentPage = page;
   const hash = id
-    ? `#item=${encodeURIComponent(id)}`
+    ? `#item=${encodeURIComponent(id)}${section?"&section="+encodeURIComponent(section):""}`
     : `#${page}`;
 
   if (location.hash !== hash) history.pushState(null, "", hash);
@@ -1615,7 +1627,7 @@ function card(post) {
     ${averageHtml}
 
     <div class="actions">
-      <button data-open-post="${esc(post.id)}">进去估价 ↗</button>
+      ${post.acceptingInterest?'<button type="button" data-intent-jump="'+esc(post.id)+'">'+(uiLocale==="en"?"View and express interest":"查看并登记意向 ↗")+'</button>':'<button data-open-post="'+esc(post.id)+'">进去估价 ↗</button>'}
       <button class="secondary save-button" type="button" data-toggle-save="${esc(post.id)}" aria-pressed="${isPostSaved(post.id)}">${isPostSaved(post.id) ? "★ 已收藏" : "☆ 收藏"}</button>
       <button class="secondary" data-share-post="${esc(post.id)}">分享</button>
     </div>
@@ -1663,11 +1675,11 @@ async function loadMorePosts() {
   }
 }
 
-async function openPost(id) {
+async function openPost(id, section = "") {
   // Private history may refer to a public post outside the loaded feed.
   // renderDetail validates visibility and records the visit after fetching it.
   if (!id || id.length > 100) return;
-  go("detail", id);
+  go("detail", id, section);
 
   // 浏览量统计失败不应该影响用户打开内容，也不能清空发现页已加载的远端结果。
   api(`/api/posts/${encodeURIComponent(id)}/view`, { method:"POST" })
@@ -1712,6 +1724,12 @@ function renderPublish() {
         <option value="奇怪需求">奇怪需求</option>
       </select>
       <div class="evidence-widget" id="publishEvidence" data-evidence-widget></div>
+      <label class="intake-opt" data-intent-content>
+        <input type="checkbox" id="acceptInterest" autocomplete="off">
+        <span>${uiLocale==="en"?"Accept anonymous interest after five estimates":"满 5 份估价后接受匿名意向"}
+          <small class="muted">${uiLocale==="en"?"Optional. Visitors can select a topic. Reply privately in My space or close intake at any time. No orders or payments. This choice is not saved in drafts.":"可选。访客可以选择关心的问题，你可在我的空间单独回应或随时关闭。不涉及下单或付款，草稿不保存此选项。"}</small>
+        </span>
+      </label>
       <div id="postTurnstile"></div>
       <button type="submit">发布，让大家来估价 ↗</button>
     </form>
@@ -1782,6 +1800,7 @@ function renderPublish() {
     clearTimeout(publishDraftTimer);
     clearPublishDraft();
     titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
+    document.querySelector("#acceptInterest").checked = false;
     evidenceWidget.clear();
     setMoneyInputCurrency(askInput, currencyInput.value);
     updatePublishPreview(); updatePublishProgress();
@@ -1905,7 +1924,7 @@ function renderPublish() {
     try {
       createdPost = await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value() })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value(), acceptInterest:form.querySelector("#acceptInterest").checked })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
@@ -2062,6 +2081,12 @@ async function renderDetail(id) {
   window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
   window.ValueOutcomes?.publicPanel(app.querySelector("[data-outcome-public]"),post.id);
   window.ValueIntents?.renderPanel(app.querySelector("[data-intake-panel]"),post.id);
+  const section=new URLSearchParams(location.hash.slice(1)).get("section");
+  if (section==="discussion" || section==="details") {
+    const target=app.querySelector(section==="discussion"?"#discussionTitle":"[data-evidence-detail]");
+    const focus=target&&!target.hidden&&target.textContent.trim()?target:app.querySelector("h1");
+    if(focus){focus.tabIndex=-1;focus.focus({preventScroll:true});focus.scrollIntoView({behavior:"instant"})}
+  }
   const next = app.querySelector("[data-next-pick]");
   if (next) {
     const english = uiLocale === "en";
@@ -2745,7 +2770,10 @@ function renderHome(sorted) {
     <div class="section-title"><h2>${en ? "Your turn" : "等你来估"}</h2><select aria-label="${en ? "Estimate category" : "待估分类"}" data-board-category><option value="">${en ? "All categories" : "全部分类"}</option></select></div>
     <div class="board-tabs" data-board-tabs></div>
     <div data-board-list aria-live="polite"></div>
-    <button class="secondary" type="button" data-home-more style="width:100%;margin-top:12px">${en ? "See all eligible posts" : "更多待估 ↗"}</button>
+    <div class="actions" style="margin-top:12px">
+      <button class="secondary" type="button" data-home-more>${en ? "See all eligible posts" : "更多待估 ↗"}</button>
+      <button class="secondary" type="button" data-home-accepting>${en ? "Open for interest" : "可登记意向 ↗"}</button>
+    </div>
   </section></div>
   ${guide}
   <section class="panel" style="margin-top:18px">
@@ -2801,6 +2829,7 @@ function renderHome(sorted) {
   void window.ValueIntents?.refreshBadge(true);
   communityBoard(app.querySelector("#home-pick"),"waiting");
   communityBoard(app.querySelector("#home-week"),"summary");
+  app.querySelector("[data-home-accepting]").onclick = () => exploreFromHome({reveal:"accepting",sort:"quality",cat:app.querySelector("#home-pick select").value});
   app.querySelector("[data-home-more]").onclick = () => exploreFromHome({reveal:"eligible", sort:"near-reveal",cat:app.querySelector("#home-pick select").value});
   const form = app.querySelector("#home-find");
   form.onsubmit = event => {
@@ -2898,6 +2927,7 @@ function renderDiscover() {
       </select>
       <select id="revealFilter" aria-label="按估价揭晓状态筛选">
         <option value="all">全部揭晓状态</option><option value="revealed">已达到揭晓门槛</option><option value="waiting">等待更多报价</option><option value="eligible">待揭晓且我还能估价</option>
+        <option value="accepting">${uiLocale==="en"?"Open for my interest":"可登记意向"}</option>
       </select>
       <select id="sort" aria-label="排序方式">
         <option value="newest">最新发布</option><option value="near-reveal">即将揭晓（优先补齐报价）</option><option value="for-you">为你推荐</option><option value="trending">近 7 天热度</option><option value="relevance">搜索匹配度</option><option value="views">最多人围观</option><option value="votes">最多人参与</option>
@@ -2909,6 +2939,7 @@ function renderDiscover() {
       <div><strong id="discover-cold-start-title">第一次来？从感兴趣的方向开始</strong><p class="muted">选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。</p></div>
       <div class="cold-start-actions">
         <button type="button" data-discover-eligible>帮人揭晓</button>
+        <button type="button" class="secondary" data-discover-accepting>${uiLocale==="en"?"Open for interest":"可登记意向"}</button>
         <button class="secondary" type="button" data-discover-category="闲置好物">闲置好物</button>
         <button class="secondary" type="button" data-discover-category="技能服务">技能服务</button>
         <button class="secondary" type="button" data-discover-category="奇怪需求">奇怪需求</button>
@@ -2942,7 +2973,11 @@ function renderDiscover() {
   };
   const syncSortHint=()=>{
     if (!sortHint) return;
-    if (reveal.value === "eligible" && sort.value === "near-reveal") {
+    if (reveal.value === "accepting") {
+      sortHint.textContent = uiLocale === "en"
+        ? "Open after five estimates. Your own posts, full queues and your existing active or answered requests are excluded. Interest carries no commitment."
+        : "只显示满 5 份估价且创作者已开启意向的作品。已排除自己发布、队列已满、你已登记待确认或已收到答复的作品。登记不构成交易承诺。";
+    } else if (reveal.value === "eligible" && sort.value === "near-reveal") {
       sortHint.textContent = uiLocale === "en"
         ? "Unrevealed posts only, with the closest to five first. Your posts and posts already estimated on this browser are excluded."
         : "只看还没揭晓的内容，优先显示接近 5 份报价的帖子。已排除你发布的内容和这个浏览器估过的内容。";
@@ -2953,7 +2988,7 @@ function renderDiscover() {
   const queryParams=new URLSearchParams(location.search);
   const allowedSorts=new Set(["newest","near-reveal","for-you","trending","views","votes","price-low","price-high","disagreement","quality","relevance"]);
   const allowedCurrencies=new Set(["","CNY","USD","SGD","HKD","EUR","GBP","JPY"]);
-  const allowedReveal=new Set(["all","revealed","waiting","eligible"]);
+  const allowedReveal=new Set(["all","revealed","waiting","eligible","accepting"]);
   const allowedMedia=new Set(["all","with-image"]);
   const allowedMinVotes=new Set(["0","5","10","20"]);
   const allowedAges=new Set(["all","1d","7d","30d","90d","365d"]);
@@ -3019,7 +3054,9 @@ function renderDiscover() {
       results.innerHTML=items.map(card).join("");
     }else{
       const hasFilters=Boolean(search.value.trim()||category.value||currency.value||reveal.value!=="all"||media.value!=="all"||minVotes.value!=="0"||age.value!=="all");
-      results.innerHTML=hasFilters
+      results.innerHTML=reveal.value==="accepting"
+        ? `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"No matching posts open for interest":"暂时没有符合条件的可登记作品"}</h3><p>${uiLocale==="en"?"Check your existing requests in My space, or clear filters and help other posts reach five estimates.":"已登记的意向可以在我的空间查看。也可以清除筛选，帮更多作品凑齐 5 份估价。"}</p><div class="actions"><button type="button" data-go="space">${uiLocale==="en"?"My space":"我的空间"}</button><button class="secondary" type="button" data-empty-reset>${uiLocale==="en"?"Clear filters":"清除筛选"}</button></div></section>`
+        : hasFilters
         ? `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"No matching posts yet":"暂时没有符合条件的内容"}</h3><p>${uiLocale==="en"?"Try removing a filter or publish the first post in this category.":"可以减少筛选条件，或者发布这个方向的第一条内容。"}</p><div class="actions"><button class="secondary" type="button" data-empty-reset>${uiLocale==="en"?"Clear all filters":"清除全部筛选"}</button><button type="button" data-go="publish">${uiLocale==="en"?"Publish a post":"发布第一条内容"}</button></div></section>`
         : `<section class="empty discovery-empty" aria-labelledby="discover-empty-title"><h3 id="discover-empty-title">${uiLocale==="en"?"Be the first to start a valuation":"这里还没有内容，来开启第一份估价"}</h3><p>${uiLocale==="en"?"Post an item, service, or curious question. The community can then contribute estimates and discussion.":"发布一件闲置物品、一项技能服务，或一个有趣的问题，之后大家就能参与估价和讨论。"}</p><button type="button" data-go="publish">${uiLocale==="en"?"Create the first post":"发布第一条内容"}</button></section>`;
     }
@@ -3095,6 +3132,13 @@ function renderDiscover() {
     if(event.target.closest("[data-empty-reset]")){document.querySelector("#resetDiscover").click();return;}
   });
   document.querySelector("#discover-cold-start").addEventListener("click",event=>{
+    if (event.target.closest("[data-discover-accepting]")) {
+      reveal.value = "accepting";
+      sort.value = "quality";
+      syncSortHint();
+      update();
+      return;
+    }
     if (event.target.closest("[data-discover-eligible]")) {
       reveal.value = "eligible";
       sort.value = "near-reveal";
@@ -6588,6 +6632,12 @@ document.addEventListener("click", async event => {
     return;
   }
 
+  const intentJump = event.target.closest("[data-intent-jump]");
+  if (intentJump) {
+    event.preventDefault();
+    openPost(intentJump.dataset.intentJump,intentJump.dataset.section || "intake");
+    return;
+  }
   const openButton = event.target.closest("[data-open-post]");
   if (openButton) {
     event.preventDefault();

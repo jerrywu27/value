@@ -111,6 +111,8 @@ try {
   assert.equal(limited.ready,true);assert.equal(limited.releaseMode,"catalog");
   assert.equal(limited.checks.complete,true);
   assert.equal(limited.checks.discussions,true);
+  await call("/api/discover?reveal=accepting",{expect:503});
+  await call("/api/me/intents?role=creator",{expect:503});
   await call("/api/me/discussions",{expect:503});
   await call("/api/me/discussions/read",{method:"POST",body:{items:[]},expect:503});
   const listed=(await call("/api/posts")).data;
