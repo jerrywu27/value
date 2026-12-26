@@ -188,6 +188,14 @@ try {
   assert.equal((await api('me/experiments','GET',undefined,noteOwner)).items[0].state,'cancelled');
   await api('me/experiments/action','POST',{id:observing.id,op:'delete'},noteOwner,200,'192.0.2.211');
   console.log('PASS isolated durable-object private observation: baseline, due gate, owner isolation, cancellation and deletion');
+  const typed=await api('posts','POST',{title:'隔离细分类样本',ask:'120',currency:'CNY',category:'闲置好物',subcategory:'goods-digital'},noteOwner,201,'192.0.2.224');
+  const facetQuery='discover?'+new URLSearchParams({q:'隔离细分类样本',category:'闲置好物',subcategory:'goods-digital'});
+  assert.equal((await api(facetQuery)).posts[0].id,typed.id);
+  assert.equal((await api('posts/'+typed.id)).subcategory,'goods-digital');
+  const taxonomy=await api('me/posts/'+typed.id+'/taxonomy','GET',undefined,noteOwner);
+  await api('me/posts/'+typed.id+'/taxonomy','PUT',{subcategory:'goods-home',revision:taxonomy.revision},noteOwner,200,'192.0.2.224');
+  assert.equal((await api(facetQuery)).total,0);
+  console.log('PASS isolated durable-object typed publication, exact facet search and owner reclassification');
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
   const prepared=(await api('me/recovery-code/prepare','POST',{})).code;

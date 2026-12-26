@@ -39,7 +39,7 @@
   }
   function describe(f){
     const terms=f.q?[...new Set(f.q.split(/\s+/).filter(Boolean))].slice(0,5).join(" "):"";
-    return [terms?"“"+terms+"”":"",category(f.category),f.currency,trigger(f),
+    return [terms?"“"+terms+"”":"",category(f.category),f.subcategory?window.ValueTaxonomy?.label(f.category,f.subcategory):"",f.currency,trigger(f),
       f.media==="with-image"?t("有图","With images"):"",
       f.age!=="all"?t("近 "+parseInt(f.age,10)+" 天","Last "+parseInt(f.age,10)+" days"):""].filter(Boolean).join(" · ");
   }

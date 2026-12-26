@@ -50,7 +50,8 @@ export default {
     "0047_interest_details.sql",
     "0048_search_alerts.sql",
     "0049_blind_estimate_notes.sql",
-    "0050_creator_experiments.sql"
+    "0050_creator_experiments.sql",
+    "0051_post_taxonomy.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -238,7 +239,9 @@ export default {
       "evidence_prior_estimates",
       "intake_open",
       "intake_revision",
-      "note_context_version"
+      "note_context_version",
+      "subcategory",
+      "taxonomy_revision"
     ],
     "recovery_candidates": [
       "key_hash",
@@ -316,6 +319,7 @@ export default {
     "idx_saved_posts_post",
     "post_intents_post_state",
     "post_intents_visitor_recent",
+    "posts_active_subcategory",
     "posts_open_intake",
     "recovery_candidates_expiration",
     "search_receipt_expiry"
@@ -348,6 +352,7 @@ export default {
     "post_media_deletion_guard_insert",
     "post_media_deletion_guard_update",
     "post_media_limit_insert",
+    "post_taxonomy_changed",
     "posts_media_deletion_guard_insert",
     "posts_media_deletion_guard_update",
     "saved_watch_cap",

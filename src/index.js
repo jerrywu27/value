@@ -1,6 +1,7 @@
 import {researchFilter,researchReport,CONTEXTS as EVIDENCE_CONTEXTS} from "./research.js";
 import {parseBlindNote,blindNotes,removeBlindNote} from "./blind-notes.js";
 import {experimentStartInput,startExperiment,listExperiments,transitionExperiment} from "./creator-experiments.js";
+import {validSubcategory} from "../public/taxonomy.js";
 import {searchAlerts} from "./search-alerts.js";
 import manifest from "./release-manifest.js";
 import {resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,ownerIdentityApi} from "./owner-identity.js";
@@ -1085,6 +1086,8 @@ function discoveryFilters(params) {
   const reveal = params.get("reveal") || "all";
   const media = params.get("media") || "all";
   const minVotesRaw = params.get("minVotes") || "0";
+  const subcategory=params.get("subcategory")||"";
+  if(params.getAll("subcategory").length>1||!validSubcategory(category,subcategory,true))return null;
   const age = params.get("age") || "all";
   const sort = params.get("sort") || "newest";
   if (!["", ...ALLOWED_CATEGORIES].includes(category) ||
@@ -1097,10 +1100,10 @@ function discoveryFilters(params) {
     return null;
   }
 
-  return {q:query,category,currency,reveal,media,minVotes:minVotesRaw,age,sort,searchTerms};
+  return {q:query,category,currency,reveal,media,minVotes:minVotesRaw,age,sort,searchTerms,...(subcategory?{subcategory}:{})};
 }
 function discoveryWhere(request, viewerHash, filters, snapshotCreatedAt="", snapshotId="") {
-  const {category,currency,reveal,media,minVotes,age,sort,searchTerms}=filters;
+  const {category,currency,reveal,media,minVotes,age,sort,searchTerms,subcategory}=filters;
   const filterClauses = ["p.status = 'active'"];
   const filterArgs = [];
   if (snapshotCreatedAt && snapshotId) {
@@ -1117,6 +1120,7 @@ function discoveryWhere(request, viewerHash, filters, snapshotCreatedAt="", snap
     filterClauses.push("p.category = ?");
     filterArgs.push(category);
   }
+  if(subcategory){filterClauses.push("p.subcategory = ?");filterArgs.push(subcategory==="unclassified"?"":subcategory);}
   if (currency) {
     filterClauses.push("p.currency = ?");
     filterArgs.push(currency);
@@ -1266,6 +1270,24 @@ export default {
       if(evidencePath) {
         let id;try{id=decodeURIComponent(evidencePath[1])}catch{return json({error:"INVALID_POST_ID"},400)}
         return await manageEvidence(request,env,id);
+      }
+      const taxonomyPath=url.pathname.match(/^\/api\/me\/posts\/([^/]+)\/taxonomy$/);
+      if(taxonomyPath){
+        if(!["GET","PUT"].includes(method))return json({error:"METHOD_NOT_ALLOWED"},405);
+        const id=taxonomyPath[1];if(!validId(id)||url.search)return json({error:"NOT_FOUND"},404);
+        const owner=await resolveOwnerHash(request,env.DB);if(!owner)return json({error:"CREATOR_IDENTITY_REQUIRED"},401);
+        const rate=await enforceRateLimit(env,request,method==="GET"?"taxonomy-read":"taxonomy-write",method==="GET"?90:30,15*60);
+        if(!rate.allowed)return rateLimited(rate.retryAfter);
+        const editable="(status='active' OR (status='hidden' AND creator_paused=1))";
+        const lookup=()=>env.DB.prepare("SELECT title,category,subcategory,taxonomy_revision AS revision,evidence_prior_estimates AS prior FROM posts WHERE id=? AND owner_hash=? AND "+editable).bind(id,owner);
+        const post=await lookup().first();if(!post)return json({error:"NOT_FOUND"},404);
+        if(method==="GET")return json(post);
+        const body=await readJson(request);
+        if(!body||typeof body!=="object"||Object.keys(body).sort().join(",")!=="revision,subcategory"||!Number.isSafeInteger(body.revision)||body.revision<0||!validSubcategory(post.category,body.subcategory))return json({error:"INVALID_SUBCATEGORY"},400);
+        const result=await env.DB.batch([
+          env.DB.prepare("UPDATE posts SET subcategory=? WHERE id=? AND owner_hash=? AND taxonomy_revision=? AND "+editable).bind(body.subcategory,id,owner,body.revision),lookup()]);
+        if(!result[1].results.length)return json({error:"NOT_FOUND"},404);
+        return Number(result[0].meta?.changes)>0?json(result[1].results[0]):json({error:"TAXONOMY_CHANGED"},409);
       }
       if(url.pathname==="/api/me/experiments" || url.pathname==="/api/me/experiments/start" || url.pathname==="/api/me/experiments/action"){
         const list=url.pathname==="/api/me/experiments",start=url.pathname.endsWith("/start");
@@ -1936,7 +1958,7 @@ export default {
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.currency, CASE WHEN p.status = 'hidden' AND p.creator_paused = 1 THEN 'closed' ELSE p.status END AS status, p.views, p.created_at,
-            COALESCE(s.votes, 0) AS votes,
+            COALESCE(s.votes, 0) AS votes,p.subcategory,
             CASE WHEN COALESCE(s.votes, 0) >= 5 THEN s.median_minor ELSE NULL END AS median_minor
           FROM posts p LEFT JOIN bid_stats s ON s.post_id = p.id
           WHERE p.owner_hash = ?
@@ -1957,7 +1979,7 @@ export default {
         ]);
         const totalCount = Number(totalRow?.total || 0);
         const items = (rows.results || []).map(row => ({
-          id: row.id, title: row.title, category: row.category,
+          id: row.id, title: row.title, category: row.category,...(row.subcategory?{subcategory:row.subcategory}:{}),
           currency: row.currency || "CNY", status: row.status,
           views: Number(row.views || 0), votes: Number(row.votes || 0),
           median: row.median_minor == null ? null :
@@ -3096,7 +3118,7 @@ export default {
         const commentSignalsJoin = needsCommentSignals ? "LEFT JOIN comment_signals cs ON cs.post_id = p.id" : "";
         const { results = [] } = await env.DB.prepare(`
           WITH filtered_posts AS (
-            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash, p.evidence_description, p.evidence_limits, p.evidence_context, p.evidence_prior_estimates
+            SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key, p.created_at, p.owner_hash, p.evidence_description, p.evidence_limits, p.evidence_context, p.evidence_prior_estimates,p.subcategory
             FROM posts p
             WHERE ${filterSql}
           ),
@@ -3122,7 +3144,7 @@ export default {
             FROM ranked_bids GROUP BY post_id
           )
           SELECT p.id, p.title, p.category, p.ask_minor, p.currency, p.views, p.image_key,
-            p.evidence_description,p.evidence_limits,p.evidence_context,p.evidence_prior_estimates,
+            p.evidence_description,p.evidence_limits,p.evidence_context,p.evidence_prior_estimates,p.subcategory,
             COALESCE(b.votes, 0) AS votes, b.average_minor, b.median_minor, b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_display_name,
             CASE WHEN ? <> '' AND cp.owner_hash = ? THEN 1 ELSE 0 END AS creator_is_own,
@@ -3147,7 +3169,7 @@ export default {
           const revealed = votes >= MIN_REVEAL_VOTES;
           const postCurrency = post.currency || "CNY";
           return {
-            id: post.id, title: post.title, category: post.category,
+            id: post.id, title: post.title, category: post.category,...(post.subcategory?{subcategory:post.subcategory}:{}),
             creator: post.creator_public_id ? {
               publicId: post.creator_public_id,
               displayName: post.creator_display_name || "值不值创作者",
@@ -3286,7 +3308,7 @@ export default {
         }
         const { results = [] } = await env.DB.prepare(`
           WITH active_posts AS (
-            SELECT id, title, category, ask_minor, currency, views, image_key, created_at
+            SELECT id, title, category, ask_minor, currency, views, image_key, created_at,subcategory
             FROM posts
             WHERE status = 'active'
             ORDER BY created_at DESC, id DESC
@@ -3321,6 +3343,7 @@ export default {
             p.category,
             p.ask_minor,
             p.currency,
+            p.subcategory,
             p.views,
             p.image_key,
             COALESCE(b.votes, 0) AS votes,
@@ -3342,7 +3365,7 @@ export default {
           return {
             id: post.id,
             title: post.title,
-            category: post.category,
+            category: post.category,...(post.subcategory?{subcategory:post.subcategory}:{}),
             imageUrl: post.image_key ? "/media/" + post.image_key : null,
             currency: post.currency || "CNY",
             ask: revealed && post.ask_minor !== null ? Number(post.ask_minor) / currencyScale(post.currency || "CNY") : null,
@@ -3387,7 +3410,7 @@ export default {
             b.q1_minor, b.q3_minor, b.minimum_minor, b.maximum_minor,
             cp.public_id AS creator_public_id, cp.display_name AS creator_name,
             COALESCE((SELECT 1 FROM bids viewer_bid WHERE viewer_bid.post_id = p.id AND viewer_bid.voter_id = ? LIMIT 1), 0) AS viewer_has_estimated,
-            p.owner_hash,p.note_context_version
+            p.owner_hash,p.note_context_version,p.subcategory
           FROM posts p
           LEFT JOIN bid_stats b ON b.post_id = p.id
           LEFT JOIN creator_profiles cp ON cp.owner_hash = p.owner_hash AND cp.is_public = 1
@@ -3402,7 +3425,7 @@ export default {
           viewerOwnerId === post.owner_hash);
         const galleryKeys = (post.gallery_keys || post.image_key || "").split("|").filter(Boolean);
         return json({
-          id: post.id, title: post.title, category: post.category, imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
+          id: post.id, title: post.title, category: post.category,...(post.subcategory?{subcategory:post.subcategory}:{}), imageUrl: galleryKeys[0] ? "/media/" + galleryKeys[0] : null,
           imageUrls: galleryKeys.map(key => "/media/" + key), currency: postCurrency, evidence:evidenceView(post),
           ...(!revealed?{noteContext:Number(post.note_context_version||0)}:{}),
           creatorPublicId: post.creator_public_id || null, creatorName: post.creator_name || null,
@@ -3436,6 +3459,8 @@ export default {
         const imageKeys = requestedImageKeys;
         const imageKey = imageKeys[0] || null;
         const category = body?.category;
+        const subcategory=body?.subcategory===undefined?"":body.subcategory;
+        if(!validSubcategory(category,subcategory))return json({error:"INVALID_SUBCATEGORY"},400);
         const currency = typeof body?.currency === "string" ? body.currency.toUpperCase() : "CNY";
         const askMinor = ALLOWED_CURRENCIES.includes(currency) ? parseMinorAmount(body?.ask, currency) : null;
         const evidence=evidenceInput(body?.evidence,category);
@@ -3467,10 +3492,10 @@ export default {
         const publishStatements = [
           env.DB.prepare(`
             INSERT INTO posts (id, title, category, ask, currency, views, ask_minor, owner_hash, image_key,
-              evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,intake_open,intake_revision)
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END,?,?)
+              evidence_description,evidence_limits,evidence_context,evidence_revision,evidence_updated_at,intake_open,intake_revision,subcategory)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END,?,?,?)
           `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey,
-            evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion,+acceptInterest,acceptInterest?intentVersion():null),
+            evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion,+acceptInterest,acceptInterest?intentVersion():null,subcategory),
           ...imageKeys.map((key, position) =>
             env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
           )
@@ -3487,7 +3512,7 @@ export default {
         return applyNewOwnerCookie(json({
           id,
           title,
-          category,
+          category,...(subcategory?{subcategory}:{}),
           imageUrl: imageKey ? "/media/" + imageKey : null,
           currency,
           ask: askMinor / currencyScale(currency),

@@ -505,6 +505,7 @@
   #marketContent .valuation-metric strong {font-size:19px}
   #marketContent .valuation-metric:last-child {grid-column:1/-1}
 }
+.taxonomy-dialog{width:min(92vw,560px);max-height:90vh;overflow:auto}.taxonomy-dialog select,[data-taxonomy-ui] select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}[data-taxonomy-ui]{min-width:0}
 #creator-experiments{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}#creator-experiments summary{cursor:pointer;font-weight:650}.experiment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}.experiment-grid>div{border:1px solid var(--line);border-radius:9px;padding:10px}.experiment-form select{max-width:100%;min-width:0}.experiment-entry{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px}.experiment-entry progress{width:100%;height:12px}
 #creator-outcomes,.outcome-public,.outcome-entry {margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
 #creator-outcomes summary,.outcome-public summary {cursor:pointer;font-weight:bold}
@@ -666,7 +667,8 @@ const routeImports=Object.freeze({
   market:()=>import("/market-tools.js"),
   research:()=>import("/research.js"),
   outcomes:()=>import("/outcomes.js"),
-  experiments:()=>import("/creator-experiments.js")
+  experiments:()=>import("/creator-experiments.js"),
+  taxonomy:()=>import("/taxonomy.js")
 });
 function ensureRouteAsset(name) {
   if(routeAssetsReady.has(name))return Promise.resolve();
@@ -692,6 +694,7 @@ function readPublishDraft() {
       ask: typeof value.ask === "string" ? value.ask.slice(0, 24) : "",
       currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(value.currency) ? value.currency : "CNY",
       category: ["闲置好物","技能服务","奇怪需求"].includes(value.category) ? value.category : "闲置好物",
+      subcategory:typeof value.subcategory==="string"?value.subcategory.slice(0,40):"",
       evidence: {description:typeof value.evidence?.description==="string"?value.evidence.description.slice(0,600):"",
         limits:typeof value.evidence?.limits==="string"?value.evidence.limits.slice(0,250):"", context:typeof value.evidence?.context==="string"?value.evidence.context.slice(0,20):""}
     };
@@ -704,6 +707,7 @@ function savePublishDraft(draft) {
       ask: String(draft.ask || "").slice(0, 24),
       currency: ["CNY","USD","SGD","HKD","EUR","GBP","JPY"].includes(draft.currency) ? draft.currency : "CNY",
       category: ["闲置好物","技能服务","奇怪需求"].includes(draft.category) ? draft.category : "闲置好物",
+      subcategory:String(draft.subcategory||"").slice(0,40),
       evidence: {description:String(draft.evidence?.description||"").slice(0,600),limits:String(draft.evidence?.limits||"").slice(0,250),context:String(draft.evidence?.context||"").slice(0,20)},
       savedAt: Date.now()
     }));
@@ -1046,6 +1050,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   if (catalogOnly) return renderCatalog();
   window.ValueOutcomes?.refreshLocale();
   window.ValueExperiments?.refreshLocale();
+  window.ValueTaxonomy?.refreshLocale();
   window.ValueEvidence?.refreshLocale();
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
@@ -1720,7 +1725,7 @@ function card(post) {
     ${coverHtml}
     ${creatorHtml}
     <div class="card-top">
-      <span>${esc(post.category)} · ${votes} 人已报价</span>
+      <span>${esc(post.category)}${post.subcategory&&window.ValueTaxonomy?" · "+esc(ValueTaxonomy.label(post.category,post.subcategory)):""} · ${votes} 人已报价</span>
       <span>${Number(post.views || 0)} 次围观</span>
     </div>
 
@@ -1835,6 +1840,7 @@ function renderPublish() {
         <option value="技能服务">技能服务</option>
         <option value="奇怪需求">奇怪需求</option>
       </select>
+      <label data-taxonomy-ui><span data-taxonomy-label>${uiLocale==="en"?"Subcategory (optional)":"细分类（可选）"}</span><select id="subcategory"></select></label>
       <div class="evidence-widget" id="publishEvidence" data-evidence-widget></div>
       <label class="intake-opt" data-intent-content>
         <input type="checkbox" id="acceptInterest" autocomplete="off">
@@ -1888,6 +1894,9 @@ function renderPublish() {
       draftStatus.textContent = "已带入行情分类和币种，请填写自己的心理价";
     }
   }
+  const subcategoryInput=document.querySelector("#subcategory");
+  ValueTaxonomy.fill(subcategoryInput,categoryInput.value,restoredDraft?.subcategory||history.state?.publishFrom?.subcategory||"");
+  categoryInput.addEventListener("change",()=>ValueTaxonomy.fill(subcategoryInput,categoryInput.value));
   const evidenceShell=document.querySelector("#publishEvidence");
   const evidenceWidget=window.ValueEvidence.fields(evidenceShell,categoryInput.value,()=>categoryInput.value,restoredDraft?.evidence);
   categoryInput.addEventListener("change",()=>evidenceWidget.category());
@@ -1904,7 +1913,7 @@ function renderPublish() {
   const persistPublishDraft = () => {
     if (publishDraftTimer) clearTimeout(publishDraftTimer);
     publishDraftTimer = setTimeout(() => {
-      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value,evidence:evidenceWidget.value()});
+      const saved = savePublishDraft({title:titleInput.value,ask:askInput.value,currency:currencyInput.value,category:categoryInput.value,subcategory:subcategoryInput.value,evidence:evidenceWidget.value()});
       if (draftStatus) draftStatus.textContent = saved ? "草稿已自动保存到此浏览器" : "浏览器存储不可用，草稿无法保存";
     }, 250);
   };
@@ -1912,6 +1921,7 @@ function renderPublish() {
     clearTimeout(publishDraftTimer);
     clearPublishDraft();
     titleInput.value = ""; askInput.value = ""; currencyInput.value = "CNY"; categoryInput.value = "闲置好物";
+    ValueTaxonomy.fill(subcategoryInput,categoryInput.value);
     document.querySelector("#acceptInterest").checked = false;
     evidenceWidget.clear();
     setMoneyInputCurrency(askInput, currencyInput.value);
@@ -1928,7 +1938,7 @@ function renderPublish() {
   const updatePublishPreview = () => {
     const title = titleInput.value.trim();
     previewTitle.textContent = title || "你的内容标题会显示在这里";
-    previewCategory.textContent = categoryInput.value;
+    previewCategory.textContent = categoryInput.value+(subcategoryInput.value?" · "+ValueTaxonomy.label(categoryInput.value,subcategoryInput.value):"");
     ValueEvidence.preview(document.querySelector("#publishEvidencePreview"),evidenceWidget.value());
     previewPrice.textContent = validMoneyInput(askInput.value, currencyInput.value)
       ? money(askInput.value, currencyInput.value)
@@ -1937,7 +1947,7 @@ function renderPublish() {
     previewImages.textContent = !mediaEnabled ? (uiLocale === "en" ? "Text only" : "纯文字") : uploadedImageKeys.length ? `已添加 ${uploadedImageKeys.length}/6 张图片` : "尚未添加图片";
     updatePublishProgress();
   };
-  [titleInput, askInput, currencyInput, categoryInput, evidenceShell].forEach(input => {
+  [titleInput, askInput, currencyInput, categoryInput, subcategoryInput, evidenceShell].forEach(input => {
     input.addEventListener("input", updatePublishPreview);
     input.addEventListener("change", updatePublishPreview);
     input.addEventListener("input", persistPublishDraft);
@@ -2036,7 +2046,7 @@ function renderPublish() {
     try {
       createdPost = await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value(), acceptInterest:form.querySelector("#acceptInterest").checked })
+        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value(), acceptInterest:form.querySelector("#acceptInterest").checked,subcategory:subcategoryInput.value })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
@@ -2111,7 +2121,7 @@ async function renderDetail(id) {
   app.innerHTML = `<section class="panel">
     <button class="back" data-go="discover">← 返回列表</button>
     <div class="card-top">
-      <span>${esc(post.category)} · ${Number(post.views || 0)} 次围观</span>
+      <span>${esc(post.category)} · <span data-taxonomy-ui data-tax-category="${esc(post.category)}" data-tax-value="${esc(post.subcategory||"")}">${esc(ValueTaxonomy.label(post.category,post.subcategory))}</span> · ${Number(post.views || 0)} 次围观</span>
       <span>${votes} 人参与估价</span>
     </div>
     <h1 class="detail-title">${esc(post.title)}</h1>
@@ -3059,6 +3069,7 @@ function renderDiscover() {
       </select>
     </div>
     <div class="filters">
+      <label data-taxonomy-ui><span data-taxonomy-label>${uiLocale==="en"?"Subcategory":"细分类"}</span><select id="subcategoryFilter" aria-label="${uiLocale==="en"?"Filter by subcategory":"按细分类筛选"}"></select></label>
       <select id="mediaFilter" aria-label="按图片筛选">
         <option value="all">全部内容</option><option value="with-image">仅看有图内容</option>
       </select>
@@ -3101,7 +3112,7 @@ function renderDiscover() {
     <div data-search-offer></div>
     <div id="results" aria-live="polite"></div>
   </section>`;
-  const search=document.querySelector("#search"), category=document.querySelector("#filter");
+  const search=document.querySelector("#search"), category=document.querySelector("#filter"),subcategory=document.querySelector("#subcategoryFilter");
   const reveal=document.querySelector("#revealFilter"), currency=document.querySelector("#currencyFilter");
   const media=document.querySelector("#mediaFilter"), minVotes=document.querySelector("#minVotesFilter");
   const age=document.querySelector("#ageFilter");
@@ -3143,6 +3154,8 @@ function renderDiscover() {
   const allowedAges=new Set(["all","1d","7d","30d","90d","365d"]);
   search.value=(queryParams.get("q")||"").slice(0,100);
   if([...category.options].some(option=>option.value===queryParams.get("cat")))category.value=queryParams.get("cat");
+  ValueTaxonomy.fill(subcategory,category.value,queryParams.get("subcategory")||"",true);
+  if(queryParams.get("subcategory")&&subcategory.value!==queryParams.get("subcategory"))toast(uiLocale==="en"?"This subcategory is not available for the selected category; the subcategory filter was cleared.":"细分类与大类不匹配，已清除细分类筛选。");
   if(allowedCurrencies.has(queryParams.get("currency")||""))currency.value=queryParams.get("currency")||"";
   if(allowedReveal.has(queryParams.get("reveal")))reveal.value=queryParams.get("reveal");
   if(allowedMedia.has(queryParams.get("media")))media.value=queryParams.get("media");
@@ -3154,7 +3167,7 @@ function renderDiscover() {
   // Re-scan a small overlap and advance by the unique rows found to reduce missed cards.
   const discoveryPageOverlap=20;
   const syncUrl=()=>{
-    const url=new URL(location.href), values={q:search.value,cat:category.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,age:age.value==="all"?"":age.value,sort:sort.value==="newest"?"":sort.value};
+    const url=new URL(location.href), values={q:search.value,cat:category.value,subcategory:subcategory.value,currency:currency.value,reveal:reveal.value==="all"?"":reveal.value,media:media.value==="all"?"":media.value,minVotes:minVotes.value==="0"?"":minVotes.value,age:age.value==="all"?"":age.value,sort:sort.value==="newest"?"":sort.value};
     for(const [key,value] of Object.entries(values)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}
     history.replaceState(null,"",url.pathname+url.search+url.hash);
   };
@@ -3194,6 +3207,7 @@ function renderDiscover() {
   const params=()=>{
     const normalizedQuery=(search.value||"").normalize("NFKC").trim().slice(0,100);
     const values={q:normalizedQuery,category:category.value,currency:currency.value,reveal:reveal.value,media:media.value,minVotes:minVotes.value,age:age.value,sort:sort.value,offset:String(offset)};
+    if(subcategory.value)values.subcategory=subcategory.value;
     if(snapshot)values.snapshot=snapshot;
     return new URLSearchParams(values);
   };
@@ -3272,12 +3286,12 @@ function renderDiscover() {
     debounceHandle=setTimeout(()=>fetchPage(false),search===document.activeElement?250:0);
   };
   search.addEventListener("input",update);
-  category.addEventListener("change",update);reveal.addEventListener("change",()=>{syncSortHint();update();});
+  category.addEventListener("change",()=>{ValueTaxonomy.fill(subcategory,category.value,"",true);update()});subcategory.addEventListener("change",update);reveal.addEventListener("change",()=>{syncSortHint();update();});
   currency.addEventListener("change",update);media.addEventListener("change",update);
   minVotes.addEventListener("change",update);age.addEventListener("change",update);sort.addEventListener("change",()=>{syncSortHint();update();});
   syncSortHint();
   document.querySelector("#resetDiscover").addEventListener("click",()=>{
-    search.value="";category.value="";reveal.value="all";currency.value="";media.value="all";minVotes.value="0";age.value="all";sort.value="newest";syncSortHint();update();search.focus();
+    search.value="";category.value="";ValueTaxonomy.fill(subcategory,category.value,"",true);reveal.value="all";currency.value="";media.value="all";minVotes.value="0";age.value="all";sort.value="newest";syncSortHint();update();search.focus();
   });
   results.addEventListener("click",event=>{
     if(event.target.closest("[data-load-more]")){fetchPage(true);return;}
@@ -3301,7 +3315,7 @@ function renderDiscover() {
     const choice=event.target.closest("[data-discover-category]");
     if(!choice)return;
     category.value=choice.dataset.discoverCategory;
-    update();
+    ValueTaxonomy.fill(subcategory,category.value,"",true);update();
   });
   update();
 }
@@ -4481,7 +4495,7 @@ async function loadCreatorAnalytics(windowDays = Number(document.querySelector("
 
 function creatorCardMarkup(item) {
   return `<article class="card" data-creator-card data-post-id="${esc(item.id)}" data-search="${esc((item.title + " " + item.category).toLocaleLowerCase())}" data-status="${esc(item.status)}" data-views="${Number(item.views || 0)}" data-votes="${Number(item.votes || 0)}" data-created="${esc(item.createdAt || "")}">
-    <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed", "deleted"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)} · ${Number(item.votes || 0)} 份报价</span><span>累计 ${Number(item.views || 0)} 次内容触达</span></div>
+    <div class="card-top"><label><input type="checkbox" data-creator-select="${esc(item.id)}" ${["active", "closed", "deleted"].includes(item.status) ? "" : "disabled"}> 选择</label><span>${esc(item.category)}${window.ValueTaxonomy?" · "+esc(ValueTaxonomy.label(item.category,item.subcategory)):""} · ${Number(item.votes || 0)} 份报价</span><span>累计 ${Number(item.views || 0)} 次内容触达</span></div>
     <h3><a href="#item=${encodeURIComponent(item.id)}" data-open-post="${esc(item.id)}">${esc(item.title)}</a></h3>
     <div class="sub">${item.status === "active" ? "公开中" : item.status === "closed" ? "已暂停" : item.status === "hidden" ? "平台隐藏" : "已删除"}</div>
     <div class="price">${item.revealed && Number.isFinite(Number(item.median)) ? "群体中位数 " + money(item.median, item.currency) : "尚未达到 5 份报价揭晓门槛"}</div>
@@ -4496,6 +4510,7 @@ function creatorCardMarkup(item) {
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
         ${window.ValueOutcomes?.manage(item.id) || ""}
+        ${window.ValueTaxonomy?.button(item.id)||""}
         ${item.status==="active" ? window.ValueExperiments?.button(item.id,item.title)||"" : ""}
         ${window.ValueEvidence?.button(item.id) || ""}
         ${item.status==="active" ? window.ValueIntents?.creatorButton(item.id) || "" : ""}
@@ -5541,7 +5556,7 @@ function syncMarketUrl(currency, days, category) {
   // Preserve explicit public research filters across refreshes; the private
   // what-if price and manually selected posts never belong in this URL.
   const originalQuery = new URLSearchParams(location.search);
-  for (const field of ["q","category","currency","context","days","omit"]) {
+  for (const field of ["q","category","currency","context","days","omit","subcategory"]) {
     const k = "research_" + field;
     if (originalQuery.has(k)) params.set(k, originalQuery.get(k));
   }
@@ -5970,7 +5985,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="market"?["market","research"]:page==="space"?["market","outcomes","experiments"]:[];
+  const assets=page==="market"?["market","research","taxonomy"]:page==="space"?["market","outcomes","experiments","taxonomy"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
@@ -7063,6 +7078,7 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
+    if(!["#rank","#compare","#admin","#estimates","#discussions"].includes(location.hash))void ensureRouteAsset("taxonomy").catch(()=>{});
     if(location.hash==="#market")void Promise.allSettled([
       ensureRouteAsset("market"),ensureRouteAsset("research"),import("/research-math.js")
     ]);

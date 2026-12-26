@@ -2,7 +2,7 @@
 
 一个让大家独立估价、在达到人数门槛后揭晓群体判断的价格社交产品。
 
-[创作者经营实验台：行动、真实窗口与复盘](docs/CREATOR_EXPERIMENTS.md) · [盲估判断手记：封存、私密对照与删除](docs/BLIND_NOTES.md) · [同规格估价研究台：筛选、样本口径与局限](docs/RESEARCH_LAB.md) · [弱网首屏：改动、实测与复测方法](docs/ROUTE_STARTUP.md)
+[分层发现与同类研究：16 个可选细分类](docs/TAXONOMY.md) · [创作者经营实验台：行动、真实窗口与复盘](docs/CREATOR_EXPERIMENTS.md) · [盲估判断手记：封存、私密对照与删除](docs/BLIND_NOTES.md) · [同规格估价研究台：筛选、样本口径与局限](docs/RESEARCH_LAB.md) · [弱网首屏：改动、实测与复测方法](docs/ROUTE_STARTUP.md)
 
 ## 本地开发
 

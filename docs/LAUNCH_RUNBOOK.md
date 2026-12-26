@@ -11,7 +11,7 @@
 - Worker 配置：`wrangler.jsonc`
 - Worker 入口：`src/worker.js`，业务逻辑：`src/index.js`
 - 静态站点：`public/`
-- 数据库迁移：`migrations/`，当前共 50 个迁移文件（0001–0050）
+- 数据库迁移：`migrations/`，当前共 51 个迁移文件（0001–0051）
 
 ## 开发体验区
 
@@ -97,6 +97,7 @@
 0048_search_alerts.sql
 0049_blind_estimate_notes.sql
 0050_creator_experiments.sql
+0051_post_taxonomy.sql
 ```
 
 执行规则：
@@ -199,7 +200,7 @@ Cloudflare 全球 Preview 可访问，不代表中国大陆各运营商网络均
 - 发布成功处理器把新内容 ID 声明在 try 块内部、在块外使用，导致真实浏览器成功写入后无法跳转；已修复并增加回归覆盖。
 - 讨论分页和 100 项媒体资产列表复用编号绑定参数，评论举报状态按批查询，不会因重复绑定或高回复量超出 D1 参数上限。
 
-**重要：** 以上是本地验收。真实 Cloudflare Preview 的 D1/R2 资源隔离、迁移 0039 至 0050、Turnstile 正式配置、真实网络及远程浏览器验收仍需在 Cloudflare 控制台核实；生产资源未经核实，不执行任何写入或迁移。
+**重要：** 以上是本地验收。真实 Cloudflare Preview 的 D1/R2 资源隔离、迁移 0039 至 0051、Turnstile 正式配置、真实网络及远程浏览器验收仍需在 Cloudflare 控制台核实；生产资源未经核实，不执行任何写入或迁移。
 
 ## 我的估价与无图发布验收
 

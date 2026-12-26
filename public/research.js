@@ -1,4 +1,5 @@
 import { researchSummary } from "./research-math.js";
+import {subcategoryLabel} from "./taxonomy.js";
 const t=(zh,en)=>uiLocale==="en"?en:zh;
 const groups={"闲置好物":[["new","全新","New"],["like_new","接近全新","Like new"],["used","使用过","Used"],["repair","待修","Needs repair"]],"技能服务":[["remote","线上交付","Remote"],["onsite","线下交付","On site"],["hybrid","混合交付","Hybrid"]],"奇怪需求":[["idea","初步想法","Early idea"],["specified","要求明确","Specified"],["flexible","可协商","Flexible"]]};
 const names={"闲置好物":"Second-hand goods","技能服务":"Services","奇怪需求":"Unusual requests"};
@@ -21,6 +22,7 @@ function mount(root) {
     <p>${t("想知道同型号、相近成色的物品被估多少？输入型号或规格，逐条核对公开信息，再选择可比样本。","Search by model or specification, inspect the evidence, then choose the posts you consider comparable.")}</p>
     <form autocomplete="off"><div class="research-fields">
       <label>${t("分类","Category")}<select name="category">${opts(Object.keys(groups).map(k=>[k,t(k,names[k])]))}</select></label>
+      <label><span data-taxonomy-label>${t("细分类","Subcategory")}</span><select name="subcategory"></select></label>
       <label>${t("币种","Currency")}<select name="currency">${opts(currencies.map(c=>[c,c]))}</select></label>
       <label>${t("发布时段","Posting window")}<select name="days">${opts([30,90,365].map(n=>[String(n),t("近 "+n+" 天","Last "+n+" days")]))}</select></label>
       <label>${t("成色 / 交付 / 需求阶段","Condition / delivery / stage")}<select name="context"></select></label></div>
@@ -37,13 +39,14 @@ function mount(root) {
   fields.days.value=["30","90","365"].includes(f0.days)?f0.days:"90";
   const refreshContext=()=>{fields.context.innerHTML=opts([["",t("不限（包含未说明）","Any, including unspecified")],...groups[fields.category.value].map(([v,zh,en])=>[v,t(zh,en)])]);};
   refreshContext();
+  ValueTaxonomy.fill(fields.subcategory,fields.category.value,f0.subcategory||"",true);
   if(groups[fields.category.value].some(x=>x[0]===f0.context))fields.context.value=f0.context;
   fields.q.value=String(f0.q||"").slice(0,48);
   const omit=/^[A-Za-z0-9_-]{1,100}$/.test(f0.omit||"")?f0.omit:"";
   if(omit)root.querySelector("[data-research-omit]").innerHTML='<p class="muted">'+t("已排除进入研究台时查看的原帖。","The source post is excluded from this search.")+'</p>';
   let sequence=0;
   const invalidate=()=>{sequence++;results.replaceChildren();results.removeAttribute("aria-busy");status.textContent="";};
-  fields.category.addEventListener("change",()=>{refreshContext();invalidate();});
+  fields.category.addEventListener("change",()=>{refreshContext();ValueTaxonomy.fill(fields.subcategory,fields.category.value,"",true);invalidate();});
   form.addEventListener("input",invalidate);
   form.addEventListener("change",invalidate);
   async function run() {
@@ -51,7 +54,7 @@ function mount(root) {
     const q=fields.q.value.trim();
     if([...q].length<2||q.split(/\s+/u).length>4){invalidate();status.textContent=t("请输入 2 至 48 个字符，最多四组词。","Enter 2–48 characters, up to four words.");fields.q.focus();return;}
     results.replaceChildren();status.textContent=t("正在匹配公开样本…","Matching public posts…");results.setAttribute("aria-busy","true");
-    const f={category:fields.category.value,currency:fields.currency.value,context:fields.context.value,days:fields.days.value,q,...(omit?{omit}:{})};
+    const f={category:fields.category.value,currency:fields.currency.value,context:fields.context.value,days:fields.days.value,q,...(fields.subcategory.value?{subcategory:fields.subcategory.value}:{}),...(omit?{omit}:{})};
     try {
       const data=await api("/api/market/research?"+new URLSearchParams(f));
       if(id!==sequence||!root.isConnected)return;
@@ -74,6 +77,7 @@ function showResults(root,data) {
   root.innerHTML=`<p class="research-coverage" data-research-coverage>${t(
     "核查近 "+f.days+" 天该分类/币种最新 "+c.pool+" 帖；命中 "+c.matched+" 帖，核对其中最新 "+c.examined+" 帖。未满 5 份报价 "+c.pending+" 帖，已有报价后改过规格 "+c.revised+" 帖，均不纳入。",
     "Checked the "+c.pool+" newest posts in this category/currency over "+f.days+" days. "+c.matched+" matched; reviewed the newest "+c.examined+". Excluded "+c.pending+" below five estimates and "+c.revised+" revised after estimates.")}${c.poolClipped?t(" 仅扫描最近 200 帖，并非全站普查。"," Only the newest 200 posts were scanned; not an exhaustive search."):""}</p>
+    ${f.subcategory?`<p>${t("仅限细分类：","Subcategory: ")}${esc(subcategoryLabel(f.category,f.subcategory,uiLocale))}</p>`:""}
     <p class="muted">${t("每帖取累计报价的中位数，各帖等权。参考带描述所选帖子中位数的分布，不是个体报价区间、置信区间或真实成交行情。","Each post contributes one median of its lifetime estimates. The band describes selected post medians, not individual bids, statistical confidence or verified sale prices.")}</p>
     <a href="${esc(link.href)}" data-research-link>${t("当前筛选链接（重新查询，不含手选样本与试算价）","Link to these filters (live results, no manual selection or test price)")}</a>
     ${items.length?`<section class="research-bench"><div data-research-summary aria-live="polite"></div>
@@ -81,7 +85,7 @@ function showResults(root,data) {
       <div class="market-line"><h3>${t("样本证据 · 取消勾选不可比条目","Evidence · uncheck unsuitable posts")}</h3><button type="button" class="secondary" data-research-all>${t("重新全选","Select all")}</button></div>
       <div class="research-list">${items.map(r=>`<article data-research-row>
         <label class="research-choice"><input type="checkbox" value="${esc(r.id)}" checked><strong data-evidence-user>${esc(r.title)}</strong></label>
-        <p>${esc(ctxName(r.context))} · ${esc(r.postedAt.slice(0,10))} UTC · ${r.votes} ${t("份报价","estimates")} · ${t("中位数","median")} ${esc(minor(r.medianMinor,f.currency))}</p>
+        <p>${esc(ctxName(r.context))} · ${esc(subcategoryLabel(f.category,r.subcategory,uiLocale))} · ${esc(r.postedAt.slice(0,10))} UTC · ${r.votes} ${t("份报价","estimates")} · ${t("中位数","median")} ${esc(minor(r.medianMinor,f.currency))}</p>
         <p data-evidence-user>${esc(r.description||t("未提供规格说明","No specification supplied"))}</p>
         ${r.limits?`<p class="muted" data-evidence-user>${t("限制：","Limitations: ")}${esc(r.limits)}</p>`:""}
         <a href="#item=${encodeURIComponent(r.id)}" data-open-post="${esc(r.id)}">${t("核对原帖","Inspect source post")} ↗</a></article>`).join("")}</div>`:
@@ -106,6 +110,6 @@ function showResults(root,data) {
   root.querySelector("[data-research-all]").onclick=()=>{for(const cb of root.querySelectorAll('input[type="checkbox"]')){cb.checked=true;selected.add(cb.value);}calculate();};
   price.oninput=calculate;calculate();
 }
-window.ValueResearch={mount,fromPost(post){const u=queryURL({category:post.category,currency:post.currency,context:post.evidence?.context||"",omit:post.id});
+window.ValueResearch={mount,fromPost(post){const u=queryURL({category:post.category,currency:post.currency,context:post.evidence?.context||"",subcategory:post.subcategory||"",omit:post.id});
   history.pushState(null,"",u);render("market");}};
 mount(document.querySelector("#researchLab"));

@@ -1,6 +1,6 @@
 // Private saved discovery filters. Events are sparse shared milestones. No
 // visitor identifiers or stored query text are copied into the event table.
-const fields=["q","category","currency","reveal","media","minVotes","age","sort"];
+const fields=["q","category","currency","reveal","media","minVotes","age","sort","subcategory"];
 const version=()=>crypto.randomUUID().replaceAll("-","");
 const valid=v=>typeof v==="string"&&/^[0-9a-f]{32}$/.test(v);
 const pageSize=20;
