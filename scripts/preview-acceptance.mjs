@@ -11,7 +11,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate:'2025-01-01',
   durableObjects:{PREVIEW_COMMUNITY:{className:'PreviewCommunity',useSQLite:true}},
   bindings:{COMMUNITY_MODE:'sandbox'},host:'127.0.0.1',port:0,
-  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*']}}}
+  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*']}}}
 }));
 async function api(path,method='GET',body,cookie='',status=200,fixtureIP=''){
   const res=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{cookie,'Content-Type':'application/json',...(fixtureIP?{'CF-Connecting-IP':fixtureIP}:{})},body:JSON.stringify(body)});
@@ -21,6 +21,10 @@ async function api(path,method='GET',body,cookie='',status=200,fixtureIP=''){
   return JSON.parse(text);
 }
 try {
+  // Preview crawlers must not receive a generic app shell, or touch the shared DO.
+  const invite=await mf.dispatchFetch("http://localhost/play/case/small-poster?lang=zh-CN",{headers:{cookie:"value_owner=test-not-serialized"}});
+  const first=await invite.text();assert.equal(invite.status,200);assert.equal(invite.headers.get("x-community-mode"),"sandbox");assert.equal(invite.headers.get("set-cookie"),null);
+  assert.match(first,/谁拍板/);assert.doesNotMatch(first,/三组人|test-not-serialized/);
   const state=await api('readiness');
   assert.equal(state.ready && state.sandbox,true);
   const fixtures = (await api('community?mode=all')).items;

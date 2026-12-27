@@ -1,4 +1,4 @@
-import {CASES,SCOPE,CASE_KEY,findCase,dayIndex,cleanShelf,caseFromHash,shareCase} from "./flip-cases.js";
+import {CASES,SCOPE,CASE_KEY,findCase,dayIndex,cleanShelf,caseFromHash,shareCase,caseInvitation} from "./flip-cases.js";
 const n=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 const button=(text,key,fn)=>{const e=n("button",text);e.type="button";e.dataset.caseKey=key;e.onclick=fn;return e;};
 const link=(text,href)=>{const e=n("a",text);e.href=href;return e;};
@@ -54,11 +54,24 @@ function mount(slot,locale,state,shared){
    }));
   }
   const share=button(t("请朋友翻这题 ↗","Share this case ↗"),"share",async()=>{
-   const url=shareCase(location.origin,locale,c.id),payload=t("Worther 编辑虚构小剧场：","Worther editorial fiction: ")+v(c.title)+" "+url;
-   let copied=false;try{await navigator.clipboard.writeText(payload);copied=true;}catch{}
-   if(!share.isConnected)return;
-   note.textContent=copied?t("已复制同题链接，不含你选的角度。","Same case copied without your choice."):t("请复制下面的同题链接。","Copy the same-case link below.");
-   const out=n("textarea");out.readOnly=true;out.value=payload;out.setAttribute("aria-label",t("无剧透同题链接","Spoiler-free case link"));output.replaceChildren(out);if(!copied){out.focus();out.select();}
+   const url=shareCase(location.origin,locale,c.id),invite=caseInvitation(c.id,locale);
+   const intro=t("Worther 虚构小剧场：","Worther editorial fiction: ")+invite.teaser,payload=intro+" "+url;
+   const manual=()=>{const out=n("textarea");out.readOnly=true;out.value=payload;out.setAttribute("aria-label",t("无剧透同题邀请","Spoiler-free case invitation"));output.replaceChildren(out);return out;};
+   const copy=async()=>{
+    let copied=false;try{await navigator.clipboard.writeText(payload);copied=true;}catch{}
+    if(!share.isConnected)return;
+    note.textContent=copied?t("已复制邀请，不含你选的角度。","Invitation copied without your choice."):t("请手动复制下面这段邀请。","Select and copy the invitation below.");
+    const field=manual();if(!copied){field.focus();field.select();}
+   };
+   if(typeof navigator.share!=="function"){await copy();return;}
+   try{
+    await navigator.share({title:invite.title,text:intro,url});
+    if(!share.isConnected)return;note.textContent=t("可另行复制同题邀请。","You can also copy the same-case invitation.");
+   }catch(e){
+    if(!share.isConnected)return;note.textContent=e?.name==="AbortError"?t("已取消。没有自动复制。","Cancelled. Nothing was copied automatically."):t("系统分享不可用，可改为复制。","System sharing is unavailable. You can copy instead.");
+   }
+   const btn=button(t("复制这道题的邀请","Copy case invitation"),"copy-invite",copy);
+   output.replaceChildren(btn);btn.focus({preventScroll:true});
   });actions.append(share);
   const next=button(t("换个脑洞 →","Another case →"),"next",()=>{
     const id=CASES[(CASES.indexOf(c)+1)%CASES.length].id;

@@ -81,7 +81,7 @@ try {
     host: '127.0.0.1', port: 0, resourcePersistencePath: join(state, 'v3'), d1Databases: { DB: databaseId },
     r2Buckets: { MEDIA: bucket }, bindings,
     assets: { directory: join(root, 'public'), binding: 'ASSETS', routerConfig: {
-      has_user_worker: true, static_routing: { user_worker: ['/api/*'] }
+      has_user_worker: true, static_routing: { user_worker: ['/api/*','/play/case','/play/case/*'] }
     } }
   }));
   const db = await mf.getD1Database('DB');
@@ -1196,6 +1196,8 @@ try {
     const before=await snapshot();
     const child=spawn("python3",["scripts/flip-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{child.once("exit",ok);child.once("error",no)}),0);
     assert.deepEqual(await snapshot(),before);pass("first-visit editorial flip, bilingual sharing, category-matched real journeys; no writes to posts, bids, discussions or views");
+    const invite=spawn("python3",["scripts/case-share-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{invite.once("exit",ok);invite.once("error",no)}),0);
+    assert.deepEqual(await snapshot(),before);pass("six bilingual editorial invitations, no-JS unfurl, independent mobile choices, native-share boundary and manual fallback; no business metrics changed");
     const atlas=spawn("python3",["scripts/atlas-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{atlas.once("exit",ok);atlas.once("error",no)}),0);
     assert.deepEqual(await snapshot(),before);pass("full site navigation and fallback, keyboard route access, four viewports and restricted mode; no posts, estimates, discussions or views written");
     const studio=spawn("python3",["scripts/creator-studio-browser.py",String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{studio.once("exit",ok);studio.once("error",no)}),0);

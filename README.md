@@ -4,7 +4,7 @@
 
 [分层发现与同类研究：16 个可选细分类](docs/TAXONOMY.md) · [创作者经营实验台：行动、真实窗口与复盘](docs/CREATOR_EXPERIMENTS.md) · [盲估判断手记：封存、私密对照与删除](docs/BLIND_NOTES.md) · [同规格估价研究台：筛选、样本口径与局限](docs/RESEARCH_LAB.md) · [弱网首屏：改动、实测与复测方法](docs/ROUTE_STARTUP.md)
 
-[移动端首访与回访性能、拆包和复测方法](docs/STATIC_DELIVERY.md) · [创作者首次发布工作室](docs/CREATOR_STUDIO.md)
+[不剧透的翻面局好友邀请票](docs/CASE_INVITATIONS.md) · [移动端首访与回访性能、拆包和复测方法](docs/STATIC_DELIVERY.md) · [创作者首次发布工作室](docs/CREATOR_STUDIO.md)
 
 ## 本地开发
 

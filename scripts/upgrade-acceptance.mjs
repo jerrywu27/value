@@ -36,7 +36,7 @@ async function start(bindings={}){
   if(mf)await mf.dispose();
   mf=new Miniflare(convertV4MiniflareOptions({name:"upgrade-local-only",modules:true,script:worker,compatibilityDate:"2025-01-01",host:"127.0.0.1",port:0,
     resourcePersistencePath:join(state,"v3"),d1Databases:{DB:id},bindings,
-    assets:{directory:join(root,"public"),binding:"ASSETS",routerConfig:{has_user_worker:true,static_routing:{user_worker:["/api/*"]}}}}));
+    assets:{directory:join(root,"public"),binding:"ASSETS",routerConfig:{has_user_worker:true,static_routing:{user_worker:["/api/*","/play/case","/play/case/*"]}}}}));
   return await mf.getD1Database("DB");
 }
 async function call(path,{method="GET",body,cookie,auth,expect=200,host="localhost"}={}){
@@ -84,6 +84,9 @@ try {
   const cat=(await call("/api/catalog")).data;
   assert.deepEqual(cat.items.map(x=>x.title).sort(),["Legacy public","Legacy waiting"]);
   assert.ok(cat.items.every(x=>Object.keys(x).sort().join(",")==="category,title,views"));
+  const invite=await mf.dispatchFetch("http://localhost/play/case/small-poster?lang=en");assert.equal(invite.status,200);
+  assert.equal(invite.headers.get("set-cookie"),null);assert.match(await invite.text(),/who gets the final say/);
+  const rejected=await mf.dispatchFetch("http://localhost/play/case/small-poster",{method:"POST"});assert.equal(rejected.status,405);
   await call("/api/posts",{method:"POST",body:{title:"blocked",ask:1,category:"闲置好物"},expect:503});
   await call("/api/posts",{expect:503});
   await call("/api/invitation/legacy-visible",{expect:503});

@@ -23,7 +23,7 @@ try {
   for(const [label,directory] of (process.env.BENCH_REVERSE==="1"?variants.reverse():variants)){
     const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script,compatibilityDate:'2025-01-01',
       durableObjects:{PREVIEW_COMMUNITY:{className:'PreviewCommunity',useSQLite:true}},bindings:{COMMUNITY_MODE:'sandbox'},
-      host:'127.0.0.1',port:0,assets:{directory,binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*']}}}}));
+      host:'127.0.0.1',port:0,assets:{directory,binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*']}}}}));
     try{
       const data=await (await mf.dispatchFetch('http://localhost/api/community?mode=all')).json();
       const id=data.items[0]?.id;if(!id)throw Error('Missing local fixture');

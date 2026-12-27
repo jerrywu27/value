@@ -40,14 +40,14 @@ async def main():
   await p.locator('[data-case-key="save"]').click();await expect(p.locator(".flip-note")).to_contain_text("已在本机收藏")
   assert await p.evaluate("(key)=>JSON.parse(localStorage.getItem(key))",key)==[id]
   await p.locator('[data-case-key="share"]').click();field=p.locator(".flip-output textarea");await expect(field).to_be_visible();payload=await field.input_value()
-  url=re.search(r'https?://[^\s]+',payload)[0];assert url==origin+"/?lang=zh-CN#case="+id
+  url=re.search(r'https?://[^\s]+',payload)[0];assert url==origin+"/play/case/"+id+"?lang=zh-CN"
   await p.locator('[data-case-key="estimate"]').click();await expect(p.locator("#filter")).to_have_value(cats[id]);await expect(p.locator("#results")).to_be_visible();assert parse_qs(urlsplit(p.url).query)["reveal"]==["eligible"]
   await p.go_back();await expect(p.locator(".flip-ticket")).to_be_visible()
   await p.reload();await expect(card).to_be_visible();await expect(p.locator("[data-case-answer]")).to_have_count(0);await p.locator(".flip-pocket summary").click();await expect(p.locator(".flip-pocket a")).to_have_count(1)
   await p.locator('[data-case-key="clear"]').click();await expect(p.locator(".flip-note")).to_contain_text("已清空");assert await p.evaluate("(key)=>localStorage.getItem(key)",key)==None
   await c.close()
   c,p=await new(1180,"en","reduce");hits=[];p.on("request",lambda r:hits.append(urlsplit(r.url).path))
-  await p.goto(url);await expect(p.locator("[data-case-headline]")).to_be_visible();await expect(p.locator("[data-case-answer]")).to_have_count(0)
+  await p.goto(url);await p.locator("a.start").click();await expect(p.locator("[data-case-headline]")).to_be_visible();await expect(p.locator("[data-case-answer]")).to_have_count(0)
   assert "/api/posts" not in hits and not any(x.startswith("/api/me/") for x in hits)
   await p.goto(origin+"/?lang=en#case=small-poster");await expect(p.locator("[data-case-headline]")).to_have_text("“It’s only one little poster.”")
   await p.locator('[data-case-key="angle-1"]').click();await expect(p.locator("[data-case-answer]")).to_contain_text("Three groups");assert await p.locator("[data-case-answer]").evaluate("x=>getComputedStyle(x).animationName")=="none"

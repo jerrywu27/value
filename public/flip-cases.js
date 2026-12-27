@@ -26,4 +26,17 @@ export const findCase=id=>typeof id==="string"?CASES.find(c=>c.id===id)||null:nu
 export const dayIndex=time=>((Math.floor((time+28800000)/86400000)%CASES.length)+CASES.length)%CASES.length;
 export function cleanShelf(raw){try{const ids=JSON.parse(raw);return Array.isArray(ids)?[...new Set(ids.filter(id=>!!findCase(id)))].slice(0,CASES.length):[];}catch{return [];}}
 export function caseFromHash(hash){return typeof hash==="string"&&hash.startsWith("#case=")?findCase(hash.slice(6)):null;}
-export function shareCase(origin,locale,id){if(!findCase(id))return null;const u=new URL("/",origin);u.searchParams.set("lang",locale==="en"?"en":"zh-CN");u.hash="case="+id;return u.href;}
+// Invitations are public editorial copy, never the sender’s answer or a real listing.
+const prompts={
+ "quiet-keyboard":p("空格键在鼓掌。你先听按键，还是先翻配件盒？","The space bar is applauding. Listen to the keys or check the box?"),
+ "last-teapot":p("茶壶只肯拍正脸。你先看壶把，还是先看壶盖？","This teapot only poses from the front. Inspect the handle or the lid?"),
+ "small-poster":p("就做一张小海报。你会先问交付，还是先问谁拍板？","Just one little poster. Ask what gets delivered, or who gets the final say?"),
+ "tiny-podcast":p("成片五分钟，沉默先喊冤。你先问素材，还是问要不要文字稿？","Five minutes of podcast. The pauses plead innocent. Ask about recordings or a transcript?"),
+ "box-palace":p("猫甲方对纸箱很有意见。先量门，还是先问怎样算交付？","Your feline client has strong opinions about boxes. Measure the door or define done?"),
+ "cloud-clock":p("一朵云要准点下班。先问它要动几次，还是谁来带材料？","A cloud wants to leave work on time. Ask how often it moves or who brings the materials?")
+};
+export function caseInvitation(id,locale){
+ const c=findCase(id);if(!c)return null;const i=locale==="en"?1:0;
+ return {id:c.id,title:c.title[i],teaser:prompts[c.id][i],art:c.art,number:CASES.indexOf(c)+1};
+}
+export function shareCase(origin,locale,id){if(!findCase(id))return null;const u=new URL("/play/case/"+id,new URL(origin).origin);u.searchParams.set("lang",locale==="en"?"en":"zh-CN");return u.href;}

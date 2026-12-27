@@ -1,3 +1,4 @@
+import {isCaseShare,renderCaseShare} from "./case-share.js";
 import {topicLens,topicId,topicBoard,topicPost,visibleCommentThread} from "./topic-board.js";
 import {duelHash,duelSnapshot,duelView,createDuel,joinDuel,removeDuel,duelCookieName,setDuelCookie} from "./price-duel.js";
 import {parseDossier,dossierReport} from "./value-dossier.js";
@@ -1252,6 +1253,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
+    if(isCaseShare(url.pathname))return renderCaseShare(request,Boolean(env.sandbox));
 
     try {
       const searches=url.pathname.match(/^\/api\/me\/searches(?:\/([a-z0-9-]+))?$/);

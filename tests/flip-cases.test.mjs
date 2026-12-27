@@ -9,7 +9,7 @@ test("six original editorial cases, two different factual lenses for each, exact
  for(const a of [c.title,c.brief,...c.angles.flatMap(a=>[a.q,a.detail,a.lesson])]){assert.equal(a.length,2);assert.ok(a.every(v=>typeof v==="string"&&v.trim().length>2));}}
 });
 test("same-case link removes search/hash/private context and invalid choices never select a case",()=>{
- const id=CASES[2].id,u=shareCase("https://example.org/?x=private#item=hidden","en",id);assert.equal(u,"https://example.org/?lang=en#case="+id);assert.equal(caseFromHash(new URL(u).hash),CASES[2]);
+ const id=CASES[2].id,u=shareCase("https://example.org/?x=private#item=hidden","en",id);assert.equal(u,"https://example.org/play/case/"+id+"?lang=en");assert.equal(caseFromHash("#case="+id),CASES[2]);
  for(const s of ["__proto__","constructor","","small-poster&choice=1","small-poster/..","%73mall-poster",null,{}]){assert.equal(findCase(s),null);assert.equal(shareCase("https://example.org","en",s),null);assert.equal(caseFromHash("#case="+String(s)),null);}
 });
 test("pocket notebook contains only whitelisted case IDs; no individual answers or amounts",()=>{const ids=CASES.map(c=>c.id);for(const bad of ["{","{}","null","1",'"secret"'])assert.deepEqual(cleanShelf(bad),[]);assert.deepEqual(cleanShelf(JSON.stringify([null,ids[0],{angle:1},"private text",...ids,999,...ids])),ids);});

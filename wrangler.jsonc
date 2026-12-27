@@ -6,7 +6,9 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/play/case",
+      "/play/case/*"
     ]
   },
   "d1_databases": [
