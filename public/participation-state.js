@@ -12,7 +12,7 @@ let pending=null,last='unknown',at=-Infinity,generation=0;
 export function invalidateParticipation(state='unknown'){generation++;pending=null;last=state==='limited'?'limited':'unknown';at=-Infinity}
 export async function checkParticipation({force=false}={}){
  if(pending)return pending;if(!force&&last==='open'&&performance.now()-at<15000)return 'open';
- const v=generation,ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5500);
+ const v=generation,ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
  const p=(async()=>{let state='unknown';try{const r=await fetch('/api/readiness',{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal});if(r.ok)state=classifyParticipation(await r.json(),location.hostname)}catch{}finally{clearTimeout(timer)}
   if(v!==generation)return last==='open'?'unknown':last;last=state;at=performance.now();return state})();
  pending=p;try{return await p}finally{if(pending===p)pending=null}

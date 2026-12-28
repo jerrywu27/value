@@ -85,6 +85,13 @@ with sync_playwright() as pw:
             c.close()
     else:
         assert actual['ready'] is True and actual['releaseMode'] in ('local','sandbox','public'),actual
+        # Controlled 6.7s delay, not a real network measurement. The first author can already write.
+        c,p,seen,errs,foreign=setup(390,'en','198.51.100.232')
+        p.add_init_script("""(()=>{const net=window.fetch;window.__requestOrder=[];window.fetch=async(...a)=>{const path=new URL(a[0],location.href).pathname;window.__requestOrder.push(path);if(path==='/api/readiness')await new Promise(r=>setTimeout(r,6700));return net(...a)}})()""")
+        p.goto(base+'/life/circles?lang=en#ask',wait_until='domcontentloaded');f=p.locator('[data-ask-box] form');expect(f).to_be_visible()
+        expect(state(f)).to_have_attribute('data-participation-state','checking');title(f).fill(MINE);assert p.evaluate("!window.__requestOrder.includes('/api/life/circles')")
+        expect(state(f)).to_have_attribute('data-participation-state','open',timeout=14000);expect(title(f)).to_have_value(MINE)
+        expect(p.locator('[data-questions]')).not_to_be_empty();assert not [x for x in seen if x[0]!='GET'];assert not errs and not foreign;c.close()
         # The main app must not advertise a writable inbox, estimate or publication while its gate is unknown.
         c,p,seen,errs,foreign=setup(390,'zh-CN','192.0.2.197')
         p.route('**/api/readiness',lambda r:r.fulfill(status=503,json={'error':'CHECK_UNAVAILABLE'}))

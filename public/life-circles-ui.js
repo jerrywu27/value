@@ -65,6 +65,6 @@ export function circlesUI(d){const {i,t,$,el,button,anchor,api,post,field,captch
   recheck=()=>{if(opened&&n.isConnected)void answers()};
   return n
  }
- function init(){const f=$('[data-find]');if(f){f.onsubmit=ev=>{ev.preventDefault();browse()};void browse()}document.querySelectorAll('[data-ask]').forEach(b=>{b.disabled=false;b.onclick=()=>ask(b)})}
+ function init(){const f=$('[data-find]');if(f){f.onsubmit=ev=>{ev.preventDefault();browse()};d.afterComposer(()=>void browse())}document.querySelectorAll('[data-ask]').forEach(b=>{b.disabled=false;b.onclick=()=>ask(b)})}
  return {question,browse,init,angles,recheckQuestion:()=>recheck()};
 }

@@ -58,13 +58,15 @@ export function writeGate({form,action,consent,challenge,dispose,closed=()=>{},d
  let version=0,disposed=false,timer;const current=v=>!disposed&&form.isConnected&&v===version;
  function paint(state){panel.dataset.participationState=state;action.disabled=state!=='open';panel.hidden=state==='open';retry.hidden=state==='checking'||state==='open';back.hidden=state==='open'||state==='checking';
   msg.textContent=state==='checking'?label('正在检查是否可以参与…','Checking whether participation is open…'):state==='limited'?label('目前是只读模式，这里不能提交。','This site is read-only. Submissions are closed.'):state==='unknown'?label('暂时无法确认是否可以参与，提交已暂停。','Participation could not be verified. Submitting is paused.'):'';
+  if(state!=='checking')document.dispatchEvent(new Event('worther-composer-settled'));
+  if(draft&&state==='checking')msg.textContent=label('可以先写，正在核对是否开放；尚未提交。','You can start writing while we check availability. Nothing has been sent.');
   if(draft&&(state==='limited'||state==='unknown'))msg.textContent+=' '+label('文字仍可编辑；可在下方手动保存本标签页草稿，不会发布。','You can still edit. Save a text draft in this tab below; it will not be published.');
  }
  function blocked(state){clearTimeout(timer);++version;dispose?.();if(consent)consent.checked=false;closed();paint(state==='limited'?'limited':'unknown')}
- async function check(){const v=++version;if(consent&&['unknown','limited'].includes(panel.dataset.participationState))consent.checked=false;dispose?.();paint('checking');clearTimeout(timer);timer=setTimeout(()=>{if(current(v))blocked('unknown')},18000);try{
+ async function check(){const v=++version;if(consent&&['unknown','limited'].includes(panel.dataset.participationState))consent.checked=false;dispose?.();paint('checking');clearTimeout(timer);timer=setTimeout(()=>{if(current(v))blocked('unknown')},26000);try{
   const state=await checkParticipation({force:true});if(!current(v))return;if(state!=='open'){blocked(state);return}
   if(challenge)await challenge(()=>current(v));if(current(v)){clearTimeout(timer);paint('open')}
  }catch{if(current(v))blocked('unknown')}}
- function destroy(){clearTimeout(timer);disposed=true;++version;dispose?.()}
+ function destroy(){clearTimeout(timer);disposed=true;++version;dispose?.();document.dispatchEvent(new Event('worther-composer-settled'))}
  paint('checking');void check();return {blocked,check,destroy};
 }
