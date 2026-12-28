@@ -929,6 +929,11 @@ function request(path, {method="GET",body,headers={}}={}) {
 }
 
 
+function managedPostRequest(options) {
+  const headers=new Headers(options.headers||{});if(!headers.has("Cookie"))headers.set("Cookie","value_owner="+crypto.randomUUID());
+  return request("/api/posts",{...options,headers});
+}
+
 test("saved posts persist per anonymous owner and sync legacy browser ids", async () => {
   const e = env();
   const owner = "123e4567-e89b-42d3-a456-426614174000";
@@ -1191,7 +1196,7 @@ test("write APIs reject simple text/plain JSON requests to prevent cross-site fo
   assert.equal(publish.status,400);
   assert.equal(e.DB.posts.size,0);
 
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"正常帖子",ask:100,category:"闲置好物"}
   }), e);
   const post = await created.json();
@@ -1214,12 +1219,14 @@ test("write APIs reject simple text/plain JSON requests to prevent cross-site fo
 
 test("publishing validates input and returns a new active post", async () => {
   const e = env();
-  const invalid = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"",ask:0,category:"other"}}),e);
+  const invalid = await worker.fetch(managedPostRequest({method:"POST",body:{title:"",ask:0,category:"other"}}),e);
   assert.equal(invalid.status,400);
-  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"二手键盘",ask:500,currency:"SGD",category:"闲置好物"}}),e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"二手键盘",ask:500,currency:"SGD",category:"闲置好物"}}),e);
   assert.equal(created.status,201);
   assert.equal((await created.json()).title,"二手键盘");
-  assert.match(created.headers.get("Set-Cookie") || "", /value_owner=.*HttpOnly.*Secure.*SameSite=Lax/);
+  assert.equal(created.headers.get("Set-Cookie"),null,"a post must already have a manageable author before it is committed");
+  const detached=await worker.fetch(request("/api/posts",{method:"POST",body:{title:"不能成为孤儿帖",ask:500,currency:"SGD",category:"闲置好物"}}),e);
+  assert.equal(detached.status,401);assert.equal(detached.headers.get("Set-Cookie"),null);
   const list = await worker.fetch(request("/api/posts"),e);
   const posts = await list.json();
   assert.equal(posts.length,1);
@@ -1242,13 +1249,13 @@ test("uploaded media can only be attached by its creator and appears on the post
   assert.equal(upload.status,201);
   const media = await upload.json();
   assert.equal(stored.get(media.key).customMetadata.ownerHash,ownerHash);
-  const created = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+  const created = await worker.fetch(managedPostRequest({method:"POST",headers:{Cookie:"value_owner="+owner},body:{
     title:"带图片的键盘",ask:500,currency:"CNY",category:"闲置好物",imageKey:media.key
   }}),e);
   assert.equal(created.status,201);
   assert.equal((await created.json()).imageUrl,media.imageUrl);
   const otherOwner = "22222222-2222-4222-8222-222222222222";
-  const rejected = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+otherOwner},body:{
+  const rejected = await worker.fetch(managedPostRequest({method:"POST",headers:{Cookie:"value_owner="+otherOwner},body:{
     title:"盗用图片",ask:500,currency:"CNY",category:"闲置好物",imageKey:media.key
   }}),e);
   assert.equal(rejected.status,403);
@@ -1274,7 +1281,7 @@ test("publishing a post and linking its uploaded gallery is atomic", async () =>
   ];
   const stored = new Map(keys.map(key => [key,{customMetadata:{ownerHash}}]));
   const e = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
-  const response = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+  const response = await worker.fetch(managedPostRequest({method:"POST",headers:{Cookie:"value_owner="+owner},body:{
     title:"完整图库发布",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
   }}),e);
   assert.equal(response.status,201);
@@ -1284,7 +1291,7 @@ test("publishing a post and linking its uploaded gallery is atomic", async () =>
 
   const deleting = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
   deleting.DB.mediaDeletions.set(keys[0],{media_key:keys[0],owner_hash:ownerHash});
-  const blocked = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+  const blocked = await worker.fetch(managedPostRequest({method:"POST",headers:{Cookie:"value_owner="+owner},body:{
     title:"不可重新关联已删除图片",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
   }}),deleting);
   assert.equal(blocked.status,409);
@@ -1293,7 +1300,7 @@ test("publishing a post and linking its uploaded gallery is atomic", async () =>
 
   const failing = env({MEDIA:{async get(key){return stored.get(key) || null;}}});
   failing.DB.failPostMediaBatch = true;
-  const failed = await worker.fetch(request("/api/posts",{method:"POST",headers:{Cookie:"value_owner="+owner},body:{
+  const failed = await worker.fetch(managedPostRequest({method:"POST",headers:{Cookie:"value_owner="+owner},body:{
     title:"失败时不应留下半成品",ask:500,currency:"CNY",category:"闲置好物",imageKeys:keys
   }}),failing);
   assert.equal(failed.status,500);
@@ -1308,7 +1315,7 @@ test("one reusable media asset stays protected while any post still references i
   const stored = new Map([[key,{customMetadata:{ownerHash}}]]);
   const e = env({MEDIA:{async get(k){return stored.get(k)||null;},async delete(k){stored.delete(k);}}});
   const headers = {Cookie:"value_owner="+owner};
-  const publish = title => worker.fetch(request("/api/posts",{method:"POST",headers,body:{
+  const publish = title => worker.fetch(managedPostRequest({method:"POST",headers,body:{
     title,ask:500,currency:"CNY",category:"闲置好物",imageKeys:[key]
   }}),e);
   const first = await publish("复用图片内容一");
@@ -1381,7 +1388,7 @@ test("media deletion is owner-scoped and refuses images still referenced by post
 
 test("fractional prices are stored and aggregated as exact minor units", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"美元小数价格",ask:123.45,currency:"USD",category:"闲置好物"}}), e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"美元小数价格",ask:123.45,currency:"USD",category:"闲置好物"}}), e);
   assert.equal(created.status, 201);
   const post = await created.json();
   assert.equal(post.ask, 123.45);
@@ -1400,7 +1407,7 @@ test("fractional prices are stored and aggregated as exact minor units", async (
 
 test("minor-unit amount boundaries reject precision and range overflow", async () => {
   const e = env();
-  const publish = async (ask, suffix) => worker.fetch(request("/api/posts", {
+  const publish = async (ask, suffix) => worker.fetch(managedPostRequest({
     method:"POST",
     body:{title:"金额边界测试",ask,currency:"USD",category:"闲置好物"},
     headers:{"CF-Connecting-IP":`198.51.100.${suffix}`}
@@ -1431,13 +1438,13 @@ test("minor-unit amount boundaries reject precision and range overflow", async (
 
 test("JPY prices reject fractional digits", async () => {
   const e = env();
-  const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"日元整数价格",ask:10.5,currency:"JPY",category:"闲置好物"}}), e);
+  const response = await worker.fetch(managedPostRequest({method:"POST",body:{title:"日元整数价格",ask:10.5,currency:"JPY",category:"闲置好物"}}), e);
   assert.equal(response.status, 400);
 });
 
 test("publishing rejects unsupported currencies", async () => {
   const e = env();
-  const response = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"错误币种",ask:100,currency:"XYZ",category:"闲置好物"}}),e);
+  const response = await worker.fetch(managedPostRequest({method:"POST",body:{title:"错误币种",ask:100,currency:"XYZ",category:"闲置好物"}}),e);
   assert.equal(response.status,400);
   assert.equal(e.DB.posts.size,0);
 });
@@ -1446,7 +1453,7 @@ test("cross-post bid bursts are rate limited before the hourly ceiling", async (
   const e = env();
   const posts = [];
   for (let i = 0; i < 3; i++) {
-    const created = await worker.fetch(request("/api/posts", {
+    const created = await worker.fetch(managedPostRequest({
       method:"POST", body:{title:`跨帖子节流测试 ${i}`,ask:500,category:"闲置好物"}
     }), e);
     assert.equal(created.status, 201);
@@ -1472,7 +1479,7 @@ test("cross-post bid bursts are rate limited before the hourly ceiling", async (
 
 test("per-post bid limit resists cookie rotation from one network", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST", body:{title:"防刷报价测试",ask:500,category:"闲置好物"}
   }), e);
   const post = await created.json();
@@ -1503,7 +1510,7 @@ test("per-post bid limit resists cookie rotation from one network", async () => 
 
 test("duplicate bids are rejected and group statistics reveal at five bids", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"显示器",ask:900,category:"闲置好物"}}),e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"显示器",ask:900,category:"闲置好物"}}),e);
   const post = await created.json();
   const first = await worker.fetch(request(`/api/posts/${post.id}/bids`,{method:"POST",body:{amount:700},headers:{Cookie:"value_voter=user-1"}}),e);
   assert.equal(first.status,201);
@@ -1552,7 +1559,7 @@ test("creators cannot estimate their own posts but other identities can", async 
   const e=env();
   const owner="123e4567-e89b-42d3-a456-426614174000";
   const other="223e4567-e89b-42d3-a456-426614174000";
-  const created=await worker.fetch(request("/api/posts",{
+  const created=await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"自我估价防护",ask:900,category:"闲置好物"},
     headers:{Cookie:"value_owner="+owner}
   }),e);
@@ -1578,7 +1585,7 @@ test("creator receives exactly one reveal notification when the fifth estimate a
   const e=env();
   const owner="123e4567-e89b-42d3-a456-426614174000";
   const ownerHash=await sha256ForTest(owner);
-  const created=await worker.fetch(request("/api/posts",{
+  const created=await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"揭晓通知测试",ask:900,category:"闲置好物"},
     headers:{Cookie:"value_owner="+owner}
   }),e);
@@ -1608,7 +1615,7 @@ test("creator receives exactly one reveal notification when the fifth estimate a
 
 test("estimate aggregate failure rolls back the inserted bid so the visitor can retry", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST", body:{title:"估价原子性测试",ask:1200,category:"闲置好物"}
   }), e);
   const post = await created.json();
@@ -1631,7 +1638,7 @@ test("estimate aggregate failure rolls back the inserted bid so the visitor can 
 test("reveal notification failure rolls back the fifth estimate and allows an atomic retry", async () => {
   const e = env();
   const owner = "423e4567-e89b-42d3-a456-426614174000";
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST", body:{title:"揭晓通知原子性",ask:1400,category:"闲置好物"},
     headers:{Cookie:"value_owner="+owner}
   }), e);
@@ -1666,7 +1673,7 @@ test("estimate history and reveal notification survive pause, deletion, and rest
   const e = env();
   const owner = "523e4567-e89b-42d3-a456-426614174000";
   const ownerHash = await sha256ForTest(owner);
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST",
     body:{title:"生命周期估价保留",ask:1800,category:"闲置好物"},
     headers:{Cookie:"value_owner="+owner}
@@ -1717,7 +1724,7 @@ test("concurrent estimates crossing the reveal threshold create one creator noti
   const e = env();
   const owner = "323e4567-e89b-42d3-a456-426614174000";
   const ownerHash = await sha256ForTest(owner);
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method: "POST",
     body: { title: "并发揭晓通知", ask: 1500, category: "闲置好物" },
     headers: { Cookie: "value_owner=" + owner }
@@ -1744,7 +1751,7 @@ test("concurrent estimates crossing the reveal threshold create one creator noti
 
 test("view counting is idempotent for the same viewer cookie", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"相机",ask:1000,category:"闲置好物"}}),e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"相机",ask:1000,category:"闲置好物"}}),e);
   const post = await created.json();
   const path = `/api/posts/${post.id}/view`;
   const first = await worker.fetch(request(path,{method:"POST",headers:{Cookie:"value_viewer=viewer-1"}}),e);
@@ -1762,17 +1769,17 @@ test("view counting is idempotent for the same viewer cookie", async () => {
 test("per-IP publishing limit returns 429 and Retry-After", async () => {
   const e = env();
   for (let i=0;i<5;i++) {
-    const response = await worker.fetch(request("/api/posts",{method:"POST",body:{title:`商品${i}`,ask:100,category:"闲置好物"}}),e);
+    const response = await worker.fetch(managedPostRequest({method:"POST",body:{title:`商品${i}`,ask:100,category:"闲置好物"}}),e);
     assert.equal(response.status,201);
   }
-  const blocked = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"第六件",ask:100,category:"闲置好物"}}),e);
+  const blocked = await worker.fetch(managedPostRequest({method:"POST",body:{title:"第六件",ask:100,category:"闲置好物"}}),e);
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
 });
 
 test("reports are validated, rate limited, and deduplicated per reporter", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts",{method:"POST",body:{title:"疑似虚假商品",ask:300,category:"闲置好物"}}),e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"疑似虚假商品",ask:300,category:"闲置好物"}}),e);
   const post = await created.json();
   const path = `/api/posts/${post.id}/reports`;
   const invalid = await worker.fetch(request(path,{method:"POST",body:{reason:"not-a-reason"}}),e);
@@ -1818,7 +1825,7 @@ test("admin moderation endpoints fail closed and require the configured bearer s
 
 test("admin can process a report, hide its post, and create an audit record", async () => {
   const e = env({ADMIN_TOKEN:"b".repeat(48)});
-  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核商品",ask:250,category:"闲置好物"}}), e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"待审核商品",ask:250,category:"闲置好物"}}), e);
   const post = await created.json();
   const reportResponse = await worker.fetch(request(`/api/posts/${post.id}/reports`, {
     method:"POST",body:{reason:"欺诈诈骗"},headers:{Cookie:"value_reporter=admin-test-reporter"}
@@ -1841,7 +1848,7 @@ test("admin can process a report, hide its post, and create an audit record", as
 
 test("admin cannot hide a post with a non-actioned moderation result", async () => {
   const e = env({ADMIN_TOKEN:"c".repeat(48)});
-  const created = await worker.fetch(request("/api/posts", {method:"POST",body:{title:"待审核内容",ask:150,category:"闲置好物"}}), e);
+  const created = await worker.fetch(managedPostRequest({method:"POST",body:{title:"待审核内容",ask:150,category:"闲置好物"}}), e);
   const post = await created.json();
   await worker.fetch(request(`/api/posts/${post.id}/reports`, {
     method:"POST",body:{reason:"其他"},headers:{Cookie:"value_reporter=reporter-check"}
@@ -1857,7 +1864,7 @@ test("admin cannot hide a post with a non-actioned moderation result", async () 
 
 test("Turnstile is enforced server-side for publishing and validates the action", async () => {
   const e = env({TURNSTILE_REQUIRED:"true",TURNSTILE_SECRET_KEY:"test-secret"});
-  const missing = await worker.fetch(request("/api/posts", {
+  const missing = await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"无验证码",ask:100,category:"闲置好物"}
   }), e);
   assert.equal(missing.status,400);
@@ -1871,7 +1878,7 @@ test("Turnstile is enforced server-side for publishing and validates the action"
       assert.equal(form.get("secret"),"test-secret");
       return Response.json({success:true,action:"wrong_action",hostname:"value.test"});
     };
-    const wrongAction = await worker.fetch(request("/api/posts", {
+    const wrongAction = await worker.fetch(managedPostRequest({
       method:"POST",body:{title:"动作不匹配",ask:100,category:"闲置好物",turnstileToken:"valid-token"}
     }), e);
     assert.equal(wrongAction.status,403);
@@ -1880,7 +1887,7 @@ test("Turnstile is enforced server-side for publishing and validates the action"
     globalThis.fetch = async () => Response.json({
       success:true,action:"create_post",hostname:"value.test"
     });
-    const accepted = await worker.fetch(request("/api/posts", {
+    const accepted = await worker.fetch(managedPostRequest({
       method:"POST",body:{title:"通过验证",ask:100,category:"闲置好物",turnstileToken:"valid-token"}
     }), e);
     assert.equal(accepted.status,201);
@@ -1910,7 +1917,7 @@ test("media capability is public without exposing bucket details", async () => {
 
 test("Turnstile fail-closes when the secret is missing or Siteverify is unavailable", async () => {
   const noSecret = env({TURNSTILE_REQUIRED:"true"});
-  const missingSecret = await worker.fetch(request("/api/posts", {
+  const missingSecret = await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"缺少密钥",ask:100,category:"闲置好物",turnstileToken:"token"}
   }), noSecret);
   assert.equal(missingSecret.status,503);
@@ -1920,7 +1927,7 @@ test("Turnstile fail-closes when the secret is missing or Siteverify is unavaila
   const originalFetch = globalThis.fetch;
   try {
     globalThis.fetch = async () => new Response("unavailable",{status:503});
-    const unavailable = await worker.fetch(request("/api/posts", {
+    const unavailable = await worker.fetch(managedPostRequest({
       method:"POST",body:{title:"验证服务不可用",ask:100,category:"闲置好物",turnstileToken:"token"}
     }), e);
     assert.equal(unavailable.status,502);
@@ -1942,7 +1949,7 @@ test("Turnstile verifies bid and report actions independently", async () => {
       return Response.json({success:true,action,hostname:"value.test"});
     };
 
-    const created = await worker.fetch(request("/api/posts", {
+    const created = await worker.fetch(managedPostRequest({
       method:"POST",
       body:{title:"开启验证的帖子",ask:300,category:"闲置好物",turnstileToken:"post-token"}
     }), e);
@@ -1978,7 +1985,7 @@ test("Turnstile enforces an explicitly configured hostname", async () => {
     globalThis.fetch = async () => Response.json({
       success:true,action:"create_post",hostname:"other.value.test"
     });
-    const response = await worker.fetch(request("/api/posts", {
+    const response = await worker.fetch(managedPostRequest({
       method:"POST",
       body:{title:"主机名不匹配",ask:100,category:"闲置好物",turnstileToken:"token"}
     }), e);
@@ -2172,7 +2179,7 @@ test("malformed and oversized JSON request bodies are rejected", async () => {
 
 test("hidden posts disappear from discovery and reject view and bid writes", async () => {
   const e = env({ADMIN_TOKEN:"d".repeat(48)});
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method:"POST",body:{title:"已隐藏的商品",ask:400,category:"闲置好物"}
   }), e);
   const post = await created.json();
@@ -2463,7 +2470,7 @@ test("rate-limit cleanup failure does not fail the user's write request", async 
   const originalRandom = Math.random;
   try {
     Math.random = () => 0;
-    const response = await worker.fetch(request("/api/posts", {
+    const response = await worker.fetch(managedPostRequest({
       method:"POST",
       body:{title:"清理失败仍可发布",ask:120,category:"闲置好物"}
     }), e);
@@ -4362,7 +4369,7 @@ test("creator follow suggestions require identity, exclude own and followed prof
 
 test("anonymous estimate submissions issue a durable voter cookie and preserve duplicate protection", async () => {
   const e = env();
-  const created = await worker.fetch(request("/api/posts", {
+  const created = await worker.fetch(managedPostRequest({
     method: "POST",
     body: { title: "匿名身份连续性", ask: 1200, category: "闲置好物" }
   }), e);

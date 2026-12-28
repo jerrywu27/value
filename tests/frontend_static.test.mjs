@@ -753,7 +753,7 @@ test("successful publishing opens the new post so creators can immediately invit
 
 test("abandoned publish image uploads are deleted when a selection changes or a later upload fails", () => {
   assert.match(html, /const discardUploadedImages = async keys =>/);
-  assert.match(html, /fetch\("\/api\/media\/" \+ key, \{ method:"DELETE" \}\)/);
+  assert.match(html, /mediaWrite\("\/api\/media\/" \+ key, \{ method:"DELETE" \}\)/);
   assert.match(html, /const selectionKeys = \[\]/);
   assert.match(html, /if \(uploadSequence !== imageUploadSequence \|\| !postForm\.isConnected\) \{[\s\S]*?discardUploadedImages\(selectionKeys\)/);
   assert.match(html, /if \(selectionKeys\.length\) await discardUploadedImages\(selectionKeys\)/);

@@ -1486,6 +1486,32 @@ function toast(message) {
   toastTimer = setTimeout(() => element.style.display = "none", 2600);
 }
 
+let participationImport=null,signature=0,bootParticipation='unknown';
+function releaseClient(){if(!participationImport)participationImport=import('/participation-state.js').catch(e=>{participationImport=null;throw e});return participationImport}
+function participationWarning(state,uncertain=false,path=''){
+ const en=uiLocale==='en',t=(z,e)=>en?e:z,seq=++signature;
+ let box=document.querySelector('#participation-notice');if(!box){box=document.createElement('aside');box.id='participation-notice';box.className='notice';box.setAttribute('role','status');box.setAttribute('tabindex','-1')}
+ const target=document.activeElement?.closest('form,.panel,[data-invitation-page]');(target&&target.isConnected&&!target.contains(box)?target:app).prepend(box);box.dataset.participationState=state;
+ const msg=document.createElement('p'),retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.dataset.participationRetry='';
+ msg.textContent=uncertain?t('没有收到这次提交的结果，不能确定是否成功。请先查看自己的记录，不要重复提交。','No confirmation was received. Check your own records before submitting again.'):state==='limited'?t('现在暂停公开操作，本次没有发布。已打开的表单不会因重新检查而清空。','Public actions are paused. This action was not published. Rechecking will not clear the open form.'):t('暂时不能确认能否公开操作，本次没有提交。','Publishing availability could not be checked. This action was not submitted.');
+ retry.textContent=t('只重新检查，不提交','Recheck only, do not submit');box.replaceChildren(msg,retry);if(uncertain&&path==='/api/posts'){const mine=document.createElement('a');mine.href='/?lang='+uiLocale+'#space';mine.target='_blank';mine.rel='noopener noreferrer';mine.dataset.publicationLookup='';mine.textContent=t('另开一页核对我的发布','Check my posts in another tab');mine.style.marginInlineStart='1em';box.append(mine)}box.focus({preventScroll:true});box.scrollIntoView({block:'nearest'});
+ retry.onclick=async()=>{retry.disabled=true;const next=await releaseClient().then(m=>m.checkParticipation({force:true})).catch(()=>'unknown');if(!box.isConnected||signature!==seq)return;
+  if(next==='open'){box.dataset.participationState='open';msg.textContent=uncertain?t('已重新开放。上次结果仍请先核对；没有自动重试。','Writes are available. Verify the previous result; nothing was retried.'):t('现在可以操作。核对表单后由你决定是否提交，没有自动重发。','Writes are available. Review before submitting. Nothing was retried.');retry.remove()}
+  else{box.dataset.participationState=next;msg.textContent=(uncertain?t('上次结果未确认。','Previous result unconfirmed. '):'')+(next==='limited'?t('目前仍暂停公开操作。','Public actions are still paused.'):t('目前仍无法核对是否开放。','Still unable to check availability.'));retry.disabled=false}};
+}
+async function mutationPermission(path){
+ const state=await releaseClient().then(m=>m.checkParticipation()).catch(()=>'unknown');
+ if(state==='open')return;if(!/\/view$/.test(path))participationWarning(state);const er=new Error(state==='limited'?'RELEASE_READ_ONLY':'RELEASE_UNKNOWN');er.status=503;er.code=er.message;throw er;
+}
+async function mediaWrite(path,opts){
+ await mutationPermission(path);let r;try{r=await fetch(path,opts)}catch(e){participationWarning('unknown',true);throw e}
+ if(r.status===503){const d=await r.clone().json().catch(()=>({}));if(d.error==='RELEASE_READ_ONLY'){const m=await releaseClient();m.invalidateParticipation('limited');participationWarning('limited')}}return r;
+}
+function participationIdentityWarning(){
+ participationWarning('unknown');const n=document.querySelector('#participation-notice p');if(n)n.textContent=uiLocale==='en'
+ ?'Could not confirm the browser session that will manage this post. Nothing was published. Check your own space and whether this site can keep cookies, then review your draft.'
+ :'未确认这次发布后你还能管理帖子，因此没有发布。请先到「我的」核对身份或浏览器是否允许本站保存 Cookie，再检查草稿。';
+}
 function requiresOwnerBootstrap(path,method) {
   if(!["POST","PUT","PATCH","DELETE"].includes(method))return false;
   if(path==="/api/posts" || /^\/api\/posts\/[^/]+\/intake$/.test(path))return true;
@@ -1502,12 +1528,17 @@ async function api(path, options = {}) {
     (!bootPending && catalogAvailable && /^\/api\/catalog(?:\?|$)/.test(path))))){
     const err=new Error("RELEASE_READ_ONLY");err.status=503;err.code="RELEASE_READ_ONLY";throw err;
   }
+  const mutation=!["GET","HEAD","OPTIONS"].includes(method);if(mutation)await mutationPermission(path);
   // The saved-state read also issues the site's existing anonymous creator
   // cookie. Share one handshake when a visitor acts before idle hydration.
   if(!savedLoaded && requiresOwnerBootstrap(path,method) && !await ensureSavedState()){
     const err=new Error("CREATOR_SESSION_UNAVAILABLE");err.status=503;err.code="CREATOR_SESSION_UNAVAILABLE";throw err;
   }
   const headers = new Headers(options.headers || {});
+  if(method==='POST'&&path==='/api/posts'){
+    try{const ctl=await import('/publication-control.js');for(const [k,v] of Object.entries(await ctl.publicationHeaders()))headers.set(k,v)}
+    catch(e){participationIdentityWarning();throw e}
+  }
   let body = options.body;
   if (body && typeof body === "object" && !(body instanceof FormData) &&
       !(body instanceof Blob) && !(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body) &&
@@ -1518,10 +1549,12 @@ async function api(path, options = {}) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, { ...options, body, headers });
-  const data = await response.json().catch(() => ({}));
-
+  let response;try{response=await fetch(path, { ...options, body, headers })}catch(e){if(mutation&&!/\/view$/.test(path))participationWarning("unknown",true,path);throw e}
+  let data;try{data=await response.json()}catch{data=null}
+  if(mutation&&response.ok&&(!data||typeof data!=="object"||Array.isArray(data))){if(!/\/view$/.test(path))participationWarning("unknown",true,path);const e=new Error("RECEIPT_UNCONFIRMED");e.code=e.message;e.status=502;throw e}
+  data=data||{};
   if (!response.ok) {
+    if(mutation&&path==="/api/posts"&&data.error==="CREATOR_IDENTITY_INVALID"){participationIdentityWarning()}else if(mutation&&data.error==="RELEASE_READ_ONLY"){const m=await releaseClient().catch(()=>null);m?.invalidateParticipation("limited");if(!/\/view$/.test(path))participationWarning("limited")}else if(mutation&&response.status>=500&&!/\/view$/.test(path)){participationWarning("unknown",true,path)}
     const error = new Error(data.message || data.error || "请求失败");
     error.code = data.code || data.error;
     error.status = response.status;
@@ -2326,7 +2359,7 @@ function renderPublish() {
   const tx=(zh,en)=>uiLocale==="en"?en:zh;
   // Only keys from this new selection, never a user's existing asset library.
   const discardUploadedImages = async keys => {
-    await Promise.allSettled(keys.map(key => fetch("/api/media/" + key, { method:"DELETE" })));
+    await Promise.allSettled(keys.map(key => mediaWrite("/api/media/" + key, { method:"DELETE" })));
   };
   const releaseURLs=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[];};
   const drawMedia=()=>{
@@ -2361,7 +2394,7 @@ function renderPublish() {
     imageUploadPending = true;drawMedia();
     try{
       for(const file of files){
-        const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
+        const response=await mediaWrite("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
         const result=await response.json().catch(()=>({}));if(!response.ok||typeof result.key!=="string")throw Error(result.error||"UPLOAD_FAILED");
         selectionKeys.push(result.key);
         if (uploadSequence !== imageUploadSequence || !postForm.isConnected) { await discardUploadedImages(selectionKeys);return; }
@@ -7000,7 +7033,7 @@ document.addEventListener("change", async event => {
   try {
     for (const file of files) {
       if(status)status.textContent="正在上传图片…";
-      const response=await fetch("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
+      const response=await mediaWrite("/api/media",{method:"POST",body:file,headers:{"Content-Type":file.type}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error || "UPLOAD_FAILED");
       if(typeof result.key !== "string" || !result.key)throw new Error("UPLOAD_FAILED");
@@ -7530,9 +7563,10 @@ function renderCatalog() {
       <div class="eyebrow">VALUE COMMUNITY</div>
       <h1>${t("值得，","Worth it?")}<br><em>${t("不由别人替你决定。","You decide.")}</em></h1>
       <p>${launchReadLink(en)}</p>
-      <div class="notice" role="status">${deliveryLimited?t("部分页面组件没有载入。重新加载后再试；草稿仍在本机。","Part of the page did not load. Reload to retry; your draft stays in this browser."):t("预览数据库尚未就绪，社区内容、发布、估价和收藏暂不可用。","Preview database setup is incomplete. Community posts, publishing, estimates and saves are unavailable.")}</div>
+      <div class="notice" role="status">${deliveryLimited?t("部分页面组件没有载入，暂不能提交。重新检查不会自动发布。","Part of the page did not load. Submissions are paused; rechecking will not post anything."):(bootParticipation==="limited"?t("社区目前没有开放发布、估价、评论和收藏。编辑核对单仍可阅读。","Community publishing, estimates, comments and saves are not open. Editorial checklists are still available."):t("暂时无法确认社区是否可用。为免误发，没有开启发布或估价；可以读编辑核对单或重新检查。","Community availability could not be verified. Publishing and estimates are not enabled; read a checklist or recheck."))}</div>
       <button class="secondary" type="button" data-retry-load>${t("重新检查","Check again")}</button>
     </section>${quoteTool(en)}</div>`;
+    app.querySelector(".notice").dataset.participationState=bootParticipation;app.querySelector("[data-retry-load]").dataset.participationRetry="";
     bindQuoteTool();
     return;
   }
@@ -7552,6 +7586,7 @@ function renderCatalog() {
       <p class="muted">${t("仅显示前 30 条公开内容","Up to 30 public posts")}</p>
       <div aria-live="polite" data-catalog-list></div>
     </section>`;
+  app.querySelector(".notice").dataset.participationState=bootParticipation;app.querySelector("[data-retry-load]").dataset.participationRetry="";
   const panel = app.querySelector("#basic-catalog");
   const [category, sort] = panel.querySelectorAll("select");
   for (const name of ["闲置好物","技能服务","奇怪需求"]) category.add(new Option(en ? APP_EN.get(name) : name,name));
@@ -7608,7 +7643,7 @@ async function startApp() {
     syncCompareNavigation();
     // Release state is authoritative on custom domains too. A failed check
     // must not leave a stale, writable interface visible.
-    const readyRequest=api("/api/readiness").catch(()=>null);
+    const readyRequest=Promise.all([api("/api/readiness").catch(()=>null),releaseClient().catch(()=>null)]);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
     if(!location.hash||location.hash==="#home"||location.hash.startsWith("#home?")||location.hash==="#contribute")void ensureRouteAsset("worth").catch(()=>{});
@@ -7623,12 +7658,14 @@ async function startApp() {
     if(location.hash==="#market")void Promise.allSettled([
       ensureRouteAsset("market"),ensureRouteAsset("research"),import("/research-math.js")
     ]);
-    const status = await readyRequest;
+    const [status,client] = await readyRequest;
     if(generation!==bootGeneration)return;
     bootPending=false;
+    bootParticipation=client?.classifyParticipation(status,location.hostname)||"unknown";
     document.querySelector("#sandbox-info").hidden = !status?.sandbox;
     deliveryLimited=Boolean(status?.ready===true && (!window.ValueEstimates||!window.ValueDiscussions||!window.ValueEvidence||!window.ValueWatchlist||!window.ValueSearches||!window.ValueIntents));
-    if (deliveryLimited || status?.ready !== true || !["local","sandbox","public"].includes(status.releaseMode)) {
+    if (deliveryLimited || bootParticipation!=="open") {
+      if(deliveryLimited)bootParticipation="unknown";
       catalogAvailable = Boolean(status?.checks?.catalog);
       setCatalogMode(true);
       routeFromHash();

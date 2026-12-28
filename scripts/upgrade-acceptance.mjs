@@ -36,7 +36,7 @@ async function start(bindings={}){
   if(mf)await mf.dispose();
   mf=new Miniflare(convertV4MiniflareOptions({name:"upgrade-local-only",modules:true,script:worker,compatibilityDate:"2025-01-01",host:"127.0.0.1",port:0,
     resourcePersistencePath:join(state,"v3"),d1Databases:{DB:id},bindings,
-    assets:{directory:join(root,"public"),binding:"ASSETS",routerConfig:{has_user_worker:true,static_routing:{user_worker:["/api/*","/play/case","/play/case/*"]}}}}));
+    assets:{directory:join(root,"public"),binding:"ASSETS",routerConfig:{has_user_worker:true,static_routing:{user_worker:["/api/*","/play/case","/play/case/*","/museum","/museum/*","/life","/life/*"]}}}}));
   return await mf.getD1Database("DB");
 }
 async function call(path,{method="GET",body,cookie,auth,expect=200,host="localhost"}={}){
@@ -51,6 +51,11 @@ async function browser(){
   if(process.env.RUN_BROWSER!=="1")return;
   const child=spawn("python3",[join(root,"scripts/release-browser.py"),String(await mf.ready)],{stdio:"inherit"});
   assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
+}
+async function limitedContributionBrowser(){
+  if(process.env.RUN_BROWSER!=="1")return;
+  const p=spawn("python3",[join(root,"scripts/release-truth-browser.py"),String(await mf.ready),"limited"],{stdio:"inherit"});
+  assert.equal(await new Promise((ok,no)=>{p.once("exit",ok);p.once("error",no)}),0);
 }
 const oldVoter=randomUUID(),oldViewer=randomUUID();
 try {
@@ -110,6 +115,7 @@ try {
   assert.equal(pre.ledgerComplete,false);assert.equal(pre.releaseMode,"catalog");
   assert.ok(!JSON.stringify(pre).includes(admin)&&!JSON.stringify(pre).includes(secret)&&!JSON.stringify(pre).includes(oldVoter));
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM posts").first()).n,4);
+  await limitedContributionBrowser();
   pass("verified main migration bytes, populated legacy baseline, safe catalog and blocked legacy writes even when configured");
   await mf.dispose();mf=null;
   await apply(join(root,"migrations"));
@@ -156,6 +162,13 @@ try {
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM api_rate_limits").first()).n,0);
   pass("fully migrated but gated production exposes intended public reads without any write or identity issuance");
   await browser();
+  for(const route of ["/life/circles?lang=zh-CN","/life/?lang=en","/life/check/tent-fit?lang=en"]){
+    const read=await mf.dispatchFetch("http://localhost"+route);assert.equal(read.status,200);
+    assert.equal(read.headers.get("Set-Cookie"),null);assert.match(await read.text(),/Worther/);
+  }
+  await limitedContributionBrowser();
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM life_notes").first()).n,0);
+  pass("catalog-mode life deep links and editorial sheets read without a write; production-style submission policy before entry");
   db=await start(validBindings);
   const live=(await call("/api/readiness")).data;
   assert.equal(live.ready,true);assert.equal(live.releaseMode,"public");

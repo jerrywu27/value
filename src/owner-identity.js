@@ -41,8 +41,28 @@ export async function resolveOwner(request,db){
   return promise;
 }
 export async function resolveOwnerHash(request,db){return (await resolveOwner(request,db)).hash||null}
+// A short-lived consistency check, not an authentication or recovery credential. No stored nonce,
+// owner handle, cross-request public ID, or new secret is introduced. Current cookie validation still runs.
+const attemptOK=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v||'');
+const publicationPath=p=>p==='/api/posts'||p==='/api/life/notes'||p==='/api/life/circles';
+async function signingKey(identity){return crypto.subtle.importKey('raw',new TextEncoder().encode(identity.sessionHash||identity.hash),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])}
+const bound=(attempt,time)=>new TextEncoder().encode('worther:first-publication:v1:'+time+':'+attempt);
+async function checkFor(identity,attempt){
+ const time=now(),bytes=new Uint8Array(await crypto.subtle.sign('HMAC',await signingKey(identity),bound(attempt,time)));
+ return 'v1.'+time+'.'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')
+}
+async function samePublisher(req,identity){
+ const attempt=req.headers.get('X-Worther-Publish-Attempt'),supplied=req.headers.get('X-Worther-Publish-Check')||'',m=/^v1\.([0-9]{10,12})\.([0-9a-f]{64})$/.exec(supplied);
+ if(!identity.hash||!m||!attemptOK(attempt))return false;const age=now()-Number(m[1]);if(age<0||age>120)return false;
+ return crypto.subtle.verify('HMAC',await signingKey(identity),Uint8Array.from(m[2].match(/../g),x=>parseInt(x,16)),bound(attempt,m[1]));
+}
 export async function ownerForCreation(request,db){
   const resolved=await resolveOwner(request,db);
+  if(request.method==='POST'&&publicationPath(new URL(request.url).pathname)){
+    if(!resolved.hash)return resolved;
+    if(request.headers.has('X-Worther-Existing-Owner')&&(request.headers.get('X-Worther-Existing-Owner')!=='1'||!await samePublisher(request,resolved)))return {state:'invalid'};
+    return resolved;
+  }
   if(resolved.state!=="missing")return resolved;
   // No server-side identity row for anonymous browsing; opt-in activation
   // permanently replaces this compatibility credential with a managed session.
@@ -82,7 +102,8 @@ export async function ownerIdentityApi(request,env,path,{json,readJson,enforceRa
   const db=env.DB,method=request.method;
   if(path==="/api/me/identity"&&method==="GET"){
     const identity=await resolveOwner(request,db);
-    return json({state:identity.state,recoveryEnabled:identity.state==="protected",voterRecovery:false});
+    const attempt=request.headers.get('X-Worther-Publish-Attempt');const extra=identity.hash&&attemptOK(attempt)?{publicationCheck:await checkFor(identity,attempt)}:{};
+    return json({state:identity.state,recoveryEnabled:identity.state==="protected",voterRecovery:false,...extra});
   }
   if(path==="/api/me/recovery-code"&&method==="GET"){
     // Old clients must never receive the original HttpOnly credential.

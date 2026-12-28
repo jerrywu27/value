@@ -1207,6 +1207,42 @@ try {
   await verifyEdition({db,call,mf,pass});
   await verifyWorth({call,mf,pass});
   await verifyCovers({call,mf,db,pass});
+  // The browser that confirmed draft authorship might lose its cookie or have another tab replace it.
+  // Use two ordinary synthetic sessions and the server's actual confirmation response, never forge it.
+  const countEntries=()=>db.prepare("SELECT (SELECT COUNT(*) FROM life_notes) AS notes,(SELECT COUNT(*) FROM posts) AS posts").first();
+  async function firstOwner(){
+    const r=await mf.dispatchFetch("http://localhost/api/me/saved");assert.equal(r.status,200);
+    const cookie=r.headers.get("set-cookie")?.split(";")[0];assert.ok(cookie?.startsWith("value_owner="));return cookie;
+  }
+  const authorA=await firstOwner(),authorB=await firstOwner();assert.notEqual(authorA,authorB);
+  const baseBody={title:"合成：首发管理凭证回执测试",story:"合成场景，仅做真实数据库回归。",consent:true};
+  for(const [url,body] of [["/api/life/circles",{...baseBody,lane:"roam",attempt:randomUUID()}],["/api/life/notes",{...baseBody,topic:"open-roam",mood:"again",attempt:randomUUID()}],["/api/posts",{title:"合成：核对完机况后的首次询价",ask:"435.17",category:"闲置好物",currency:"CNY",imageKeys:[]}]]){
+    const before=await countEntries(),attempt=randomUUID();
+    const checked=await mf.dispatchFetch("http://localhost/api/me/identity",{headers:{Cookie:authorA,"X-Worther-Publish-Attempt":attempt}});
+    assert.equal(checked.status,200);const {publicationCheck}=await checked.json();assert.equal(typeof publicationCheck,"string");
+    const send=(owner,guarded=true)=>mf.dispatchFetch("http://localhost"+url,{method:"POST",headers:{"Origin":"http://localhost","Content-Type":"application/json",...(guarded?{"X-Worther-Existing-Owner":"1","X-Worther-Publish-Attempt":attempt,"X-Worther-Publish-Check":publicationCheck}:{}),...(owner?{Cookie:owner}:{}),"CF-Connecting-IP":"198.51.100.233"},body:JSON.stringify(body)});
+    for(const denied of [await send(null,false),await send(null),await send(authorB)]){
+      assert.equal(denied.status,401);assert.equal(denied.headers.get("Set-Cookie"),null);
+    }
+    assert.deepEqual(await countEntries(),before);
+    const valid=await send(authorA);assert.equal(valid.status,201);const created=await valid.json();
+    if(url==="/api/posts")await updateStatus(created.id,authorA,'closed');
+    else await call("/api/life/notes/"+created.id,{method:"DELETE",cookie:authorA,ip:"198.51.100.233"});
+  }
+  pass("three publication paths require a usable creator: after legitimate A confirmation, missing or switched B identity cannot mutate; stable A can publish and withdraw or close");
+  if(process.env.RUN_BROWSER==="1"){
+    const before=await db.prepare("SELECT COUNT(*) AS n FROM life_notes").first();
+    const p=spawn("python3",[join(root,"scripts/release-truth-browser.py"),String(await mf.ready),"open"],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{p.once("exit",ok);p.once("error",no)}),0);
+    assert.deepEqual(await db.prepare("SELECT COUNT(*) AS n FROM life_notes").first(),before);
+    pass("real disposable open D1/R2: checked release transitions, fresh recipient isolation, opt-in text-only draft/recovery and no accidental submission");
+    const visible=()=>db.prepare("SELECT COUNT(*) AS n FROM life_notes WHERE state='visible'").first();
+    const oldVisible=await visible();
+    const mod=spawn("python3",[join(root,"scripts/participation-moderation-browser.py"),String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{mod.once("exit",ok);mod.once("error",no)}),0);
+    assert.deepEqual(await visible(),oldVisible);
+    const ack=spawn("python3",[join(root,"scripts/participation-receipt-browser.py"),String(await mf.ready)],{stdio:"inherit"});assert.equal(await new Promise((ok,no)=>{ack.once("exit",ok);ack.once("error",no)}),0);
+    assert.deepEqual(await visible(),oldVisible);pass("first-time author preflight and lost acknowledgement: actual D1 commit stays manageable, and denied identity sends no public body");
+    pass("separate author and reporter: no mutation while authoritative status unavailable; manual report and withdrawal receipts; saved reply cannot cross a question angle");
+  }
   if(process.env.RUN_BROWSER==="1"){
     const snapshot=()=>db.prepare("SELECT (SELECT COUNT(*) FROM bids) AS bids, (SELECT COUNT(*) FROM posts) AS posts,(SELECT COUNT(*) FROM post_comments) AS comments,(SELECT TOTAL(views) FROM posts) AS views").first();
     const before=await snapshot();

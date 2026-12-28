@@ -7,3 +7,9 @@
 .dispatch-promo,.paper-source{padding:clamp(1rem,3vw,2rem);border:2px solid #332c37;border-radius:1.25rem;background:#fff4ca}.dispatch-promo .wall{margin-bottom:1rem}.paper-source{background:#f3eee1}.dispatch-promo a,.paper-source a{font-weight:700}.paper-source p{max-width:66ch}.actions [aria-pressed=true]{outline:3px solid #322a34;outline-offset:2px}
 
 @media(max-width:640px){.dispatch-promo .wall{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:.75rem;padding:.25rem .15rem .75rem}.dispatch-promo .wall .poster{flex:0 0 min(78vw,245px);scroll-snap-align:start}.dispatch-promo .poster-art svg{max-height:114px}}
+
+/* Live release notices and intentionally local text drafts must be readable without hiding the form. */
+.life-write-gate{padding:.75rem 1rem;border:2px solid #8b6025;border-radius:10px;background:#fff4d7;color:#352813;margin:.25rem 0 .65rem}
+.life-write-gate[hidden],.life-write-gate [hidden]{display:none!important}.life-write-gate p{margin:.25rem 0}.life-write-gate a,.local-text-draft summary{min-block-size:44px;align-content:center}
+.life-write-gate a{display:inline-block;margin-inline:.4rem;text-decoration:underline}.local-text-draft{border-top:1px solid #a0947b;padding:.45rem 0;font-size:.94rem}
+.local-text-draft summary{cursor:pointer;font-weight:750}.local-text-draft [role=status]{display:block;margin:.35rem 0}.local-text-draft button{min-height:44px}
