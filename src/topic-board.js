@@ -26,14 +26,14 @@ const activitySql=`(SELECT json_object('n',COUNT(*),'multi',COUNT(DISTINCT autho
   FROM (SELECT c.author_hash,c.created_at FROM post_comments c
     WHERE c.post_id=p.id AND c.status='visible' AND ${recentWindow} AND ${visibleCommentThread}
     ORDER BY c.created_at DESC,c.id DESC LIMIT ${commentSample}))`;
-const baseProjection=`p.id,p.title,p.category,p.subcategory,p.currency,p.created_at,
+const baseProjection=`p.id,p.title,p.category,p.subcategory,p.currency,p.created_at,p.note_context_version,
   (SELECT COUNT(*) FROM (SELECT 1 FROM bids b WHERE b.post_id=p.id AND b.created_at<=CURRENT_TIMESTAMP LIMIT 5)) AS bid_count`;
 function projection(row){
  const pending=Number(row.bid_count)<5,data={id:row.id,title:pending&&priceHint({title:row.title})?null:row.title,
    category:row.category,subcategory:row.subcategory||"",currency:row.currency,state:pending?"pending":"revealed"};
  if(pending)return {...data,bidCount:Number(row.bid_count)};
  const a=JSON.parse(row.activity||"{}");
- return {...data,commentCount:Number(a.n||0),capped:Number(a.n)>=commentSample,multipleVoices:a.multi===1};
+ return {...data,referenceVersion:Number(row.note_context_version??0),commentCount:Number(a.n||0),capped:Number(a.n)>=commentSample,multipleVoices:a.multi===1};
 }
 function newer(a,b){return a.created_at===b.created_at?(a.id<b.id?1:a.id>b.id?-1:0):a.created_at<b.created_at?1:-1;}
 function voicesFirst(a,b){

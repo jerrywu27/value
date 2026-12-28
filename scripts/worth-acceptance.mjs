@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID as id} from 'node:crypto';import {spawn} from 'node:child_process';
+import {loadReference} from '../public/price-decision.js';
 import {project} from '../public/worth-feed.js';
 export async function verifyWorth({call,mf,pass}){
 const owner='value_owner='+id(),ip='192.0.2.211',body={title:'合成：第一口先喝汤还是先夹面？',story:'我发现先喝汤和先拌面会吃到不同味道。',attempt:id(),consent:true},write=(path,body)=>call(path,{method:'POST',cookie:owner,ip,expect:201,body});
@@ -13,6 +14,14 @@ if(process.env.RUN_BROWSER==='1'){
  const proc=spawn('python3',['scripts/worth-browser.py',String(await mf.ready),q.id,note.id,price.id],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{proc.once('exit',ok);proc.once('error',no)}),0);
  pass('320px Chinese and desktop English: actual paths from public choices to sources, own question/note/publish, no-write judgment, retained links and degraded sources');
 }
+for(const [i,n] of [100,110,120,130].entries())await call('/api/posts/'+price.id+'/bids',{method:'POST',cookie:'value_voter='+id(),ip:'192.0.2.'+(221+i),body:{amount:String(n)},expect:201});
+assert.deepEqual(await loadReference(price.id,call),{pending:true,id:price.id});
+await call('/api/posts/'+price.id+'/bids',{method:'POST',cookie:'value_voter='+id(),ip:'192.0.2.225',body:{amount:'140'},expect:201});
+const published=await loadReference(price.id,call);assert.equal(published.count,5);assert.equal(published.median,12000);assert.equal(published.id,price.id);
+const board=await call('/api/topics?lens=all');assert.ok(!board.lanes.pending.some(r=>r.id===price.id));
+assert(!JSON.stringify(published).includes('8391'));pass('same stable public price choice stays blind at four, reveals actual same-listing figures at five, never copies asking price or private input');
+if(process.env.RUN_BROWSER==='1'){
+const ch=spawn('python3',['scripts/price-decision-browser.py',String(await mf.ready),price.id],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{ch.once('exit',ok);ch.once('error',no)}),0);pass('price choice after reveal: two isolated browsers compare an offer privately, share only source ID, reject stale source, follow full evidence and return');}
 }finally{
 for(const item of [q,note])await call('/api/life/notes/'+item.id,{method:'DELETE',cookie:owner,ip});
 await call('/api/me/posts/'+price.id+'/status',{method:'POST',cookie:owner,body:{status:'closed'},ip});

@@ -41,7 +41,9 @@ with sync_playwright() as pw:
   # Actual unavailable state cannot be replaced with fabricated posts or a different kind of evidence.
   for s in ('**/api/life/circles','**/api/life/feed?scope=standalone','**/api/topics?lens=all'):p.route(s,lambda r:r.fulfill(status=503,json={'error':'UNAVAILABLE'}))
   p.goto(url+'#home?view=note');expect(p.locator('.worth-empty')).to_contain_text('无法核对' if lang=='zh-CN' else 'Could not verify');expect(p.locator('[data-worth-room] [data-worth-kind]')).to_have_count(0)
-  p.locator('[data-worth-filter=all]').click();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','editor');p.locator('[data-worth-side=ease]').click();expect(p.locator('[data-worth-position]')).to_contain_text('省事' if lang=='zh-CN' else 'convenience')
-  p.locator('[data-worth-open]').click();assert '/life/crunch' in p.url;expect(p.locator('.worth-word')).to_be_visible();assert not errors and not writes and not private,(errors,writes,private);c.close()
+  p.locator('[data-worth-filter=all]').click();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','unavailable')
+  for s,v in [('**/api/life/circles',{'items':[]}),('**/api/life/feed?scope=standalone',{'items':[]}),('**/api/topics?lens=all',{'lens':'all','lanes':{'pending':[],'opening':[],'discussing':[]}})]:p.route(s,(lambda val:lambda r:r.fulfill(json=val))(v))
+  p.reload();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','start');expect(p.locator('.worth-lead')).to_contain_text('帐篷' if lang=='zh-CN' else 'tent');assert '薯条' not in p.locator('.worth-room').inner_text()
+  assert not errors and not writes and not private,(errors,writes,private);c.close()
  b.close()
 print('PASS one common journey across real source types and creator paths, no remote writes, typed offline states, keyboard judgment and two locales')

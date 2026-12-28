@@ -36,7 +36,7 @@ export async function verifyTopics({db,call,mf,pass}){
  const board=await call("/api/topics");assert.equal(board.windowDays,7);
  assert.ok(Object.values(board.lanes).every(rows=>rows.length<=3));
  assert.deepEqual(new Set(board.lanes.discussing.map(r=>r.category)),new Set(["闲置好物","技能服务","奇怪需求"]));
- const g=await detail(good);assert.deepEqual(g,{id:good,title:"话题测试物品 "+suffix,category:"闲置好物",subcategory:"",currency:"CNY",state:"revealed",commentCount:2,capped:false,multipleVoices:true});
+ const g=await detail(good);assert.deepEqual(g,{id:good,title:"话题测试物品 "+suffix,category:"闲置好物",subcategory:"",currency:"CNY",state:"revealed",referenceVersion:0,commentCount:2,capped:false,multipleVoices:true});
  assert.deepEqual(await detail(pending),{id:pending,title:"新做一座猫咪纸箱城堡 "+suffix,category:"奇怪需求",subcategory:"",currency:"CNY",state:"pending",bidCount:4});
  assert.equal((await detail(future)).bidCount,4);assert.equal((await detail(price)).title,null);
  const m=await detail(many);assert.equal(m.commentCount,20);assert.equal(m.capped,true);assert.equal(m.multipleVoices,false);

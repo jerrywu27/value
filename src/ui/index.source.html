@@ -2513,6 +2513,7 @@ async function renderDetail(id) {
       : `<div class="sub">发布者心理价将在群体估价揭晓后公开</div>`}
     <section class="evidence-view" data-evidence-detail data-evidence-view></section>
     ${result}
+    ${revealed && validPriceStats(post) ? '<a class="secondary" data-price-decision href="#home?view=price&amp;ref='+encodeURIComponent(post.id)+'">'+(uiLocale==="en"?"Compare a quote you received →":"对照我实际看到的报价 →")+'</a>' : ""}
     ${invitePanelMarkup(post)}
     ${revealed ? '<div data-detail-report-slot></div>' : ""}
     ${revealed&&Number.isSafeInteger(post.factorVersion)&&/^[A-Za-z0-9_-]{1,100}$/.test(post.id)?'<button class="secondary" type="button" data-open-dossier>'+(uiLocale==="en"?"Build a traceable value dossier":"生成可核对价值档案")+' ↗</button>':""}
@@ -6480,8 +6481,8 @@ function render(page = currentPage, id) {
     return;
   }
   if(page==="home"){
-    clearTimeout(deferredNavTimer);const filter=/^#home\?view=(question|note|price)$/.exec(location.hash)?.[1]||"all";
-    window.ValueWorth.render(app,uiLocale,filter);homeCreatorCounts={};paintHomeUpdates();
+    clearTimeout(deferredNavTimer);const ref=/^#home\?view=price&ref=([a-zA-Z0-9_-]{1,100})$/.exec(location.hash)?.[1]||null;const filter=ref?"price":/^#home\?view=(question|note|price)$/.exec(location.hash)?.[1]||"all";
+    window.ValueWorth.render(app,uiLocale,filter,ref);homeCreatorCounts={};paintHomeUpdates();
     if(!navigator.connection?.saveData){void window.ValueDiscussions?.refresh();void estimateHistory.refreshBadge();void refreshGlobalNotificationCount(true);void window.ValueWatchlist?.refreshBadge(true);void window.ValueIntents?.refreshBadge(true);void window.ValueSearches?.refresh();}
     return;
   }

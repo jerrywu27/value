@@ -41,6 +41,7 @@ async function render(app,id,locale){
   if(result?.factorAccepted===false)box.append(sub(t("线索汇总人数已满，报价已保存，可选贡献未保存。","The clue cohort is full. Your estimate was saved; the optional contribution was not stored.")));
   if(result)box.append(el("p",result.revealed?t("群体结果已揭晓，可选择查看。","The community result is available when you choose to open it."):t("目前有 "+result.votes+" 份估价；达到 5 份才公开统计。",result.votes+" estimates so far; statistics are displayed at five.")));
   box.append(link(t("查看当前原帖与结果 →","Open the public listing and result →"),"#item="+id),link(t("我的估价与回访","My estimates and revisits"),"#estimates"),btn(t("邀请另一位朋友独立估价","Invite another friend to estimate"),()=>compose(id,locale)),explore());
+  if(result?.revealed)box.append(link(t("对照我实际看到的报价 →","Compare a quote I received →"),"#home?view=price&ref="+id));
   body.replaceChildren(box);h.focus({preventScroll:true});
  }
  if(!allowed.test(id))return unavailable();
