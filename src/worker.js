@@ -1,3 +1,4 @@
+import {isMuseum,renderMuseum} from "./museum-page.js";
 import {isCaseShare,renderCaseShare} from "./case-share.js";
 import app,{json,readinessState,releasePolicy,migrationLedgerComplete,isAdminRequest} from "./index.js";
 import migrations from "./preview-schema.js";
@@ -50,6 +51,7 @@ export default {
       return Response.json({error:"PREVIEW_CONFIGURATION"}, {status:503});
     }
     // Editorial-only shares must never initialize a Durable Object or persist a view.
+    if(isMuseum(new URL(request.url).pathname))return renderMuseum(request,true);
     if(isCaseShare(new URL(request.url).pathname))return renderCaseShare(request,true);
     const ns = env.PREVIEW_COMMUNITY;
     const url=new URL(request.url),demo=url.pathname.startsWith("/api/practice-demo/"),duelDemo=url.pathname.startsWith("/api/practice-duel-demo/");

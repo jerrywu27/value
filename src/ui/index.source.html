@@ -820,6 +820,7 @@
 /* Topic Room: playful editorial question cards, not a contrived heat score. */
 .topic-nav{color:#ffe0b0;border-color:#79604c;background:#2a251d}
 .topic-nav.active{color:#facd8c;border-color:#987c51}
+.museum-home-link{display:flex;gap:10px;align-items:center;min-height:44px;border:1px solid #889b79;border-radius:6px 6px 16px 6px;background:#e8edd9;color:#253b2b;padding:9px 13px;margin:8px 0;text-decoration:none}.museum-home-link span{font-size:22px}.museum-home-link:focus-visible{outline:3px solid #f7a551;outline-offset:3px}
 .topic-home-link{width:100%;display:flex;align-items:center;gap:9px;text-align:left;background:#2d2920;border:1px solid #705838;color:#ffe2b2;font-size:14px;padding:9px 12px;margin:8px 0;border-radius:12px;min-height:44px}
 .topic-home-link>span{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:9px;background:#ffe0a3;color:#3c2e19;font-size:20px;font-weight:850}
 .topic-home-link strong{overflow-wrap:anywhere;min-width:0}
@@ -3272,6 +3273,7 @@ function homeEntryMarkup(en) {
       <button data-go="publish" class="entry-choice primary"><i aria-hidden="true">＋</i><span><b>${resume?(en?"Continue your draft":"继续上次草稿"):(en?"Ask what mine is worth":"我有东西，想问价值")}</b><small>${en?"Publish an item, skill or request · free":"物品、技能、需求 · 免费发布"}</small></span><i aria-hidden="true">→</i></button>
       <button type="button" data-entry-estimate class="entry-choice"><i aria-hidden="true">◇</i><span><b>${en?"Give my own estimate":"我来帮别人估个价"}</b><small>${en?"Find listings awaiting a real estimate":"直达等待独立估价的公开内容"}</small></span><i aria-hidden="true">→</i></button>
     </div>
+    <a class="museum-home-link" data-museum-link href="/museum/?lang=${en?'en':'zh-CN'}"><span aria-hidden="true">⌁</span><strong>${en?"Enter the Museum of Unexpected Value →":"这也值得展出？逛奇妙价值博物馆 →"}</strong></a>
     <button class="topic-home-link" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Change your angle · Topic room →":"脑洞有价？换个角度去话题场 →"}</strong></button>
     <form class="home-find" id="home-find">
       <input type="search" maxlength="100" aria-label="${en?'Search posts':'搜索内容'}" placeholder="${en?'Search items or services':'搜索物品、技能或需求'}" required>
@@ -3462,7 +3464,7 @@ function openSubscriptions(updates=false){
 }
 function renderDiscover() {
   const en=uiLocale==="en";
-  app.innerHTML = `<section class="hero discover-hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p><button class="discovery-play" type="button" data-go="playground"><span aria-hidden="true">◎</span><span>${en?"Just looking around? Try the Playground →":"先随便看看？去游乐场猜个价 →"}</span></button><button class="topic-home-link discovery-topic" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Bring another angle to the topic room →":"有个好问题？去话题场聊聊 →"}</strong></button></section>
+  app.innerHTML = `<section class="hero discover-hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p><button class="discovery-play" type="button" data-go="playground"><span aria-hidden="true">◎</span><span>${en?"Just looking around? Try the Playground →":"先随便看看？去游乐场猜个价 →"}</span></button><button class="topic-home-link discovery-topic" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Bring another angle to the topic room →":"有个好问题？去话题场聊聊 →"}</strong></button><a class="museum-home-link" data-museum-link href="/museum/?lang=${en?'en':'zh-CN'}"><span aria-hidden="true">⌁</span><strong>${en?"Enter the Museum of Unexpected Value →":"这也值得展出？逛奇妙价值博物馆 →"}</strong></a></section>
   <section class="panel">
     <div class="filters">
       <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、规格或分类…" aria-label="搜索标题、规格或分类">
@@ -4943,6 +4945,7 @@ function creatorCardMarkup(item) {
     </section>
     ${["active", "closed"].includes(item.status) ? `
       <div class="actions">
+        ${item.status==="active"?`<button class="secondary" type="button" data-museum-edit="${esc(item.id)}">${uiLocale==="en"?"Museum exhibit":"参展 / 撤展"}</button>`:""}
         ${window.ValueOutcomes?.manage(item.id) || ""}
         ${window.ValueTaxonomy?.button(item.id)||""}
         ${item.status==="active" ? window.ValueExperiments?.button(item.id,item.title)||"" : ""}
@@ -6996,6 +6999,7 @@ document.addEventListener("submit", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const museumEdit=event.target.closest("[data-museum-edit]");if(museumEdit){try{const {editMuseum}=await import("/museum-owner.js");await editMuseum(museumEdit,uiLocale,api)}catch{toast(uiLocale==="en"?"Could not open exhibit settings.":"参展设置暂时打不开。")}return;}
   const playPoster=event.target.closest("[data-open-play-poster]");
   if(playPoster){try{const {openPoster}=await import("/poster-trigger.js");if(playPoster.isConnected)await openPoster(playPoster,uiLocale,[{kind:"playground"}]);}catch{toast(uiLocale==="en"?"Poster studio unavailable. Retry.":"海报工作台暂时打不开，请重试。");}return;}
   const playRouteLink=event.target.closest(".playground a[href^='#'],.play-back,.play-ticket-quick a[href^='#'],.topic-page a[href^='#'],.topic-starter a[href^='#']");

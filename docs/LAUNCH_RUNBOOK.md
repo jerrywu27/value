@@ -282,3 +282,5 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 - [ ] 确认迁移账本、`checks.searches` 与 `checks.complete`。核对 `saved_searches`、`discovery_events`、`search_receipts` 及清单中的索引和触发器。只读模式应拒绝私有列表和订阅写入。
 - [ ] 仅在隔离库中，用两个身份验证已有作品无补发，新增作品、真实的第 5、10、20 份估价以及开放意向能按条件触发，未揭晓结果不能出现价格。验证同秒分页、下架移除、30 天过期清理和 8 组并发上限。
 - [ ] 验证首页组数、单条与整页已读、跨组隔离、暂停期间无补发、旧回执不清除新结果。检查恢复身份可以找回订阅，旧身份访问受限。确认已收藏状态、加入对比和打开详情不自动已读。
+
+`0056_value_museum.sql` starts with an empty voluntary museum, adds its indexed wall and revocation triggers. No existing post is entered. Rehearse with the full schema and fresh operator backup; never run migrations from the preview against production.

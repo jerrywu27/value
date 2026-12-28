@@ -8,7 +8,9 @@
     "run_worker_first": [
       "/api/*",
       "/play/case",
-      "/play/case/*"
+      "/play/case/*",
+      "/museum",
+      "/museum/*"
     ]
   },
   "d1_databases": [

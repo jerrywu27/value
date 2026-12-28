@@ -55,7 +55,8 @@ export default {
     "0052_practice_context.sql",
     "0053_valuation_factors.sql",
     "0054_price_duels.sql",
-    "0055_topic_recent_index.sql"
+    "0055_topic_recent_index.sql",
+    "0056_value_museum.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -165,6 +166,16 @@ export default {
       "media_key",
       "owner_hash",
       "requested_at"
+    ],
+    "museum_entries": [
+      "post_id",
+      "room",
+      "lens",
+      "version",
+      "active",
+      "revision",
+      "ticket",
+      "opened_at"
     ],
     "owner_credentials": [
       "owner_hash",
@@ -350,6 +361,7 @@ export default {
     "idx_saved_posts_owner_created",
     "idx_saved_posts_post",
     "idx_topic_visible_recent",
+    "museum_room_wall",
     "post_intents_post_state",
     "post_intents_visitor_recent",
     "posts_active_subcategory",
@@ -383,6 +395,9 @@ export default {
     "intents_pending_cap",
     "intents_reopen_cap",
     "intents_visitor_cap",
+    "museum_revoke_bid_delete",
+    "museum_revoke_bid_update",
+    "museum_revoke_post",
     "owner_credential_consume_insert",
     "owner_credential_consume_update",
     "post_media_deletion_guard_insert",

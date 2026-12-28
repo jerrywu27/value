@@ -1,4 +1,6 @@
+import {isMuseum,renderMuseum} from "./museum-page.js";
 import {isCaseShare,renderCaseShare} from "./case-share.js";
+import {museumApi} from "./museum.js";
 import {topicLens,topicId,topicBoard,topicPost,visibleCommentThread} from "./topic-board.js";
 import {duelHash,duelSnapshot,duelView,createDuel,joinDuel,removeDuel,duelCookieName,setDuelCookie} from "./price-duel.js";
 import {parseDossier,dossierReport} from "./value-dossier.js";
@@ -1253,9 +1255,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
+    if(isMuseum(url.pathname))return renderMuseum(request,Boolean(env.sandbox));
     if(isCaseShare(url.pathname))return renderCaseShare(request,Boolean(env.sandbox));
 
     try {
+      if(url.pathname.startsWith("/api/museum/")||/^\/api\/me\/posts\/[^/]+\/museum$/.test(url.pathname))return await museumApi(request,env,url,{json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,validId});
       const searches=url.pathname.match(/^\/api\/me\/searches(?:\/([a-z0-9-]+))?$/);
       if(searches)return await searchAlerts(request,env,url,searches[1],{
         json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,discoveryFilters,discoveryWhere

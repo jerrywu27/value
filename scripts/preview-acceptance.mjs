@@ -11,7 +11,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate:'2025-01-01',
   durableObjects:{PREVIEW_COMMUNITY:{className:'PreviewCommunity',useSQLite:true}},
   bindings:{COMMUNITY_MODE:'sandbox'},host:'127.0.0.1',port:0,
-  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*']}}}
+  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*','/museum','/museum/*']}}}
 }));
 async function api(path,method='GET',body,cookie='',status=200,fixtureIP=''){
   const res=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{cookie,'Content-Type':'application/json',...(fixtureIP?{'CF-Connecting-IP':fixtureIP}:{})},body:JSON.stringify(body)});
@@ -27,6 +27,7 @@ try {
   assert.match(first,/谁拍板/);assert.doesNotMatch(first,/三组人|test-not-serialized/);
   const state=await api('readiness');
   assert.equal(state.ready && state.sandbox,true);
+  const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
   const fixtures = (await api('community?mode=all')).items;
   assert.ok(fixtures.length >= 2 && fixtures.every(item=>item.title.startsWith('【示例】')));
   const owner='value_owner='+randomUUID();
