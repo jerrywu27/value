@@ -1259,7 +1259,7 @@ export default {
     if(isCaseShare(url.pathname))return renderCaseShare(request,Boolean(env.sandbox));
 
     try {
-      if(url.pathname.startsWith("/api/museum/")||/^\/api\/me\/posts\/[^/]+\/museum$/.test(url.pathname))return await museumApi(request,env,url,{json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,validId});
+      if(url.pathname==="/api/me/museum/desk"||url.pathname.startsWith("/api/museum/")||/^\/api\/me\/posts\/[^/]+\/museum$/.test(url.pathname))return await museumApi(request,env,url,{json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,validId});
       const searches=url.pathname.match(/^\/api\/me\/searches(?:\/([a-z0-9-]+))?$/);
       if(searches)return await searchAlerts(request,env,url,searches[1],{
         json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,discoveryFilters,discoveryWhere

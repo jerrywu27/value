@@ -1,3 +1,4 @@
+import {museumDesk} from './museum-staging.js';
 import {roomById,roomByCat} from '../public/museum-catalog.js';
 const key=()=>crypto.randomUUID().replaceAll('-','');
 const token=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
@@ -7,6 +8,7 @@ const available=`e.active=1 AND e.version=p.note_context_version AND ${eligible}
 const whereOwner='p.id=? AND p.owner_hash=?';
 export async function museumApi(request,env,url,{json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,validId}){
  const method=request.method,db=env.DB,send=(o,n=200)=>{const res=json(o,n);res.headers.set('Cache-Control','no-store');return res};
+ if(url.pathname==='/api/me/museum/desk')return museumDesk(request,db,url,send,resolveOwnerHash);
  if(url.pathname==='/api/museum/tour/stops'){
   if(method!=='GET')return send({error:'METHOD_NOT_ALLOWED'},405);
   const raw=url.searchParams.get('ids')||'',ids=raw.split('~');if(url.searchParams.size!==1||raw.length>98||ids.length>3||!ids.every(token)||new Set(ids).size!==ids.length)return send({error:'INVALID_TOUR_STOPS'},400);

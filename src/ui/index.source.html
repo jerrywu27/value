@@ -508,6 +508,9 @@
 .taxonomy-dialog{width:min(92vw,560px);max-height:90vh;overflow:auto}.taxonomy-dialog select,[data-taxonomy-ui] select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}[data-taxonomy-ui]{min-width:0}
 #creator-experiments{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}#creator-experiments summary{cursor:pointer;font-weight:650}.experiment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}.experiment-grid>div{border:1px solid var(--line);border-radius:9px;padding:10px}.experiment-form select{max-width:100%;min-width:0}.experiment-entry{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px}.experiment-entry progress{width:100%;height:12px}
 #creator-outcomes,.outcome-public,.outcome-entry {margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.museum-call-card{max-width:740px;margin:14px auto;overflow-wrap:anywhere;border-top:4px solid var(--lime)}
+.museum-call-card [hidden]{display:none!important}.museum-call-card[data-museum-call]{background:linear-gradient(135deg,var(--panel,transparent) 60%,rgba(165,195,108,.09));position:relative}.museum-call-card h1{font-size:clamp(1.75rem,5vw,3rem);line-height:1.12}.museum-call-card .call-stamped{border-inline-start:3px solid var(--lime);padding-inline-start:9px;animation:call-stamp .22s ease-out}@keyframes call-stamp{from{transform:translateY(-3px);opacity:.6}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.museum-call-card .call-stamped{animation:none}}
+.museum-call-card article,.museum-call-card nav{margin:12px 0;padding:14px}.museum-call-card a,.museum-call-card button{display:inline-block;white-space:normal}.museum-call-card .actions{display:flex;flex-wrap:wrap;gap:8px}.museum-call-card label{display:grid;gap:4px}.museum-call-card :is(input,textarea){min-width:0;width:100%;box-sizing:border-box}
 #creator-outcomes summary,.outcome-public summary {cursor:pointer;font-weight:bold}
 .outcome-dialog {width:min(460px,calc(100vw - 24px));max-height:85vh;overflow:auto;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px}
 .outcome-dialog::backdrop {background:rgba(0,0,0,.65)}
@@ -989,6 +992,7 @@ const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
   spaceUI:()=>import("/delivery/space.placeholder.js"),
   adminUI:()=>import("/delivery/admin.placeholder.js"),
+  call:()=>import("/museum-call.js"),
   studio:()=>import("/creator-studio.js"),
   flip:()=>import("/flip-desk.js"),
   topics:()=>import("/topics.js"),
@@ -1296,7 +1300,7 @@ function localizeAppContent() {
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const node of nodes) {
-    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk], [data-creator-studio]"))continue;
+    if(node.parentElement?.closest("[data-identity-content], [data-price-practice], [data-invitation-page], [data-factor-form], [data-factor-report], [data-dossier-page], [data-price-duel], [data-playground], [data-topic-page], [data-topic-starter], [data-flip-desk], [data-creator-studio], [data-museum-call], [data-museum-desk]"))continue;
     if (!localizedOriginalText.has(node)) localizedOriginalText.set(node, node.nodeValue);
     const original = localizedOriginalText.get(node);
     if (node.parentElement?.closest(".discussion-page, .comment, .estimate-page, [data-board-title], [data-evidence-user], [data-evidence-widget], [data-evidence-view], [data-evidence-copy], [data-watchlist], [data-search-inbox], [data-search-offer], [data-intent-content], [data-identity-content]")) continue;
@@ -1393,7 +1397,8 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   window.ValueWatchlist?.refreshLocale();
   window.ValueIntents?.refreshLocale();
   paintHomeUpdates();
-  if(currentPage==="publish"){document.querySelector("[data-publish-flip]")?.flipLocale?.(uiLocale);document.querySelector("#postForm")?.studioLocale?.(uiLocale);}
+  if(currentPage==="museumDesk")return render("museumDesk");
+  if(currentPage==="publish"){document.querySelector("[data-museum-call]")?.callLocale?.(uiLocale);document.querySelector("[data-publish-flip]")?.flipLocale?.(uiLocale);document.querySelector("#postForm")?.studioLocale?.(uiLocale);}
   if (currentPage === "case" || currentPage === "topics" || currentPage === "playground" || currentPage === "duel") return routeFromHash();
   if (currentPage === "dossier") return routeFromHash();
   if (currentPage === "invite") return routeFromHash();
@@ -2155,11 +2160,14 @@ async function openPost(id, section = "") {
     .catch(() => {});
 }
 
+let museumPublishedId=null;
+const activeMuseumCall=()=>/^#open-call=(second-life|invisible-work|odd-use)$/.exec(location.hash)?.[1]||null;
 function renderPublish() {
-  app.innerHTML = `<section class="hero studio-hero">
+  app.innerHTML = (activeMuseumCall()?"":`<section class="hero studio-hero">
     <h1>把它发出来，<br><em>看看值多少。</em></h1>
     <p>发布一件闲置物品、一个技能服务，或一个具体需求。报价达到 5 人后，大家的估价统计会公开。</p>
-  </section>
+  </section>`)+`
+  ${activeMuseumCall()?'<div data-museum-call></div>':""}
   <div id="creator-studio-slot"></div>
   <section class="panel" style="max-width:720px">
     <div class="section-title"><h2>发布内容</h2><span class="pill">免费发布</span></div>
@@ -2365,6 +2373,13 @@ function renderPublish() {
   unlink.observe(app,{childList:true});
 
   const actions={title:titleInput,category:categoryInput,description:evidenceShell.querySelector("[name=evidenceDescription]"),limits:evidenceShell.querySelector("[name=evidenceLimits]")};
+  if(activeMuseumCall())window.ValueMuseumCall.mount(app.querySelector("[data-museum-call]"),activeMuseumCall(),uiLocale,values=>{
+    if(!postForm.isConnected||postForm.dataset.submitting==="true"||history.state?.publishFrom||flipFrom||titleInput.value||askInput.value||currencyInput.value!=="CNY"||categoryInput.value!=="闲置好物"||subcategoryInput.value||evidenceShell.querySelector("select").value||actions.description.value||actions.limits.value||stagedFiles.length||uploadedImageKeys.length||imageUploadPending||imageInput.files?.length||postForm.querySelector("#acceptInterest").checked)return false;
+    categoryInput.value=values.category;categoryInput.dispatchEvent(new Event("change",{bubbles:true}));
+    titleInput.value=values.title;actions.description.value=values.description;actions.limits.value=values.limits;
+    for(const field of [titleInput,actions.description,actions.limits])field.dispatchEvent(new Event("input",{bubbles:true}));
+    return true;
+  });
   studio=window.ValueCreatorStudio.mount(document.querySelector("#creator-studio-slot"),{
     locale:()=>uiLocale,focus:key=>actions[key]?.focus(),
     read:()=>({title:titleInput.value.trim(),category:categoryInput.value,currency:currencyInput.value,subcategory:subcategoryInput.value?ValueTaxonomy.label(categoryInput.value,subcategoryInput.value):"",
@@ -2432,7 +2447,7 @@ function renderPublish() {
     resetTurnstile("postTurnstile");
     homeLoaded=false; // The real write is authoritative; no feed fetch delays the next step.
     toast("发布成功！现在可以分享给朋友，邀请更多人提交自己的估价。");
-    if (stillPublishing()) go("detail", createdPost.id);
+    if (stillPublishing()) {if(activeMuseumCall())museumPublishedId=createdPost.id;go("detail", createdPost.id);}
   });
 }
 
@@ -2484,6 +2499,7 @@ async function renderDetail(id) {
       <span>${esc(post.category)} · <span data-taxonomy-ui data-tax-category="${esc(post.category)}" data-tax-value="${esc(post.subcategory||"")}">${esc(ValueTaxonomy.label(post.category,post.subcategory))}</span> · ${Number(post.views || 0)} 次围观</span>
       <span>${votes} 人参与估价</span>
     </div>
+    ${museumPublishedId===id?'<a class="secondary" data-after-call href="#museum-desk">'+(uiLocale==="en"?"Published, not yet exhibited. Open my staging desk →":"已发布，尚未参展。去我的候场台 →")+'</a>':""}
     <h1 class="detail-title">${esc(post.title)}</h1>
     ${post.creatorPublicId && typeof post.creatorName === "string" ? `<div class="creator-attribution"><span class="creator-attribution-avatar" aria-hidden="true">${esc(post.creatorName.slice(0,1))}</span><span><small>发布者</small><strong>${esc(post.creatorName)}</strong></span><a href="#creator=${encodeURIComponent(post.creatorPublicId)}">查看创作者主页 ↗</a></div>` : ""}
     ${(post.imageUrls?.length ? post.imageUrls : (post.imageUrl ? [post.imageUrl] : [])).length ? `<div class="detail-gallery" style="margin:16px 0"><img data-gallery-main src="${esc((post.imageUrls?.length ? post.imageUrls : [post.imageUrl])[0])}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;background:#10120f">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).length > 1 ? `<div style="display:flex;gap:9px;overflow-x:auto;padding:10px 0">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).map((url,index)=>`<button class="secondary" type="button" data-gallery-preview="${esc(url)}" aria-label="查看第 ${index+1} 张图片" style="padding:3px;flex:0 0 76px;border:2px solid ${index===0?"var(--lime)":"var(--line)"}"><img src="${esc(url)}" alt="" loading="lazy" style="width:66px;height:62px;object-fit:cover;border-radius:7px"></button>`).join("")}</div>` : ""}<p class="muted">${(post.imageUrls?.length || 1)} 张商品图片</p></div>` : ""}
@@ -5729,6 +5745,7 @@ async function renderSpace() {
     </div>
     <section class="panel space-section" id="identity-center" data-identity-content></section>
     <details id="creator-benchmarks"></details>
+    <a class="secondary" data-museum-desk-link href="#museum-desk">${uiLocale==="en"?"My exhibit staging desk →":"我的展品候场台 →"}</a>
     <details id="creator-outcomes"></details>
     <details id="creator-experiments" data-experiment-desk></details>
     <details id="intent-hub" data-intent-content></details>
@@ -6443,7 +6460,7 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="publish"?["taxonomy","studio"]:page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["spaceUI","market","outcomes","experiments","taxonomy"]:page==="admin"?["adminUI"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=page==="museumDesk"?["call"]:page==="publish"?(activeMuseumCall()?["taxonomy","studio","call"]:["taxonomy","studio"]):page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["spaceUI","market","outcomes","experiments","taxonomy"]:page==="admin"?["adminUI"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="home")homePendingShell();
@@ -6456,6 +6473,7 @@ function render(page = currentPage, id) {
     });
     return;
   }
+  if(page==="museumDesk"){clearTimeout(deferredNavTimer);return window.ValueMuseumCall.desk(app,uiLocale,api);}
   if(page==="case"){clearTimeout(deferredNavTimer);return window.ValueFlip.shared(app,uiLocale);}
   if(page==="topics"){clearTimeout(deferredNavTimer);return window.ValueTopics.render(app,uiLocale);}
   if(page==="playground"){clearTimeout(deferredNavTimer);return window.ValuePlayground.render(app,uiLocale);}
@@ -6717,6 +6735,9 @@ async function sharePost(id) {
 }
 
 function routeFromHash() {
+  if(location.hash==="#museum-desk"){currentPage="museumDesk";render("museumDesk");return;}
+  if(activeMuseumCall()){currentPage="publish";render("publish");return;}
+  if(location.hash.startsWith("#open-call=")){currentPage="invalidCall";++routeGeneration;app.replaceChildren();const p=document.createElement("p"),a=document.createElement("a");p.textContent=uiLocale==="en"?"Unknown exhibition call.":"找不到这个展厅的征集。";a.href="/museum/?lang="+uiLocale;a.textContent=uiLocale==="en"?"Museum lobby":"回博物馆大厅";app.append(p,a);return;}
   if(location.hash.startsWith("#case=")){currentPage="case";render("case");return;}
   if(location.hash==="#topics"||location.hash.startsWith("#topics?")||location.hash.startsWith("#topic=")){currentPage="topics";render("topics");return;}
   if(location.hash==="#duel"||location.hash.startsWith("#duel?")){currentPage="duel";render("duel");return;}

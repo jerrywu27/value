@@ -28,6 +28,7 @@ try {
   const state=await api('readiness');
   assert.equal(state.ready && state.sandbox,true);
   const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
+  assert.equal((await api('me/museum/desk','GET',undefined,'',401)).error,'CREATOR_IDENTITY_REQUIRED');
   const tour=await mf.dispatchFetch('http://localhost/museum/tour/one-question?lang=en');assert.equal(tour.status,200);assert.match(await tour.text(),/One More Question/);assert.deepEqual((await api('museum/tour/stops?ids='+'a'.repeat(32))).stops,[null]);
   const fixtures = (await api('community?mode=all')).items;
   assert.ok(fixtures.length >= 2 && fixtures.every(item=>item.title.startsWith('【示例】')));
