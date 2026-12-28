@@ -1,3 +1,4 @@
+import {nativeDb} from './native-catalog-db.mjs';
 // Called only by upgrade-acceptance with its disposable local Wrangler ledger.
 // No network services, user backup paths or paid-provider credentials are accepted.
 import assert from 'node:assert/strict';
@@ -51,10 +52,6 @@ async function reads(dispatch,haveMedia=true){
  }
  const wrong=await call('/api/life/circles',503,{host:'http://alias.localhost'});assert.equal(wrong.value.error,'RELEASE_READ_ONLY');
  return result;
-}
-function nativeDb(conn){
- const wrap=(sql,args=[])=>({bind:(...a)=>wrap(sql,a),first:()=>conn.prepare(sql).get(...args)??null,all:()=>({results:conn.prepare(sql).all(...args)})});
- return {prepare:sql=>wrap(sql)};
 }
 export async function catalogRehearsal({root,temp,config,cfgHome,dbName,worker,start,context,pass}){
  const opt={PUBLIC_LIFE_READER_HOST:'127.0.0.1',PUBLIC_LIFE_TAKEDOWN_EMAIL:'takedown@example.invalid'};
