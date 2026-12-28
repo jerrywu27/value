@@ -58,6 +58,7 @@ import m52 from "../migrations/0053_valuation_factors.sql";
 import m53 from "../migrations/0054_price_duels.sql";
 import m54 from "../migrations/0055_topic_recent_index.sql";
 import m55 from "../migrations/0056_value_museum.sql";
+import m56 from "../migrations/0057_museum_tour_consent.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -116,4 +117,5 @@ export default [
   ["0054_price_duels.sql", m53],
   ["0055_topic_recent_index.sql", m54],
   ["0056_value_museum.sql", m55],
+  ["0057_museum_tour_consent.sql", m56],
 ];

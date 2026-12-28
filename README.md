@@ -1008,3 +1008,5 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 ### 奇妙价值博物馆
 
 从首页或发现进入 `/museum/`：第二次上岗、看不见的工时、离谱但有用，三个展厅把原创虚构导览与创作者自愿展出的真实公开证据分开。参展从「我的空间」已有帖子发起，逐件授权，可撤展。规则、链接范围与验收见 [博物馆说明](docs/VALUE_MUSEUM.md)。
+
+博物馆内的「[我的微型展览](docs/POCKET_EXHIBITIONS.md)」让访客挑 2–3 站、自己排顺序并生成一张好友门票。真实展品须作者另行同意，旧授权撤回不复活；虚构编辑导览始终单独标记。入口 `/museum/studio?lang=zh-CN`。

@@ -284,3 +284,5 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 - [ ] 验证首页组数、单条与整页已读、跨组隔离、暂停期间无补发、旧回执不清除新结果。检查恢复身份可以找回订阅，旧身份访问受限。确认已收藏状态、加入对比和打开详情不自动已读。
 
 `0056_value_museum.sql` starts with an empty voluntary museum, adds its indexed wall and revocation triggers. No existing post is entered. Rehearse with the full schema and fresh operator backup; never run migrations from the preview against production.
+
+`0057_museum_tour_consent.sql` adds a default-off revocable permission for an existing museum label to be reused in a visitor-curated tour. It does not grant reuse to any existing exhibit. No production migration has been performed.

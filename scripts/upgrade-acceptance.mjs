@@ -95,6 +95,7 @@ try {
   await call("/api/practice/lineup",{expect:503});
   await call("/api/topics",{expect:503});
   await call("/api/museum/rooms/second-life",{expect:503});
+  await call("/api/museum/tour/stops?ids="+"a".repeat(32),{expect:503});
   await call("/api/topics/post?id=legacy-visible",{expect:503});
   await call("/api/practice/duels",{method:"POST",body:{round:"legacy-visible~0",guess:"100"},expect:503});
   await call("/api/practice-duel-demo/deck",{expect:404});

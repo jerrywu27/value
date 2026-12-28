@@ -56,7 +56,8 @@ export default {
     "0053_valuation_factors.sql",
     "0054_price_duels.sql",
     "0055_topic_recent_index.sql",
-    "0056_value_museum.sql"
+    "0056_value_museum.sql",
+    "0057_museum_tour_consent.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -175,7 +176,8 @@ export default {
       "active",
       "revision",
       "ticket",
-      "opened_at"
+      "opened_at",
+      "tour_key"
     ],
     "owner_credentials": [
       "owner_hash",
@@ -362,6 +364,7 @@ export default {
     "idx_saved_posts_post",
     "idx_topic_visible_recent",
     "museum_room_wall",
+    "museum_tour_grant",
     "post_intents_post_state",
     "post_intents_visitor_recent",
     "posts_active_subcategory",
@@ -398,6 +401,7 @@ export default {
     "museum_revoke_bid_delete",
     "museum_revoke_bid_update",
     "museum_revoke_post",
+    "museum_withdraw_tour_grant",
     "owner_credential_consume_insert",
     "owner_credential_consume_update",
     "post_media_deletion_guard_insert",
