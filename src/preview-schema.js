@@ -64,6 +64,8 @@ import m57 from "../migrations/0058_life_notes.sql";
 import m58 from "../migrations/0059_life_circles.sql";
 import m59 from "../migrations/0060_life_editorial_covers.sql";
 
+import m60 from "../migrations/0061_choice_tags.sql";
+
 export default [
   ["0001_initial.sql", m0],
   ["0002_prevent_duplicate_bids.sql", m1],
@@ -125,4 +127,5 @@ export default [
   ["0058_life_notes.sql", m57],
   ["0059_life_circles.sql", m58],
   ["0060_life_editorial_covers.sql", m59],
+  ["0061_choice_tags.sql", m60],
 ];

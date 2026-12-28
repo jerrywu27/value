@@ -1,3 +1,5 @@
+import {attachTags} from './choice-tags.js';
+import {tagList} from '../public/choice-tags.js';
 import {publicLifeRead,readableLifePath} from './life-reader.js';
 import {topicBy,lanes,moods,flagReasons,uuid,safeText} from '../public/life-catalog.js';
 import {editionBy,editionState,sqlTime} from '../public/life-editions.js';
@@ -20,12 +22,12 @@ export function safePhoto(s){
  if(str(0,4)!=='RIFF'||view.getUint32(4,true)!==b.length-8||str(8,8)!=='WEBPVP8 '||n<10||20+n+(n%2)!==b.length||(n%2&&b[b.length-1]!==0)||b[20]&1||b[23]!==0x9d||b[24]!==1||b[25]!==0x2a||!w||!h||w>720||h>720)return null;return b;
 }
 export function parseNote(b){
- if(!has(b,['topic','title','story','tip','mood','photo','alt','cover','motion','root','angle','attempt','consent','turnstileToken'])||!topicBy(b.topic)||!own(moods,b.mood)||b.consent!==true||!uuid(b.attempt))return null;
+ if(!has(b,['topic','title','story','tip','mood','photo','alt','tags','cover','motion','root','angle','attempt','consent','turnstileToken'])||!topicBy(b.topic)||!own(moods,b.mood)||b.consent!==true||!uuid(b.attempt))return null;
  const title=safeText(b.title,54,2),story=safeText(b.story,440,6),tip=safeText(b.tip??'',120),alt=safeText(b.alt??'',80,b.photo?2:0);
  if([title,story,tip,alt].includes(null)||(!b.photo&&alt)||b.photo!=null&&typeof b.photo!=='string')return null;
  if((b.root!=null||b.angle!=null)&&(!uuid(b.root)||!own(angles,b.angle)||b.topic!=='open-'+topicBy(b.topic).lane))return null;
  const bytes=b.photo?safePhoto(b.photo):null;if(b.photo&&!bytes)return null;
- const art=acceptCover(b);if(!art)return null;return {...art,title,story,tip,alt,bytes,root:b.root??null,angle:b.angle??'',lane:topicBy(b.topic).lane,topic:b.topic,mood:b.mood};
+ const tags=tagList(b.tags===undefined?[]:b.tags);if(!tags)return null;const art=acceptCover(b);if(!art)return null;return {...art,tags,title,story,tip,alt,bytes,root:b.root??null,angle:b.angle??'',lane:topicBy(b.topic).lane,topic:b.topic,mood:b.mood};
 }
 export async function lifeApi(req,env,u,h){
  const {json,resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,setOwnerCookie,readJson,verifyTurnstile,enforceRateLimit,rateLimited,isAdminRequest}=h;
@@ -44,7 +46,7 @@ export async function lifeApi(req,env,u,h){
   if(v.bytes&&!env.MEDIA)return err('MEDIA_STORAGE_UNAVAILABLE',503);
   const id=crypto.randomUUID(),key=v.bytes?'life/'+crypto.randomUUID()+'.webp':null;
   if(key)await env.MEDIA.put(key,v.bytes,{httpMetadata:{contentType:'image/webp',cacheControl:'no-store'}});
-  let result;try{result=await db.prepare("INSERT OR IGNORE INTO life_notes(id,attempt,owner_hash,topic,lane,title,story,tip,mood,photo_key,photo_alt,root_id,angle,cover_key,cover_motion) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM life_notes WHERE owner_hash=? AND state='visible')<40 AND (? IS NULL OR (EXISTS (SELECT 1 FROM life_notes WHERE id=? AND kind='question' AND state='visible' AND lane=?) AND (SELECT count(*) FROM life_notes WHERE root_id=?)<120 AND (SELECT count(*) FROM life_notes WHERE root_id=? AND owner_hash=?)<5)) AND (? IS NULL OR (CURRENT_TIMESTAMP>=? AND CURRENT_TIMESTAMP<?))").bind(id,b.attempt,owner.hash,v.topic,v.lane,v.title,v.story,v.tip,v.mood,key,v.alt,v.root,v.angle,v.cover||'',v.motion?1:0,owner.hash,v.root,v.root,v.lane,v.root,v.root,owner.hash,edition?.id??null,edition?sqlTime(edition.start):null,edition?sqlTime(edition.end):null).run()}catch(e){if(key)await env.MEDIA.delete(key);throw e}
+  let result;try{const ins=db.prepare("INSERT OR IGNORE INTO life_notes(id,attempt,owner_hash,topic,lane,title,story,tip,mood,photo_key,photo_alt,root_id,angle,cover_key,cover_motion) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM life_notes WHERE owner_hash=? AND state='visible')<40 AND (? IS NULL OR (EXISTS (SELECT 1 FROM life_notes WHERE id=? AND kind='question' AND state='visible' AND lane=?) AND (SELECT count(*) FROM life_notes WHERE root_id=?)<120 AND (SELECT count(*) FROM life_notes WHERE root_id=? AND owner_hash=?)<5)) AND (? IS NULL OR (CURRENT_TIMESTAMP>=? AND CURRENT_TIMESTAMP<?))").bind(id,b.attempt,owner.hash,v.topic,v.lane,v.title,v.story,v.tip,v.mood,key,v.alt,v.root,v.angle,v.cover||'',v.motion?1:0,owner.hash,v.root,v.root,v.lane,v.root,v.root,owner.hash,edition?.id??null,edition?sqlTime(edition.start):null,edition?sqlTime(edition.end):null);result=v.tags.length?(await db.batch([ins,attachTags(db,"life",id,v.tags)]))[0]:await ins.run()}catch(e){if(key)await env.MEDIA.delete(key);throw e}
   if(!changed(result)){if(key)await env.MEDIA.delete(key);return err('DUPLICATE_OR_LIMIT',409)}
   return applyNewOwnerCookie(json({id},201),owner,setOwnerCookie);
  }

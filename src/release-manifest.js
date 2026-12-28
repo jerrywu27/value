@@ -60,7 +60,8 @@ export default {
     "0057_museum_tour_consent.sql",
     "0058_life_notes.sql",
     "0059_life_circles.sql",
-    "0060_life_editorial_covers.sql"
+    "0060_life_editorial_covers.sql",
+    "0061_choice_tags.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -91,6 +92,18 @@ export default {
       "basis",
       "low_minor",
       "high_minor"
+    ],
+    "choice_tag_members": [
+      "kind",
+      "target",
+      "tag",
+      "marked_at"
+    ],
+    "choice_tag_sets": [
+      "kind",
+      "target",
+      "revision",
+      "codes"
     ],
     "comment_reactions": [
       "comment_id",
@@ -346,6 +359,7 @@ export default {
     ]
   },
   "indexes": [
+    "choice_tag_browse",
     "creator_experiment_active",
     "creator_experiment_recent",
     "creator_outcomes_recorded",
@@ -422,6 +436,15 @@ export default {
     "blind_note_media_remove",
     "blind_note_post_revision",
     "blind_note_snapshot",
+    "choice_tag_set_add",
+    "choice_tag_set_change",
+    "choice_tag_set_remove",
+    "choice_tags_life_delete",
+    "choice_tags_life_hide",
+    "choice_tags_post_delete",
+    "choice_tags_post_hide",
+    "choice_tags_profile_delete",
+    "choice_tags_profile_private",
     "comment_hide_resolve_notices",
     "creator_experiment_interruption",
     "creator_experiment_limit",

@@ -2,6 +2,7 @@
 // This script never imports wrangler.jsonc, uses remote IDs, or deploys anything.
 import assert from 'node:assert/strict';
 import {verifyCovers} from './cover-acceptance.mjs';
+import {verifyTags} from './choice-tags-acceptance.mjs';
 import {verifyWorth} from './worth-acceptance.mjs';
 import {verifyEdition} from './life-edition-acceptance.mjs';
 import {verifyCircles} from './life-circles-acceptance.mjs';
@@ -1105,6 +1106,7 @@ try {
     const activate=(replacement,auth)=>requestIdentity('recovery-code',{replacement,saved:true},auth);
     const recover=(code,replacement,auth)=>requestIdentity('recover',{code,replacement,saved:true,switchIdentity:true},auth);
     const state=(auth)=>requestIdentity('identity',undefined,auth,200);
+    const lensPath='/api/choice-tags/creator/'+p.profile.publicId;const initialLens=await call(lensPath,{method:'PUT',cookie:legacy,body:{tags:['budget'],revision:'',publicConsent:true}});
     assert.equal((await state(legacy)).data.state,'legacy');
     assert.equal((await requestIdentity('recovery-code',undefined,legacy,410)).data.error,'RECOVERY_FLOW_UPDATED');
     const expired=await prepare();await db.prepare('UPDATE recovery_candidates SET expires_at=0 WHERE key_hash=?').bind(createHash('sha256').update(expired).digest('hex')).run();
@@ -1148,6 +1150,7 @@ try {
     const next=raced[recoveredIndex].cookie, nextKey=[nextA,nextB][recoveredIndex];
     assert.equal((await state(current)).data.state,'invalid');
     assert.equal((await state(next)).data.state,'protected');
+    await call(lensPath,{method:'PUT',cookie:current,expect:401,body:{tags:[],revision:initialLens.revision,publicConsent:true}});assert.deepEqual((await call(lensPath,{method:'PUT',cookie:next,body:{tags:[],revision:initialLens.revision,publicConsent:true}})).tags,[]);
     assert.equal((await call('/api/me/estimates',{cookie:next})).summary.total,0);
     assert.equal((await call('/api/me/profile',{cookie:next})).profile.publicId,p.profile.publicId);
     assert.equal((await recover(recovery,await prepare())).status,409);
@@ -1206,6 +1209,7 @@ try {
   await verifyCircles({db,call,mf,pass});
   await verifyEdition({db,call,mf,pass});
   await verifyWorth({call,mf,pass});
+  await verifyTags({call,mf,db,pass});
   await verifyCovers({call,mf,db,pass});
   // The browser that confirmed draft authorship might lose its cookie or have another tab replace it.
   // Use two ordinary synthetic sessions and the server's actual confirmation response, never forge it.

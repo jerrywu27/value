@@ -2235,6 +2235,7 @@ function renderPublish() {
         <option value="奇怪需求">奇怪需求</option>
       </select>
       <label data-taxonomy-ui><span data-taxonomy-label>${uiLocale==="en"?"Subcategory (optional)":"细分类（可选）"}</span><select id="subcategory"></select></label>
+      <div data-publish-ctags></div>
       <div data-publish-flip></div>
       <div class="evidence-widget" id="publishEvidence" data-evidence-widget></div>
       <label class="intake-opt" data-intent-content>
@@ -2293,6 +2294,7 @@ function renderPublish() {
   const subcategoryInput=document.querySelector("#subcategory");
   ValueTaxonomy.fill(subcategoryInput,categoryInput.value,restoredDraft?.subcategory||history.state?.publishFrom?.subcategory||"");
   categoryInput.addEventListener("change",()=>ValueTaxonomy.fill(subcategoryInput,categoryInput.value));
+  let publishTags;const tagSlot=app.querySelector('[data-publish-ctags]');void import('/choice-tags-ui.js').then(m=>{if(tagSlot.isConnected)publishTags=m.picker(tagSlot,uiLocale)}).catch(()=>{});
   const flipSlot=app.querySelector("[data-publish-flip]"),flipFrom=history.state?.flipFrom;
   if(typeof flipFrom==="string"&&/^[a-z-]{1,40}$/.test(flipFrom))void ensureRouteAsset("flip").then(()=>{if(flipSlot.isConnected)window.ValueFlip.mountPublish(flipSlot,uiLocale,flipFrom)}).catch(()=>{});
   const evidenceShell=document.querySelector("#publishEvidence");
@@ -2465,7 +2467,7 @@ function renderPublish() {
     try {
       createdPost = await api("/api/posts", {
         method:"POST",
-        body:JSON.stringify({ title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value(), acceptInterest:form.querySelector("#acceptInterest").checked,subcategory:subcategoryInput.value })
+        body:JSON.stringify({ tags:publishTags?.value()||[], title, ask, currency, category, turnstileToken, imageKeys:uploadedImageKeys, evidence:evidenceWidget.value(), acceptInterest:form.querySelector("#acceptInterest").checked,subcategory:subcategoryInput.value })
       });
     } catch (error) {
       toast(errorMessage(error, "发布失败，请稍后重试"));
@@ -2538,6 +2540,7 @@ async function renderDetail(id) {
       <span>${votes} 人参与估价</span>
     </div>
     ${museumPublishedId===id?'<a class="secondary" data-after-call href="#museum-desk">'+(uiLocale==="en"?"Published, not yet exhibited. Open my staging desk →":"已发布，尚未参展。去我的候场台 →")+'</a>':""}
+    <div data-price-ctags></div>
     <h1 class="detail-title">${esc(post.title)}</h1>
     ${post.creatorPublicId && typeof post.creatorName === "string" ? `<div class="creator-attribution"><span class="creator-attribution-avatar" aria-hidden="true">${esc(post.creatorName.slice(0,1))}</span><span><small>发布者</small><strong>${esc(post.creatorName)}</strong></span><a href="#creator=${encodeURIComponent(post.creatorPublicId)}">查看创作者主页 ↗</a></div>` : ""}
     ${(post.imageUrls?.length ? post.imageUrls : (post.imageUrl ? [post.imageUrl] : [])).length ? `<div class="detail-gallery" style="margin:16px 0"><img data-gallery-main src="${esc((post.imageUrls?.length ? post.imageUrls : [post.imageUrl])[0])}" alt="${esc(post.title)}" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:16px;background:#10120f">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).length > 1 ? `<div style="display:flex;gap:9px;overflow-x:auto;padding:10px 0">${(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).map((url,index)=>`<button class="secondary" type="button" data-gallery-preview="${esc(url)}" aria-label="查看第 ${index+1} 张图片" style="padding:3px;flex:0 0 76px;border:2px solid ${index===0?"var(--lime)":"var(--line)"}"><img src="${esc(url)}" alt="" loading="lazy" style="width:66px;height:62px;object-fit:cover;border-radius:7px"></button>`).join("")}</div>` : ""}<p class="muted">${(post.imageUrls?.length || 1)} 张商品图片</p></div>` : ""}
@@ -2620,6 +2623,7 @@ async function renderDetail(id) {
       if(isCurrentDetail(post.id))window.ValueResearch.fromPost(post);
     }catch{toast(uiLocale==="en"?"Could not open the research lab. Try again.":"研究台暂时无法打开，请重试。");}
   });
+  const postTagSlot=app.querySelector('[data-price-ctags]');void import('/choice-tags-ui.js').then(m=>m.entryTags(postTagSlot,'post',post.id,uiLocale,post.viewerCanEstimate===false)).catch(()=>{});
   window.ValueEvidence?.show(app.querySelector("[data-evidence-detail]"),post.evidence);
   const outcomeRoot=app.querySelector("[data-outcome-public]");
   if(outcomeRoot)void ensureRouteAsset("outcomes").then(()=>{
@@ -4571,10 +4575,11 @@ async function loadCreatorProfile() {
     panel.innerHTML=`<form id="creator-profile-form" class="form">
       <label>主页名称 <input name="displayName" maxlength="30" required value="${esc(profile?.displayName||"值不值创作者")}"></label>
       <label>个人介绍 <textarea name="bio" maxlength="160" rows="3" placeholder="介绍你关注的品类、经验或分享方向…">${esc(profile?.bio||"")}</textarea></label>
-      <label style="display:flex;gap:8px;align-items:center"><input name="isPublic" type="checkbox" ${profile?.isPublic?"checked":""}> 公开主页（仅展示公开中的内容）</label>
+      <label style="display:flex;gap:8px;align-items:center"><input name="isPublic" type="checkbox" ${profile?.isPublic?"checked":""}> 公开主页（会列出当前及今后公开的估价帖；不会关联生活问题、亲历或匿名出价）</label>
       <div class="actions"><button type="submit">保存主页</button>${profile?`<button type="button" class="secondary" data-copy-creator-link="${esc(profile.publicId)}">复制主页链接</button>`:""}</div>
       <p class="muted" role="status" data-creator-profile-status>${profile?(profile.isPublic?"主页已公开":"主页暂未公开"):"保存后将生成专属主页链接。"} 不会公开恢复码、设备身份或私密内容。</p>
-    </form>`;
+    </form><div data-self-ctags></div>`;
+    if(profile?.isPublic){const s=panel.querySelector('[data-self-ctags]');void import('/choice-tags-ui.js').then(m=>m.entryTags(s,'creator',profile.publicId,uiLocale,true)).catch(()=>{});}
   } catch {
     if(requestId===creatorProfileRequestId&&currentPage==="space"&&panel.isConnected)
       panel.innerHTML='<div class="space-empty" role="status" aria-live="polite">主页设置暂时不可用，请检查网络后重试。 <button class="secondary" type="button" data-retry-creator-profile>重试加载</button></div>';
@@ -6432,7 +6437,7 @@ async function renderPublicCreator(publicId) {
     let nextCursor=result.nextCursor||null, loadingMore=false;
     const categories=[...new Set(posts.map(post=>post.category).filter(Boolean))].sort();
     content.innerHTML='<section class="panel public-creator-hero"><div class="section-title"><div><span class="pill">公开创作者</span><h1 class="detail-title">'+esc(profile.displayName||"值不值创作者")+'</h1></div><span class="report-pill">'+Number(stats.publicPosts||0)+' 件公开内容</span></div>'+
-      '<p class="public-creator-bio">'+esc(profile.bio||"这位创作者还没有填写介绍。")+'</p>'+
+      '<div data-creator-ctags></div><p class="public-creator-bio">'+esc(profile.bio||"这位创作者还没有填写介绍。")+'</p>'+
       '<div class="space-intro"><div class="space-stat"><span class="muted">累计浏览</span><strong>'+Number(stats.views||0)+'</strong><span class="muted">次</span></div><div class="space-stat"><span class="muted">粉丝</span><strong data-follower-count data-follower-creator="'+esc(profile.publicId)+'">'+Number(stats.followers||0)+'</strong><span class="muted">人</span></div><div class="space-stat"><span class="muted">公开内容</span><strong>'+Number(stats.publicPosts||0)+'</strong><span class="muted">件</span></div></div>'+
       '<div class="actions">'+(viewer.isOwn?"":'<button type="button" data-follow-creator="'+esc(profile.publicId)+'" aria-pressed="'+(viewer.isFollowing?"true":"false")+'">'+(viewer.isFollowing?"已关注 · 取消关注":"＋ 关注创作者")+'</button>')+
       '<button type="button" class="secondary" data-share-public-creator="'+esc(profile.publicId)+'">分享主页</button></div><p class="muted" data-follow-status role="status" aria-live="polite"></p></section>'+
@@ -6440,6 +6445,7 @@ async function renderPublicCreator(publicId) {
       '<div class="filters"><input id="public-creator-search" type="search" placeholder="搜索这位创作者的内容…" aria-label="搜索创作者内容"><select id="public-creator-category" aria-label="按分类筛选"><option value="">全部分类</option>'+categories.map(category=>'<option value="'+esc(category)+'">'+esc(category)+'</option>').join("")+'</select><select id="public-creator-sort" aria-label="排序公开内容"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select></div><p class="muted" id="public-creator-filter-count" aria-live="polite">当前已加载内容。排序仅作用于已加载内容。</p>'+
       '<div class="grid" id="public-creator-posts">'+(cards||'<div class="empty">暂时没有公开内容。</div>')+'</div><p class="empty" id="public-creator-no-results" hidden>没有符合条件的内容，试试其他关键词或分类。</p><div class="actions" style="justify-content:center;margin-top:16px"><button type="button" class="secondary" id="public-creator-more" '+(nextCursor?'':'hidden')+'>加载更多公开内容</button></div></section>'+
       '<p class="muted">页面只展示创作者主动公开的主页资料和当前公开内容；关注关系不公开你的匿名身份。</p>';
+    const s=content.querySelector('[data-creator-ctags]');void import('/choice-tags-ui.js').then(m=>m.entryTags(s,'creator',profile.publicId,uiLocale,viewer.isOwn===true)).catch(()=>{});
     const search=document.querySelector("#public-creator-search"), category=document.querySelector("#public-creator-category"), sort=document.querySelector("#public-creator-sort");
     const applyFilters=()=>{
       const query=(search.value||"").normalize("NFKC").trim().toLowerCase(), selected=category.value, mode=sort.value;

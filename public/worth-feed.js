@@ -48,6 +48,12 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  intro.append(brand,el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('看用过的人怎么说。拿不准价格，就请大家先看规格、各自估，再看区间。','Hear how it worked for someone else. For a price check, compare independent estimates of the same item.')));wrap.append(intro);
  const spotlight=el('section',null,'worth-lead');spotlight.setAttribute('aria-label',t('先做一个判断','Make a first judgment'));wrap.append(spotlight);
  const thread=el('section',null,'worth-thread'),h=el('h2',t('更多值得想一想的事','More choices to consider')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(el('span','02 / ON THE TABLE','worth-caps'),h,filters,list,status);wrap.append(thread);
+ const tagView=new URL(location.href).searchParams.has('tag');
+ if(tagView){wrap.dataset.choiceLooking='';spotlight.hidden=thread.hidden=true}
+ void import('./choice-tags-ui.js').then(m=>{if(wrap.isConnected)m.tagShelf(wrap,thread,loc)}).catch(()=>{if(wrap.isConnected&&tagView)wrap.append(link(t('无法打开标签，返回全部选择','Tags unavailable. Return to all choices'),'/?lang='+loc+'#home'))});
+ // A shared tag link is a public read, not an ordinary homepage visit: no
+ // unrelated feeds, private badge lookups, or hidden lead card behind this page.
+ if(tagView)return;
  const more=el('nav',null,'worth-footpaths');more.setAttribute('aria-label',t('接下来去哪里','Where next'));wrap.append(more);
  const links=[[t('看别人的生活实测','Browse firsthand experiences'),start(''),'lifeLink'],[t('看看当期编辑选题','Browse the current editorial issue'),start('now'),'nowLink'],[t('我有个问题想问','I have a question or a take'),'/?lang='+loc+'#contribute','contributeLink'],[t('打开估价工作台','Open the valuation desk'),'/?lang='+loc+'#valuation','valuationDesk'],[t('练练判断，再回来','Practise making a judgment'),'/?lang='+loc+'#playground','playLink'],[t('看看哪些价值被留下','See what creators chose to preserve'),'/museum/?lang='+loc,'museumLink']];
  const moreSummary=el('details'),summary=el('summary',t('换一种方式看依据','More ways to explore evidence'));moreSummary.append(summary);

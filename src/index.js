@@ -1,3 +1,5 @@
+import {choicesApi,attachTags} from './choice-tags.js';
+import {tagList} from '../public/choice-tags.js';
 import {isLife,lifePage} from './life-page.js';
 import {lifeApi} from './life-api.js';
 import {isMuseum,renderMuseum} from "./museum-page.js";
@@ -1271,6 +1273,7 @@ export default {
     if(isCaseShare(url.pathname))return renderCaseShare(request,Boolean(env.sandbox));
 
     try {
+      if(url.pathname==='/api/choice-tags'||url.pathname.startsWith('/api/choice-tags/'))return await choicesApi(request,env,url,{json,resolveOwnerHash,readJson,enforceRateLimit,rateLimited});
       if(url.pathname.startsWith('/api/life/')||url.pathname==='/api/me/life'||url.pathname.startsWith('/api/admin/life/'))return await lifeApi(request,env,url,{json,resolveOwnerHash,ownerForCreation,applyNewOwnerCookie,setOwnerCookie,readJson,verifyTurnstile,enforceRateLimit,rateLimited,isAdminRequest});
       if(url.pathname==="/api/me/museum/desk"||url.pathname.startsWith("/api/museum/")||/^\/api\/me\/posts\/[^/]+\/museum$/.test(url.pathname))return await museumApi(request,env,url,{json,readJson,resolveOwnerHash,enforceRateLimit,rateLimited,validId});
       const searches=url.pathname.match(/^\/api\/me\/searches(?:\/([a-z0-9-]+))?$/);
@@ -3543,6 +3546,7 @@ export default {
         if (body?.acceptInterest !== undefined && typeof body.acceptInterest !== "boolean") {
           return json({ error: "INVALID_INTAKE" }, 400);
         }
+        const choiceTags=tagList(body?.tags===undefined?[]:body.tags);if(!choiceTags)return json({error:'INVALID_TAGS'},400);
         const acceptInterest = body?.acceptInterest === true;
         const requestedImageKeys = Array.isArray(body?.imageKeys) ? body.imageKeys : (typeof body?.imageKey === "string" && body.imageKey ? [body.imageKey] : []);
         const imageKeys = requestedImageKeys;
@@ -3585,6 +3589,7 @@ export default {
             VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP END,?,?,?)
           `).bind(id, title, category, legacyMajorAmount(askMinor, currency), currency, askMinor, ownerHash, imageKey,
             evidence.description,evidence.limits,evidence.context,evidenceVersion,evidenceVersion,+acceptInterest,acceptInterest?intentVersion():null,subcategory),
+          ...(choiceTags.length?[attachTags(env.DB,"post",id,choiceTags)]:[]),
           ...imageKeys.map((key, position) =>
             env.DB.prepare("INSERT INTO post_media (media_key, post_id, position) VALUES (?, ?, ?)").bind(key, id, position)
           )
