@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "值不值 — Cloudflare Worker and static assets",
   "scripts": {
-    "test": "npm run check:delivery && node --test tests/*.test.mjs",
+    "test": "npm run check:life-editions && npm run check:delivery && node --test tests/*.test.mjs",
     "test:migrations": "python -m unittest discover -s tests -v",
     "check:worker": "node --check src/index.js && wrangler deploy --dry-run",
     "check": "npm test && npm run test:migrations && npm run check:worker",
@@ -14,7 +14,8 @@
     "test:upgrade": "node scripts/upgrade-acceptance.mjs",
     "bench:routes": "node scripts/route-benchmark.mjs",
     "build:delivery": "node scripts/build-delivery.mjs",
-    "check:delivery": "node scripts/build-delivery.mjs --check"
+    "check:delivery": "node scripts/build-delivery.mjs --check",
+    "check:life-editions": "node scripts/check-life-editions.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

@@ -3274,6 +3274,7 @@ function homeEntryMarkup(en) {
   const draft=readPublishDraft(),resume=!!(draft&&(draft.title||draft.ask||draft.evidence?.description));
   return `<section class="hero" data-home-entry>
     <a class="life-home" data-life-link href="/life/?lang=${en?'en':'zh-CN'}"><b>${en?"The Side Quest":"今天整点啥"}</b><span>${en?"Food, walks and odd little games. See what people tried →":"今天吃点怪的、出门找橘色，看看别人怎么玩 →"}</span></a>
+    <a class="almanac-home" data-now-link href="/life/now?lang=${en?'en':'zh-CN'}">${en?"This week’s menu: the What-Now Almanac →":"本期生活菜单：这几天，玩点什么？ →"}</a>
     <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
     <h1>${en?"What is it worth?":"它到底值多少？"}</h1>
     <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>

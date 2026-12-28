@@ -1,4 +1,5 @@
 import {topicBy,lanes,moods,flagReasons,uuid,safeText} from '../public/life-catalog.js';
+import {editionBy,editionState,sqlTime} from '../public/life-editions.js';
 import {angles,questionApi,questionCounts} from './life-circles.js';
 const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const has=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k));
@@ -50,12 +51,13 @@ export async function lifeApi(req,env,u,h){
  if(u.search)return err('INVALID_FILTER',400);
  if(p==='/api/life/notes'&&m==='POST'){
   const lim=await rate('life-create',10);if(lim)return lim;const b=await boundedNote(req),v=parseNote(b);if(!v)return err('INVALID_LIFE_NOTE',400);
+  const edition=editionBy(v.topic);if(edition&&editionState(edition)!=='current')return err('EDITION_CLOSED',409);
   const chk=await challenge(b,'life_create');if(chk)return chk;
   const owner=await ownerForCreation(req,db);if(!owner.hash)return err('CREATOR_IDENTITY_INVALID',401);
   if(v.bytes&&!env.MEDIA)return err('MEDIA_STORAGE_UNAVAILABLE',503);
   const id=crypto.randomUUID(),key=v.bytes?'life/'+crypto.randomUUID()+'.webp':null;
   if(key)await env.MEDIA.put(key,v.bytes,{httpMetadata:{contentType:'image/webp',cacheControl:'no-store'}});
-  let result;try{result=await db.prepare("INSERT OR IGNORE INTO life_notes(id,attempt,owner_hash,topic,lane,title,story,tip,mood,photo_key,photo_alt,root_id,angle) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM life_notes WHERE owner_hash=? AND state='visible')<40 AND (? IS NULL OR (EXISTS (SELECT 1 FROM life_notes WHERE id=? AND kind='question' AND state='visible' AND lane=?) AND (SELECT count(*) FROM life_notes WHERE root_id=?)<120 AND (SELECT count(*) FROM life_notes WHERE root_id=? AND owner_hash=?)<5))").bind(id,b.attempt,owner.hash,v.topic,v.lane,v.title,v.story,v.tip,v.mood,key,v.alt,v.root,v.angle,owner.hash,v.root,v.root,v.lane,v.root,v.root,owner.hash).run()}catch(e){if(key)await env.MEDIA.delete(key);throw e}
+  let result;try{result=await db.prepare("INSERT OR IGNORE INTO life_notes(id,attempt,owner_hash,topic,lane,title,story,tip,mood,photo_key,photo_alt,root_id,angle) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM life_notes WHERE owner_hash=? AND state='visible')<40 AND (? IS NULL OR (EXISTS (SELECT 1 FROM life_notes WHERE id=? AND kind='question' AND state='visible' AND lane=?) AND (SELECT count(*) FROM life_notes WHERE root_id=?)<120 AND (SELECT count(*) FROM life_notes WHERE root_id=? AND owner_hash=?)<5)) AND (? IS NULL OR (CURRENT_TIMESTAMP>=? AND CURRENT_TIMESTAMP<?))").bind(id,b.attempt,owner.hash,v.topic,v.lane,v.title,v.story,v.tip,v.mood,key,v.alt,v.root,v.angle,owner.hash,v.root,v.root,v.lane,v.root,v.root,owner.hash,edition?.id??null,edition?sqlTime(edition.start):null,edition?sqlTime(edition.end):null).run()}catch(e){if(key)await env.MEDIA.delete(key);throw e}
   if(!changed(result)){if(key)await env.MEDIA.delete(key);return err('DUPLICATE_OR_LIMIT',409)}
   return applyNewOwnerCookie(json({id},201),owner,setOwnerCookie);
  }

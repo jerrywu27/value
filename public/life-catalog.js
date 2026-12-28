@@ -1,4 +1,5 @@
 // Original editorial questions. No invented posts, rankings, venues or user metrics.
+import {editionBy} from './life-editions.js';
 export const lanes={eat:['吃点什么','Food'],roam:['出门乱逛','Outside'],play:['在家也有戏','At home']};
 export const moods={again:['下次还来','Would repeat'],twist:['我改了一招','My remix'],skip:['这次翻车','It flopped']};
 const raw=[
@@ -13,7 +14,7 @@ const raw=[
 ['one-prop','play','演','一张白纸，演一个不露脸的小剧场','Give one sheet of paper a leading role','用一张纸折、卷或揉出一个角色，让它和桌上的另一件东西发生一点误会。','Fold, roll or scrunch a sheet of paper into a character. Give it a disagreement with something else on your desk.','下一幕会怎样','What happens in act two?']];
 export const topics=raw.map(([id,lane,mark,z,e,az,ae,qz,qe])=>({id,lane,mark,title:[z,e],lead:[az,ae],pitch:[qz,qe]}));
 export const openTopics=Object.entries(lanes).map(([lane,l])=>({id:'open-'+lane,lane,mark:'✷',title:({eat:['随手吃记','Food notebook'],roam:['出门随手记','Outside notebook'],play:['室内随手玩','At-home notebook']})[lane],lead:['自由话题。不用跟题，说说你刚试过的东西。','Open notebook. No challenge required: tell us about something you just tried.'],pitch:['你的版本会是什么？','What is your version?']}));
-export const topicBy=id=>[...topics,...openTopics].find(x=>x.id===id)||null;
+export const topicBy=id=>[...topics,...openTopics].find(x=>x.id===id)||editionBy(id);
 export const lang=s=>s==='en'?'en':'zh-CN';
 export const urlFor=(id,loc)=>'/life/'+(id||'')+'?lang='+lang(loc);
 export const flagReasons={privacy:['隐私或联系方式','Privacy or contact details'],abuse:['骚扰或伤害','Abuse or harm'],spam:['广告或误导','Spam or misleading'],other:['其他问题','Other concern']};

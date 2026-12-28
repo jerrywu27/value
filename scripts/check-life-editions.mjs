@@ -1,0 +1,1 @@
+import {checkEditions,currentEditions,editions} from '../public/life-editions.js';checkEditions();console.log('Editorial registry valid: '+editions.length+' attributable records; '+currentEditions().length+' in the current editorial window. An empty window is valid.');
