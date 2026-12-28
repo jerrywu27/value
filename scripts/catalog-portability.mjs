@@ -42,6 +42,8 @@ async function reads(dispatch,haveMedia=true){
    const v=await call(path,status);assert.equal(v.reader,'catalog');assert.equal(v.desk,'takedown@example.invalid');assert.equal(v.cache,'no-store');
    assert.deepEqual(v,await call(path,status,{identity:true}));result.push(v);
  }
+ const opening=Buffer.from((await call('/life/n/'+q+'?lang=en',200,{identity:true})).value,'base64').toString();assert(opening.includes('<h1>'+title+'</h1>')&&!opening.includes(reply)&&clean(opening));assert(!opening.split('</head>')[0].includes(title));
+ assert.equal((await call('/life/n/'+q,200,{method:'HEAD'})).value,null);await call('/life/n/'+closed,404);await call('/life/n/'+q,503,{host:'http://outside.invalid'});
  assert.equal(result[0].value.items.length,1);assert.equal(result[0].value.items[0].id,q);
  assert.equal(result[2].value.items[0].id,note);assert.equal(result[4].value.replies,1);assert.equal(result[4].value.voices,1);
  assert.equal(result[5].value.items[0].title,reply);assert.equal(result[6].value.photo,haveMedia?'/api/life/notes/'+a+'/photo':null);assert.equal(result[7].loc,origin+'/cover-art/v1/camp.jpg');
@@ -110,7 +112,7 @@ export async function catalogRehearsal({root,temp,config,cfgHome,dbName,worker,s
  pass('Wrangler SQL export restored to independent native read-only SQLite: integrity, foreign keys, exact ordered ledger, application rows and pruned-event sequence high-water marks; same real Worker HTTP contract with and without an object store');
  db=await start(opt,true);mf=context();
  await db.prepare("UPDATE life_notes SET state='withdrawn' WHERE id=?").bind(q).run();
- for(const path of ['/api/life/notes/'+q,'/api/life/notes/'+a,'/api/life/notes/'+a+'/photo','/api/life/notes/'+q+'/cover','/api/life/feed?root='+q]){
+ for(const path of ['/life/n/'+q,'/life/n/'+a,'/api/life/notes/'+q,'/api/life/notes/'+a,'/api/life/notes/'+a+'/photo','/api/life/notes/'+q+'/cover','/api/life/feed?root='+q]){
   const r=await mf.dispatchFetch(origin+path);assert.equal(r.status,404,path);assert.equal(r.headers.get('cache-control'),'no-store');
  }
  assert(!(await (await mf.dispatchFetch(origin+'/api/life/feed')).json()).items.some(v=>v.id===a));

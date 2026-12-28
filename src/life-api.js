@@ -1,3 +1,4 @@
+import {visibleEntry} from './life-opening.js';
 import {attachTags} from './choice-tags.js';
 import {tagList} from '../public/choice-tags.js';
 import {publicLifeRead,readableLifePath} from './life-reader.js';
@@ -52,10 +53,18 @@ export async function lifeApi(req,env,u,h){
  }
  if(p==='/api/me/life'&&m==='GET'){
   const o=await resolveOwnerHash(req,db);if(!o)return err('CREATOR_IDENTITY_REQUIRED',401);
-  const rows=(await db.prepare("SELECT id,title,topic,state,kind FROM life_notes WHERE owner_hash=? AND state!='withdrawn' ORDER BY created_at DESC,id DESC LIMIT 40").bind(o).all()).results;return json({items:rows});
+  const rows=(await db.prepare("SELECT id,title,topic,state,kind,share_title AS shareTitle,share_title_rev AS shareTitleRevision FROM life_notes WHERE owner_hash=? AND state!='withdrawn' ORDER BY created_at DESC,id DESC LIMIT 40").bind(o).all()).results;return json({items:rows});
  }
- const mat=p.match(/^\/api\/life\/notes\/([^/]+)(?:\/(photo|flag|cover))?$/);
+ const mat=p.match(/^\/api\/life\/notes\/([^/]+)(?:\/(photo|flag|cover|social-title))?$/);
  if(mat&&uuid(mat[1])){const id=mat[1],k=mat[2];
+  if(k==='social-title'&&m==='PUT'){
+   const owner=await resolveOwnerHash(req,db);if(!owner)return err('CREATOR_IDENTITY_REQUIRED',401);const lim=await rate('life-social-title',25);if(lim)return lim;
+   const b=await readJson(req);if(!has(b,['allow','revision'])||typeof b.allow!=='boolean'||!Number.isSafeInteger(b.revision)||b.revision<0)return err('INVALID_SHARE_SETTING',400);
+   const owns='id=? AND owner_hash=? AND '+visibleEntry;
+   if(!await db.prepare('SELECT 1 FROM life_notes n WHERE '+owns).bind(id,owner).first())return missing();
+   const r=await db.prepare('UPDATE life_notes AS n SET share_title=?,share_title_rev=share_title_rev+1 WHERE '+owns+' AND share_title_rev=?').bind(+b.allow,id,owner,b.revision).run();
+   return changed(r)?json({allowed:b.allow,revision:b.revision+1}):err('SHARE_SETTING_CHANGED',409);
+  }
   if(!k&&m==='DELETE'){
    const o=await resolveOwnerHash(req,db);if(!o)return err('CREATOR_IDENTITY_REQUIRED',401);const r=await db.prepare("SELECT photo_key FROM life_notes WHERE id=? AND owner_hash=?").bind(id,o).first();if(!r)return missing();
    await db.prepare("UPDATE life_notes SET state='withdrawn',title='',story='',tip='',photo_alt='',cover_key='',cover_motion=0 WHERE id=? AND owner_hash=?").bind(id,o).run();

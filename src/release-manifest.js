@@ -61,7 +61,8 @@ export default {
     "0058_life_notes.sql",
     "0059_life_circles.sql",
     "0060_life_editorial_covers.sql",
-    "0061_choice_tags.sql"
+    "0061_choice_tags.sql",
+    "0062_life_share_consent.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -205,7 +206,9 @@ export default {
       "root_id",
       "angle",
       "cover_key",
-      "cover_motion"
+      "cover_motion",
+      "share_title",
+      "share_title_rev"
     ],
     "media_deletions": [
       "media_key",
@@ -462,6 +465,7 @@ export default {
     "intents_reopen_cap",
     "intents_visitor_cap",
     "life_circle_close",
+    "life_share_title_close",
     "museum_revoke_bid_delete",
     "museum_revoke_bid_update",
     "museum_revoke_post",

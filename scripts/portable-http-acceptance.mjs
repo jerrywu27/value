@@ -33,6 +33,7 @@ try{
   assert.match(await r.text(),/Local synthetic rehearsal/);
  }
  for(const path of ['/life.js','/cover-art/v1/camp.jpg']){const r=await http(path);assert.equal(r.status,200);assert((await r.arrayBuffer()).byteLength>100)}
+ const opening=await (await http('/life/n/'+demo.q+'?lang=en')).text();assert(opening.includes('<h1>'+demo.title+'</h1>'));assert(!opening.split('</head>')[0].includes(demo.title)&&!opening.includes(demo.reply));
  const f=await (await http('/api/life/circles')).json();assert.deepEqual(f.items.map(x=>x.id),[demo.q]);
  const detail=await (await http('/api/life/notes/'+demo.q)).json();assert.equal(detail.title,demo.title);assert.equal(detail.replies,1);
  const notes=await (await http('/api/life/feed?root='+demo.q)).json();assert.equal(notes.items[0].title,demo.reply);

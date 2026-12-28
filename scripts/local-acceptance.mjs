@@ -2,6 +2,7 @@
 // This script never imports wrangler.jsonc, uses remote IDs, or deploys anything.
 import assert from 'node:assert/strict';
 import {verifyCovers} from './cover-acceptance.mjs';
+import {verifyFriendOpening} from './friend-opening-acceptance.mjs';
 import {verifyTags} from './choice-tags-acceptance.mjs';
 import {verifyWorth} from './worth-acceptance.mjs';
 import {verifyEdition} from './life-edition-acceptance.mjs';
@@ -1210,6 +1211,7 @@ try {
   await verifyEdition({db,call,mf,pass});
   await verifyWorth({call,mf,pass});
   await verifyTags({call,mf,db,pass});
+  await verifyFriendOpening({call,mf,db,pass});
   await verifyCovers({call,mf,db,pass});
   // The browser that confirmed draft authorship might lose its cookie or have another tab replace it.
   // Use two ordinary synthetic sessions and the server's actual confirmation response, never forge it.

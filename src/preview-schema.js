@@ -65,6 +65,7 @@ import m58 from "../migrations/0059_life_circles.sql";
 import m59 from "../migrations/0060_life_editorial_covers.sql";
 
 import m60 from "../migrations/0061_choice_tags.sql";
+import m61 from "../migrations/0062_life_share_consent.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -128,4 +129,5 @@ export default [
   ["0059_life_circles.sql", m58],
   ["0060_life_editorial_covers.sql", m59],
   ["0061_choice_tags.sql", m60],
+  ["0062_life_share_consent.sql", m61],
 ];
