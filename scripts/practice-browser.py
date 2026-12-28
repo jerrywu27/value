@@ -28,7 +28,7 @@ with sync_playwright() as w:
   expect(p.locator("[data-practice-body]")).to_contain_text("没有合适" if lang!="en" else "No eligible")
   p.route("**/api/practice/deck",lambda route:route.abort());p.reload();expect(p.locator("[data-practice-body]")).to_contain_text("联网" if lang!="en" else "Reconnect")
   p.unroute_all(behavior="wait")
-  p.goto(url+"?lang="+lang+"#home");cta=p.locator('[data-go="practice"]');expect(cta).to_be_visible();cta.click()
+  p.goto(url+"?lang="+lang+"#valuation");cta=p.locator('[data-go="practice"]');expect(cta).to_be_visible();cta.click()
   expect(field).to_be_visible();assert "#practice?round=" in p.url
   p.locator("#language-toggle").click()
   expect(p.locator("#price-practice-heading")).to_have_text("The daily price challenge" if lang!="en" else "今日眼力价")

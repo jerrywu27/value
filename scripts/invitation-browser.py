@@ -8,11 +8,11 @@ with sync_playwright() as w:
  sender=b.new_context(viewport={"width":320,"height":800},locale="zh-CN",extra_http_headers={"CF-Connecting-IP":"192.0.2.193"})
  p=sender.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
  p.route("**/api/posts?offset=0",lambda r:r.fulfill(status=503,json={"error":"Unavailable"}))
- p.goto(url+"#home");expect(p.locator("[data-entry-status]")).to_contain_text("列表暂时加载失败")
+ p.goto(url+"#valuation");expect(p.locator("[data-entry-status]")).to_contain_text("列表暂时加载失败")
  assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
  if os.environ.get("INVITE_SCREENSHOTS"):p.screenshot(path="/tmp/worther-first-visit.png",full_page=False)
  p.locator("[data-entry-estimate]").click();expect(p.locator("#results")).to_be_visible();assert "reveal=eligible" in p.url
- p.goto(url+"#home");p.locator(".entry-choices [data-go='publish']").click();expect(p.locator("#postForm")).to_be_visible()
+ p.goto(url+"#valuation");p.locator(".entry-choices [data-go='publish']").click();expect(p.locator("#postForm")).to_be_visible()
  p.locator("#title").fill("测试独立邀请键盘");p.locator("#ask").fill("173251.87")
  p.locator("#postForm button[type=submit]").click();expect(p.locator(".detail-title")).to_have_text("测试独立邀请键盘")
  pid=p.url.split("#item=")[1]

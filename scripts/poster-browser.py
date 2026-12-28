@@ -46,7 +46,7 @@ with sync_playwright() as w:
         p.goto(url+"?lang=zh-CN#practice?demo=1");expect(p.locator("#practice-guess")).to_be_visible(timeout=20000)
         token=query(p.url)["round"][0]
     else:
-        p.goto(url+"?lang=zh-CN#home");expect(p.locator("#home-pick [data-board-title]")).to_be_visible(timeout=20000)
+        p.goto(url+"?lang=zh-CN#valuation");expect(p.locator("#home-pick [data-board-title]")).to_be_visible(timeout=20000)
         assert not any("/share-poster.js" in u or "/vendor/qr.js" in u for _,u,_ in requests)
         p.locator("[data-open-play-poster]").click();expect(studio()).to_be_visible()
         s,link,img=gen();assert link.endswith("#playground")

@@ -12,7 +12,7 @@ with sync_playwright() as w:
   toggle=p.locator("#atlas-toggle");main=p.locator("#app");find=p.locator("#atlas-find");menu=p.locator("#site-atlas")
   h=p.locator("header").bounding_box();assert h["height"]<=(105 if width<=620 else 70),(width,h)
   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-  assert p.locator(".atlas-primary [data-page]:visible").count()==4
+  assert p.locator(".atlas-primary [data-page]:visible").count()==3
   for control in p.locator("header button:visible,header summary:visible").all():
    box=control.bounding_box();assert box["height"]>=44 and box["width"]>=40,(width,box)
   # Keep the deep link, move keyboard focus to content, no skip-link router hijack.
@@ -22,7 +22,7 @@ with sync_playwright() as w:
   panel=p.locator("#atlas-panel").bounding_box();assert panel["x"]>=0 and panel["x"]+panel["width"]<=width+1
   if width==320 and os.environ.get("ATLAS_SCREENSHOTS"):p.screenshot(path="/tmp/worther-atlas-directory-320.png")
   find.fill("nonsense-unknown");expect(p.locator("#atlas-none")).to_be_visible();assert not p.locator(".atlas-grid button:visible").count()
-  find.fill("草稿");expect(p.locator('.atlas-grid button:visible')).to_have_count(1);expect(p.locator('.atlas-grid button:visible')).to_have_attribute("data-atlas-go","publish")
+  find.fill("草稿");expect(p.locator('.atlas-grid button:visible')).to_have_count(1);expect(p.locator('.atlas-grid button:visible')).to_have_attribute("data-page","publish")
   p.keyboard.press("Escape");expect(toggle).to_be_focused();expect(menu).not_to_have_attribute("open","");assert p.url==deep and not any(route.startswith("/api/") for _,route in traffic),traffic
   toggle.click();expect(find).to_have_value("");find.fill("行情");p.keyboard.press("Enter");expect(p.locator("#marketCategory")).to_be_visible();expect(main).to_be_focused();expect(toggle).to_have_attribute("aria-expanded","false");assert "#market" in p.url
   assert p.locator('nav [data-page="market"]').get_attribute("aria-current")=="page";toggle.click();expect(p.locator("[data-atlas-now]")).to_contain_text("Market" if lang=="en" else "市场行情")

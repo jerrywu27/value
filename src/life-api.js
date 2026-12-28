@@ -35,8 +35,9 @@ export async function lifeApi(req,env,u,h){
  const challenge=async (body,action)=>{const r=await verifyTurnstile(req,env,body?.turnstileToken,action);return !r.ok&&err(r.error,r.status)};
  if(p==='/api/life/circles'){const out=await questionApi(req,db,u,{json,rate,challenge,ownerForCreation,applyNewOwnerCookie,setOwnerCookie,boundedNote});if(out)return out}
  if(p==='/api/life/feed'&&m==='GET'){
-  const keys=[...u.searchParams.keys()];if(new Set(keys).size!==keys.length||keys.some(k=>!['lane','topic','before','root'].includes(k)))return err('INVALID_FILTER',400);
-  const {lane,topic,before,root}=Object.fromEntries(u.searchParams),where=["state='visible'","kind='note'"],args=[];
+  const keys=[...u.searchParams.keys()];if(new Set(keys).size!==keys.length||keys.some(k=>!['lane','topic','before','root','scope'].includes(k)))return err('INVALID_FILTER',400);
+  const {lane,topic,before,root,scope}=Object.fromEntries(u.searchParams),where=["state='visible'","kind='note'"],args=[];
+  if(scope!==undefined){if(scope!=='standalone'||root!==undefined)return err('INVALID_FILTER',400);where.push('root_id IS NULL')}
   if(root!==undefined){if(!uuid(root)||lane||topic)return err('INVALID_FILTER',400);const ok=await db.prepare("SELECT 1 FROM life_notes WHERE id=? AND state='visible' AND kind='question'").bind(root).first();if(!ok)return missing();where.push('root_id=?');args.push(root)}
   if(lane!==undefined){if(!own(lanes,lane))return err('INVALID_FILTER',400);where.push('lane=?');args.push(lane)}
   if(topic!==undefined){if(!topicBy(topic)||lane&&topicBy(topic).lane!==lane)return err('INVALID_FILTER',400);where.push('topic=?');args.push(topic)}

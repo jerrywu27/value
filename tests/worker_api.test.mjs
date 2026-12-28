@@ -2039,7 +2039,7 @@ test("English locale leaves user-generated post titles unchanged", async () => {
 
 test("English locale updates SEO metadata and currency number locale", async () => {
   const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
-  assert.match(html, /description:"Real people, real things, community estimates/);
+  assert.match(html, /description:"Make up your own mind about everyday choices/);
   assert.match(html, /meta\[property="og:description"\]/);
   assert.match(html, /meta\[property="og:locale"\]/);
   assert.match(html, /meta\[name="twitter:description"\]/);
@@ -2081,7 +2081,7 @@ test("frontend exposes a persistent bilingual chrome toggle without changing def
   assert.match(html, /if \(requestedLocale === "en"\) return "en"/);
   assert.match(html, /Skip to main content/);
   assert.match(html, /Verify transaction details independently/);
-  assert.match(html, /"Home","Explore","Topics","Play","Rankings","Market","Compare",/);
+  assert.match(html, /"Explore choices","Search listings","Topics","Play","Rankings","Market","Compare",/);
 });
 
 test("share copy and native share title follow the selected interface language", async () => {
@@ -2130,7 +2130,7 @@ test("homepage exposes search and social preview metadata", async () => {
   const html = await readFile(new URL("../src/ui/index.source.html", import.meta.url), "utf8");
   assert.match(html, /<meta name="robots" content="index,follow,max-image-preview:large">/);
   assert.match(html, /<meta property="og:type" content="website">/);
-  assert.match(html, /<meta property="og:title" content="值不值｜给生活标个价">/);
+  assert.match(html, /<meta property="og:title" content="Worther 值不值｜生活选择的判断社区">/);
   assert.match(html, /<meta name="twitter:card" content="summary">/);
 });
 

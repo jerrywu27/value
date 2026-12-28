@@ -14,7 +14,7 @@ with sync_playwright() as w:
    c.route('**/*',guard)
   p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)));return c,p
  a,p=new(320,'zh-CN','192.0.2.181');b,q=new(1180,'en','192.0.2.182')
- p.goto(base+'/?lang=zh-CN#home');p.locator('[data-now-link]').click();expect(p.locator('h1')).to_contain_text('这几天');cards=p.locator('[data-dispatch]');assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ p.goto(base+'/?lang=zh-CN#home');p.locator('.worth-footpaths summary').click();p.locator('[data-now-link]').click();expect(p.locator('h1')).to_contain_text('这几天');cards=p.locator('[data-dispatch]');assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
  if not local:
   r=a.request.get(base+'/api/readiness').json();assert r['ready'] and r['sandbox'] and all(r['checks'].values())
  if cards.count():

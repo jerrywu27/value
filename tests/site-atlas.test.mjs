@@ -5,7 +5,7 @@ const html=readFileSync(new URL("../src/ui/index.source.html",import.meta.url),"
 const nav=html.slice(html.indexOf('<nav id="primary-navigation"'),html.indexOf("</nav>",html.indexOf('<nav id="primary-navigation"')));
 test("stable canonical destinations kept exactly once, independent of display order, linked shortcuts point to canonical routes",()=>{
  const pages=[...nav.matchAll(/data-page="([^"]+)" data-go="([^"]+)"/g)].map(m=>{assert.equal(m[1],m[2]);return m[1]});
- assert.deepEqual(new Set(pages),new Set(["home","discover","topics","playground","rank","market","compare","publish","space","estimates","discussions","subscriptions"]));assert.equal(pages.length,12);
+ assert.deepEqual(new Set(pages),new Set(["home","discover","topics","playground","rank","market","compare","publish","space","estimates","discussions","subscriptions","contribute","valuation"]));assert.equal(pages.length,14);
  for(const m of nav.matchAll(/data-atlas-go="([^"]+)"/g))assert.ok(pages.includes(m[1]));
  for(const id of ["estimate-unread","discussion-unread","nav-compare-count","nav-notification-unread"])assert.equal(nav.split('id="'+id+'"').length,2);
 });

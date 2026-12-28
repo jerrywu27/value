@@ -26,7 +26,7 @@ async def main():
   if local:
    async def delayed(r):await gate.wait();await r.fallback()
    await p.route("**/api/posts?offset=0",delayed)
-  await p.goto(origin+"/?lang=zh-CN#home",wait_until="domcontentloaded");card=p.locator(".flip-ticket");await expect(card).to_be_visible();await expect(card).to_contain_text("编辑虚构小剧场")
+  await p.goto(origin+"/?lang=zh-CN#valuation",wait_until="domcontentloaded");card=p.locator(".flip-ticket");await expect(card).to_be_visible();await expect(card).to_contain_text("编辑虚构小剧场")
   await p.wait_for_function("document.querySelector('.flip-ticket')&&getComputedStyle(document.querySelector('.flip-ticket')).display==='grid'")
   id=await card.get_attribute("data-case-id");assert id in cats
   origin_btn=p.locator('[data-case-key="angle-0"]');box=await origin_btn.bounding_box();assert box["y"]+box["height"]<=850,box
@@ -69,7 +69,7 @@ async def main():
    c,p=await new(320,"zh-CN");await p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw new Error('storage denied')}})""")
    await p.goto(origin+"/?lang=zh-CN#case=tiny-podcast");await p.locator('[data-case-key="angle-0"]').click();await p.locator('[data-case-key="save"]').click();await expect(p.locator(".flip-note")).to_contain_text("未允许保存");await expect(p.locator(".flip-pocket summary")).to_contain_text("0")
    await c.close();c,p=await new(320,"zh-CN");await p.route("**/flip-desk.js",lambda r:r.abort())
-   await p.goto(origin+"/?lang=zh-CN#home");await expect(p.locator("[data-entry-estimate]")).to_be_visible();await p.locator("[data-entry-estimate]").click();await expect(p.locator("#results")).to_be_visible()
+   await p.goto(origin+"/?lang=zh-CN#valuation");await expect(p.locator("[data-entry-estimate]")).to_be_visible();await p.locator("[data-entry-estimate]").click();await expect(p.locator("#results")).to_be_visible()
    await c.close()
   await b.close();assert not errs,errs;assert not writes,writes
   print("PASS actual mobile initial viewport and keyboard flip, local-only pocket, same-case blind sharing, scoped discovery and topics; desktop reduced motion; no writes", "(local delayed feed + non-overwriting draft guards)" if local else "(verified same-version remote sandbox)")

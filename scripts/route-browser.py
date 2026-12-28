@@ -31,7 +31,7 @@ async def main():
   await p.goto(origin+"?lang=en#market");await expect(p.locator('#researchLab [name=q]')).to_be_visible()
   await p.wait_for_timeout(1250)
   assert not set(["/api/posts","/api/me/saved","/api/config","/outcomes.js"])&set(hits),hits
-  await p.locator('nav [data-go="home"]').click();await expect(p.locator("#home-find")).to_be_visible()
+  await nav_to_async(p,"valuation");await expect(p.locator("#home-find")).to_be_visible()
   await nav_to_async(p,"market");await expect(p.locator("#researchLab [name=q]")).to_be_visible()
   await p.go_back();await expect(p.locator("#home-find")).to_be_visible()
   assert hits.count("/api/posts")==1,hits
@@ -40,8 +40,8 @@ async def main():
   async def feed(route):
    started.set();await held.wait();await route.continue_()
   await p.route("**/api/posts?offset=0",feed)
-  await p.goto(origin+"#home",wait_until="domcontentloaded");await asyncio.wait_for(started.wait(),10)
-  await p.locator('nav [data-go="discover"]').click()
+  await p.goto(origin+"#valuation",wait_until="domcontentloaded");await asyncio.wait_for(started.wait(),10)
+  await nav_to_async(p,"discover")
   await expect(p.locator("#results [data-open-post]").first).to_be_visible()
   held.set();await p.wait_for_timeout(250);await expect(p.locator("#results")).to_be_visible()
   await p.go_back();await expect(p.locator("#home-find")).to_be_visible()

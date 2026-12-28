@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="真实的人，真实的东西，大家来估价。发现身边的闲置好物、技能服务和有趣需求。">
+  <meta name="description" content="拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。">
   <meta name="theme-color" content="#10110f">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:site_name" content="值不值">
-  <meta property="og:title" content="值不值｜给生活标个价">
-  <meta property="og:description" content="真实的人，真实的东西，大家来估价。独立提交你的判断，达到人数门槛后揭晓群体估价。">
+  <meta property="og:title" content="Worther 值不值｜生活选择的判断社区">
+  <meta property="og:description" content="拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="值不值｜给生活标个价">
-  <meta name="twitter:description" content="真实的人，真实的东西，大家来估价。">
-  <title>值不值｜给生活标个价</title>
+  <meta name="twitter:title" content="Worther 值不值｜生活选择的判断社区">
+  <meta name="twitter:description" content="拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。">
+  <title>Worther 值不值｜生活选择的判断社区</title>
+  <link rel="stylesheet" href="/worth-spine.css">
   <style>
     :root {
       --surface:var(--panel2); --accent:var(--lime); --bg:#10110f; --panel:#191b18; --panel2:#20231e; --muted:#a5a99f;
@@ -929,12 +930,9 @@
 <a class="skip-link" href="#app" id="skip-link">跳转到主要内容</a>
 <div class="wrap">
   <header class="site-mast">
-    <button class="logo" type="button" data-go="home" id="brand-home" aria-label="值不值首页">值不值<span aria-hidden="true">®</span></button>
+    <button class="logo" type="button" data-go="home" id="brand-home" aria-label="值不值首页"><span class="worth-word"><b class="worth-seal" aria-hidden="true">W?</b>Worther</span></button>
     <nav id="primary-navigation" aria-label="主导航">
-      <div class="atlas-primary"><button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button>
-<button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
-<button class="navbtn play-nav" data-page="playground" data-go="playground"><span class="nav-label">游乐场</span></button>
-<button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button></div>
+      <div class="atlas-primary"><button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button><button class="navbtn" data-page="contribute" data-go="contribute"><span class="nav-label">我来贡献</span></button><button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button></div>
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
       <details id="site-atlas">
         <summary aria-controls="atlas-panel" id="atlas-toggle"><span class="atlas-bars" aria-hidden="true"></span><span data-atlas-label>导航</span><i id="atlas-dot" hidden aria-hidden="true"></i></summary>
@@ -942,15 +940,15 @@
           <div class="atlas-top"><div><small>WORTHER / DIRECTORY</small><h2 id="atlas-heading">站内地图</h2></div><button type="button" class="secondary" data-atlas-close>关闭</button></div>
           <p class="atlas-now" data-atlas-now></p>
           <label class="atlas-field"><span id="atlas-find-label">找入口</span><input type="search" id="atlas-find" maxlength="40" autocomplete="off" placeholder="试试：行情、草稿、回复"></label>
-          <div class="atlas-groups"><section data-atlas-group="start"><h3>开始</h3><div class="atlas-grid"><button type="button" class="navbtn" data-atlas-go="home"><span class="nav-label">首页</span></button>
-<button type="button" class="navbtn" data-atlas-go="discover"><span class="nav-label">逛逛</span></button>
-<button type="button" class="navbtn" data-atlas-go="publish"><span class="nav-label">＋ 发布</span></button></div></section>
-<section data-atlas-group="play"><h3>玩与聊</h3><div class="atlas-grid"><button type="button" class="navbtn" data-atlas-go="playground"><span class="nav-label">游乐场</span></button>
+          <div class="atlas-groups"><section data-atlas-group="start"><h3>开始</h3><div class="atlas-grid"><button class="navbtn" data-page="valuation" data-go="valuation"><span class="nav-label">估价工作台</span></button><button type="button" class="navbtn" data-atlas-go="contribute"><span class="nav-label">我来贡献</span></button><button type="button" class="navbtn" data-atlas-go="home"><span class="nav-label">首页</span></button>
+<button class="navbtn" data-page="discover" data-go="discover"><span class="nav-label">逛逛</span></button>
+<button class="navbtn" data-page="publish" data-go="publish"><span class="nav-label">＋ 发布</span></button></div></section>
+<section data-atlas-group="play"><h3>玩与聊</h3><div class="atlas-grid"><button class="navbtn play-nav" data-page="playground" data-go="playground"><span class="nav-label">游乐场</span></button>
 <button class="navbtn topic-nav" data-page="topics" data-go="topics"><span class="nav-label">话题场</span></button>
 <button class="navbtn" data-page="rank" data-go="rank"><span class="nav-label">排行榜</span></button></div></section>
 <section data-atlas-group="research"><h3>研究价值</h3><div class="atlas-grid"><button class="navbtn" data-page="market" data-go="market"><span class="nav-label">市场行情</span></button>
 <button class="navbtn" data-page="compare" data-go="compare"><span class="nav-label">横向对比</span><span class="nav-unread" id="nav-compare-count" hidden aria-label="对比清单数量"></span></button></div></section>
-<section data-atlas-group="mine"><h3>我的</h3><div class="atlas-grid"><button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button>
+<section data-atlas-group="mine"><h3>我的</h3><div class="atlas-grid"><button type="button" class="navbtn" data-atlas-go="space"><span class="nav-label">我的</span></button>
 <button class="navbtn" data-page="estimates" data-go="estimates"><span class="nav-label">我的估价</span><span class="nav-unread" id="estimate-unread" hidden aria-label="未读估价结果"></span></button>
 <button class="navbtn" data-page="discussions" data-go="discussions"><span class="nav-label">我的讨论</span><span class="nav-unread" id="discussion-unread" hidden aria-label="未读回复"></span></button>
 <button class="navbtn" data-page="subscriptions" data-go="subscriptions"><span class="nav-label">搜索订阅</span></button></div></section></div>
@@ -961,6 +959,7 @@
   </header>
 
   <aside id="sandbox-info" class="notice" style="margin:12px auto;max-width:1100px" hidden></aside>
+  <div id="worth-breadcrumb" class="worth-context" hidden></div>
   <main id="app" tabindex="-1"></main>
   <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
@@ -992,6 +991,7 @@ const routeAssetsReady=new Set(), routeAssetRequests=new Map();
 const routeImports=Object.freeze({
   spaceUI:()=>import("/delivery/space.placeholder.js"),
   adminUI:()=>import("/delivery/admin.placeholder.js"),
+  worth:()=>import("/worth-feed.js"),
   call:()=>import("/museum-call.js"),
   studio:()=>import("/creator-studio.js"),
   flip:()=>import("/flip-desk.js"),
@@ -1158,14 +1158,14 @@ const estimateHistory = window.ValueEstimates || {
 const UI_LOCALE_KEY = "value_ui_locale";
 const UI_COPY = {
   "zh-CN": {
-    nav:["首页","逛逛","话题场","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的空间","我的估价","我的讨论","搜索订阅"], navLabel:"主导航", skip:"跳转到主要内容",
+    nav:["看选择","搜索估价帖","话题场","游乐场","排行榜","市场行情","横向对比","＋ 发布","我的","我的估价","我的讨论","搜索订阅","我来贡献","估价工作台"], navLabel:"主导航", skip:"跳转到主要内容",
     footer:"请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。",
-    admin:"管理员审核", switchLabel:"切换语言", title:"值不值｜给生活标个价", description:"真实的人，真实的东西，大家来估价。提交你的判断，达到人数门槛后揭晓群体估价。", toggle:"EN · beta"
+    admin:"管理员审核", switchLabel:"切换语言", title:"Worther 值不值｜生活选择的判断社区", description:"拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。", toggle:"EN · beta"
   },
   "en": {
-    nav:["Home","Explore","Topics","Play","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions","Search alerts"], navLabel:"Primary navigation", skip:"Skip to main content",
+    nav:["Explore choices","Search listings","Topics","Play","Rankings","Market","Compare","+ Publish","My space","My estimates","Discussions","Search alerts","Contribute","Valuation desk"], navLabel:"Primary navigation", skip:"Skip to main content",
     footer:"Verify transaction details independently. Do not post personal data, illegal items, or fraudulent content. Community data is stored on the server. Quote comparisons stay on this page.",
-    admin:"Moderation", switchLabel:"Switch language", title:"Worth It? | Put a value on everyday things", description:"Real people, real things, community estimates. Submit your estimate and see the results when enough people participate.", toggle:"中文"
+    admin:"Moderation", switchLabel:"Switch language", title:"Worther | Make your own call", description:"Make up your own mind about everyday choices, then explore firsthand experience and independent price estimates.", toggle:"中文"
   }
 };
 const APP_EN = new Map(Object.entries({
@@ -1218,7 +1218,7 @@ const APP_EN = new Map(Object.entries({
   "分享估价结果 ↗":"Share the estimate ↗",
   "邀请朋友估价 ↗":"Invite friends to estimate ↗",
   "发布，让大家来估价 ↗":"Publish for community estimates ↗","请勿填写手机号、住址等个人信息。":"Do not include phone numbers, addresses, or other personal information.",
-  "发现":"Explore","大家在估什么。":"What is everyone estimating?","搜索你关心的东西，筛选揭晓状态，比较群体估价。":"Search for what matters to you, filter by reveal status, and compare community estimates.",
+  "发现":"Explore","大家在估什么。":"What is everyone estimating?","有些选择确实需要一个价格参考。在这里看规格、给出独立估价，再核对大家的理由。":"Search for what matters to you, filter by reveal status, and compare community estimates.",
   "第一次来？从感兴趣的方向开始":"New here? Start with a category","选择一个分类即可查看相关内容。这里只用于本次筛选，不会自动建立兴趣画像。":"Choose a category to explore related posts. This only filters the current view and does not create an interest profile.",
   "闲置好物":"Pre-owned items","技能服务":"Skills and services","奇怪需求":"Unusual requests",
   "搜索标题、分类或币种…":"Search titles, categories, or currencies…","搜索标题、分类或币种":"Search titles, categories, or currencies","搜索标题…":"Search titles…","搜索标题":"Search titles","按分类筛选":"Filter by category","全部分类":"All categories",
@@ -1361,7 +1361,7 @@ function applyChromeLocale() {
   const primaryNavigation = document.querySelector("#primary-navigation");
   if (primaryNavigation) primaryNavigation.setAttribute("aria-label", copy.navLabel);
   document.querySelectorAll('nav [data-page]').forEach(button => {
-    const index=["home","discover","topics","playground","rank","market","compare","publish","space","estimates","discussions","subscriptions"].indexOf(button.dataset.page);
+    const index=["home","discover","topics","playground","rank","market","compare","publish","space","estimates","discussions","subscriptions","contribute","valuation"].indexOf(button.dataset.page);
     if (copy.nav[index]) { const label = button.querySelector(".nav-label"); if (label) label.textContent = copy.nav[index]; else button.textContent = copy.nav[index]; }
   });
   const skip = document.querySelector("#skip-link");
@@ -1407,7 +1407,7 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   if (currentPage === "subscriptions") return render("subscriptions");
   if (currentPage === "discover") return render("discover");
   if (currentPage === "discussions") return render("discussions");
-  if (currentPage === "home" || currentPage === "rank") {
+  if (["home","contribute","valuation","rank"].includes(currentPage)) {
     const term = app.querySelector("#home-find input")?.value;
     render(currentPage);
     if (term) app.querySelector("#home-find input").value = term;
@@ -1641,8 +1641,13 @@ function go(page, id, section = "") {
 }
 
 function updateNavigation(page) {
+  const ctx=document.querySelector("#worth-breadcrumb"),en=uiLocale==="en",t=(a,b)=>en?b:a;ctx.replaceChildren();ctx.hidden=bootPending||catalogOnly||page==="home";
+  if(!ctx.hidden){const price=["discover","valuation","publish","detail","invite","rank","market","compare","dossier","topics","creator","openCall","museumDesk","practice","playground","case","duel"].includes(page);
+   const label=["practice","duel","playground","case"].includes(page)?t("练判断 · 不计入估价","Practice · not a price estimate"):["market","compare","dossier","topics"].includes(page)?t("找依据 · 比较与讨论","Evidence · research & discussion"):price?t("问价格 · 独立估价","Price questions · estimate for yourself"):page==="contribute"?t("贡献问题或依据","Contribute a question or evidence"):t("我的记录与工具","My records & tools");
+   const a=document.createElement("a");a.href="/?lang="+uiLocale+"#home"+(price?"?view=price":"");a.textContent=t("回判断现场","Back to choices");a.dataset.worthReturn="";ctx.append(a,document.createTextNode(" / "+label));}
+
   document.querySelectorAll("nav [data-page]").forEach(button => {
-    const isCurrentPage = button.dataset.page === page || (button.dataset.page==="playground"&&["practice","duel"].includes(page))||(button.dataset.page==="home"&&page==="case");
+    const isCurrentPage = button.dataset.page === page || (button.dataset.page==="playground"&&["practice","duel"].includes(page))||(button.dataset.page==="playground"&&page==="case");
     button.classList.toggle("active", isCurrentPage);
     if (button.dataset.page === page) button.setAttribute("aria-current", "page");
     else if(isCurrentPage) button.setAttribute("aria-current", "location");
@@ -3273,9 +3278,7 @@ function selectHomeFeatured(items, limit = 6) {
 function homeEntryMarkup(en) {
   const draft=readPublishDraft(),resume=!!(draft&&(draft.title||draft.ask||draft.evidence?.description));
   return `<section class="hero" data-home-entry>
-    <a class="life-home" data-life-link href="/life/?lang=${en?'en':'zh-CN'}"><b>${en?"The Side Quest":"今天整点啥"}</b><span>${en?"Food, walks and odd little games. See what people tried →":"今天吃点怪的、出门找橘色，看看别人怎么玩 →"}</span></a>
-    <a class="almanac-home" data-now-link href="/life/now?lang=${en?'en':'zh-CN'}">${en?"This week’s menu: the What-Now Almanac →":"本期生活菜单：这几天，玩点什么？ →"}</a>
-    <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
+    <div class="eyebrow">WORTHER / PRICE EVIDENCE</div>
     <h1>${en?"What is it worth?":"它到底值多少？"}</h1>
     <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>
     <div class="flip-home-slot" data-flip-slot></div>
@@ -3291,7 +3294,6 @@ function homeEntryMarkup(en) {
       <button data-go="publish" class="entry-choice primary"><i aria-hidden="true">＋</i><span><b>${resume?(en?"Continue your draft":"继续上次草稿"):(en?"Ask what mine is worth":"我有东西，想问价值")}</b><small>${en?"Publish an item, skill or request · free":"物品、技能、需求 · 免费发布"}</small></span><i aria-hidden="true">→</i></button>
       <button type="button" data-entry-estimate class="entry-choice"><i aria-hidden="true">◇</i><span><b>${en?"Give my own estimate":"我来帮别人估个价"}</b><small>${en?"Find listings awaiting a real estimate":"直达等待独立估价的公开内容"}</small></span><i aria-hidden="true">→</i></button>
     </div>
-    <a class="museum-home-link" data-museum-link href="/museum/?lang=${en?'en':'zh-CN'}"><span aria-hidden="true">⌁</span><strong>${en?"Enter the Museum of Unexpected Value →":"这也值得展出？逛奇妙价值博物馆 →"}</strong></a>
     <button class="topic-home-link" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Change your angle · Topic room →":"脑洞有价？换个角度去话题场 →"}</strong></button>
     <form class="home-find" id="home-find">
       <input type="search" maxlength="100" aria-label="${en?'Search posts':'搜索内容'}" placeholder="${en?'Search items or services':'搜索物品、技能或需求'}" required>
@@ -3301,7 +3303,7 @@ function homeEntryMarkup(en) {
 }
 function bindHomeEntry(flipFocus=""){
   const slot=app.querySelector("[data-flip-slot]");
-  if(slot){const mount=()=>{if(!slot.isConnected||currentPage!=="home")return;const root=window.ValueFlip.mountHome(slot,uiLocale);
+  if(slot){const mount=()=>{if(!slot.isConnected||currentPage!=="valuation")return;const root=window.ValueFlip.mountHome(slot,uiLocale);
     if(flipFocus&&document.activeElement===document.body){const target=flipFocus==="answer"?root?.querySelector("[data-case-answer]"):Array.from(root?.querySelectorAll("[data-case-key]")||[]).find(x=>x.dataset.caseKey===flipFocus);target?.focus({preventScroll:true});}};
     if(window.ValueFlip)mount();else void ensureRouteAsset("flip").then(mount).catch(()=>{});}
   const form=app.querySelector("#home-find");if(!form)return;
@@ -3482,7 +3484,7 @@ function openSubscriptions(updates=false){
 }
 function renderDiscover() {
   const en=uiLocale==="en";
-  app.innerHTML = `<section class="hero discover-hero"><h1>发现<br><em>大家在估什么。</em></h1><p>搜索你关心的东西，筛选揭晓状态，比较群体估价。</p><button class="discovery-play" type="button" data-go="playground"><span aria-hidden="true">◎</span><span>${en?"Just looking around? Try the Playground →":"先随便看看？去游乐场猜个价 →"}</span></button><button class="topic-home-link discovery-topic" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Bring another angle to the topic room →":"有个好问题？去话题场聊聊 →"}</strong></button><a class="museum-home-link" data-museum-link href="/museum/?lang=${en?'en':'zh-CN'}"><span aria-hidden="true">⌁</span><strong>${en?"Enter the Museum of Unexpected Value →":"这也值得展出？逛奇妙价值博物馆 →"}</strong></a></section>
+  app.innerHTML = `<section class="hero discover-hero"><h1>发现<br><em>大家在估什么。</em></h1><p>有些选择确实需要一个价格参考。在这里看规格、给出独立估价，再核对大家的理由。</p><details class="worth-sidepaths"><summary>${en?"Practice or explore related evidence":"想练眼力，或看相关依据？"}</summary><button class="discovery-play" type="button" data-go="playground"><span aria-hidden="true">◎</span><span>${en?"Just looking around? Try the Playground →":"先随便看看？先练一次，再回来独立估 →"}</span></button><button class="topic-home-link discovery-topic" type="button" data-go="topics"><span aria-hidden="true">?</span><strong>${en?"Bring another angle to the topic room →":"有个好问题？去话题场聊聊 →"}</strong></button><a class="museum-home-link" data-museum-link href="/museum/?lang=${en?'en':'zh-CN'}"><span aria-hidden="true">⌁</span><strong>${en?"Enter the Museum of Unexpected Value →":"这也值得展出？逛奇妙价值博物馆 →"}</strong></a></details></section>
   <section class="panel">
     <div class="filters">
       <input id="search" type="search" maxlength="100" autocomplete="off" placeholder="搜索标题、规格或分类…" aria-label="搜索标题、规格或分类">
@@ -4489,7 +4491,7 @@ async function shareCreatorPost(id, button) {
   if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); button.textContent = "正在准备分享…"; }
   try {
     if (navigator.share) {
-      try { await navigator.share({ title: "值不值｜给生活标个价", text: "来看看这条内容，并参与社区估价。", url }); toast("分享已完成"); return; }
+      try { await navigator.share({ title: "Worther 值不值｜生活选择的判断社区", text: "来看看这条内容，并参与社区估价。", url }); toast("分享已完成"); return; }
       catch (error) { if (error?.name === "AbortError") return; }
     }
     if (navigator.clipboard && window.isSecureContext) {
@@ -5126,7 +5128,7 @@ async function refreshGlobalNotificationCount(force = false) {
   // must not overwrite it, including after restoring another creator.
   const request = (async () => {
     try {
-      const home = currentPage === 'home';
+      const home = ["home","valuation"].includes(currentPage);
       const result = home ? await api('/api/me/notifications/unread-count?home=1') : await api('/api/me/notifications/unread-count');
       if (globalNotificationCountRequest !== request) return;
       if (home) {
@@ -6361,7 +6363,7 @@ async function sharePublicCreatorPost(id, button) {
   if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); button.textContent = "正在准备分享…"; }
   try {
     if (navigator.share) {
-      try { await navigator.share({ title: "值不值｜给生活标个价", text: "看看这条内容，并提交你的独立估价。", url }); toast("分享已完成"); return; }
+      try { await navigator.share({ title: "Worther 值不值｜生活选择的判断社区", text: "看看这条内容，并提交你的独立估价。", url }); toast("分享已完成"); return; }
       catch (error) { if (error?.name === "AbortError") return; }
     }
     if (navigator.clipboard && window.isSecureContext) {
@@ -6444,6 +6446,7 @@ async function renderPublicCreator(publicId) {
     content.querySelector("[data-retry-public-creator]")?.addEventListener("click",()=>renderPublicCreator(publicId));
   }
 }
+window.addEventListener("pageshow",e=>{if(e.persisted&&currentPage==="home"&&!bootPending&&!catalogOnly)render("home")});
 function render(page = currentPage, id) {
   const generation=++routeGeneration;
   cleanupTurnstileWidgets();
@@ -6454,7 +6457,7 @@ function render(page = currentPage, id) {
   // Route-specific data/scripts are requested together, never via an unrelated
   // homepage list. A stale completion cannot replace a newer screen.
   const needs=[];
-  if(page==="home"&&!homeLoaded){
+  if(page==="valuation"&&!homeLoaded){
     if(!homePending)homePending=loadPosts().finally(()=>{homePending=null});
     needs.push(homePending);
   }
@@ -6463,19 +6466,27 @@ function render(page = currentPage, id) {
     workspaceIdentityChecked=true;
   }));
   if(["publish","space"].includes(page)&&!configLoaded)needs.push(ensureVerificationConfig());
-  const assets=page==="museumDesk"?["call"]:page==="publish"?(activeMuseumCall()?["taxonomy","studio","call"]:["taxonomy","studio"]):page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["spaceUI","market","outcomes","experiments","taxonomy"]:page==="admin"?["adminUI"]:["home","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
+  const assets=["home","contribute"].includes(page)?["worth"]:page==="museumDesk"?["call"]:page==="publish"?(activeMuseumCall()?["taxonomy","studio","call"]:["taxonomy","studio"]):page==="case"?["flip"]:page==="topics"?["topics"]:page==="playground"?["playground"]:page==="duel"?["duel"]:page==="dossier"?["dossier"]:page==="invite"?["invite","factors"]:page==="detail"?(new URLSearchParams(location.hash.slice(1)).get("topic")==="1"?["taxonomy","factors","topics"]:["taxonomy","factors"]):page==="practice"?["practice"]:page==="market"?["market","research","taxonomy"]:page==="space"?["spaceUI","market","outcomes","experiments","taxonomy"]:page==="admin"?["adminUI"]:["valuation","discover","detail","publish","subscriptions","creator"].includes(page)?["taxonomy"]:[];
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
-    if(page==="home")homePendingShell();
+    if(page==="valuation")homePendingShell();
     else app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
     void Promise.all(needs).then(()=>{if(generation===routeGeneration)render(page,id)}).catch(()=>{
       if(generation!==routeGeneration)return;
-      if(page==="home"){homePendingShell(true);return;}
+      if(page==="valuation"){homePendingShell(true);return;}
       app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not load this page.":"此页暂时加载失败。")+' <button data-route-retry></button></div>';
       const retry=app.querySelector("[data-route-retry]");retry.textContent=uiLocale==="en"?"Retry":"重试";retry.onclick=()=>["space","admin"].includes(page)?location.reload():render(page,id);
     });
     return;
   }
+  if(page==="home"){
+    clearTimeout(deferredNavTimer);const filter=/^#home\?view=(question|note|price)$/.exec(location.hash)?.[1]||"all";
+    window.ValueWorth.render(app,uiLocale,filter);homeCreatorCounts={};paintHomeUpdates();
+    if(!navigator.connection?.saveData){void window.ValueDiscussions?.refresh();void estimateHistory.refreshBadge();void refreshGlobalNotificationCount(true);void window.ValueWatchlist?.refreshBadge(true);void window.ValueIntents?.refreshBadge(true);void window.ValueSearches?.refresh();}
+    return;
+  }
+  window.ValueWorth?.stop();
+  if(page==="contribute"){clearTimeout(deferredNavTimer);return window.ValueWorth.contribute(app,uiLocale)}
   if(page==="museumDesk"){clearTimeout(deferredNavTimer);return window.ValueMuseumCall.desk(app,uiLocale,api);}
   if(page==="case"){clearTimeout(deferredNavTimer);return window.ValueFlip.shared(app,uiLocale);}
   if(page==="topics"){clearTimeout(deferredNavTimer);return window.ValueTopics.render(app,uiLocale);}
@@ -6696,7 +6707,7 @@ async function sharePost(id) {
   const localeParam = uiLocale === "en" ? "?lang=en" : "";
   const url = `${location.origin}/share/${encodeURIComponent(id)}${localeParam}`;
   const data = {
-    title:uiLocale === "en" ? "Value Check | Crowd price discovery" : "值不值｜给生活标个价",
+    title:uiLocale === "en" ? "Value Check | Crowd price discovery" : "Worther 值不值｜生活选择的判断社区",
     text:shareText(post, uiLocale),
     url
   };
@@ -6763,7 +6774,7 @@ function routeFromHash() {
     currentPage="practice";render("practice");
   } else if (hash.startsWith("creator=")) {
     currentPage="creator"; render("creator",hash.slice(8));
-  } else if (["home", "discover", "playground", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
+  } else if (["home", "valuation", "contribute", "discover", "playground", "rank", "market", "compare", "publish", "admin", "space", "estimates", "discussions", "subscriptions"].includes(hash)) {
     currentPage = hash;
     render(hash);
   } else {
@@ -7037,7 +7048,7 @@ document.addEventListener("click", async event => {
   const goButton = event.target.closest("[data-go]");
   if (goButton) {
     if(goButton.dataset.go==="subscriptions")openSubscriptions();
-    else if (goButton.dataset.go === "discover" && currentPage === "home") exploreFromHome();
+    else if (goButton.dataset.go === "discover" && ["home","valuation"].includes(currentPage)) exploreFromHome();
     else go(goButton.dataset.go);
     return;
   }
@@ -7416,7 +7427,7 @@ document.addEventListener("keydown", event => {
   if(target?.closest?.("#site-atlas[open]"))return;
   const isTyping = target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-  if (event.key === "/" && !isTyping && currentPage === "home") {
+  if (event.key === "/" && !isTyping && currentPage === "valuation") {
     event.preventDefault();
     app.querySelector("#home-find input")?.focus();
     return;
@@ -7590,7 +7601,8 @@ async function startApp() {
     const readyRequest=api("/api/readiness").catch(()=>null);
     // Safe overlap: static same-origin code only, with no form mount or API
     // prefetch. A catalog decision still wins, including on a slow network.
-    if(location.hash.startsWith("#case="))void ensureRouteAsset("flip").catch(()=>{});
+    if(!location.hash||location.hash==="#home"||location.hash.startsWith("#home?")||location.hash==="#contribute")void ensureRouteAsset("worth").catch(()=>{});
+    else if(location.hash.startsWith("#case="))void ensureRouteAsset("flip").catch(()=>{});
     else if(location.hash==="#topics"||location.hash.startsWith("#topics?")||location.hash.startsWith("#topic="))void ensureRouteAsset("topics").catch(()=>{});
     else if(location.hash==="#playground")void ensureRouteAsset("playground").catch(()=>{});
     else if(location.hash==="#duel"||location.hash.startsWith("#duel?"))void ensureRouteAsset("duel").catch(()=>{});

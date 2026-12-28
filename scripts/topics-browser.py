@@ -7,7 +7,7 @@ with sync_playwright() as w:
  browser=w.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"),args=["--no-sandbox"])
  c=browser.new_context(viewport={"width":320,"height":820},locale="zh-CN",extra_http_headers={"CF-Connecting-IP":"203.0.113.228"})
  p=c.new_page();requests=[];errors=[];p.on("request",lambda r:requests.append((r.method,r.url,r.post_data)));p.on("pageerror",lambda e:errors.append(str(e)))
- p.goto(url+"?lang=zh-CN#home")
+ p.goto(url+"?lang=zh-CN#valuation")
  expect(p.locator("[data-home-entry] .topic-home-link")).to_be_visible()
  assert not any("/api/topics" in u or "/topics.js" in u for _,u,_ in requests)
  p.locator("[data-home-entry] .topic-home-link").focus();p.keyboard.press("Enter")

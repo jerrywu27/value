@@ -1,5 +1,6 @@
 """Actual disposable local D1, no outside requests or remote state."""
 import os,sys,re,json
+from atlas_nav import nav_to
 from urllib.parse import urlsplit,parse_qs
 from playwright.sync_api import sync_playwright,expect
 url=sys.argv[1];assert urlsplit(url).hostname=="127.0.0.1"
@@ -8,7 +9,7 @@ with sync_playwright() as w:
  c=browser.new_context(viewport={"width":320,"height":820},locale="zh-CN",extra_http_headers={"CF-Connecting-IP":"203.0.113.219"})
  p=c.new_page();traffic=[];errors=[]
  p.on("request",lambda req:traffic.append((req.method,req.url,req.post_data)));p.on("pageerror",lambda e:errors.append(str(e)))
- p.goto(url+"?lang=zh-CN#home")
+ p.goto(url+"?lang=zh-CN#valuation")
  expect(p.locator(".play-home-ticket")).to_be_visible()
  expect(p.locator(".entry-choices [data-go='publish']")).to_be_visible()
  expect(p.locator("[data-entry-estimate]")).to_be_visible()
@@ -63,7 +64,7 @@ with sync_playwright() as w:
  p.unroute("**/api/practice/lineup");p.locator("[data-play-daily] button").click();expect(p.locator(".play-clue").first).to_be_visible()
  real=p.locator(".play-real-list article").first;href=real.get_by_role("link",name="打开原帖估价 →").get_attribute("href")
  real.get_by_role("link",name="打开原帖估价 →").click();expect(p.locator(".detail-title")).to_be_visible();assert p.url.endswith(href)
- p.locator("nav [data-page='discover']").click();expect(p.locator("#search")).to_be_visible();expect(p.locator(".discovery-play")).to_be_visible()
+ nav_to(p,"discover");p.locator(".worth-sidepaths summary").click();expect(p.locator("#search")).to_be_visible();expect(p.locator(".discovery-play")).to_be_visible()
  p.locator(".discovery-play").click();expect(hub).to_be_visible();expect(p.locator(".play-clue").first).to_be_visible()
  assert not errors,errors;c.close()
  # English recipient, keyboard, reduced motion, honest empty. No demo fallback outside sandbox.
@@ -85,7 +86,7 @@ with sync_playwright() as w:
  # Weak-network home first-entry: blocked feed doesn't block the Playground.
  e=browser.new_context(viewport={"width":390,"height":844},locale="zh-CN")
  r=e.new_page();r.route("**/api/posts?*",lambda route:route.abort());r.route("**/api/posts",lambda route:route.abort())
- r.goto(url+"?lang=zh-CN#home");expect(r.locator(".play-ticket-main")).to_be_visible()
+ r.goto(url+"?lang=zh-CN#valuation");expect(r.locator(".play-ticket-main")).to_be_visible()
  r.locator(".play-ticket-main").click();expect(r.locator("[data-playground]")).to_be_visible();expect(r.locator(".play-clue").first).to_be_visible()
  e.close();browser.close()
 print("PASS Playground actual 320px Chinese & English desktop, no auto answers/duel requests, same-round practice/duel, private browser recall and independent real-estimate states")
