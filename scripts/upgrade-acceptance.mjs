@@ -94,6 +94,8 @@ try {
   await call("/api/value-dossier?source=legacy-visible~0",{expect:503});
   await call("/api/practice/lineup",{expect:503});
   await call("/api/topics",{expect:503});
+  await call("/api/life/circles",{expect:503});
+  await call("/api/life/circles",{method:"POST",body:{},expect:503});
   await call("/api/life/feed",{expect:503});
   await call("/api/life/notes",{method:"POST",body:{},expect:503});
   await call("/api/admin/life/flags",{expect:503});

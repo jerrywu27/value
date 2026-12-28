@@ -61,6 +61,7 @@ import m55 from "../migrations/0056_value_museum.sql";
 import m56 from "../migrations/0057_museum_tour_consent.sql";
 
 import m57 from "../migrations/0058_life_notes.sql";
+import m58 from "../migrations/0059_life_circles.sql";
 
 export default [
   ["0001_initial.sql", m0],
@@ -121,4 +122,5 @@ export default [
   ["0056_value_museum.sql", m55],
   ["0057_museum_tour_consent.sql", m56],
   ["0058_life_notes.sql", m57],
+  ["0059_life_circles.sql", m58],
 ];

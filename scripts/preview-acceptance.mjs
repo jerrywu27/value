@@ -27,6 +27,7 @@ try {
   assert.match(first,/谁拍板/);assert.doesNotMatch(first,/三组人|test-not-serialized/);
   const state=await api('readiness');
   assert.equal(state.ready && state.sandbox,true);
+  assert.deepEqual((await api('life/circles')).items,[]);assert.match(await (await mf.dispatchFetch('http://localhost/life/circles?lang=en')).text(),/The Question Table/);
   const life=await mf.dispatchFetch('http://localhost/life/crunch?lang=en');assert.equal(life.status,200);assert.match(await life.text(),/last crunch/);assert.deepEqual((await api('life/feed')).items,[]);assert.deepEqual((await api('life/pulse')).topics,[]);
   const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
   assert.equal((await api('me/museum/desk','GET',undefined,'',401)).error,'CREATOR_IDENTITY_REQUIRED');

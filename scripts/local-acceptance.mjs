@@ -1,6 +1,7 @@
 // Full launch rehearsal. All writes are confined to disposable local D1/R2.
 // This script never imports wrangler.jsonc, uses remote IDs, or deploys anything.
 import assert from 'node:assert/strict';
+import {verifyCircles} from './life-circles-acceptance.mjs';
 import {verifyLife} from './life-acceptance.mjs';
 import {verifyCall} from './museum-call-acceptance.mjs';
 import {verifyTour} from './museum-tour-acceptance.mjs';
@@ -1199,6 +1200,7 @@ try {
   await verifyTour({db,call,mf,pass});
   await verifyCall({db,call,mf,pass});
   await verifyLife({db,call,mf,pass});
+  await verifyCircles({db,call,mf,pass});
   if(process.env.RUN_BROWSER==="1"){
     const snapshot=()=>db.prepare("SELECT (SELECT COUNT(*) FROM bids) AS bids, (SELECT COUNT(*) FROM posts) AS posts,(SELECT COUNT(*) FROM post_comments) AS comments,(SELECT TOTAL(views) FROM posts) AS views").first();
     const before=await snapshot();

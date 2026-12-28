@@ -58,7 +58,8 @@ export default {
     "0055_topic_recent_index.sql",
     "0056_value_museum.sql",
     "0057_museum_tour_consent.sql",
-    "0058_life_notes.sql"
+    "0058_life_notes.sql",
+    "0059_life_circles.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -185,7 +186,10 @@ export default {
       "photo_alt",
       "mood",
       "state",
-      "created_at"
+      "created_at",
+      "kind",
+      "root_id",
+      "angle"
     ],
     "media_deletions": [
       "media_key",
@@ -387,6 +391,10 @@ export default {
     "idx_saved_posts_owner_created",
     "idx_saved_posts_post",
     "idx_topic_visible_recent",
+    "life_circle_replies",
+    "life_circle_voices",
+    "life_circles_owner",
+    "life_circles_recent",
     "life_flags_queue",
     "life_notes_lane",
     "life_notes_owner",
@@ -427,6 +435,7 @@ export default {
     "intents_pending_cap",
     "intents_reopen_cap",
     "intents_visitor_cap",
+    "life_circle_close",
     "museum_revoke_bid_delete",
     "museum_revoke_bid_update",
     "museum_revoke_post",

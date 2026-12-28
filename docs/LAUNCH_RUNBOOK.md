@@ -289,3 +289,5 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 
 
 `0058_life_notes.sql` adds an empty, separate lifestyle notes and moderation queue. Rehearse against an isolated backup; R2 is optional. No production migration has been performed.
+
+`0059_life_circles.sql` adds opt-in community questions and atomic reply visibility closure. Legacy notes remain ordinary notes. Rehearse before any production migration.
