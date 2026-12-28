@@ -11,7 +11,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   compatibilityDate:'2025-01-01',
   durableObjects:{PREVIEW_COMMUNITY:{className:'PreviewCommunity',useSQLite:true}},
   bindings:{COMMUNITY_MODE:'sandbox'},host:'127.0.0.1',port:0,
-  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*','/museum','/museum/*']}}}
+  assets:{directory:resolve('public'),binding:'ASSETS',routerConfig:{has_user_worker:true,static_routing:{user_worker:['/api/*','/play/case','/play/case/*','/museum','/museum/*','/life','/life/*']}}}
 }));
 async function api(path,method='GET',body,cookie='',status=200,fixtureIP=''){
   const res=await mf.dispatchFetch('http://localhost/api/'+path,{method,headers:{cookie,'Content-Type':'application/json',...(fixtureIP?{'CF-Connecting-IP':fixtureIP}:{})},body:JSON.stringify(body)});
@@ -27,6 +27,7 @@ try {
   assert.match(first,/谁拍板/);assert.doesNotMatch(first,/三组人|test-not-serialized/);
   const state=await api('readiness');
   assert.equal(state.ready && state.sandbox,true);
+  const life=await mf.dispatchFetch('http://localhost/life/crunch?lang=en');assert.equal(life.status,200);assert.match(await life.text(),/last crunch/);assert.deepEqual((await api('life/feed')).items,[]);assert.deepEqual((await api('life/pulse')).topics,[]);
   const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
   assert.equal((await api('me/museum/desk','GET',undefined,'',401)).error,'CREATOR_IDENTITY_REQUIRED');
   const tour=await mf.dispatchFetch('http://localhost/museum/tour/one-question?lang=en');assert.equal(tour.status,200);assert.match(await tour.text(),/One More Question/);assert.deepEqual((await api('museum/tour/stops?ids='+'a'.repeat(32))).stops,[null]);

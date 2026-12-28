@@ -823,7 +823,7 @@
 /* Topic Room: playful editorial question cards, not a contrived heat score. */
 .topic-nav{color:#ffe0b0;border-color:#79604c;background:#2a251d}
 .topic-nav.active{color:#facd8c;border-color:#987c51}
-.museum-home-link{display:flex;gap:10px;align-items:center;min-height:44px;border:1px solid #889b79;border-radius:6px 6px 16px 6px;background:#e8edd9;color:#253b2b;padding:9px 13px;margin:8px 0;text-decoration:none}.museum-home-link span{font-size:22px}.museum-home-link:focus-visible{outline:3px solid #f7a551;outline-offset:3px}
+.life-home{display:flex;gap:8px;flex-wrap:wrap;align-items:center;text-decoration:none;background:#ffda81;color:#30212b;border:2px solid #30212b;padding:8px 12px;border-radius:12px 3px 12px 3px;margin-bottom:7px}.life-home b{font-size:1.2rem}.life-home span{font-size:.86rem}.museum-home-link{display:flex;gap:10px;align-items:center;min-height:44px;border:1px solid #889b79;border-radius:6px 6px 16px 6px;background:#e8edd9;color:#253b2b;padding:9px 13px;margin:8px 0;text-decoration:none}.museum-home-link span{font-size:22px}.museum-home-link:focus-visible{outline:3px solid #f7a551;outline-offset:3px}
 .topic-home-link{width:100%;display:flex;align-items:center;gap:9px;text-align:left;background:#2d2920;border:1px solid #705838;color:#ffe2b2;font-size:14px;padding:9px 12px;margin:8px 0;border-radius:12px;min-height:44px}
 .topic-home-link>span{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:9px;background:#ffe0a3;color:#3c2e19;font-size:20px;font-weight:850}
 .topic-home-link strong{overflow-wrap:anywhere;min-width:0}
@@ -3273,6 +3273,7 @@ function selectHomeFeatured(items, limit = 6) {
 function homeEntryMarkup(en) {
   const draft=readPublishDraft(),resume=!!(draft&&(draft.title||draft.ask||draft.evidence?.description));
   return `<section class="hero" data-home-entry>
+    <a class="life-home" data-life-link href="/life/?lang=${en?'en':'zh-CN'}"><b>${en?"The Side Quest":"今天整点啥"}</b><span>${en?"Food, walks and odd little games. See what people tried →":"今天吃点怪的、出门找橘色，看看别人怎么玩 →"}</span></a>
     <div class="eyebrow">WORTHER · COMMUNITY PRICE DISCOVERY</div>
     <h1>${en?"What is it worth?":"它到底值多少？"}</h1>
     <p>${en?"Give your own estimate first. Five distinct estimator identities unlock the group median. No purchase or payment.":"先独立估价，满 5 份再揭晓群体中位数。不是买卖，也不用支付。"}</p>
@@ -3766,7 +3767,7 @@ async function renderAdmin() {
       <div class="actions">
         <button type="button" class="secondary" id="showAdminReports">帖子举报</button>
         <button type="button" class="secondary" id="showAdminCommentReports">评论举报</button>
-        <button type="button" class="secondary" id="showAdminAudit">审核记录</button>
+        <button type="button" class="secondary" id="showLifeFlags">生活实测举报</button><button type="button" class="secondary" id="showAdminAudit">审核记录</button>
       </div>
       <div id="adminQueue" aria-live="polite"></div>
     </section>`;
@@ -3778,6 +3779,7 @@ async function renderAdmin() {
   document.querySelector("#showAdminReports").addEventListener("click", () => loadAdminReports(0));
   document.querySelector("#showAdminCommentReports").addEventListener("click", () => loadAdminCommentReports(0));
   document.querySelector("#showAdminAudit").addEventListener("click", () => loadAdminAudit(0, "all"));
+  document.querySelector("#showLifeFlags").onclick=async()=>{++adminQueueRequestId;adminCurrentView="life";const {showLifeQueue}=await import("/life-admin.js");if(adminCurrentView==="life")await showLifeQueue(document.querySelector("#adminQueue"),adminToken)};
   if (adminToken) await loadAdminReports();
 }
 // delivery:admin renderAdmin end

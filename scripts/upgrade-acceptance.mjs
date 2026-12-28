@@ -94,6 +94,9 @@ try {
   await call("/api/value-dossier?source=legacy-visible~0",{expect:503});
   await call("/api/practice/lineup",{expect:503});
   await call("/api/topics",{expect:503});
+  await call("/api/life/feed",{expect:503});
+  await call("/api/life/notes",{method:"POST",body:{},expect:503});
+  await call("/api/admin/life/flags",{expect:503});
   await call("/api/me/museum/desk",{expect:503});
   await call("/api/museum/rooms/second-life",{expect:503});
   await call("/api/museum/tour/stops?ids="+"a".repeat(32),{expect:503});

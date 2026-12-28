@@ -1,3 +1,4 @@
+import {isLife,lifePage} from './life-page.js';
 import {isMuseum,renderMuseum} from "./museum-page.js";
 import {isCaseShare,renderCaseShare} from "./case-share.js";
 import app,{json,readinessState,releasePolicy,migrationLedgerComplete,isAdminRequest} from "./index.js";
@@ -51,6 +52,7 @@ export default {
       return Response.json({error:"PREVIEW_CONFIGURATION"}, {status:503});
     }
     // Editorial-only shares must never initialize a Durable Object or persist a view.
+    if(isLife(new URL(request.url).pathname))return lifePage(request,true);
     if(isMuseum(new URL(request.url).pathname))return renderMuseum(request,true);
     if(isCaseShare(new URL(request.url).pathname))return renderCaseShare(request,true);
     const ns = env.PREVIEW_COMMUNITY;

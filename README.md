@@ -1012,3 +1012,6 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 博物馆内的「[我的微型展览](docs/POCKET_EXHIBITIONS.md)」让访客挑 2–3 站、自己排顺序并生成一张好友门票。真实展品须作者另行同意，旧授权撤回不复活；虚构编辑导览始终单独标记。入口 `/museum/studio?lang=zh-CN`。
 
 **展厅征集与候场台**：[从自己看到的一条事实开始](docs/MUSEUM_OPEN_CALL.md)。三个展厅各有原创征集题；作者可将亲写的提问和观察带入空白发布草稿，再自行确认。已有公开帖子可直接从 `/#museum-desk` 核对：差的是事实、独立估价还是展签许可。候场、达到五份估价、参展、允许访客编入路线都是不同的事。
+
+
+生活内容与原创话题：[今天整点啥](docs/LIFE_DESK.md)。

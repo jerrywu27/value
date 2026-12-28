@@ -60,6 +60,8 @@ import m54 from "../migrations/0055_topic_recent_index.sql";
 import m55 from "../migrations/0056_value_museum.sql";
 import m56 from "../migrations/0057_museum_tour_consent.sql";
 
+import m57 from "../migrations/0058_life_notes.sql";
+
 export default [
   ["0001_initial.sql", m0],
   ["0002_prevent_duplicate_bids.sql", m1],
@@ -118,4 +120,5 @@ export default [
   ["0055_topic_recent_index.sql", m54],
   ["0056_value_museum.sql", m55],
   ["0057_museum_tour_consent.sql", m56],
+  ["0058_life_notes.sql", m57],
 ];

@@ -57,7 +57,8 @@ export default {
     "0054_price_duels.sql",
     "0055_topic_recent_index.sql",
     "0056_value_museum.sql",
-    "0057_museum_tour_consent.sql"
+    "0057_museum_tour_consent.sql",
+    "0058_life_notes.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -162,6 +163,29 @@ export default {
       "post_id",
       "milestone",
       "recorded_at"
+    ],
+    "life_flags": [
+      "id",
+      "note_id",
+      "reporter_hash",
+      "reason",
+      "status",
+      "created_at"
+    ],
+    "life_notes": [
+      "id",
+      "attempt",
+      "owner_hash",
+      "topic",
+      "lane",
+      "title",
+      "story",
+      "tip",
+      "photo_key",
+      "photo_alt",
+      "mood",
+      "state",
+      "created_at"
     ],
     "media_deletions": [
       "media_key",
@@ -363,6 +387,11 @@ export default {
     "idx_saved_posts_owner_created",
     "idx_saved_posts_post",
     "idx_topic_visible_recent",
+    "life_flags_queue",
+    "life_notes_lane",
+    "life_notes_owner",
+    "life_notes_recent",
+    "life_notes_topic",
     "museum_room_wall",
     "museum_tour_grant",
     "post_intents_post_state",

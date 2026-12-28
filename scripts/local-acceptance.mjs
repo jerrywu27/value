@@ -1,6 +1,7 @@
 // Full launch rehearsal. All writes are confined to disposable local D1/R2.
 // This script never imports wrangler.jsonc, uses remote IDs, or deploys anything.
 import assert from 'node:assert/strict';
+import {verifyLife} from './life-acceptance.mjs';
 import {verifyCall} from './museum-call-acceptance.mjs';
 import {verifyTour} from './museum-tour-acceptance.mjs';
 import {verifyMuseum} from './museum-acceptance.mjs';
@@ -84,7 +85,7 @@ try {
     host: '127.0.0.1', port: 0, resourcePersistencePath: join(state, 'v3'), d1Databases: { DB: databaseId },
     r2Buckets: { MEDIA: bucket }, bindings,
     assets: { directory: join(root, 'public'), binding: 'ASSETS', routerConfig: {
-      has_user_worker: true, static_routing: { user_worker: ['/api/*','/play/case','/play/case/*','/museum','/museum/*'] }
+      has_user_worker: true, static_routing: { user_worker: ['/api/*','/play/case','/play/case/*','/museum','/museum/*','/life','/life/*'] }
     } }
   }));
   const db = await mf.getD1Database('DB');
@@ -1197,6 +1198,7 @@ try {
   await verifyMuseum({db,call,mf,pass});
   await verifyTour({db,call,mf,pass});
   await verifyCall({db,call,mf,pass});
+  await verifyLife({db,call,mf,pass});
   if(process.env.RUN_BROWSER==="1"){
     const snapshot=()=>db.prepare("SELECT (SELECT COUNT(*) FROM bids) AS bids, (SELECT COUNT(*) FROM posts) AS posts,(SELECT COUNT(*) FROM post_comments) AS comments,(SELECT TOTAL(views) FROM posts) AS views").first();
     const before=await snapshot();

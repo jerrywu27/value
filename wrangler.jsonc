@@ -10,7 +10,9 @@
       "/play/case",
       "/play/case/*",
       "/museum",
-      "/museum/*"
+      "/museum/*",
+      "/life",
+      "/life/*"
     ]
   },
   "d1_databases": [

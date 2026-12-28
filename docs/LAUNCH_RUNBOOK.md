@@ -286,3 +286,6 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 `0056_value_museum.sql` starts with an empty voluntary museum, adds its indexed wall and revocation triggers. No existing post is entered. Rehearse with the full schema and fresh operator backup; never run migrations from the preview against production.
 
 `0057_museum_tour_consent.sql` adds a default-off revocable permission for an existing museum label to be reused in a visitor-curated tour. It does not grant reuse to any existing exhibit. No production migration has been performed.
+
+
+`0058_life_notes.sql` adds an empty, separate lifestyle notes and moderation queue. Rehearse against an isolated backup; R2 is optional. No production migration has been performed.
