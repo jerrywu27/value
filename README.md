@@ -1015,3 +1015,5 @@ GitHub CI 中的 Worker API 与 SQL migration 测试不等同于真实 Cloudflar
 
 
 生活内容与原创话题：[今天整点啥](docs/LIFE_DESK.md)。
+
+- [Creator illustrations: how opt-in suggestions work and when not to use live AI](docs/CREATOR_COVERS.md)

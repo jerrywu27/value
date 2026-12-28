@@ -59,7 +59,8 @@ export default {
     "0056_value_museum.sql",
     "0057_museum_tour_consent.sql",
     "0058_life_notes.sql",
-    "0059_life_circles.sql"
+    "0059_life_circles.sql",
+    "0060_life_editorial_covers.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -189,7 +190,9 @@ export default {
       "created_at",
       "kind",
       "root_id",
-      "angle"
+      "angle",
+      "cover_key",
+      "cover_motion"
     ],
     "media_deletions": [
       "media_key",

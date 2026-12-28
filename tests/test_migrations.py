@@ -850,12 +850,29 @@ class MigrationTests(unittest.TestCase):
         self.db.execute("UPDATE posts SET status='hidden' WHERE id='hot'")
         self.assertEqual(milestones(), [])
 
+    def test_cover_is_optional_stock_art_never_in_addition_to_evidence_photo(self):
+        for name in ("0058_life_notes.sql","0059_life_circles.sql"):
+            self.db.executescript((MIGRATIONS / name).read_text())
+        self.db.execute("INSERT INTO life_notes(id,attempt,owner_hash,topic,lane,title,story,mood) VALUES('legacy','a','b','open-eat','eat','old','old','again')")
+        self.db.executescript((MIGRATIONS / "0060_life_editorial_covers.sql").read_text())
+        def change(query):
+            self.db.execute('UPDATE life_notes SET '+query+" WHERE id='legacy'")
+        self.assertEqual(tuple(self.db.execute("SELECT cover_key,cover_motion FROM life_notes WHERE id='legacy'").fetchone()),('',0))
+        for q in ["cover_key='unknown'", "cover_motion=1", "cover_key='camp',cover_motion=2", "cover_key='camp',photo_key='a.test'"]:
+            with self.assertRaises(sqlite3.IntegrityError):
+                change(q)
+        change("cover_key='walk',cover_motion=1")
+        with self.assertRaises(sqlite3.IntegrityError):
+            change("photo_key='actual.webp'")
+        change("cover_key='',cover_motion=0,photo_key='actual.webp'")
+        self.assertEqual(self.db.execute("SELECT photo_key FROM life_notes WHERE id='legacy'").fetchone()[0],'actual.webp')
+
     def test_launch_runbook_lists_every_database_migration(self):
         migration_files = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
         runbook = (ROOT / "docs" / "LAUNCH_RUNBOOK.md").read_text(encoding="utf-8")
         missing = [name for name in migration_files if name not in runbook]
         self.assertEqual(missing, [], f"launch runbook is missing migrations: {missing}")
-        self.assertEqual(len(migration_files), 59)
+        self.assertEqual(len(migration_files), 60)
 
 
 if __name__ == "__main__":

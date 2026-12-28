@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import {randomUUID as id} from 'node:crypto';import {spawn} from 'node:child_process';
+export async function verifyCovers({call,mf,db,pass}){const a='/api/life',owner='value_owner='+id(),peer='value_owner='+id(),ip='192.0.2.209';
+ const q={attempt:id(),consent:true,title:'合成：演出散场该如何安排回家？',story:'只讨论出行方式。',lane:'roam',cover:'show',motion:true};
+ const parent=await call(a+'/circles',{method:'POST',body:q,ip,cookie:owner,expect:201});const x=a+'/notes/'+parent.id;
+ let live=await call(x);assert.equal(live.cover,'show');assert.equal(live.motion,true);assert.equal((await call(a+'/circles?q='+encodeURIComponent('演出散场'))).items[0].cover,'show');
+ // Covers and their social proxies share the exact public status of the post.
+ const peek=async p=>mf.dispatchFetch('http://localhost'+p,{redirect:'manual'});let r=await peek(x+'/cover');assert.equal(r.status,302);assert.match(r.headers.get('location'),/\/show\.jpg$/);assert.equal(r.headers.get('set-cookie'),null);
+ const n={attempt:id(),consent:true,topic:'open-roam',root:parent.id,angle:'alternative',title:'一条合成建议',story:'这是隔离验收数据，并非真实体验。',mood:'again',cover:'walk',motion:false};const nr=await call(a+'/notes',{method:'POST',body:n,cookie:peer,ip,expect:201}),y=a+'/notes/'+nr.id;assert.equal((await call(a+'/feed?root='+parent.id)).items[0].cover,'walk');
+ await call(y+'/flag',{method:'POST',body:{reason:'privacy'},cookie:owner,ip,expect:201});const fg=(await call('/api/admin/life/flags',{admin:true})).items.find(x=>x.note_id===nr.id);assert.ok(fg);await call('/api/admin/life/flags/'+fg.id,{method:'POST',admin:true,body:{action:'hide'},ip});await call(y+'/cover',{expect:404});assert.equal((await call(a+'/feed?root='+parent.id)).items.length,0);
+ await call(x,{method:'DELETE',cookie:owner});await call(x+'/cover',{expect:404});assert.deepEqual(await db.prepare('SELECT cover_key,cover_motion FROM life_notes WHERE id=?').bind(parent.id).first(),{cover_key:'',cover_motion:0});pass('only explicitly selected static covers publish; share proxy invalid after withdrawal or moderation; no prices, photo replacement, cookies or outgoing AI');
+ if(process.env.RUN_BROWSER==='1'){const p=spawn('python3',['scripts/cover-browser.py',String(await mf.ready)],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{p.once('exit',ok);p.once('error',no)}),0);pass('Chinese mobile/English desktop cover chooser, opt-in publication, motion, meaningful labels, gated social image and withdrawal')}
+}

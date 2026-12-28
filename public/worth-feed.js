@@ -1,3 +1,5 @@
+import {validCover} from './cover-library.js';
+import {coverFigure} from './cover-picker.js';
 import {referenceUrl,loadReference,showDecision} from './price-decision.js';
 // One public reading room. The source desks own all writes and private state.
 // Price, firsthand accounts and questions keep separate evidence contracts.
@@ -16,7 +18,7 @@ export function project(kind,data){
   return uniq([...done,...pending]);
  }
  if(!['question','note'].includes(kind)||!Array.isArray(data?.items)||data.items.length>12)throw Error('unavailable');
- return data.items.filter(x=>x&&qid(x.id)&&lanes.includes(x.lane)&&text(x.title,54)&&(kind==='question'?Number.isSafeInteger(x.replies)&&x.replies>=0:x.kind==='note'&&x.root==null&&text(x.story,440))).slice(0,4).map(x=>({kind,id:x.id,title:x.title,reason:text(x.story,440),...(kind==='question'?{replies:x.replies}:{})}));
+ return data.items.filter(x=>x&&qid(x.id)&&lanes.includes(x.lane)&&text(x.title,54)&&(kind==='question'?Number.isSafeInteger(x.replies)&&x.replies>=0:x.kind==='note'&&x.root==null&&text(x.story,440))).slice(0,4).map(x=>({kind,id:x.id,title:x.title,reason:text(x.story,440),...(kind==='note'&&x.photo==='/api/life/notes/'+x.id+'/photo'?{photo:x.photo,alt:text(x.alt,80)}:validCover(x.cover)?{cover:x.cover,motion:x.motion===true}:{}),...(kind==='question'?{replies:x.replies}:{})}));
 }
 const names={question:['街坊一问','Community question'],note:['亲身实测','Field note'],price:['独立盲估','Blind estimate']};
 const prompts={question:['先想想：如果是你，会怎么选？','What would you choose, and why?'],note:['先想想：你愿意为它花时间吗？','Would this be worth your time?'],price:['先想想：什么细节会改变你的出价？','Which detail would change your estimate?']};
@@ -62,7 +64,7 @@ function render(app,loc,requested='all',pinned=null){
   main.append(title,q);if(r.revealed){reveal.textContent=t('看看这件估了多少','See this item’s estimates')+' ↘';main.dataset.referenceLead='';}let thought,margin;
   if(r.kind==='question'||r.kind==='note'){const draft=el('details',null,'worth-scratch'),toggle=el('summary',t('先留一句自己的理由（选填）','Jot down your reason (optional)')),label=el('label',t('什么条件会改变你的想法？只留在这张卡，不会发布。','What would change your mind? Only on this card; never published.'));
    thought=el('textarea');thought.dataset.worthThought='';thought.maxLength=180;thought.rows=2;thought.autocomplete='off';thought.spellcheck=false;thought.addEventListener('input',()=>{held=true});label.append(thought);draft.append(toggle,label);main.append(draft);}
-  main.append(reveal);const art=el('div',null,'worth-art');art.setAttribute('aria-hidden','true');art.append(el('span','W'),el('b','?'));
+  main.append(reveal);const art=el('div',null,'worth-art');if(r.photo||validCover(r.cover)){art.classList.add('worth-public-visual');if(r.photo){const im=el('img');im.src=r.photo;im.alt=r.alt||t('作者的实拍','Contributor photo');im.loading='lazy';art.append(im)}else art.append(coverFigure(r.cover,r.motion,loc))}else{art.setAttribute('aria-hidden','true');art.append(el('span','W'),el('b','?'))}
   const reason=el('section',null,'worth-reason');reason.id='worth-reason';reason.hidden=true;const title2=el('h3',t('这份依据来自哪里？','What is the evidence?'));title2.tabIndex=-1;
   const info=r.kind==='note'?r.reason:r.kind==='question'?(r.reason||t('这是一位社区成员提出的问题，没有标准答案。','A community member asked this question. There is no standard answer.')):t('只看公开规格，独立估价。至少五份有效估价才揭晓群体参考，它不是一口价。','Read the specifications and estimate independently. A reference opens after five eligible estimates. It is not a sale price.');
   reason.append(title2,el('p',info));if(r.kind==='question')reason.append(el('small',r.replies? t('当前有 '+r.replies+' 条公开接力，不等于同意票。',r.replies+' public takes, not votes in agreement.'):t('目前没有公开接力，可以留下第一种看法。','There are no public takes yet. You can contribute the first.')));

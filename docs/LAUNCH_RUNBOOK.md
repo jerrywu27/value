@@ -291,3 +291,5 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 `0058_life_notes.sql` adds an empty, separate lifestyle notes and moderation queue. Rehearse against an isolated backup; R2 is optional. No production migration has been performed.
 
 `0059_life_circles.sql` adds opt-in community questions and atomic reply visibility closure. Legacy notes remain ordinary notes. Rehearse before any production migration.
+
+`0060_life_editorial_covers.sql` adds a closed illustration key and one optional motion flag to life notes and questions. Existing rows remain text/photo only. An actual photo and an illustration cannot occupy the same post. Rehearse the complete historical upgrades in isolation before production. No Workers AI binding, model deployment, external upload or inference budget is required for these six local, labelled prints. See [Creator cover design and optional future provider](CREATOR_COVERS.md).
