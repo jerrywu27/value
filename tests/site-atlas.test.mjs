@@ -15,6 +15,6 @@ test("directory is local, no permission bypass, no identity or private query ret
  assert.match(html,/if\s*\(catalogOnly\) return renderCatalog\(\)/);
 });
 test("native disclosure fallback and destination focus do not replace the deep-link hash",()=>{
- assert.match(nav,/<details id="site-atlas">/);assert.match(nav,/<summary aria-controls="atlas-panel" id="atlas-toggle">/);assert.match(html,/<main id="app" tabindex="-1"><\/main>/);assert.match(js,/skip\.onclick=e=>\{e\.preventDefault\(\)/);
+ assert.match(nav,/<details id="site-atlas">/);assert.match(nav,/<summary aria-controls="atlas-panel" id="atlas-toggle">/);assert.match(html,/<main id="app" tabindex="-1"><noscript>[\s\S]*?<\/noscript><\/main>/);assert.match(js,/skip\.onclick=e=>\{e\.preventDefault\(\)/);
  assert.match(js,/toggle\.setAttribute\("aria-expanded"/);assert.match(js,/e\.key==="Escape"/);assert.match(js,/!menu\.contains\(e\.relatedTarget\)/);
 });

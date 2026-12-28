@@ -1,3 +1,4 @@
+import {decisionPage} from './decisions/page.js';
 import {chrome} from './worth-chrome.js';
 import {topics,topicBy,lang,urlFor,lanes,uuid} from '../public/life-catalog.js';
 import {editionState,editions} from '../public/life-editions.js';
@@ -17,6 +18,7 @@ crunch:'<path fill="#d64128" d="m66 57 88 3-13 65-56 4z"/><g fill="#ffd97a"><pat
 'one-prop':'<path fill="#d7f4f0" d="m31 98 36-52 16 16 30-43 6 44 41 22-64 26z"/><path fill="#99c9da" d="m64 99 19-37 15 46zm51-34 43 20-39 4z"/><circle cx="106" cy="50" r="3"/><path d="m152 39 12-10m-10 25 19-2"/>'};
 export const cover=id=>'<svg viewBox="0 0 210 145" focusable="false" aria-hidden="true"><g stroke="#302934" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+(art[id]||editionArt(id)||art['colour-walk'])+'</g></svg>';
 export function lifePage(req,sandbox=false,now=Date.now()){
+ if(/^\/life\/check(?:\/|$)/.test(new URL(req.url).pathname))return decisionPage(req,sandbox);
  const u=new URL(req.url),loc=lang(u.searchParams.get('lang')),i=loc==='en'?1:0,t=(z,en)=>i?en:z,parts=u.pathname.replace(/\/$/,'').split('/').slice(2),item=parts[0]==='n'&&parts.length===2&&uuid(parts[1])?parts[1]:'',topic=parts.length===1?topicBy(parts[0]):null,circles=parts.length===1&&parts[0]==='circles',almanac=parts.length===1&&parts[0]==='now',validTopic=!!topic&&(!topic.editorial||editionState(topic,now)!=='upcoming'),ok=!parts.length||validTopic||!!item||circles||almanac;
  const headers={'Content-Type':'text/html; charset=utf-8','Content-Language':loc,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
  if(sandbox){headers['X-Community-Mode']='sandbox';headers['X-Robots-Tag']='noindex, nofollow'}

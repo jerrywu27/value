@@ -960,7 +960,7 @@
 
   <aside id="sandbox-info" class="notice" style="margin:12px auto;max-width:1100px" hidden></aside>
   <div id="worth-breadcrumb" class="worth-context" hidden></div>
-  <main id="app" tabindex="-1"></main>
+  <main id="app" tabindex="-1"><noscript><h1>Worther · 值得，不由别人替你决定</h1><p><a href="/life/check/secondhand-phone?lang=zh-CN">先读：换过电池的二手 iPhone 还值不值得买？</a> · <a lang="en" href="/life/check/secondhand-phone?lang=en">Read the used-phone checklist</a></p></noscript></main>
   <footer><span id="footer-copy">请自行核实交易信息。请勿发布个人隐私、违法物品或欺诈内容。社区数据保存在服务端，比价工具的输入仅在本页计算。</span> <button class="secondary" data-go="admin" type="button" id="admin-footer-button">管理员审核</button></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -6471,19 +6471,27 @@ function render(page = currentPage, id) {
   for(const asset of assets)if(!routeAssetsReady.has(asset))needs.push(ensureRouteAsset(asset));
   if(needs.length){
     if(page==="valuation")homePendingShell();
+    else if(page==="home"&&(!location.hash||location.hash==="#home"))app.innerHTML='<div class="boot-guide">'+launchReadLink(uiLocale==="en")+'</div>';
     else app.innerHTML='<p class="empty" role="status">'+(uiLocale==="en"?"Opening this page…":"正在打开此页…")+'</p>';
     void Promise.all(needs).then(()=>{if(generation===routeGeneration)render(page,id)}).catch(()=>{
       if(generation!==routeGeneration)return;
       if(page==="valuation"){homePendingShell(true);return;}
-      app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not load this page.":"此页暂时加载失败。")+' <button data-route-retry></button></div>';
+      app.innerHTML='<div class="empty" role="status">'+(uiLocale==="en"?"Could not load this page.":"此页暂时加载失败。")+(page==="home"&&(!location.hash||location.hash==="#home")?launchReadLink(uiLocale==="en"):'')+' <button data-route-retry></button></div>';
       const retry=app.querySelector("[data-route-retry]");retry.textContent=uiLocale==="en"?"Retry":"重试";retry.onclick=()=>["space","admin"].includes(page)?location.reload():render(page,id);
     });
     return;
   }
   if(page==="home"){
     clearTimeout(deferredNavTimer);const ref=/^#home\?view=price&ref=([a-zA-Z0-9_-]{1,100})$/.exec(location.hash)?.[1]||null;const filter=ref?"price":/^#home\?view=(question|note|price)$/.exec(location.hash)?.[1]||"all";
-    window.ValueWorth.render(app,uiLocale,filter,ref);homeCreatorCounts={};paintHomeUpdates();
-    if(!navigator.connection?.saveData){void window.ValueDiscussions?.refresh();void estimateHistory.refreshBadge();void refreshGlobalNotificationCount(true);void window.ValueWatchlist?.refreshBadge(true);void window.ValueIntents?.refreshBadge(true);void window.ValueSearches?.refresh();}
+    homeCreatorCounts={};
+    window.ValueWorth.render(app,uiLocale,filter,ref,()=>{
+      if(generation!==routeGeneration||currentPage!=="home"||document.hidden||navigator.connection?.saveData)return;
+      // Never occupy the public first-load request queue with six optional private badges.
+      deferredNavTimer=setTimeout(()=>{if(generation!==routeGeneration||currentPage!=="home"||document.hidden)return;
+        void window.ValueDiscussions?.refresh();void estimateHistory.refreshBadge();void refreshGlobalNotificationCount(true);
+        void window.ValueWatchlist?.refreshBadge(true);void window.ValueIntents?.refreshBadge(true);void window.ValueSearches?.refresh();
+      },150);
+    });paintHomeUpdates();
     return;
   }
   window.ValueWorth?.stop();
@@ -7513,14 +7521,15 @@ function bindQuoteTool() {
 let catalogOnly = true;
 let catalogAvailable = true;
 let deliveryLimited=false;
+function launchReadLink(en){return '<a class="launch-read" data-launch-read href="/life/check/secondhand-phone?lang='+(en?'en':'zh-CN')+'">'+(en?'A used iPhone with a new battery? Take a handover checklist →':'换过电池的二手 iPhone 值不值？拿一张见面验机清单 →')+'</a>'}
 function renderCatalog() {
   const en = uiLocale === "en";
   const t = (zh, english) => en ? english : zh;
   if (!catalogAvailable) {
     app.innerHTML = `<div class="home-start"><section class="hero">
       <div class="eyebrow">VALUE COMMUNITY</div>
-      <h1>${t("拿不准价格？","Unsure of the price?")}<br><em>${t("先看看中位数。","Check the median.")}</em></h1>
-      <p>${t("找几份可比报价，再输入你的心理价，看看相差多少。","Enter comparable quotes and see how your price stacks up.")}</p>
+      <h1>${t("值得，","Worth it?")}<br><em>${t("不由别人替你决定。","You decide.")}</em></h1>
+      <p>${launchReadLink(en)}</p>
       <div class="notice" role="status">${deliveryLimited?t("部分页面组件没有载入。重新加载后再试；草稿仍在本机。","Part of the page did not load. Reload to retry; your draft stays in this browser."):t("预览数据库尚未就绪，社区内容、发布、估价和收藏暂不可用。","Preview database setup is incomplete. Community posts, publishing, estimates and saves are unavailable.")}</div>
       <button class="secondary" type="button" data-retry-load>${t("重新检查","Check again")}</button>
     </section>${quoteTool(en)}</div>`;
@@ -7529,8 +7538,8 @@ function renderCatalog() {
   }
   const rank = currentPage === "rank";
   app.innerHTML = `<section class="hero">
-    <h1>${rank ? t("围观排行榜","Most viewed") : t("一件东西值不值，","What’s it worth?") + "<br><em>" + t("让大家来估价。","Ask the community.") + "</em>"}</h1>
-    <div class="notice" role="status">${deliveryLimited?t("部分页面组件未能载入，暂只显示公开目录。重新加载后再试。","Part of the page could not load. Only the public catalog is available. Reload to retry."):t("网站目前处于只读上线准备阶段。可浏览公开标题、搜索与查看浏览排行，发布、估价和个人操作暂不可用。","The site is in a read-only launch preparation mode. Browse public titles, search and rankings; publishing, estimates and personal actions are unavailable.")}
+    <h1>${rank ? t("围观排行榜","Most viewed") : t("值得，","Worth it?") + "<br><em>" + t("不由别人替你决定。","You decide.") + "</em>"}</h1>
+    <p>${launchReadLink(en)}</p><div class="notice" role="status">${deliveryLimited?t("部分页面组件未能载入，暂只显示公开目录。重新加载后再试。","Part of the page could not load. Only the public catalog is available. Reload to retry."):t("网站目前处于只读上线准备阶段。可浏览公开标题、搜索与查看浏览排行，发布、估价和个人操作暂不可用。","The site is in a read-only launch preparation mode. Browse public titles, search and rankings; publishing, estimates and personal actions are unavailable.")}
       <button class="secondary" type="button" data-retry-load>${t("重新检查","Check again")}</button>
     </div>
     </section>
@@ -7592,7 +7601,7 @@ function queueOptionalNavigation(page) {
 async function startApp() {
   const generation=++bootGeneration;bootPending=true;catalogOnly=true;
   ++routeGeneration;clearTimeout(deferredNavTimer);
-  app.innerHTML = `<div class="empty">正在加载内容…</div>`;
+  app.innerHTML = !location.hash||location.hash==="#home" ? `<section class="boot-guide" aria-label="Worther"><small>WORTHER / FIELD NOTES</small><p>${uiLocale==="en"?"Editorial · Read while community choices load.":"编辑核对单 · 社区内容加载中，也可直接阅读。"}</p>${launchReadLink(uiLocale==="en")}</section>` : `<div class="empty">正在加载内容…</div>`;
 
   try {
     importCompareIdsFromUrl();

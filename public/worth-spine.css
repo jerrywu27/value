@@ -34,3 +34,11 @@
 /* A native file control can otherwise enlarge the grid's implicit min-content column and clip the editor at 320px. */
 form.draft{grid-template-columns:minmax(0,1fr)}.draft>*{min-width:0}.draft input[type=file]{min-width:0;max-width:100%}
 body:has([data-compose]:not([hidden]) form) .chips,body:has([data-ask-box] form) .chips{position:static}
+
+/* Public-first issue: no user row, metric, or photo is implied by the editorial slot. */
+.worth-lead[data-editor-lead]{background:#fffbed;grid-template-columns:minmax(0,1fr) minmax(74px,22%);column-gap:clamp(5px,2vw,28px)}
+.choice-figure{display:block;width:100%;max-width:185px;height:auto;align-self:center;justify-self:end;border-radius:12px;transform:rotate(3deg)}
+.choice-shelf{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;margin-top:12px;padding-top:7px;border-top:1px dashed #9da088}
+.choice-shelf span{font-size:.77rem;color:#4d543f}.choice-shelf a,.boot-guide a,.launch-read{font-weight:750;text-underline-offset:3px;min-height:40px;display:inline-flex;align-items:center}.choice-shelf a{color:#2e3b20;font-size:.92rem}
+.boot-guide{padding:18px;background:#fffbed;color:#25301d;border-radius:14px}.boot-guide a{color:#25301d}.boot-guide small{font:750 .73rem monospace}.boot-guide p{margin:6px 0}
+@media(max-width:620px){.worth-lead[data-editor-lead] .worth-lead-copy{grid-column:1/-1;grid-row:2}.worth-lead[data-editor-lead] h2{padding-right:70px}.choice-figure{grid-column:2;grid-row:2;width:61px;align-self:start;margin-top:15px}.choice-shelf{gap:0 12px}.choice-shelf span{width:100%}.choice-shelf a{min-height:40px}.worth-lead[data-editor-lead] .worth-mainlink{margin:0}}

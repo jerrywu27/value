@@ -27,7 +27,7 @@ try {
     try{
       const data=await (await mf.dispatchFetch('http://localhost/api/community?mode=all')).json();
       const id=data.items[0]?.id;if(!id)throw Error('Missing local fixture');
-      const proc=spawn('python3',[process.env.BENCH_KIND==='delivery'?'scripts/delivery-benchmark.py':'scripts/route-benchmark.py',String(await mf.ready),id,label,String(repeats)],{stdio:'inherit'});
+      const proc=spawn('python3',[process.env.BENCH_KIND==='first-visit'?'scripts/first-visit-benchmark.py':process.env.BENCH_KIND==='delivery'?'scripts/delivery-benchmark.py':'scripts/route-benchmark.py',String(await mf.ready),id,label,String(repeats)],{stdio:'inherit'});
       if(await new Promise((r,j)=>{proc.once('close',r);proc.once('error',j)})!==0)throw Error('Route benchmark failed');
     }finally{await mf.dispose();}
   }

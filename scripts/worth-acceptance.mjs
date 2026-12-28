@@ -3,6 +3,7 @@ import {randomUUID as id} from 'node:crypto';import {spawn} from 'node:child_pro
 import {loadReference} from '../public/price-decision.js';
 import {project} from '../public/worth-feed.js';
 export async function verifyWorth({call,mf,pass}){
+const sheet=await mf.dispatchFetch('http://localhost/life/check/tent-fit?lang=en');assert.equal(sheet.status,200);assert.equal(sheet.headers.get('Set-Cookie'),null);const sheetBody=await sheet.text();assert.match(sheetBody,/Will both pads fit/);assert.match(sheetBody,/2026-12-28/);assert.equal((await mf.dispatchFetch('http://localhost/life/check/missing')).status,404);pass('source-linked static choices read without login or a DB write, with proper missing-sheet status');
 const owner='value_owner='+id(),ip='192.0.2.211',body={title:'合成：第一口先喝汤还是先夹面？',story:'我发现先喝汤和先拌面会吃到不同味道。',attempt:id(),consent:true},write=(path,body)=>call(path,{method:'POST',cookie:owner,ip,expect:201,body});
 const q=await write('/api/life/circles',{...body,lane:'eat'}),note=await write('/api/life/notes',{...body,title:'合成：地铁口的台阶怎么走',story:'下雨时慢走两步，反而更能看清低矮的台阶。',topic:'open-roam',mood:'twist',attempt:id()}),price=await write('/api/posts',{title:'合成：通勤帆布包',ask:'8391.57',category:'闲置好物',currency:'CNY',imageKeys:[]});
 const peer='value_owner='+id();await call('/api/life/notes',{method:'POST',cookie:peer,ip:'192.0.2.212',expect:201,body:{root:q.id,topic:'open-eat',angle:'different',title:'合成：汤单独喝',story:'筷子先不动，我留一小勺清汤作对照。',mood:'again',attempt:id(),consent:true}});
@@ -11,6 +12,7 @@ const qrows=project('question',await call('/api/life/circles')),nrows=project('n
 assert.ok(qrows.some(r=>r.id===q.id));assert.ok(nrows.some(r=>r.id===note.id));assert.ok(!nrows.some(r=>r.title==='合成：汤单独喝'));await call('/api/life/feed?scope=standalone&root='+q.id,{expect:400});await call('/api/life/feed?scope=unknown',{expect:400});assert.ok(prows.some(r=>r.id===price.id));assert.ok(!JSON.stringify(prows).includes('8391'));
 pass('one real question, firsthand note and still-blind listing qualify through their own public sources, with no mixed totals or private asking prices');
 if(process.env.RUN_BROWSER==='1'){
+ const sheets=spawn('python3',['scripts/decision-sheet-browser.py',String(await mf.ready)],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{sheets.once('exit',ok);sheets.once('error',no)}),0);pass('editorial cold start: three cited decisions, accessible share to a fresh no-script reader, safe draft transfer and honest degraded public sources');
  const proc=spawn('python3',['scripts/worth-browser.py',String(await mf.ready),q.id,note.id,price.id],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{proc.once('exit',ok);proc.once('error',no)}),0);
  pass('320px Chinese and desktop English: actual paths from public choices to sources, own question/note/publish, no-write judgment, retained links and degraded sources');
 }
