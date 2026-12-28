@@ -1,6 +1,6 @@
 // Community topics and notes are rendered as text, not HTML. No record is posted on selection.
 export function circlesUI(d){const {i,t,$,el,button,anchor,api,post,field,captcha,share,report,openForm,noteCard,status,say,urlFor,loc,lanes}=d;
- const angles={same:['我也是','Same here'],different:['我正相反','My opposite take'],alternative:['还有个玩法','Another way']};let searchSeq=0,roomSeq=0,showing=false;
+ const angles={same:['我也是','Same here'],different:['我正相反','My opposite take'],alternative:['还有个玩法','Another way']};let searchSeq=0,roomSeq=0,showing=false,recheck=()=>{};
  const stats=v=>i?(v.replies+(v.replies===1?' public take · ':' public takes · ')+v.voices+(v.voices===1?' participating identity':' participating identities')):(v.replies+' 条公开接力 · '+v.voices+' 个参与身份');
  function tile(v){const n=el('article',null,'question '+v.lane),s=el('small',t('街坊开题','Community question')+' / '+lanes[v.lane][i]),h=el('h3');h.append(anchor(v.title,'n/'+v.id));n.append(s,h);if(v.story)n.append(el('p',v.story));n.append(el('span',stats(v),'tag'));return n}
  async function browse(cursor=null){const results=$('[data-questions]');if(!results)return;const f=$('[data-find]'),ticket=++searchSeq,p=new URLSearchParams();if(f?.elements.q.value.trim())p.set('q',f.elements.q.value.trim());if(f?.elements.channel.value)p.set('lane',f.elements.channel.value);if(cursor)p.set('before',cursor);if(!cursor)results.replaceChildren(el('p',t('在找大家新开的题…','Checking community questions…')));
@@ -10,9 +10,53 @@ export function circlesUI(d){const {i,t,$,el,button,anchor,api,post,field,captch
  const check=field(f,t('同意公开这个问题。撤回后，题目及本题下的接力也不再公开。','Publish this question. Withdrawing closes the question and all its public takes.'),'input');check.type='checkbox';const cr=el('div'),out=el('output'),row=el('div',null,'actions'),sub=el('button',t('开题','Open question'));sub.disabled=true;const cancel=button(t('不发了','Cancel'),()=>{if(busy)return;cap?.remove();box.replaceChildren();showing=false;trigger.focus()});row.append(sub,cancel);f.append(cr,row,out);out.setAttribute('role','status');title.focus();
  let cap,busy=false,cfg,attempt=crypto.randomUUID();try{cfg=await api('/api/config');if(!f.isConnected)return;cap=await captcha(cr,'life_create',cfg);if(!f.isConnected){cap.remove();return}sub.disabled=false}catch{out.textContent=t('发布验证暂时不可用。','Publishing checks unavailable.')}
  f.onsubmit=async ev=>{ev.preventDefault();if(busy||sub.disabled)return;const token=cap.get();if(cfg.turnstile.enabled&&!token){out.textContent=t('请先完成人机验证。','Complete verification first.');return}busy=true;sub.disabled=cancel.disabled=true;try{const r=await post('/api/life/circles',{title:title.value,story:story.value,lane:lane.value,consent:check.checked,attempt,turnstileToken:token});location.assign(urlFor('n/'+r.id,loc))}catch(e){out.textContent=e.status===400?t('检查问题长度，移除联系方式和外链。','Check the length, contact details and links.'):say(e);cap.reset();busy=false;sub.disabled=cancel.disabled=false}}}
- function question(v){const n=el('article',null,'question-room '+v.lane);n.append(el('small',t('街坊开题 · ','Community question · ')+lanes[v.lane][i]),el('h1',v.title));if(v.story)n.append(el('p',v.story));n.append(el('p',stats(v),'tag'),el('p',t('同一身份可写不同接力；身份不是认证人数。只看自愿公开且仍可见的内容。','One identity can add different takes. These are not verified people. Only currently public takes count.')));
- const bar=el('div',null,'actions');if(!v.accepting)n.append(el('p',t('这桌已经收题，可继续看大家的接力，或者另开一个话题。','This table is full. Browse its takes or open another question.')));for(const [k,names] of Object.entries(v.accepting?angles:{})){const b=button(names[i],ev=>openForm(v.topic,ev.currentTarget,{id:v.id,title:v.title,angle:k}),k==='same'?'':'soft');b.dataset.angle=k;bar.append(b)}bar.append(button(t('发给朋友接一句','Pass it to a friend'),()=>share('n/'+v.id,v.title)),button(t('举报','Report'),ev=>report(n,v.id,ev.currentTarget)));n.append(bar);const secs=el('section'),res=el('div');secs.append(el('h2',t('大家是怎么想的','What people said')),res);n.append(secs);
- const ticket=++roomSeq;async function answers(cursor=null){const p=new URLSearchParams({root:v.id});if(cursor)p.set('before',cursor);try{const r=await api('/api/life/feed?'+p);if(ticket!==roomSeq)return;if(!cursor)res.replaceChildren();res.querySelector('[data-more]')?.remove();if(!r.items.length&&!cursor)res.append(el('p',t('桌边还有空位。要是你有不同想法，直接接一句。','There’s room at this table. Add a thought if you have one.')));r.items.forEach(x=>res.append(noteCard(x)));if(r.next){const b=button(t('更多接力','More takes'),()=>{b.disabled=true;answers(r.next)});b.dataset.more='';res.append(b)}}catch(e){if(ticket!==roomSeq)return;if(e.status===404)n.replaceChildren(el('h1',t('这个话题已不可见','This question is unavailable')),anchor(t('再逛逛','Browse'), 'circles'));else res.replaceChildren(el('p',t('暂时读不到这些接力。','Takes are unavailable.')),button(t('再试一次','Retry'),()=>answers()))}}void answers();return n}
+ // A shared canonical question starts with the visitor's own condition, not
+ // someone else's argument or a popularity count. No authentication or write
+ // is performed until the existing public composer is explicitly submitted.
+ function question(v){
+  const n=el('article',null,'question-room '+v.lane);n.append(el('small',t('街坊开题 · ','Community question · ')+lanes[v.lane][i]),el('h1',v.title));if(v.story)n.append(el('p',v.story));
+  const gate=el('section',null,'worth-question-gate'),label=el('label',t('如果是你，会怎么选？什么条件会改变你的想法？','What would you choose? What would change your mind?')),thought=el('textarea');
+  thought.rows=3;thought.maxLength=180;thought.autocomplete='off';thought.spellcheck=false;thought.dataset.questionThought='';label.append(thought);
+  const hint=el('p',t('选填。只留在本页，不保存、不发布，也不会跟着分享链接。','Optional. Only on this page; never stored, published or included in a share.'));
+  hint.id='question-thought-hint';thought.setAttribute('aria-describedby',hint.id);
+  const turn=button(t('看大家怎么做','See what others do'),()=>open(true),''),skip=button(t('直接看讨论','Go straight to discussion'),()=>open(false));
+  turn.dataset.questionReveal='';skip.dataset.questionDiscuss='';for(const b of [turn,skip]){b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','question-discussion')}
+  const choices=el('div',null,'actions');choices.append(turn,skip);gate.append(label,hint,choices);n.append(gate);
+  const publicActions=el('div',null,'actions');publicActions.append(button(t('发给朋友接一句','Pass it to a friend'),()=>share('n/'+v.id,v.title)),button(t('举报','Report'),ev=>report(n,v.id,ev.currentTarget)));n.append(publicActions);
+  const secs=el('section',null,'worth-discussion'),head=el('h2',t('大家是怎么想的','What people said')),own=el('p',null,'worth-question-own'),statsBox=el('p',null,'tag'),identity=el('p',t('同一身份可写不同接力；身份不是认证人数。只看自愿公开且仍可见的内容。','One identity can add different takes. These are not verified people. Only currently public takes count.')),bar=el('div',null,'actions'),res=el('div');
+  secs.id='question-discussion';secs.dataset.questionDiscussion='';secs.hidden=true;head.tabIndex=-1;head.id='question-discussion-heading';secs.setAttribute('aria-labelledby',head.id);own.dataset.questionOwn='';own.hidden=true;statsBox.hidden=true;identity.hidden=true;res.setAttribute('aria-live','polite');
+  secs.append(head,own,statsBox,identity,bar,res);n.append(secs);
+  const ticket=++roomSeq;let generation=0,opened=false;
+  const live=g=>ticket===roomSeq&&generation===g&&n.isConnected;
+  function unavailable(){opened=false;generation++;thought.value='';own.replaceChildren();n.replaceChildren(el('h1',t('这个话题已不可见','This question is unavailable')),anchor(t('再逛逛','Browse'), 'circles'))}
+  function replyActions(q){
+   bar.replaceChildren();if(!q.accepting)bar.append(el('p',t('这桌已经收题，可继续看大家的接力，或者另开一个话题。','This table is full. Browse its takes or open another question.')));
+   for(const [k,names] of Object.entries(q.accepting?angles:{})){const b=button(names[i],ev=>openForm(q.topic,ev.currentTarget,{id:q.id,title:q.title,angle:k}),k==='same'?'':'soft');b.dataset.angle=k;bar.append(b)}
+  }
+  async function answers(cursor=null){
+   const g=++generation,p=new URLSearchParams({root:v.id});if(cursor)p.set('before',cursor);
+   // Never leave earlier evidence available during a fresh check or an outage.
+   if(!cursor){statsBox.hidden=true;identity.hidden=true;bar.replaceChildren();res.replaceChildren(el('p',t('正在核对公开接力…','Checking public takes…')))}
+   try{
+    const [q,r]=await Promise.all([api('/api/life/notes/'+v.id),api('/api/life/feed?'+p)]);
+    if(!live(g))return;
+    if(q?.id!==v.id||q.kind!=='question'||!Array.isArray(r?.items)||r.items.length>12||r.items.some(x=>x?.root!==v.id||x.kind!=='note'))throw Error('UNVERIFIED');
+    statsBox.textContent=stats(q);statsBox.hidden=false;identity.hidden=false;replyActions(q);
+    if(!cursor)res.replaceChildren();res.querySelector('[data-more]')?.remove();
+    if(!r.items.length&&!cursor)res.append(el('p',t('目前没有公开接力。这个问题还没有展示别人的做法。','There are no public takes yet. No one else’s approach is shown.')));
+    r.items.forEach(x=>res.append(noteCard(x)));if(r.next){const b=button(t('更多接力','More takes'),()=>{b.disabled=true;void answers(r.next)});b.dataset.more='';res.append(b)}
+   }catch(e){if(!live(g))return;if(e.status===404){unavailable();return}statsBox.hidden=true;identity.hidden=true;bar.replaceChildren();res.replaceChildren(el('p',t('暂时读不到这些接力，没有展示旧内容。','Takes are unavailable. No cached evidence is shown.')),button(t('再试一次','Retry'),()=>answers()))}
+  }
+  function open(keep){
+   if(opened)return;opened=true;const mine=keep?thought.value.trim():'';
+   // This string is only a text node in the local comparison, never a draft,
+   // parameter, analytics event, comment or share payload.
+   own.textContent=mine?t('我原先看重：','What mattered to me: ')+mine:'';own.hidden=!mine;thought.value='';gate.hidden=true;secs.hidden=false;
+   for(const b of [turn,skip])b.setAttribute('aria-expanded','true');head.focus();void answers();
+  }
+  recheck=()=>{if(opened&&n.isConnected)void answers()};
+  return n
+ }
  function init(){const f=$('[data-find]');if(f){f.onsubmit=ev=>{ev.preventDefault();browse()};void browse()}document.querySelectorAll('[data-ask]').forEach(b=>{b.disabled=false;b.onclick=()=>ask(b)})}
- return {question,browse,init,angles};
+ return {question,browse,init,angles,recheckQuestion:()=>recheck()};
 }

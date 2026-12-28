@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     if k=='price':expect(p.locator('[data-invitation-page]')).to_be_visible()
     else:expect(p.locator('[data-detail]')).to_contain_text('合成：')
     if k=='question':
-     p.locator('[data-angle=different]').click();expect(p.locator('[data-compose] form')).to_be_visible();assert '8391' not in p.locator('[data-compose] form').inner_text()
+     p.locator('[data-question-discuss]').click();p.locator('[data-angle=different]').click();expect(p.locator('[data-compose] form')).to_be_visible();assert '8391' not in p.locator('[data-compose] form').inner_text()
     p.locator('[data-worth-return]').click();expect(p.locator('[data-worth-filter='+k+']')).to_have_attribute('aria-pressed','true')
   if ids:
    p.goto(url+'#home?view=note');p.locator('[data-worth-choose="'+ids[1]+'"]').click();p.route('**/api/life/notes/'+ids[1],lambda r:r.fulfill(status=404,json={'error':'NOT_FOUND'}));p.locator('[data-worth-turn]').click();expect(p.locator('[data-worth-other]')).to_contain_text('不可见' if lang=='zh-CN' else 'no longer visible');expect(p.locator('[data-worth-title]')).not_to_contain_text('台阶');expect(p.locator('[data-worth-open]')).to_be_hidden();expect(p.locator('[data-worth-choose="'+ids[1]+'"]')).to_have_count(0)

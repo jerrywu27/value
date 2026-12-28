@@ -73,3 +73,6 @@ if(ctx.nextCutover){const delay=Math.max(0,Number(ctx.nextCutover)-serverNow()+1
 // Explicit navigation from the contribution desk opens the existing composer only; no submit or data in the URL.
 if(location.hash==='#write'&&!ctx.topic&&!detail&&location.pathname.replace(/\/$/,'')==='/life')document.querySelector('[data-create]')?.click();
 if(location.hash==='#ask'&&location.pathname.replace(/\/$/,'')==='/life/circles')document.querySelector('[data-ask]')?.click();
+
+// Revalidate the opened public comparison on a return to the tab, without publishing or touching the private composer.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&detail)circles.recheckQuestion()});
