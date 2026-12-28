@@ -1,7 +1,8 @@
+import {readableLifePath,publicLifeRead} from './life-reader.js';
 import {isLife,lifePage} from './life-page.js';
 import {isMuseum,renderMuseum} from "./museum-page.js";
 import {isCaseShare,renderCaseShare} from "./case-share.js";
-import app,{json,readinessState,releasePolicy,migrationLedgerComplete,isAdminRequest} from "./index.js";
+import app,{json,readinessState,releasePolicy,publicTakedown,lifeReaderHost,migrationLedgerComplete,isAdminRequest} from "./index.js";
 import migrations from "./preview-schema.js";
 
 // A production candidate starts in a deliberately limited catalog mode. Only
@@ -12,6 +13,12 @@ function publicRead(url) {
     (url.pathname==="/api/discover"&&url.searchParams.get("sort")!=="for-you"&&!["eligible","accepting"].includes(url.searchParams.get("reveal")))||
     (url.pathname==="/api/community"&&!["suggested","waiting","first"].includes(url.searchParams.get("mode")))||
     /^\/(?:share|creator|media)\//.test(url.pathname)||/^\/sitemap(?:-[a-z]+(?:-\d+)?)?\.xml$/.test(url.pathname);
+}
+// Expose only reads: no request identity, mutations, transactions or R2 put/delete.
+// SQL is fixed in life-reader/publicQuestions; bind() accepts values only.
+function readFacade(db) {
+  function statement(s){return {bind:(...args)=>statement(s.bind(...args)),first:()=>s.first(),all:()=>s.all()}}
+  return {prepare:sql=>statement(db.prepare(sql))};
 }
 async function productionFetch(request,env) {
   const url=new URL(request.url),get=request.method==="GET",path=url.pathname;
@@ -37,8 +44,15 @@ async function productionFetch(request,env) {
   // If not explicitly open, never call an endpoint that might write even a
   // rate-limit row; a GET method by itself is not proof of a read-only operation.
   const policy=releasePolicy(env,url.hostname);
-  if(!policy.enabled&&!(get&&publicRead(url)))return json({error:"RELEASE_READ_ONLY"},503);
+  const life=lifeReaderHost(env,url.hostname)&&readableLifePath(url,request.method);
+  if(!policy.enabled&&!life&&!(get&&publicRead(url)))return json({error:"RELEASE_READ_ONLY"},503);
   const status=await readinessState(env,true,url.hostname);
+  if(life&&status.lifeReading===true){
+    try{
+      const res=await publicLifeRead(request.url,request.method,readFacade(env.DB),env.MEDIA&&{get:key=>env.MEDIA.get(key)},json);
+      const out=new Response(res.body,res);out.headers.set("Cache-Control","no-store");out.headers.set("X-Worther-Life-Reader","catalog");out.headers.set("X-Worther-Public-Takedown",publicTakedown(env));return out;
+    }catch{return json({error:"READ_UNAVAILABLE"},503)}
+  }
   if(status.releaseMode==="public"||(status.ready&&get&&publicRead(url)))return app.fetch(request,env);
   return json({error:"RELEASE_READ_ONLY"},503);
 }

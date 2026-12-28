@@ -1213,14 +1213,23 @@ export async function readinessState(env, guarded=false, hostname="") {
     const checksComplete = await completeSchema(env.DB);
     checks.complete=checksComplete;
     const ready=Object.values(checks).every(Boolean);
+    let lifeReading=false;
     let releaseMode=env.sandbox===true?"sandbox":"local";
     if(guarded) {
       const policy=releasePolicy(env,hostname);
-      releaseMode=ready&&policy.enabled&&await migrationLedgerComplete(env.DB)?"public":"catalog";
+      const hostMatch=lifeReaderHost(env,hostname);
+      const ledger=ready&&(policy.enabled||hostMatch)&&await migrationLedgerComplete(env.DB);
+      releaseMode=policy.enabled&&ledger?"public":"catalog";
+      lifeReading=Boolean(releaseMode==="catalog"&&hostMatch&&ledger);
     }
-    return {ready,checks,sandbox:env.sandbox===true,releaseMode};
+    return {ready,checks,sandbox:env.sandbox===true,releaseMode,...(lifeReading?{lifeReading:true}:{})};
   } catch { return {ready:false,error:"CHECK_UNAVAILABLE",sandbox:env.sandbox===true,releaseMode:guarded?"catalog":"local"}; }
 }
+// Deliberately distinct from the public-writes switch. No wildcard, alias, or
+// implicit fallback to the write hostname. The operator must own takedowns.
+// Only an explicitly publishable, staffed address. Never infer from admin/user settings.
+export const publicTakedown=env=>typeof env.PUBLIC_LIFE_TAKEDOWN_EMAIL==="string"&&env.PUBLIC_LIFE_TAKEDOWN_EMAIL.length<=254&&/^[A-Za-z0-9](?:[A-Za-z0-9._+-]{0,62}[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(env.PUBLIC_LIFE_TAKEDOWN_EMAIL)?env.PUBLIC_LIFE_TAKEDOWN_EMAIL:"";
+export const lifeReaderHost=(env,hostname)=>Boolean(publicTakedown(env))&&typeof env.PUBLIC_LIFE_READER_HOST==="string"&&hostname.length>0&&env.PUBLIC_LIFE_READER_HOST.toLowerCase()===hostname.toLowerCase();
 export function releasePolicy(env,hostname="") {
   const nonempty=value=>typeof value==="string"&&value.trim().length>0;
   const checks={

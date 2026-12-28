@@ -21,6 +21,12 @@ const status=s=>{$('[data-status]').textContent=s};const api=async(path,init={})
   init={...init,headers};
  }let r;
  try{r=await fetch(path,{credentials:'same-origin',cache:'no-store',...init})}catch(e){if(write)throw denial('unknown',true);throw e}
+ if(!write&&r.headers.get('X-Worther-Life-Reader')==='catalog'&&!$('[data-life-read-only]')){
+  const notice=el('p',t('现在只读：可以看公开问题和接力，也能把链接发给朋友。发布、举报和撤回暂未开放。','Read-only for now: browse and share public questions and takes. Posting, reporting and withdrawal are paused.'),'tag');
+  notice.dataset.lifeReadOnly='';const inbox=r.headers.get('X-Worther-Public-Takedown');
+  if(inbox){const contact=el('a',t('联系运营方申请下架','Request removal'));contact.href='mailto:'+encodeURI(inbox);notice.append(' ',contact)}
+  document.querySelector('main')?.prepend(notice);
+ }
  if(!r.ok){const x=await r.json().catch(()=>({}));const error=Object.assign(Error(x.error||'UNAVAILABLE'),{status:r.status});if(publishing&&r.status===401)throw Object.assign(denial('unknown'),{code:'CREATOR_SESSION_UNCONFIRMED',message:'CREATOR_SESSION_UNCONFIRMED'});if(write&&x.error==='RELEASE_READ_ONLY')boundaryError(error);else if(write&&r.status>=500)throw denial('unknown',true);throw error}
  try{return await r.json()}catch(e){if(write)throw denial('unknown',true);throw e}};
 const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

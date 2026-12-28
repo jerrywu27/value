@@ -9,6 +9,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {spawn,spawnSync} from "node:child_process";
 import {buildSync} from "esbuild";
 import {Miniflare,convertV4MiniflareOptions} from "miniflare";
+import {catalogRehearsal} from "./catalog-portability.mjs";
 import manifest from "../src/release-manifest.js";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
@@ -16,7 +17,7 @@ const baseline=JSON.parse(await readFile(join(root,"scripts/legacy-baseline.json
 const baseNames=Object.keys(baseline.migrations);
 const temp=await mkdtemp(join(tmpdir(),"worther-upgrade-"));
 const config=join(temp,"wrangler.json");
-const state=join(temp,"state"),legacy=join(temp,"legacy"),cfgHome=join(temp,"config");
+const state=join(temp,".wrangler","state"),legacy=join(temp,"legacy"),cfgHome=join(temp,"config");
 const id="00000000-0000-4000-8000-000000000002",dbName="disposable-upgrade-only";
 const admin="synthetic-release-check-admin-token-only";
 const site="synthetic-site-key",secret="synthetic-secret-unused-in-network";
@@ -32,10 +33,10 @@ async function apply(dir){
     {cwd:root,encoding:"utf8",maxBuffer:8*1024*1024,env:{...process.env,CI:"true",WRANGLER_SEND_METRICS:"false",XDG_CONFIG_HOME:cfgHome}});
   if(r.status!==0)throw Error("Local-only upgrade failed: "+r.stdout+"\n"+r.stderr);
 }
-async function start(bindings={}){
+async function start(bindings={},media=false){
   if(mf)await mf.dispose();
   mf=new Miniflare(convertV4MiniflareOptions({name:"upgrade-local-only",modules:true,script:worker,compatibilityDate:"2025-01-01",host:"127.0.0.1",port:0,
-    resourcePersistencePath:join(state,"v3"),d1Databases:{DB:id},bindings,
+    resourcePersistencePath:join(state,"v3"),d1Databases:{DB:id},bindings,...(media?{r2Buckets:["MEDIA"]}:{}),
     assets:{directory:join(root,"public"),binding:"ASSETS",routerConfig:{has_user_worker:true,static_routing:{user_worker:["/api/*","/play/case","/play/case/*","/museum","/museum/*","/life","/life/*"]}}}}));
   return await mf.getD1Database("DB");
 }
@@ -67,7 +68,7 @@ try {
   }
   assert.deepEqual(manifest.migrations,(await readdir(join(root,"migrations"))).sort());
   await apply(legacy);
-  let db=await start(validBindings);
+  let db=await start({...validBindings,PUBLIC_LIFE_READER_HOST:"localhost",PUBLIC_LIFE_TAKEDOWN_EMAIL:"takedown@example.invalid"});
   await call("/api/practice-demo/deck",{expect:404});
   const ledger=async()=> (await db.prepare("SELECT name FROM d1_migrations ORDER BY id").all()).results.map(r=>r.name);
   assert.deepEqual(await ledger(),baseNames);
@@ -84,6 +85,7 @@ try {
   bidRows.push(["historic-wait","legacy-wait",randomUUID(),pendingVoter,400,"2026-01-02 02:00:00"]);
   await db.batch(bidRows.map(b=>db.prepare("INSERT INTO bids(id,post_id,visitor_id,voter_id,amount,created_at) VALUES(?,?,?,?,?,?)").bind(...b)));
   await db.prepare("INSERT INTO post_views(post_id,visitor_id,created_at) VALUES ('legacy-visible',?,'2026-01-01 12:34:56')").bind(oldViewer).run();
+  await call("/api/life/circles",{expect:503});
   const r=(await call("/api/readiness")).data;
   assert.equal(r.ready,false);assert.equal(r.releaseMode,"catalog");assert.equal(r.checks.catalog,true);
   const cat=(await call("/api/catalog")).data;
@@ -169,7 +171,8 @@ try {
   await limitedContributionBrowser();
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM life_notes").first()).n,0);
   pass("catalog-mode life deep links and editorial sheets read without a write; production-style submission policy before entry");
-  db=await start(validBindings);
+  await catalogRehearsal({root,temp,config,cfgHome,dbName,worker,start,context:()=>mf,pass});
+  db=await start({...validBindings,PUBLIC_LIFE_READER_HOST:"localhost",PUBLIC_LIFE_TAKEDOWN_EMAIL:"takedown@example.invalid"});
   const live=(await call("/api/readiness")).data;
   assert.equal(live.ready,true);assert.equal(live.releaseMode,"public");
   const wrongHost=(await call("/api/readiness",{host:"alt.localhost"})).data;
@@ -191,6 +194,7 @@ try {
   // Existence of every table is not a substitute for a complete ledger.
   await db.prepare("DELETE FROM d1_migrations WHERE name=?").bind(manifest.migrations.at(-1)).run();
   const incompleteLedger=(await call("/api/readiness")).data;
+  await call("/api/life/circles",{expect:503});assert.equal(incompleteLedger.lifeReading,undefined);
   assert.equal(incompleteLedger.ready,true);assert.equal(incompleteLedger.releaseMode,"catalog");
   await call("/api/posts",{method:"POST",body:{title:"missing ledger",ask:1},expect:503});
   await call("/api/posts/legacy-visible");

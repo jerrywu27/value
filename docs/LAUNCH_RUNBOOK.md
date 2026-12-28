@@ -300,3 +300,5 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 `0059_life_circles.sql` adds opt-in community questions and atomic reply visibility closure. Legacy notes remain ordinary notes. Rehearse before any production migration.
 
 `0060_life_editorial_covers.sql` adds a closed illustration key and one optional motion flag to life notes and questions. Existing rows remain text/photo only. An actual photo and an illustration cannot occupy the same post. Rehearse the complete historical upgrades in isolation before production. No Workers AI binding, model deployment, external upload or inference budget is required for these six local, labelled prints. See [Creator cover design and optional future provider](CREATOR_COVERS.md).
+
+内地托管与维护阅读：见[迁移边界、只读恢复演练与阿里云待验项](MAINLAND_PORTABILITY.md)。
