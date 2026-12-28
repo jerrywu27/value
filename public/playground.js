@@ -47,7 +47,9 @@ function render(app,locale){
    const input=el("textarea");input.readOnly=true;input.value=payload;input.setAttribute("aria-label",t("游乐场分享文字","Playground share text"));
    copyField.replaceChildren(status,input);if(!copied){input.focus();input.select();}
  });
- top.append(a(t("← 返回首页","← Home"),"#home"),a(t("去话题场聊聊 →","Discuss in the topic room →"),"#topics"),copy,posterTrigger(locale,[{kind:"playground"}],t("制作游乐场海报","Make Playground poster")));page.append(top,copyField);
+ top.append(a(t("← 返回首页","← Home"),"#home"),a(t("去话题场聊聊 →","Discuss in the topic room →"),"#topics"));
+ // This is an optional public invitation, not a result. Actual result posters remain on the completed round.
+ const invitations=el("details",null,"play-invite-options");invitations.dataset.playInvitations="";invitations.append(el("summary",t("邀请朋友来玩（不含答案）","Invite a friend (no answers)")),copy,posterTrigger(locale,[{kind:"playground"}],t("制作游乐场海报","Make Playground poster")),copyField);
  const panel=(id,index,headline,description)=>{
   const section=el("section",null,"play-panel");section.setAttribute("aria-labelledby",id);
   const label=el("span",index,"play-section-label"),h=el("h2",headline);h.id=id;
@@ -55,6 +57,7 @@ function render(app,locale){
  };
  const daily=panel("play-daily","01 / PLAY",t("今日题单","Today's clues"),t("每天按 UTC+8 从符合条件的已揭晓公开内容中选最多三题；随公开状态更新。这里不先展示群体价或发布者心理价。","Up to three eligible revealed public listings, selected by UTC+8 date and updated as listings change. No crowd or asking price shown here."));
  const dailyStatus=el("div",null,"play-daily-body");dailyStatus.dataset.playDaily="";daily.append(dailyStatus);
+ daily.append(invitations);
  const resume=panel("play-resume","02 / RETURN",t("本机小册子","Browser notebook"),t("还想回去看看？这里仅记得练过哪些题和你参与过的短期对决入口，不保存金额、名称、战绩或身份；不跨设备同步。","Want to revisit? This remembers completed round IDs and short-lived links to your participated duels only. No amounts, titles, results or identities; no device sync."));
  const records=el("div");records.dataset.playRecords="";resume.append(records);
  const real=panel("play-real","03 / CONTRIBUTE",t("真的来估个价","Make a real estimate"),t("这是独立的正式估价入口。以下是当前等你参与的待揭晓内容；打开原帖再决定是否提交。","A separate real-estimate area. These listings are awaiting estimates you may give; open a post and decide whether to submit."));
@@ -69,6 +72,7 @@ function render(app,locale){
    const row=el("div",null,"play-actions");row.append(a(t("模拟单人练习","Simulated solo practice"),"#practice?demo=1","play-outline"),a(t("模拟好友擂台","Simulated friend duel"),"#duel?demo=1","play-outline"));demo.append(row);
    const history=el("div");history.dataset.playDemoRecords="";demo.append(history);
  }
+ page.append(top);
  let lineup=null,eligible=null,dailyRun=0,realRun=0;
  function notice(target,text,action){
   const msg=el("p",text,"play-notice");msg.setAttribute("role","status");target.replaceChildren(msg);if(action)target.append(b(t("重新读取","Reload"),action));
@@ -94,6 +98,7 @@ function render(app,locale){
  function paintLineup(){
   const {day,cards}=lineup,done=practiceHistory();
   dailyStatus.replaceChildren(el("p",day+" · UTC+8 · "+(sandbox?t("公开体验区题单 · 含模拟数据","Sandbox lineup · may contain simulated data"):t("公开题单","Public lineup")),"play-date"));
+  const demoPanel=page.querySelector('.play-demo-panel');if(demoPanel){if(!cards.length)daily.after(demoPanel);else real.after(demoPanel)}
   if(!cards.length){
     dailyStatus.append(el("p",t("今天的秤还在休息。暂无符合条件的题目。","The measuring tape is taking a break: no eligible clues right now."),"play-notice"),
       el("p",t("需要至少五份独立估价，并且首次估价的线索仍一致。不会用预设示例替代正式题单。","Rounds need five distinct estimator identities and unchanged first-estimate clues. Preset examples never fill the ordinary lineup."),"muted"),b(t("更新今日题单","Refresh lineup"),loadDaily));

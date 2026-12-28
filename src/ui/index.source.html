@@ -799,7 +799,7 @@
 .poster-trigger{margin:8px 0;color:var(--lime)!important;border-color:#6b8450!important;min-height:44px;max-width:100%;white-space:normal}
 .play-top-actions .poster-trigger{margin:0}
 .poster-studio{box-sizing:border-box;width:min(730px,calc(100vw - 20px));max-height:min(93vh,93dvh);max-width:100%;overflow:auto;margin:auto;padding:clamp(14px,3vw,24px);border:1px solid #61734e;border-radius:18px;background:var(--panel);color:var(--text);font:16px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;overflow-wrap:anywhere;overscroll-behavior:contain}
-.poster-studio::backdrop{background:#040705c7}
+.poster-studio button:hover{transform:none}.poster-studio::backdrop{background:#040705c7}
 .poster-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2;background:var(--panel);padding:5px 0 10px;border-bottom:1px solid var(--line)}
 .poster-heading h2{font-size:clamp(19px,4vw,26px);line-height:1.2;margin:0;min-width:0}.poster-close{flex:none}
 .poster-explainer{font-size:13px;color:#bdc7b7;margin:10px 0;line-height:1.5}
@@ -924,6 +924,8 @@
 .studio-thumbs,.studio-media-controls{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.studio-thumbs img{border-radius:7px;object-fit:contain;background:#141713}.creator-studio :is(button,summary):focus-visible{outline:3px solid #772f99;outline-offset:2px}
 @media(max-width:560px){.creator-studio{padding:11px}.studio-questions{grid-template-columns:1fr}.studio-question{padding:7px 9px}.studio-question small{font-size:12px}.studio-links{margin:5px 0}.studio-hero{padding:15px 0 4px}.studio-hero h1{font-size:30px}.studio-head h2{font-size:23px}}
 
+
+.playground .playground-hero{padding:clamp(10px,2.4vw,20px);min-height:0}.playground .playground-hero h1{font-size:clamp(1.65rem,4vw,2.6rem);margin:.12em 0}.playground .playground-hero p{font-size:1rem;margin:0}.playground .play-mascot{max-height:72px}.play-invite-options{border-block-start:1px solid var(--line);margin-top:12px;padding-top:8px}.play-invite-options summary{cursor:pointer;line-height:1.6}.play-invite-options button{margin:8px 8px 0 0}
 </style>
 </head>
 <body>

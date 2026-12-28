@@ -62,7 +62,7 @@ with sync_playwright() as w:
         obj=img.get_attribute("src");close()
         assert p.evaluate("u=>fetch(u).then(()=>false).catch(()=>true)",obj)
         # Same generic poster from play hub.
-        p.goto(url+"?lang=zh-CN#playground");p.get_by_role("button",name="制作游乐场海报").click();expect(studio()).to_be_visible()
+        p.goto(url+"?lang=zh-CN#playground");p.locator("[data-play-invitations]>summary").click();p.get_by_role("button",name="制作游乐场海报").click();expect(studio()).to_be_visible()
         s,link2,img=gen();assert link==link2;close()
         p.goto(url+"?lang=zh-CN#practice?round="+token);expect(p.locator("#practice-guess")).to_be_visible()
     requests.clear();p.locator("[data-poster-trigger]").click();expect(studio()).to_be_visible()

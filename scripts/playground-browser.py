@@ -48,7 +48,7 @@ with sync_playwright() as w:
  traffic.clear();p.locator(".play-back").click();expect(hub).to_be_visible();expect(p.locator("[data-play-records] a")).to_have_attribute("href","#duel?id="+duel_id)
  expect(p.locator(".play-clue").first).to_be_visible()
  assert not any("/duels/" in u or "/reveal" in u or m!="GET" for m,u,_ in traffic)
- p.get_by_role("button",name="↗ 复制游乐场链接").click()
+ p.locator("[data-play-invitations]>summary").click();p.get_by_role("button",name="↗ 复制游乐场链接").click()
  payload=p.locator(".play-copy textarea");expect(payload).to_be_visible()
  text=payload.input_value();assert "#playground" in text and duel_id not in text and tok not in text and "94721" not in text and "83" not in text.replace(url,"")
  p.locator("[data-play-records] a").click();expect(p.locator("[data-duel-body]")).to_contain_text("第一把尺子")

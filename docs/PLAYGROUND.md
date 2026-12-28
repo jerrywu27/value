@@ -40,3 +40,5 @@ font, media library or game framework is loaded.
   catalog mode; existing isolated preset demo endpoints have no lineup route
   and never fill the ordinary lineup. Only explicitly labeled sandbox demo
   links are offered.
+
+The current lineup precedes generic invitation tools. The generic share and poster are still reachable in the existing playground under **Invite a friend (no answers)**; result-specific posters still appear only after a completed result on the actual practice/duel page. If the regular sandbox lineup is empty, the separately marked simulated practice panel is moved next to it, never mixed into real results. No share, image export or game is started automatically.
