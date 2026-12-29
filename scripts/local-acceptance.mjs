@@ -1262,6 +1262,11 @@ try {
     const after=await snapshot();assert.equal(after.posts,before.posts+1);assert.equal(after.bids,before.bids);assert.equal(after.comments,before.comments);pass("creator studio: three optional briefs, immediate local draft recovery, blind rehearsal, contact/price guard, deliberate staged media then exactly one real publication");
 
   }
+  // Verify writable recovery before intentionally disabling releases by damaging the fixture schema.
+  if(process.env.RUN_BROWSER==='1'){
+    const proc=spawn('python3',['scripts/form-recovery-browser.py',String(await mf.ready)],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{proc.once('error',no);proc.once('exit',ok)}),0);
+    pass('three viewport sizes: local correction before identity/upload/publication, focused visible field, one explicit successful write, unpublished drafts survive unrelated errors');
+  }
   await db.prepare('DROP TRIGGER creator_outcomes_revoke_after_hide').run();
   const unsafeOutcomes = await call('/api/readiness');
   assert.equal(unsafeOutcomes.ready,false);
