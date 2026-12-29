@@ -1,6 +1,5 @@
 // Editorial paraphrases, not user testimonials; no images from the linked sources.
 const s=(zh,en)=>[zh,en];
-export const checked='2026-12-28';
 export const copy={
  'secondhand-phone':{
   sources:[[s('Apple 支持：购买二手 iPhone','Apple Support: buying a pre-owned iPhone'),'https://support.apple.com/zh-cn/104999','https://support.apple.com/en-us/104999'],[s('Apple 支持：部件与维修历史','Apple Support: parts and service history'),'https://support.apple.com/zh-cn/102658','https://support.apple.com/en-us/102658']],
@@ -11,11 +10,11 @@ export const copy={
   caveat:s('这是见面核对清单，不是验真、远程诊断或估价结论。未核实机况，不能仅凭换件标签给折价率。','This is a handover checklist, not authentication, a diagnosis or a valuation. A parts label alone does not establish a discount.'),
   question:s('你买二手机时，哪个现场检查改变了你的决定？','Which in-person check changed your mind about a used phone?')},
  'one-painting':{
-  sources:[[s('故宫名画记：张择端《清明上河图卷》数字图','Palace Museum: the digital Qingming scroll'),'https://minghuaji.dpm.org.cn/paint/detail?id=592d80e225aac624977fee2e19452c1f&topicType=12'],[s('故宫博物院：展览目录','Palace Museum: exhibition directory'),'https://www.dpm.org.cn/shows.html'],[s('故宫博物院：导览与参观公告','Palace Museum: visitor information'),'https://www.dpm.org.cn/Visit.html']],
+  sources:[[s('故宫名画记：张择端《清明上河图卷》数字图','Palace Museum: the digital Qingming scroll'),'https://minghuaji.dpm.org.cn/paint/detail?id=592d80e225aac624977fee2e19452c1f&topicType=12'],[s('故宫博物院：展览目录','Palace Museum: exhibition directory'),'https://www.dpm.org.cn/shows.html'],[s('故宫博物院：官方参观与票务公告','Palace Museum: official admission notices'),'https://ticket.dpm.org.cn/']],
   branches:[
    [s('我就想看原作','I want the original'),s('决定行程前，要有“这件作品在这次展览”的依据。','Before making a special trip, establish that this work is in that exhibition.'),s('从馆方当期展览进入具体展讯，核对作者、作品、日期和展厅。若清单没有明确写到它，把“能看到原作”留作未确认，而不是先买票再赌。','Check the museum’s current show notice for artist, work, dates and room. If the work is not explicitly listed, keep its display unconfirmed rather than assuming a ticket guarantees it.'),1],
    [s('我想看船和桥的细节','I want the bridge and boats'),s('这个目的，不用等到出门才知道能不能满足。','You can investigate that question before leaving home.'),s('到故宫名画记打开这幅卷子的“查看细节”。先找到虹桥下的船；如果你想看的是人和船怎样挤在一处，数字图就是一条独立可行的路。','Open the museum’s detail viewer and locate the boat beneath the bridge. If crowd and boat details are your aim, the museum’s digital image is a useful option in its own right.'),0],
-   [s('画不在我也想逛','I’d go for the museum anyway'),s('把专程看一幅画，改成一条即使它不展也成立的路线。','Build an outing that still works without that one painting.'),s('在馆方导览里另选一处你也愿意看的展厅，出发前核对开放与预约安排。别把数字展、藏品页当现场原作的承诺。','Choose a second room you would enjoy in the museum’s visitor guide, then check opening and reservation arrangements before leaving. A collection page or digital show is not a promise that the original is on display.'),2]],
+   [s('画不在我也想逛','I’d go for the museum anyway'),s('把专程看一幅画，改成一条即使它不展也成立的路线。','Build an outing that still works without that one painting.'),s('在展览目录另选一处你也愿意看的展览，出发前用官方票务公告核对开放与预约安排。别把数字展、藏品页当现场原作的承诺。','Choose a second room you would enjoy in the museum’s visitor guide, then check opening and reservation arrangements before leaving. A collection page or digital show is not a promise that the original is on display.'),2]],
   caveat:s('本页不声称这幅原作正在展出，不确认当日开放、余票或展期。数字图版权归馆方；这里直接链接原馆页面。','We do not claim the original is on display or confirm opening, tickets or exhibition dates. The linked digital image is hosted by the museum.'),
   question:s('你会为了哪一件作品专程去看展？哪些条件会让你改主意？','What single work would you travel for, and what would change your mind?')},
  'tent-fit':{

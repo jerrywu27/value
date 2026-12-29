@@ -123,6 +123,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   const art=el('img',null,'choice-figure');art.src='/decision-art/'+g.id+'.svg';art.alt='';art.width=210;art.height=160;art.decoding='async';
   const sub=el('div',null,'choice-shelf');sub.append(el('span',t('还在犹豫…','Also considering…')));
   for(const k of guides.slice(1)){const other=link(k.short[i]+' ↗',guideUrl(k.id,loc));other.dataset.guideEntry=k.id;sub.append(other)}
+  const issue=link(t('近期出门，先查安排','Going out? Check dated notices')+' ↗',start('now')+'#decision-note');issue.dataset.datedEvidence='';sub.append(issue);
   spotlight.append(cap,box,art,sub);
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
   if os.getenv('WORTHER_QA_DIR'):p.screenshot(path=os.path.join(os.environ['WORTHER_QA_DIR'],'sheet-'+str(w)+'.png'))
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   p.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.copied=v},configurable:true});Object.defineProperty(navigator,'share',{value:async d=>window.shareData=d,configurable:true})")
-  p.locator('[data-copy]').click();p.wait_for_function('window.copied');assert p.locator('[data-branch][open] [data-action]').inner_text() in p.evaluate('window.copied') and '2026-12-28' in p.evaluate('window.copied')
+  p.locator('[data-copy]').click();p.wait_for_function('window.copied');assert p.locator('[data-branch][open] [data-action]').inner_text() in p.evaluate('window.copied') and p.locator('[data-review-state]').inner_text() in p.evaluate('window.copied')
   p.locator('[data-share]').click();shared=p.evaluate('window.shareData.url');assert shared==base+'/life/check/'+id+'?lang='+lang
   friend=ctx(w,lang,False);f=friend.new_page();f.goto(shared,wait_until='domcontentloaded');expect(f.locator('h1')).to_be_visible();assert not f.locator('details[open]').count()
   f.locator('[data-branch]').nth(1).locator('summary').click();expect(f.locator('[data-branch]').nth(1).locator('[data-action]')).to_be_visible();friend.close()
