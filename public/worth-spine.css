@@ -42,3 +42,23 @@ body:has([data-compose]:not([hidden]) form) .chips,body:has([data-ask-box] form)
 .choice-shelf span{font-size:.77rem;color:#4d543f}.choice-shelf a,.boot-guide a,.launch-read{font-weight:750;text-underline-offset:3px;min-height:40px;display:inline-flex;align-items:center}.choice-shelf a{color:#2e3b20;font-size:.92rem}
 .boot-guide{padding:18px;background:#fffbed;color:#25301d;border-radius:14px}.boot-guide a{color:#25301d}.boot-guide small{font:750 .73rem monospace}.boot-guide p{margin:6px 0}
 @media(max-width:620px){.worth-lead[data-editor-lead] .worth-lead-copy{grid-column:1/-1;grid-row:2}.worth-lead[data-editor-lead] h2{padding-right:70px}.choice-figure{grid-column:2;grid-row:2;width:61px;align-self:start;margin-top:15px}.choice-shelf{gap:0 12px}.choice-shelf span{width:100%}.choice-shelf a{min-height:40px}.worth-lead[data-editor-lead] .worth-mainlink{margin:0}}
+
+/* The folded W accompanies the source, not the author's identity. */
+.worth-word>.worth-mark{display:block;width:26px;height:26px;flex:none}
+.worth-signature{display:block;max-width:32rem;min-width:0;width:fit-content;font:600 13px/1.45 system-ui,sans-serif;letter-spacing:normal;text-align:start;color:#20251a;background:#f5f6e9;border:1px solid #69745c;border-radius:4px;align-self:start}
+.worth-signature>summary{display:flex;gap:.4rem;align-items:center;cursor:pointer;min-height:32px;padding:2px 8px 2px 4px;list-style:none;font:inherit;color:inherit;letter-spacing:normal}
+.worth-signature summary::-webkit-details-marker{display:none}
+.worth-signature>summary::after{content:"＋";margin-inline-start:.25rem;font:700 14px/1 system-ui}
+.worth-signature[open]>summary::after{content:"−"}
+.worth-signature>summary:focus-visible{outline:3px solid #237b91;outline-offset:2px}
+.worth-signature .worth-source-fold{background:center/contain no-repeat url('/worther-mark.svg');width:20px;height:20px;max-width:none;margin:0;flex:none;display:block}
+.worth-signature>p{font:400 14px/1.55 system-ui,sans-serif;color:#283220;letter-spacing:normal;margin:0!important;padding:2px 10px 10px;max-width:36ch}
+.worth-caption>.worth-signature{margin:0}
+.worth-room .worth-art.worth-fold{border:0;transform:none;background:none;box-shadow:none;display:grid;place-items:center}
+.worth-fold>.worth-mark{display:block;width:100%;height:auto;margin:0}
+.worth-caption{align-items:center}
+@media(pointer:coarse){.worth-signature>summary{min-height:40px}}
+@media (prefers-reduced-motion:reduce){.worth-signature,.worth-signature *,.worth-fold,.worth-mark{animation:none!important;transition:none!important}}
+
+.worth-contribution-link{display:block;width:fit-content;color:#e4ff98;font-weight:800;text-underline-offset:.2em;min-height:32px;padding:.2rem 0;align-content:center}
+@media(max-width:620px){.worth-room .worth-art.worth-fold{display:none}.worth-contribution-link{min-height:44px}}

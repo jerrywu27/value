@@ -32,7 +32,7 @@ with sync_playwright() as pw:
   p.locator('[data-copy]').click();p.wait_for_function('window.copied');assert p.locator('[data-branch][open] [data-action]').inner_text() in p.evaluate('window.copied') and '2026-12-28' in p.evaluate('window.copied')
   p.locator('[data-share]').click();shared=p.evaluate('window.shareData.url');assert shared==base+'/life/check/'+id+'?lang='+lang
   friend=ctx(w,lang,False);f=friend.new_page();f.goto(shared,wait_until='domcontentloaded');expect(f.locator('h1')).to_be_visible();assert not f.locator('details[open]').count()
-  f.locator('summary').nth(1).click();expect(f.locator('[data-branch]').nth(1).locator('[data-action]')).to_be_visible();friend.close()
+  f.locator('[data-branch]').nth(1).locator('summary').click();expect(f.locator('[data-branch]').nth(1).locator('[data-action]')).to_be_visible();friend.close()
   if local and id=='secondhand-phone':
    p.locator('a[href$="#publish"]').click();expect(p.locator('#postForm')).to_be_visible()
   elif local:

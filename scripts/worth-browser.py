@@ -22,9 +22,17 @@ with sync_playwright() as pw:
    for k,v in zip(['question','note','price'],ids):
     p.locator('[data-worth-filter='+k+']').click();row=p.locator('[data-worth-kind='+k+'][href*="'+v+'"]');expect(row).to_be_visible();p.locator('[data-worth-choose="'+v+'"]').click()
     assert '8391' not in p.locator('.worth-room').inner_text()
+    source=p.locator('.worth-lead [data-source-signature='+k+']')
+    expect(source).to_be_visible();source.locator('summary').focus();p.keyboard.press('Enter');expect(source.locator('p')).to_be_visible()
+    p.keyboard.press('Enter');expect(source.locator('p')).not_to_be_visible()
+    assert p.locator('link[rel=icon]').get_attribute('href')=='/worther-mark.svg' and p.locator('.worth-word .worth-mark').first.evaluate('n=>n.complete && n.naturalWidth>0')
     if k!='price':
      p.locator('.worth-scratch summary').click();p.locator('[data-worth-thought]').fill('QA-local-thought-8847')
     btn=p.locator('[data-worth-turn]');btn.focus();p.keyboard.press('Enter');expect(p.locator('#worth-reason')).to_be_visible();expect(p.locator('#worth-reason h3')).to_be_focused()
+    source=p.locator('.worth-lead [data-source-signature='+k+']')
+    expect(source).to_be_visible();source.locator('summary').focus();p.keyboard.press('Enter');expect(source.locator('p')).to_be_visible()
+    p.keyboard.press('Enter');expect(source.locator('p')).not_to_be_visible()
+    assert p.locator('link[rel=icon]').get_attribute('href')=='/worther-mark.svg' and p.locator('.worth-word .worth-mark').first.evaluate('n=>n.complete && n.naturalWidth>0')
     if k!='price':
      expect(p.locator('[data-worth-own]')).to_contain_text('QA-local-thought-8847');expect(p.locator('[data-worth-other]')).to_contain_text('清汤作对照' if k=='question' else '低矮的台阶')
     expect(p.locator('[data-worth-open]')).to_be_visible()

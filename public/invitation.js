@@ -1,3 +1,4 @@
+import {signatureNode} from './worth-signature.js';
 import {posterTrigger} from "./poster-trigger.js";
 // An intentionally spoiler-free experience, not an anti-cheat boundary.
 const allowed=/^[A-Za-z0-9_-]{1,100}$/;
@@ -49,7 +50,7 @@ async function render(app,id,locale){
  let p;try{p=await api("/api/invitation/"+id);}catch(e){if(live()){if(e.status===404)unavailable();else state(t("暂时无法确认原帖，请重试。","Could not verify the listing. Please retry."),true);}return;}
  if(!live())return;if(p.state!=="open")return receipt(p,null);
  const card=el("article",null,"inv-card"),h=el("h2",p.title);h.dataset.invitationTitle="";
- card.append(el("p",(en?(cats[p.category]||p.category):p.category)+" · "+p.currency,"eyebrow"),h);
+ card.append(signatureNode(p.title?.startsWith('【示例】')?'sample':'price',locale),el("p",(en?(cats[p.category]||p.category):p.category)+" · "+p.currency,"eyebrow"),h);
  for(const src of p.imageUrls||[])if(typeof src==="string"&&/^\/media\/[A-Za-z0-9_./-]+$/.test(src)){const im=el("img");im.src=src;im.alt=p.title;im.loading="lazy";card.append(im);}
  if(p.description)card.append(el("p",p.description));
  if(contexts[p.context])card.append(sub(t("公开状况：","Listed condition: ")+contexts[p.context][en?1:0]));

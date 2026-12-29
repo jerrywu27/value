@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" type="image/svg+xml" href="/worther-mark.svg">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。">
   <meta name="theme-color" content="#10110f">
@@ -9,7 +10,7 @@
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
-  <meta property="og:site_name" content="值不值">
+  <meta property="og:site_name" content="Worther">
   <meta property="og:title" content="Worther 值不值｜生活选择的判断社区">
   <meta property="og:description" content="拿不准生活里的选择？先有自己的判断，再看亲历者的理由和独立估价。">
   <meta name="twitter:card" content="summary">
@@ -932,7 +933,7 @@
 <a class="skip-link" href="#app" id="skip-link">跳转到主要内容</a>
 <div class="wrap">
   <header class="site-mast">
-    <button class="logo" type="button" data-go="home" id="brand-home" aria-label="值不值首页"><span class="worth-word"><b class="worth-seal" aria-hidden="true">W?</b>Worther</span></button>
+    <button class="logo" type="button" data-go="home" id="brand-home" aria-label="值不值首页"><span class="worth-word"><img class="worth-mark" src="/worther-mark.svg" width="26" height="26" alt="">Worther</span></button>
     <nav id="primary-navigation" aria-label="主导航">
       <div class="atlas-primary"><button class="navbtn" data-page="home" data-go="home"><span class="nav-label">首页</span></button><button class="navbtn" data-page="contribute" data-go="contribute"><span class="nav-label">我来贡献</span></button><button class="navbtn" data-page="space" data-go="space"><span class="nav-label">我的空间</span><span class="nav-unread" id="nav-notification-unread" hidden aria-label="未读通知"></span></button></div>
       <button class="navbtn" id="language-toggle" type="button" aria-label="Switch language">EN · beta</button>
@@ -7645,7 +7646,7 @@ function queueOptionalNavigation(page) {
 async function startApp() {
   const generation=++bootGeneration;bootPending=true;catalogOnly=true;
   ++routeGeneration;clearTimeout(deferredNavTimer);
-  app.innerHTML = !location.hash||location.hash==="#home" ? `<section class="boot-guide" aria-label="Worther"><small>WORTHER / FIELD NOTES</small><p>${uiLocale==="en"?"Editorial · Read while community choices load.":"编辑核对单 · 社区内容加载中，也可直接阅读。"}</p>${launchReadLink(uiLocale==="en")}</section>` : `<div class="empty">正在加载内容…</div>`;
+  app.innerHTML = !location.hash||location.hash==="#home" ? `<section class="boot-guide" aria-label="Worther"><small>WORTHER / ${uiLocale==="en"?"CHOICE NOTES":"对照签"}</small><p>${uiLocale==="en"?"Editorial · Read while community choices load.":"编辑核对单 · 社区内容加载中，也可直接阅读。"}</p>${launchReadLink(uiLocale==="en")}</section>` : `<div class="empty">正在加载内容…</div>`;
 
   try {
     importCompareIdsFromUrl();
