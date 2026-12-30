@@ -106,8 +106,8 @@ let ctrl;
 function render(app,loc,requested='all',pinned=null,onPublicSettled){
  ctrl?.abort();ctrl=new AbortController();const signal=ctrl.signal,i=loc==='en'?1:0,t=(a,b)=>t2(i,a,b),start=k=>'/life/'+k+'?lang='+loc;
  const wrap=el('div',null,'worth-room');wrap.dataset.worthRoom='';wrap.dataset.homeEntry='';app.replaceChildren(wrap);
- const intro=el('header',null,'worth-intro'),brand=el('span',t('WORTHER / 对照签','WORTHER / CHOICE NOTES'),'worth-caps');
- intro.append(brand,el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('先看别人的亲历，拿不准价格就对照估价。记下你最在意的那一点，试过再看有没有改主意。','Pick what matters. Check firsthand accounts or price estimates. Keep a note and see what changed after you tried it.')));wrap.append(intro);
+ const intro=el('header',null,'worth-intro');
+ intro.append(el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('值得，不由别人替你决定。','You decide what it’s worth to you.')));wrap.append(intro);
  const params=new URL(location.href).searchParams;
  if(!pinned&&requested==='all'&&!params.has('tag')&&params.getAll('choice').length===1&&params.get('choice')==='queue'){
   const play=queueChoice(loc);
@@ -115,7 +115,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   return;
  }
  const spotlight=el('section',null,'worth-lead');spotlight.setAttribute('aria-label',t('先做一个判断','Make a first judgment'));wrap.append(spotlight);
- const thread=el('section',null,'worth-thread'),h=el('h2',t('更多值得想一想的事','More choices to consider')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(el('span','02 / ON THE TABLE','worth-caps'),h,filters,list,status);wrap.append(thread);
+ const thread=el('section',null,'worth-thread'),h=el('h2',t('更多值得想一想的事','More choices to consider')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(h,filters,list,status);wrap.append(thread);
  const tagView=params.has('tag');
  if(tagView){wrap.dataset.choiceLooking='';spotlight.hidden=thread.hidden=true}
  void import('./choice-tags-ui.js').then(m=>{if(wrap.isConnected)m.tagShelf(wrap,thread,loc)}).catch(()=>{if(wrap.isConnected&&tagView)wrap.append(link(t('无法打开标签，返回全部选择','Tags unavailable. Return to all choices'),'/?lang='+loc+'#home'))});
@@ -156,18 +156,18 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  spotlight.addEventListener('pointerdown',()=>{held=true});
  const sourceName=r=>(r.sample?t('预设示例 · ','Preset example · '):'')+(r.revealed?t('已揭晓 · 价格参考','Revealed · Price reference'):names[r.kind][i]);
  function feature(r){delete spotlight.dataset.editorLead;lead=r;turned=false;spotlight.dataset.kind=r.kind;spotlight.replaceChildren();
-  const cap=el('div',null,'worth-caption');cap.append(el('span','01 / '+t('现在想一件事','ONE CHOICE')),signatureNode(r.sample?'sample':r.revealed?'revealed':r.kind,loc));
+  const cap=el('div',null,'worth-caption');cap.append(signatureNode(r.sample?'sample':r.revealed?'revealed':r.kind,loc));
   const main=el('div',null,'worth-lead-copy'),title=el('h2',r.title);title.dataset.worthTitle='';
-  const q=el('p',r.revealed?t('你考虑的是不是同款、同成色？先看看这件的独立估价，再对照自己看到的价格。','Is it the same item in similar condition? Check independent estimates before comparing your own quote.'):prompts[r.kind][i]);const reveal=el('button',t('我想好了，看依据','See the evidence')+'  ↘','worth-turn');reveal.type='button';reveal.dataset.worthTurn='';reveal.setAttribute('aria-expanded','false');reveal.setAttribute('aria-controls','worth-reason');
-  main.append(title,q);if(r.revealed){reveal.textContent=t('看看这件估了多少','See this item’s estimates')+' ↘';main.dataset.referenceLead='';}let thought,margin;
+  const q=el('p',r.revealed?t('你考虑的是不是同款、同成色？先看看这件的独立估价，再对照自己看到的价格。','Is it the same item in similar condition? Check independent estimates before comparing your own quote.'):prompts[r.kind][i]);const reveal=el('button',t('看看依据','See the evidence')+'  ↘','worth-turn');reveal.type='button';reveal.dataset.worthTurn='';reveal.setAttribute('aria-expanded','false');reveal.setAttribute('aria-controls','worth-reason');
+  main.append(title,q,reveal);if(r.revealed){reveal.textContent=t('看看这件估了多少','See this item’s estimates')+' ↘';main.dataset.referenceLead='';}let thought,margin;
   if(r.kind==='question'||r.kind==='note'){const draft=el('details',null,'worth-scratch'),toggle=el('summary',t('先留一句自己的理由（选填）','Jot down your reason (optional)')),label=el('label',t('什么条件会改变你的想法？只留在这张卡，不会发布。','What would change your mind? Only on this card; never published.'));
    thought=el('textarea');thought.dataset.worthThought='';thought.maxLength=180;thought.rows=2;thought.autocomplete='off';thought.spellcheck=false;thought.addEventListener('input',()=>{held=true});label.append(thought);draft.append(toggle,label);main.append(draft);}
-  main.append(reveal);const art=el('div',null,'worth-art');if(r.photo||validCover(r.cover)){art.classList.add('worth-public-visual');if(r.photo){const im=el('img');im.src=r.photo;im.alt=r.alt||t('作者的实拍','Contributor photo');im.loading='lazy';art.append(im)}else art.append(coverFigure(r.cover,r.motion,loc))}else{art.setAttribute('aria-hidden','true');art.classList.add('worth-fold');art.innerHTML=mark}
+  const art=el('div',null,'worth-art');if(r.photo||validCover(r.cover)){art.classList.add('worth-public-visual');if(r.photo){const im=el('img');im.src=r.photo;im.alt=r.alt||t('作者的实拍','Contributor photo');im.loading='lazy';art.append(im)}else art.append(coverFigure(r.cover,r.motion,loc))}else{art.setAttribute('aria-hidden','true');art.classList.add('worth-fold');art.innerHTML=mark}
   const reason=el('section',null,'worth-reason');reason.id='worth-reason';reason.hidden=true;const title2=el('h3',t('这份依据来自哪里？','What is the evidence?'));title2.tabIndex=-1;
   const info=r.kind==='note'?r.reason:r.kind==='question'?(r.reason||t('这是一位社区成员提出的问题，没有标准答案。','A community member asked this question. There is no standard answer.')):t('只看公开规格，独立估价。至少五份有效估价才揭晓群体参考，它不是一口价。','Read the specifications and estimate independently. A reference opens after five eligible estimates. It is not a sale price.');
   reason.append(title2,el('p',info));if(r.kind==='question')reason.append(el('small',r.replies? t('当前有 '+r.replies+' 条公开接力，不等于同意票。',r.replies+' public takes, not votes in agreement.'):t('目前没有公开接力，可以留下第一种看法。','There are no public takes yet. You can contribute the first.')));
   const action=link((r.kind==='price'?t('去看规格，独立估一次','Read the specs and estimate'):r.kind==='question'?t('打开原题，看不同做法','Open the question and its takes'):r.kind==='note'?t('读完整实测和适用条件','Read the full firsthand account'):t('看公开依据','View public evidence'))+' →',destinations(r,loc),'worth-mainlink');action.dataset.worthOpen='';reason.append(action);
-  reveal.onclick=()=>{held=true;turned=!turned;reason.hidden=!turned;reveal.setAttribute('aria-expanded',String(turned));reveal.textContent=turned?t('收起依据','Hide evidence'):t('我想好了，看依据','See the evidence')+' ↘';if(turned)title2.focus({preventScroll:true})};
+  reveal.onclick=()=>{held=true;turned=!turned;reason.hidden=!turned;reveal.setAttribute('aria-expanded',String(turned));reveal.textContent=turned?t('收起依据','Hide evidence'):t('看看依据','See the evidence')+' ↘';if(turned)title2.focus({preventScroll:true})};
   if(thought){
    const raw=el('section',null,'worth-other');raw.dataset.worthOther='';raw.setAttribute('aria-live','polite');
    margin=el('p',null,'worth-position');margin.dataset.worthOwn='';margin.hidden=true;reason.replaceChildren(title2,margin,raw,action);
@@ -209,7 +209,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  function editorLead(state){
   if(spotlight.dataset.editorLead){spotlight.dataset.kind=state;return}
   lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.editorLead='true';spotlight.dataset.kind=state;
-  const g=guides[0],cap=el('div',null,'worth-caption');cap.append(el('span','01 / '+t('出门前翻一页','BEFORE YOU GO')),signatureNode('editorial',loc));
+  const g=guides[0],cap=el('div',null,'worth-caption');cap.append(signatureNode('editorial',loc));
   const box=el('div',null,'worth-lead-copy'),title=el('h2',g.title[i]),read=link(t('拿一张见面验机清单 →','Get the handover checklist →'),guideUrl(g.id,loc),'worth-mainlink');
   read.dataset.guideEntry=g.id;box.append(title,el('p',g.hook[i]),read);
   const art=el('img',null,'choice-figure');art.src='/decision-art/'+g.id+'.svg';art.alt='';art.width=210;art.height=160;art.decoding='async';
@@ -222,10 +222,12 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  function draw(){if(!live())return;
   const rows=active==='all'?interleave(groups).filter(x=>!x.sample):groups[active]||[];if(!held&&!spotlight.contains(document.activeElement)){const candidate=pinned?pinRow:active==='all'?rows.find(x=>!x.sample):rows[0];if(candidate&&candidate!==lead)feature(candidate);else if(!candidate){if(pinned&&pinError)unavailablePin();else if(!pinned&&active==='all')editorLead(!ready?'checking':fail.size?'unavailable':'start');else if(!ready||pinned){delete spotlight.dataset.editorLead;spotlight.dataset.kind='loading';spotlight.replaceChildren(el('p',t('正在核对公开内容…','Checking public sources…')))}else blank(active)}}
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(active===k)));
-  list.replaceChildren();for(const r of rows.slice(0,9)){
+  // The all-feed should not print the current cover twice. Filtered indexes remain complete.
+  const indexRows=active==='all'&&lead?rows.filter(r=>r.id!==lead.id||r.kind!==lead.kind):rows;
+  list.replaceChildren();for(const r of indexRows.slice(0,9)){
    const row=el('article',null,'worth-row worth-source'),pick=el('button',r.title,'worth-pick'),path=link(t('直接去原帖 ↗','Open original ↗'),destinations(r,loc));
    path.dataset.worthKind=r.kind;pick.type='button';pick.dataset.worthChoose=r.id;pick.setAttribute('aria-label',t('先判断：','Consider: ')+r.title);
-   pick.onclick=()=>{if(pinned){pinned=null;history.replaceState(history.state,'','/?lang='+loc+'#home?view=price')}held=true;feature(r);const title=spotlight.querySelector('[data-worth-title]');title.tabIndex=-1;title.focus({preventScroll:true});spotlight.scrollIntoView({block:'center',behavior:'instant'})};
+   pick.onclick=()=>{if(pinned){pinned=null;history.replaceState(history.state,'','/?lang='+loc+'#home?view=price')}held=true;feature(r);if(active==='all')draw();const title=spotlight.querySelector('[data-worth-title]');title.tabIndex=-1;title.focus({preventScroll:true});spotlight.scrollIntoView({block:'center',behavior:'instant'})};
    row.append(el('small',sourceName(r)),pick,path);list.append(row)}
 
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
@@ -244,6 +246,6 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  }
  refreshSources(Object.keys(endpoint));
 }
-function contribute(app,loc){const en=loc==='en',t=(a,b)=>en?b:a,box=el('section',null,'worth-room worth-contribute');app.replaceChildren(box);box.append(el('span',t('WORTHER / 写下你的对照签','WORTHER / ADD A CHOICE NOTE'),'worth-caps'),el('h1',t('这次，你带来什么依据？','What are you bringing to the table?')),el('p',t('同一个「值不值」，可以从三种不同的地方开始。','One question about worth. Three different places to start.')));
- for(const [label,why,url] of [[t('我想问问大家','I have a question'),t('抛一个有分歧的生活选择，不用标价。','Ask about a choice people see differently. No price needed.'),'/life/circles?lang='+loc+'#ask'],[t('我亲自试过','I tried it myself'),t('讲一个细节、适用条件，或者你为什么不会再来。','Share a detail, a condition or why you would skip it next time.'),'/life/?lang='+loc+'#write'],[t('我想知道值多少钱','I need a price reference'),t('写清物品或服务的规格，由别人独立盲估。','Describe the item or service. Others estimate independently.'),'/?lang='+loc+'#publish']]){const row=el('article',null,'worth-row'),kind=url.includes('#ask')?'question':url.includes('#write')?'note':'price',a=link(label+' →',url,'worth-contribution-link');row.append(signatureNode(kind,loc),a,el('span',why));box.append(row)}}
+function contribute(app,loc){const en=loc==='en',t=(a,b)=>en?b:a,box=el('section',null,'worth-room worth-contribute');app.replaceChildren(box);box.append(el('h1',t('这次想聊什么？','What’s on your mind?')));
+ for(const [label,why,url] of [[t('我想问问大家','I have a question'),t('抛一个有分歧的生活选择，不用标价。','Ask about a choice people see differently. No price needed.'),'/life/circles?lang='+loc+'#ask'],[t('我亲自试过','I tried it myself'),t('讲一个细节、适用条件，或者你为什么不会再来。','Share a detail, a condition or why you would skip it next time.'),'/life/?lang='+loc+'#write'],[t('我想知道值多少钱','I need a price reference'),t('写清物品或服务的规格，由别人独立盲估。','Describe the item or service. Others estimate independently.'),'/?lang='+loc+'#publish']]){const row=el('article',null,'worth-row'),kind=url.includes('#ask')?'question':url.includes('#write')?'note':'price',a=link(label+' →',url,'worth-contribution-link');row.append(a,el('span',why),signatureNode(kind,loc));box.append(row)}}
 if(typeof window!=='undefined')window.ValueWorth={render,contribute,stop(){ctrl?.abort()}};

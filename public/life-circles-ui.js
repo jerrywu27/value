@@ -24,14 +24,14 @@ export function circlesUI(d){const {i,t,$,el,button,anchor,api,post,field,captch
  // someone else's argument or a popularity count. No authentication or write
  // is performed until the existing public composer is explicitly submitted.
  function question(v){
-  const n=el('article',null,'question-room '+v.lane);n.append(el('small',t('街坊开题 · ','Community question · ')+lanes[v.lane][i]),el('h1',v.title));if(v.story)n.append(el('p',v.story));if(validCover(v.cover))n.append(coverFigure(v.cover,v.motion,loc));
+  const n=el('article',null,'question-room '+v.lane);n.append(el('h1',v.title));if(v.story)n.append(el('p',v.story));if(validCover(v.cover))n.append(coverFigure(v.cover,v.motion,loc));
   const gate=el('section',null,'worth-question-gate'),label=el('label',t('如果是你，会怎么选？什么条件会改变你的想法？','What would you choose? What would change your mind?')),thought=el('textarea');
   thought.rows=3;thought.maxLength=180;thought.autocomplete='off';thought.spellcheck=false;thought.dataset.questionThought='';label.append(thought);
   const hint=el('p',t('选填。只留在本页，不保存、不发布，也不会跟着分享链接。','Optional. Only on this page; never stored, published or included in a share.'));
   hint.id='question-thought-hint';thought.setAttribute('aria-describedby',hint.id);
-  const turn=button(t('看大家怎么做','See what others do'),()=>open(true),''),skip=button(t('直接看讨论','Go straight to discussion'),()=>open(false));
+  const turn=button(t('对照我的想法，看讨论','Compare my thought with the discussion'),()=>open(true),''),skip=button(t('看大家怎么做','See what others do'),()=>open(false));
   turn.dataset.questionReveal='';skip.dataset.questionDiscuss='';for(const b of [turn,skip]){b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','question-discussion')}
-  const choices=el('div',null,'actions');choices.append(turn,skip);gate.append(label,hint,choices);n.append(gate);
+  const choices=el('div',null,'actions');const scratch=el('details',null,'private-line');scratch.dataset.questionScratch='';const sum=el('summary',t('先写下我的想法（选填）','Jot down my thought (optional)'));scratch.append(sum,label,hint,turn);choices.append(skip);gate.append(choices,scratch);n.append(gate);
   const publicActions=el('div',null,'actions');publicActions.append(button(t('发给朋友接一句','Pass it to a friend'),()=>share('n/'+v.id,v.title,v.cover)),button(t('举报','Report'),ev=>report(n,v.id,ev.currentTarget)));n.append(publicActions);
   const secs=el('section',null,'worth-discussion'),head=el('h2',t('大家是怎么想的','What people said')),own=el('p',null,'worth-question-own'),statsBox=el('p',null,'tag'),identity=el('p',t('同一身份可写不同接力；身份不是认证人数。只看自愿公开且仍可见的内容。','One identity can add different takes. These are not verified people. Only currently public takes count.')),bar=el('div',null,'actions'),res=el('div');
   secs.id='question-discussion';secs.dataset.questionDiscussion='';secs.hidden=true;head.tabIndex=-1;head.id='question-discussion-heading';secs.setAttribute('aria-labelledby',head.id);own.dataset.questionOwn='';own.hidden=true;statsBox.hidden=true;identity.hidden=true;res.setAttribute('aria-live','polite');

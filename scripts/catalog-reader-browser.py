@@ -19,7 +19,7 @@ with sync_playwright() as p:
   page.goto(base+'/?lang='+lang+'#home',wait_until='domcontentloaded')
   entry=page.locator('[data-catalog-questions]');expect(entry).to_be_visible(timeout=30000);entry.click()
   item=page.locator('[data-questions]').get_by_text(title,exact=True);expect(item).to_be_visible(timeout=30000);item.click()
-  thought=page.locator('[data-question-thought]');expect(thought).to_be_visible(timeout=30000);thought.fill(marker);page.locator('[data-question-reveal]').click()
+  page.locator('[data-question-scratch] summary').click();thought=page.locator('[data-question-thought]');expect(thought).to_be_visible(timeout=30000);thought.fill(marker);page.locator('[data-question-reveal]').click()
   expect(page.locator('[data-question-discussion]')).to_contain_text(reply,timeout=30000);expect(page.locator('[data-life-read-only]')).to_be_visible()
   expect(page.locator('[data-life-read-only] a')).to_have_attribute('href','mailto:takedown@example.invalid');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   page.get_by_role('button',name='发给朋友接一句' if lang=='zh-CN' else 'Pass it to a friend').click()

@@ -1371,8 +1371,8 @@ function applyChromeLocale() {
   if (skip) skip.textContent = copy.skip;
   const banner = document.querySelector("#sandbox-info");
   if (banner) banner.textContent = uiLocale === "en"
-    ? "Shared test space · Sample posts and votes are simulated. Test posts are public here and may be cleared. Do not enter personal information."
-    : "公开体验区 · 标有【示例】的帖子含模拟数据。发布内容对其他体验者可见，可能清空，请勿填写个人信息。";
+    ? "Test space · Posts are public and may be cleared. Samples are simulated. Don’t enter personal details."
+    : "体验区 · 投稿公开、可能清空；【示例】为模拟内容。请勿填写个人信息。";
   const footer = document.querySelector("#footer-copy");
   if (footer) footer.textContent = copy.footer;
   const admin = document.querySelector("#admin-footer-button");

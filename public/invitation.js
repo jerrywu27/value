@@ -28,7 +28,7 @@ function compose(id,locale){
 }
 async function render(app,id,locale){
  const en=locale==="en",t=(a,b)=>en?b:a,page=el("section",null,"invitation-page");page.dataset.invitationPage="";
- const body=el("div");body.dataset.invitationBody="";page.append(el("p",t("WORTHER · 独立盲估邀请","WORTHER · INDEPENDENT ESTIMATE"),"eyebrow"),el("h1",t("你觉得它值多少？","What is it worth?")),body);
+ const body=el("div");body.dataset.invitationBody="";const heading=el("h1",t("独立估一次","Make an independent estimate"));page.append(heading,body);
  app.replaceChildren(page);const live=()=>page.isConnected;
  const sub=text=>el("p",text,"muted"),explore=()=>link(t("看看其他待估内容","Explore other listings"),"/?reveal=eligible&sort=near-reveal#discover");
  function state(msg,retry=false){const p=el("p",msg);p.setAttribute("role","status");body.replaceChildren(p);
@@ -49,8 +49,8 @@ async function render(app,id,locale){
  state(t("正在核对公开线索…","Checking the public clues…"));
  let p;try{p=await api("/api/invitation/"+id);}catch(e){if(live()){if(e.status===404)unavailable();else state(t("暂时无法确认原帖，请重试。","Could not verify the listing. Please retry."),true);}return;}
  if(!live())return;if(p.state!=="open")return receipt(p,null);
- const card=el("article",null,"inv-card"),h=el("h2",p.title);h.dataset.invitationTitle="";
- card.append(signatureNode(p.title?.startsWith('【示例】')?'sample':'price',locale),el("p",(en?(cats[p.category]||p.category):p.category)+" · "+p.currency,"eyebrow"),h);
+ const card=el("article",null,"inv-card");heading.remove();const h=el("h1",p.title);h.dataset.invitationTitle="";
+ card.append(signatureNode(p.title?.startsWith('【示例】')?'sample':'price',locale),h,el("p",(en?(cats[p.category]||p.category):p.category)+" · "+p.currency,"eyebrow"));
  for(const src of p.imageUrls||[])if(typeof src==="string"&&/^\/media\/[A-Za-z0-9_./-]+$/.test(src)){const im=el("img");im.src=src;im.alt=p.title;im.loading="lazy";card.append(im);}
  if(p.description)card.append(el("p",p.description));
  if(contexts[p.context])card.append(sub(t("公开状况：","Listed condition: ")+contexts[p.context][en?1:0]));
@@ -64,7 +64,7 @@ async function render(app,id,locale){
  const submit=el("button",t("提交真实估价","Submit my real estimate"));submit.type="submit";
  const info=el("p");info.setAttribute("role","status");info.id="invitation-status";input.setAttribute("aria-describedby",info.id);
  const factorSlot=el("div");if(p.factorOpen)window.ValueFactors?.field(factorSlot,p.category,p.version,en);
- form.append(lab,input,factorSlot,verification,submit,info);body.replaceChildren(privacy,card,form,link(t("不提交，直接查看公开原帖","Skip and view the public listing"),"#item="+id),link(t("先做练习，不提交真实估价","Try practice instead; no real bid"),"#practice"));
+ const boundary=el("details",null,"estimate-boundary");boundary.append(el("summary",t("这是估价，不是下单或付款","An estimate, not an order or payment")),privacy);form.append(lab,input,boundary,factorSlot,verification,submit,info);body.replaceChildren(card,form,link(t("不提交，直接查看公开原帖","Skip and view the public listing"),"#item="+id),link(t("先做练习，不提交真实估价","Try practice instead; no real bid"),"#practice"));
  void mountTurnstile("inviteTurnstile","create_bid");
  form.onsubmit=async e=>{
   e.preventDefault();if(submit.disabled)return;

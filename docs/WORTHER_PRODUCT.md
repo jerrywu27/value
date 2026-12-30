@@ -68,3 +68,6 @@
 
 ### 输入不合格时，回到能修正的地方
 提问、亲历和接力沿用写接口的公开文本规则。点提交时发现某一项不合格，不去建立发布身份、不上传、不发送帖子；只用具体字段名称和规则说明，不把原文复制到日志或错误提示。错误与输入框关联，文字和明确同意仍保留；修改本身不等于提交。若服务器因未指明的原因拒绝合法文本，则说明是服务端拒绝，不猜测哪一项有错，也不自动重发。键盘与可访问名称试验不是实体手机、输入法或真人读屏验证。
+
+### A quieter reading table
+The cover names the decision before explaining the platform; the all-feed does not repeat its cover. Source labels still expand. The primary action on a shared question opens public takes only on request. A second, optional disclosure lets the reader first write a private condition and compare; its text is never sent. Public field notes put the account before optional pictures. Money invitations start with the actual item, still distinguish a real estimate from an order, and keep the full disclosure available before submission. Three contribution routes lead to the same existing editors. Underlying content, moderation, withdrawal, legacy links and sample/test labels remain intact.

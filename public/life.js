@@ -43,9 +43,9 @@ async function share(id,title,art=''){
  try{await navigator.clipboard.writeText(title+'\n'+url);status(t('链接已复制。','Link copied.'))}catch{const field=el('textarea');field.readOnly=true;field.value=title+'\n'+url;const box=$('[data-status]');box.replaceChildren(el('span',t('手动复制：','Copy manually:')),field);field.focus();field.select()}
 }
 function noteCard(r,full=false){
- const n=el('article',null,'note '+r.lane);n.dataset.noteId=r.id;if(r.photo){const im=el('img');im.src=r.photo;im.alt=r.alt;im.loading='lazy';n.append(im)}else if(validCover(r.cover))n.append(coverFigure(r.cover,r.motion,loc));
- const small=el('small',t('社区自述','Community account')+' · '+(r.root?(circles.angles[r.angle]?.[i]||''):(moods[r.mood]?.[i]||'')));n.append(small);
- const h=el(full?'h1':'h3');if(full)h.textContent=r.title;else h.append(anchor(r.title,'n/'+r.id));n.append(h,el('p',r.story));if(r.tip)n.append(el('p',t('顺手留一招：','One tip: ')+r.tip));
+ const n=el('article',null,'note '+r.lane),visual=el('div',null,'field-visual');n.dataset.noteId=r.id;if(r.photo){const im=el('img');im.src=r.photo;im.alt=r.alt;im.loading='lazy';visual.append(im)}else if(validCover(r.cover))visual.append(coverFigure(r.cover,r.motion,loc));
+ const small=el('small',t('社区自述','Community account')+' · '+(r.root?(circles.angles[r.angle]?.[i]||''):(moods[r.mood]?.[i]||'')));if(!full){if(visual.childElementCount)n.append(visual);n.append(small)}
+ const h=el(full?'h1':'h3');if(full)h.textContent=r.title;else h.append(anchor(r.title,'n/'+r.id));n.append(h,el('p',r.story));if(full){if(visual.childElementCount)n.append(visual);const mood=r.root?circles.angles[r.angle]?.[i]:moods[r.mood]?.[i];if(mood)n.append(el('small',mood))}if(r.tip)n.append(el('p',t('顺手留一招：','One tip: ')+r.tip));
  const meta=el('div',null,'tag');meta.append(r.root?anchor(t('回到大家讨论的原题','See the original question'),'n/'+r.root):anchor('# '+(topicBy(r.topic)?.title[i]||''),r.topic));n.append(meta);
  if(full){const bar=el('div',null,'actions');bar.append(button(t('接力：发我的版本','Add my take'),ev=>topicBy(r.topic)?.editorial&&editionState(topicBy(r.topic),serverNow())!=='current'?location.assign(urlFor(r.topic,loc)):r.root?location.assign(urlFor('n/'+r.root,loc)):openForm(r.topic,ev.currentTarget),''),button(t('分享这一条','Share this note'),()=>share('n/'+r.id,r.title,!r.photo?r.cover:'')),button(t('举报','Report'),ev=>report(n,r.id,ev.currentTarget)));n.append(bar)}
  return n;
