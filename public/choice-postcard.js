@@ -13,11 +13,19 @@ function lines(ctx,text,width){
  if(line.trim())out.push(line.trim());
  return out;
 }
+// Keep units and short phrases together on small chat thumbnails.
+function splitClause(text){
+ const cuts=Array.from(text.matchAll(/[，。]/g),m=>m.index+1).filter(n=>n<text.length);
+ if(!cuts.length)return text;
+ const distance=n=>Math.abs(text.length/2-n);
+ const split=cuts.reduce((a,b)=>distance(a)<=distance(b)?a:b);
+ return text.slice(0,split)+'\n'+text.slice(split);
+}
 function draw(ctx,text,x,y,width,size,weight,maxLines){
  let rows;
  do{
   ctx.font=weight+' '+size+'px system-ui, sans-serif';
-  rows=lines(ctx,text,width);
+  rows=text.split('\n').flatMap(part=>lines(ctx,part,width));
   if(rows.length<=maxLines&&rows.every(r=>ctx.measureText(r).width<=width+10))break;
   size-=2;
  }while(size>=22);
@@ -38,8 +46,8 @@ export async function postcard(id,loc,origin){
  draw(ctx,'Worther',72,56,440,57,900,1);
  ctx.fillStyle=p.ink;draw(ctx,p.theme[i],620,74,395,36,750,1);
  ctx.fillStyle='#1c3028';
- draw(ctx,p.title[i],70,745,935,78,850,2);
- draw(ctx,p.setup[i],73,961,918,42,500,3);
+ draw(ctx,i?p.title[i]:splitClause(p.title[i]),70,745,935,78,850,2);
+ draw(ctx,i?p.setup[i]:splitClause(p.setup[i]),73,961,918,42,500,3);
  ctx.fillStyle='#fffef8';ctx.fillRect(0,1142,1080,298);
  ctx.fillStyle='#1c382d';
  draw(ctx,i?'Would you change your mind?':'换个条件，你还这样选吗？',70,1200,657,50,850,2);

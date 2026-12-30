@@ -208,7 +208,9 @@ body:has([data-worth-room],.worth-contribute) footer{color:var(--subtle);margin-
 .worth-queue .wq-confirm{margin-top:8px;padding:10px 15px}
 .wq-message input{width:100%;max-width:100%;color:#23372c;background:white}
 .wq-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px;justify-items:center;align-items:center}
-.wq-preview img,.wq-preview small{grid-column:1/-1}
+.wq-preview img,.wq-preview small,.wq-preview .wq-share-image{grid-column:1/-1}
+.wq-preview .wq-share-image{width:100%;margin-top:0}
+.wq-preview .wq-share-image:disabled{opacity:.65}
 .wq-preview img{width:100%;max-width:242px;box-shadow:0 4px 20px #2324171f;border-radius:10px}
 .wq-preview a{border-radius:14px;background:#193d30;color:white;padding:10px 18px;font-weight:700;text-decoration:none}
 @media(prefers-reduced-motion:no-preference){

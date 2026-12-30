@@ -65,6 +65,7 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         p.goto(base+'/?lang='+lang+'&choice=queue#home')
         expect(p.locator('.wq-option')).to_have_count(2)
         p.goto(start)
+        p.evaluate("""Object.defineProperty(navigator,'canShare',{value:d=>d.files?.[0]?.type==='image/png'})""")
         for prompt in prompts:
             trial=p.locator('[data-queue-choice]')
             expect(trial).to_have_attribute('data-prompt',prompt)
@@ -85,7 +86,12 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
             wait.value.save_as(str(dest))
             with Image.open(dest) as img:
                 assert img.size==(1080,1440) and img.format=='PNG'
-            p.locator('.wq-preview button').click()
+            p.locator('.wq-share-image').click()
+            assert p.evaluate('Object.keys(shareData)')==['files']
+            assert p.evaluate('shareData.files[0].name')=='Worther-'+prompt+'.png'
+            assert p.evaluate('shareData.files[0].size')==dest.stat().st_size
+            p.evaluate('delete window.shareData')
+            p.locator('.wq-preview .wq-quiet').click()
             p.locator('.wq-skip').click()
         expect(p.locator('.wq-art')).to_be_visible()
         assert p.url==start
@@ -107,6 +113,11 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         expect(f.locator('.wq-table tbody td')).to_have_count(4)
         expect(f.locator('.wq-title')).to_contain_text('One match' if lang=='en' else '有一次')
         capture(f,'paired'+str(width))
+        f.evaluate("""Object.defineProperty(navigator,'canShare',{value:()=>false})""")
+        f.locator('.wq-print').click()
+        expect(f.locator('.wq-preview img')).to_be_visible()
+        expect(f.locator('.wq-share-image')).to_have_count(0)
+        f.locator('.wq-preview .wq-quiet').click()
         f.locator('.wq-send').click()
         assert f.evaluate('window.shareData.url')==start
         f.locator('.wq-pair').click()

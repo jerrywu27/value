@@ -158,8 +158,29 @@ export function choiceRound(loc,invitation=null,onChange=null){
     const picture=node('img');picture.src=href;picture.alt=subject.title[i];
     const preview=node('div','wq-preview');
     const close=button('wq-quiet',t('收起','Close'),()=>{msg.replaceChildren();print.focus()});
-    preview.append(picture,node('small',null,t('长按图片或下载保存。扫码只打开原题。','Hold the image or save it. The QR opens just the question.')),download,close);
-    msg.replaceChildren(preview);download.focus({preventScroll:true});
+    const help=node('small',null,t('长按图片或下载保存。扫码只打开原题。','Hold the image or save it. The QR opens just the question.'));
+    preview.append(picture,help);
+    // Prepare the file in advance. The native sheet must open directly from
+    // a user gesture, and cancellation must not trigger another share method.
+    let primary=download;
+    if(navigator.share&&navigator.canShare&&typeof File==='function'){
+     const files=[new File([blob],download.download,{type:'image/png'})];
+     let supported=false;
+     try{supported=navigator.canShare({files})}catch{/* Keep long press and download. */}
+     if(supported){
+      const shareImage=button('wq-confirm wq-share-image',t('直接发题图','Share image'),async()=>{
+       shareImage.disabled=true;
+       try{await navigator.share({files})}
+       catch(e){
+        if(e.name!=='AbortError'&&canUse())help.textContent=t('发图暂不可用，请长按或下载保存。','Image sharing unavailable. Hold the image or save it.');
+       }finally{shareImage.disabled=false}
+      });
+      preview.append(shareImage);
+      primary=shareImage;
+     }
+    }
+    preview.append(download,close);
+    msg.replaceChildren(preview);primary.focus({preventScroll:true});
     preview.scrollIntoView({block:'nearest'});
     const dispose=()=>URL.revokeObjectURL(href);
     const observer=new MutationObserver(()=>{if(!preview.isConnected){dispose();observer.disconnect()}});
