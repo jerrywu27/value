@@ -41,24 +41,114 @@ async function liveJson(path,routeSignal){
  const req=new AbortController(),stop=()=>req.abort();if(routeSignal.aborted)throw Error('left');routeSignal.addEventListener('abort',stop,{once:true});const timer=setTimeout(stop,6500);
  try{const r=await fetch(path,{signal:req.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error('unavailable'),{status:r.status});return await r.json()}finally{clearTimeout(timer);routeSignal.removeEventListener('abort',stop)}
 }
+// A fixed editorial thought experiment. Neither answer leaves this component.
+function queueChoice(loc){
+ const i=loc==='en'?1:0,t=(z,e)=>i?e:z,box=el('section',null,'worth-queue');
+ box.dataset.queueChoice='';
+ const top=el('div',null,'wq-top');
+ top.append(el('span',t('编辑设问 / 只改一个条件','EDITORIAL / CHANGE ONE THING')),el('strong',t('等位 40 分钟','40 MIN WAIT')));
+ const title=el('h2',t('为一碗招牌面，你愿意等吗？','Would you wait for the signature noodles?'));
+ const panel=el('div'),msg=el('div',null,'wq-message');
+ msg.setAttribute('role','status');
+ const choices=[t('等这一碗','I’ll wait'),t('换一家','Go elsewhere')];
+ function control(text,run,cls){
+  const b=el('button',text,cls);
+  b.type='button';
+  b.onclick=run;
+  return b;
+ }
+ function stage(first,last){
+  const done=last!==undefined,initial=first===undefined;
+  const note=el('p',initial
+   ?t('隔壁就是你想逛的书店。但面馆只认现场排队，离开就得重排。','There’s a bookshop next door you’d love to visit. Leave the queue and you lose your place.')
+   :done?(first===last
+    ?t('换了等法，你没改主意。下次换个问题试试，等多久才会让你改选？','Same choice either way. How long would the wait have to be to change your mind?')
+    :t('同样是 40 分钟，你换了选择。下次先问一句，取号以后能不能离开？','Same 40 minutes, different choice. Next time ask if you can leave after taking a number.'))
+   :t('还是这碗面，还是 40 分钟。现在可以取号去逛书店，快到号再回来。你还选刚才那个吗？','Same noodles, same wait. Now you can take a number, browse the bookshop and return when it’s your turn. Still the same choice?'));
+  note.tabIndex=-1;
+  const row=el('div',null,'wq-actions');
+  panel.replaceChildren();
+  if(!initial){
+   const receipt=el('div',null,'wq-receipt');
+   receipt.append(el('span',t('站在门口','Stand in line')),el('b',choices[first]));
+   if(done)receipt.append(el('span',t('取号逛书店','Visit bookshop')),el('b',choices[last]));
+   panel.append(receipt);
+  }
+  panel.append(note,row);
+  if(!done){
+   choices.forEach((label,index)=>row.append(control(label,()=>initial?stage(index):stage(first,index),'wq-option')));
+  }else{
+   const share=control(t('把原题发给朋友','Send just the question'),async()=>{
+    const url=new URL('/?lang='+loc+'&choice=queue#home',location.origin).href;
+    msg.replaceChildren();
+    if(navigator.share)try{await navigator.share({title:title.textContent,url});return}catch(e){if(e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(url);msg.textContent=t('已复制原题链接，不含你的选择。','Copied the question without your choices.')}
+    catch{
+     const input=el('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label',t('手动复制原题链接','Copy the original question link'));msg.replaceChildren(input);input.focus();input.select();
+    }
+   },'wq-option');
+   row.append(share,control(t('重选','Restart'),()=>{msg.replaceChildren();stage();panel.querySelector('button').focus()},'wq-reset'));
+   const foot=el('div',null,'wq-next');
+   foot.append(el('small',t('真遇到过？说说你那一次。','Faced a queue like this? Tell us what happened.')),
+    link(t('我等过，写亲历 →','I’ve waited →'),'/life/?lang='+loc+'&guide=queue#write'),
+    link(t('有家店想问问 →','Ask about a place →'),'/life/circles?lang='+loc+'&guide=queue#ask'));
+   panel.append(foot);
+  }
+  box.dataset.step=initial?'before':done?'compare':'after';
+  if(!initial)note.focus({preventScroll:true});
+ }
+ box.append(top,title,panel,msg,el('small',t('假设情境 · 选择只在这张卡上，不计票、不保存。','Hypothetical. No votes. Your choices stay on this card and aren’t saved.')));
+ stage();
+ return box;
+}
+
 let ctrl;
 function render(app,loc,requested='all',pinned=null,onPublicSettled){
  ctrl?.abort();ctrl=new AbortController();const signal=ctrl.signal,i=loc==='en'?1:0,t=(a,b)=>t2(i,a,b),start=k=>'/life/'+k+'?lang='+loc;
  const wrap=el('div',null,'worth-room');wrap.dataset.worthRoom='';wrap.dataset.homeEntry='';app.replaceChildren(wrap);
  const intro=el('header',null,'worth-intro'),brand=el('span',t('WORTHER / 对照签','WORTHER / CHOICE NOTES'),'worth-caps');
- intro.append(brand,el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('值得，不由别人替你决定。先看亲历；拿不准价格，再对照独立估价。','Worth is yours to decide. Start with firsthand experience. For a price question, compare independent estimates.')));wrap.append(intro);
+ intro.append(brand,el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('先看别人的亲历，拿不准价格就对照估价。记下你最在意的那一点，试过再看有没有改主意。','Pick what matters. Check firsthand accounts or price estimates. Keep a note and see what changed after you tried it.')));wrap.append(intro);
+ const params=new URL(location.href).searchParams;
+ if(!pinned&&requested==='all'&&!params.has('tag')&&params.getAll('choice').length===1&&params.get('choice')==='queue'){
+  const play=queueChoice(loc);
+  wrap.append(play,link(t('回到首页，看真实选择 →','Back to the reading room →'),'/?lang='+loc+'#home','worth-mainlink'));
+  return;
+ }
  const spotlight=el('section',null,'worth-lead');spotlight.setAttribute('aria-label',t('先做一个判断','Make a first judgment'));wrap.append(spotlight);
  const thread=el('section',null,'worth-thread'),h=el('h2',t('更多值得想一想的事','More choices to consider')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(el('span','02 / ON THE TABLE','worth-caps'),h,filters,list,status);wrap.append(thread);
- const tagView=new URL(location.href).searchParams.has('tag');
+ const tagView=params.has('tag');
  if(tagView){wrap.dataset.choiceLooking='';spotlight.hidden=thread.hidden=true}
  void import('./choice-tags-ui.js').then(m=>{if(wrap.isConnected)m.tagShelf(wrap,thread,loc)}).catch(()=>{if(wrap.isConnected&&tagView)wrap.append(link(t('无法打开标签，返回全部选择','Tags unavailable. Return to all choices'),'/?lang='+loc+'#home'))});
  // A shared tag link is a public read, not an ordinary homepage visit: no
  // unrelated feeds, private badge lookups, or hidden lead card behind this page.
  if(tagView)return;
+ const notes=import('./choice-notes-ui.js').catch(()=>null);
+ function offerNote(parent,source){
+  void notes.then(ui=>{
+   if(ui&&!signal.aborted&&parent.isConnected)ui.mountNote(parent,source,loc);
+  });
+ }
+ // Saved sources are resolved only on a reader's explicit request. Never
+ // substitute another price revision or the title of a withdrawn post.
+ if(!pinned)void notes.then(ui=>{
+  if(!ui||signal.aborted||!wrap.isConnected)return;
+  ui.mountShelf(spotlight,loc,signal,async row=>{
+   if(row.kind==='price'){
+    const value=await loadReference(row.id,url=>liveJson(url,signal));
+    if(value.pending||value.version!==row.version||value.status!=='consistent')throw Object.assign(Error(),{status:409});
+    return value.title;
+   }
+   const detail=await liveJson('/api/life/notes/'+row.id,signal);
+   sourceEvidence(row.kind,row.id,detail,{items:[]});
+   return detail.title;
+  });
+ });
  const more=el('nav',null,'worth-footpaths');more.setAttribute('aria-label',t('接下来去哪里','Where next'));wrap.append(more);
  const links=[[t('看别人的生活实测','Browse firsthand experiences'),start(''),'lifeLink'],[t('看看当期编辑选题','Browse the current editorial issue'),start('now'),'nowLink'],[t('我有个问题想问','I have a question or a take'),'/?lang='+loc+'#contribute','contributeLink'],[t('打开估价工作台','Open the valuation desk'),'/?lang='+loc+'#valuation','valuationDesk'],[t('练练判断，再回来','Practise making a judgment'),'/?lang='+loc+'#playground','playLink'],[t('看看哪些价值被留下','See what creators chose to preserve'),'/museum/?lang='+loc,'museumLink']];
  const moreSummary=el('details'),summary=el('summary',t('换一种方式看依据','More ways to explore evidence'));moreSummary.append(summary);
- for(const [s,url,key] of links){const a=link(s+' ↗',url);a.dataset[key]='';(key==='lifeLink'||key==='contributeLink'?more:moreSummary).append(a)}more.append(moreSummary);for(const g of guides){moreSummary.append(link(t('编辑核对单：','Editorial checklist: ')+g.short[i],guideUrl(g.id,loc)))}
+ for(const [s,url,key] of links){const a=link(s+' ↗',url);a.dataset[key]='';(key==='lifeLink'||key==='contributeLink'?more:moreSummary).append(a)}more.append(moreSummary);
+ moreSummary.append(link(t('只改一个条件，试试你会不会改主意','Change one thing. Would you choose differently?'),'/?lang='+loc+'&choice=queue#home'));
+ for(const g of guides){moreSummary.append(link(t('编辑核对单：','Editorial checklist: ')+g.short[i],guideUrl(g.id,loc)))}
  const updates=el('section');updates.id='home-updates';updates.hidden=true;updates.setAttribute('aria-label',t('与你有关','Your updates'));wrap.append(updates);
  const groups={},fail=new Set(),buttons=new Map();let checking=false,settledOnce=false;const retry=el('button',t('重新核对公开内容','Retry public sources'),'secondary');retry.type='button';retry.dataset.worthRetry='';retry.hidden=true;thread.append(retry);retry.onclick=()=>refreshSources([...fail]);let active=kinds.includes(requested)?requested:'all',held=false,ready=false,lead,turned=false,pinRow=null,pinError=false;
  const words={all:t('全部','All'),question:t('大家在问','Questions'),note:t('有人试过','Firsthand'),price:t('问价格，看参考','Price checks')};
@@ -94,6 +184,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
       for(const a of ev.takes){raw.append(el('b',t('公开接力 · ','Public take · ')+angles[a.angle][i]),el('blockquote',a.story));}
       if(ev.takes.length)raw.append(el('small',t('最多展示最近两条，不是投票结果。','Up to two recent takes, not a vote.')));}
      action.hidden=false;
+     offerNote(raw,{kind:r.kind,id:r.id});
     }catch(e){if(!show())return;if(e.status===404){groups[r.kind]=(groups[r.kind]||[]).filter(x=>x.id!==r.id);title.textContent=t('这个选择已经不再公开','This choice is no longer public');draw()}raw.textContent=e.status===404?t('原帖已不可见，不再展示旧依据。','The original is no longer visible. Its old evidence is not displayed.'):t('现在核对不了原帖。收起后可再试，不用旧内容代替。','Unable to check the original. Close and retry; no old evidence shown.');}
    };
   }
@@ -103,7 +194,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
    const read=url=>liveJson(url,signal);reveal.onclick=async()=>{held=true;turned=!turned;const v=++ver;reason.hidden=!turned;reveal.setAttribute('aria-expanded',String(turned));reveal.textContent=turned?t('收起价格参考','Hide price reference'):t('看看这件估了多少','See this item’s estimates')+' ↘';raw.replaceChildren();if(!turned)return;
     raw.textContent=t('正在核对原帖…','Checking the current listing…');
     try{const s=await loadReference(r.id,read);if(!live()||!raw.isConnected||!turned||v!==ver)return;
-      raw.replaceChildren();showDecision(raw,{s,lang:loc,read,onInvalid:invalid});}
+      raw.replaceChildren();showDecision(raw,{s,lang:loc,read,onInvalid:invalid});
+      if(!s.pending&&!r.sample&&!s.title.startsWith('【示例】')&&s.status==='consistent')offerNote(raw,{kind:'price',id:s.id,version:s.version});}
     catch(e){if(!live()||!raw.isConnected||v!==ver)return;invalid();if(e.status===404||e.status===409){
       groups.price=(groups.price||[]).filter(x=>x.id!==r.id);title.textContent=t('这份价格参考暂不可用','This price reference is unavailable');draw();}}
    };
@@ -128,7 +220,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}
  function draw(){if(!live())return;
-  const rows=active==='all'?interleave(groups):groups[active]||[];if(!held&&!spotlight.contains(document.activeElement)){const candidate=pinned?pinRow:active==='all'?rows.find(x=>!x.sample):rows[0];if(candidate&&candidate!==lead)feature(candidate);else if(!candidate){if(pinned&&pinError)unavailablePin();else if(!pinned&&active==='all')editorLead(!ready?'checking':fail.size?'unavailable':'start');else if(!ready||pinned){delete spotlight.dataset.editorLead;spotlight.dataset.kind='loading';spotlight.replaceChildren(el('p',t('正在核对公开内容…','Checking public sources…')))}else blank(active)}}
+  const rows=active==='all'?interleave(groups).filter(x=>!x.sample):groups[active]||[];if(!held&&!spotlight.contains(document.activeElement)){const candidate=pinned?pinRow:active==='all'?rows.find(x=>!x.sample):rows[0];if(candidate&&candidate!==lead)feature(candidate);else if(!candidate){if(pinned&&pinError)unavailablePin();else if(!pinned&&active==='all')editorLead(!ready?'checking':fail.size?'unavailable':'start');else if(!ready||pinned){delete spotlight.dataset.editorLead;spotlight.dataset.kind='loading';spotlight.replaceChildren(el('p',t('正在核对公开内容…','Checking public sources…')))}else blank(active)}}
   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(active===k)));
   list.replaceChildren();for(const r of rows.slice(0,9)){
    const row=el('article',null,'worth-row worth-source'),pick=el('button',r.title,'worth-pick'),path=link(t('直接去原帖 ↗','Open original ↗'),destinations(r,loc));
@@ -136,8 +228,10 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
    pick.onclick=()=>{if(pinned){pinned=null;history.replaceState(history.state,'','/?lang='+loc+'#home?view=price')}held=true;feature(r);const title=spotlight.querySelector('[data-worth-title]');title.tabIndex=-1;title.focus({preventScroll:true});spotlight.scrollIntoView({block:'center',behavior:'instant'})};
    row.append(el('small',sourceName(r)),pick,path);list.append(row)}
 
-  if(!rows.length&&ready){const c=el('p',null,'worth-empty');c.textContent=fail.size&&(active==='all'||fail.has(active))?t('暂时无法核对这一类内容，未使用旧内容填充。','Could not verify this selection; no old cards were substituted.'):t('这个选项下还没有可显示的公开内容。','No eligible public entries in this selection.');list.append(c)}
-  retry.hidden=!ready||!fail.size;retry.disabled=checking;status.textContent=!ready?t('正在核对三类公开内容…','Checking the three public sources…'):fail.size?t('部分来源暂不能核对。','Some sources could not be checked.'):t('按类型交错展示最近公开内容；不是热度榜，不把口味换算成价格。','Recent public entries alternate by type. This is not a popularity ranking or a price for taste.');
+  const practice=!rows.length&&ready&&active==='all'&&!fail.size;
+  if(practice)list.append(queueChoice(loc));
+  else if(!rows.length&&ready){const c=el('p',null,'worth-empty');c.textContent=fail.size&&(active==='all'||fail.has(active))?t('暂时无法核对这一类内容，未使用旧内容填充。','Could not verify this selection; no old cards were substituted.'):t('这个选项下还没有可显示的公开内容。','No eligible public entries in this selection.');list.append(c)}
+  retry.hidden=!ready||!fail.size;retry.disabled=checking;status.textContent=!ready?t('正在核对三类公开内容…','Checking the three public sources…'):fail.size?t('部分来源暂不能核对。','Some sources could not be checked.'):practice?t('这里还没有可展示的真实投稿。想看估价示例，可选「问价格，看参考」。','No eligible community entries here yet. Find practice examples under Price checks.'):t('按类型交错展示最近公开内容；不是热度榜，不把口味换算成价格。','Recent public entries alternate by type. This is not a popularity ranking or a price for taste.');
  }
  for(const k of kinds){const b=el('button',words[k]);b.type='button';b.dataset.worthFilter=k;buttons.set(k,b);b.onclick=()=>{pinned=null;active=k;held=false;history.replaceState(history.state,'','/?lang='+loc+'#home'+(k==='all'?'':'?view='+k));draw()};filters.append(b)}
  const pinnedInitial=pinned;

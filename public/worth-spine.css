@@ -62,3 +62,25 @@ body:has([data-compose]:not([hidden]) form) .chips,body:has([data-ask-box] form)
 
 .worth-contribution-link{display:block;width:fit-content;color:#e4ff98;font-weight:800;text-underline-offset:.2em;min-height:32px;padding:.2rem 0;align-content:center}
 @media(max-width:620px){.worth-room .worth-art.worth-fold{display:none}.worth-contribution-link{min-height:44px}}
+
+/* One-condition comparison. A short receipt keeps the first decision in view. */
+.worth-queue{max-width:46rem;margin:.6rem auto 1.2rem;padding:clamp(14px,3vw,28px);background:var(--worth-paper);color:var(--worth-ink);border-radius:16px;overflow-wrap:anywhere}
+.worth-queue .wq-top{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:space-between;align-items:center;padding-bottom:.85rem;border-bottom:1px dashed #7a8368;font:750 .8rem/1.5 system-ui}
+.wq-top strong{background:#ffdaaa;color:#412300;padding:5px 11px;border-radius:6px;font:800 .87rem/1.4 system-ui}
+.worth-queue[data-step=compare] .wq-top strong{background:var(--worth-acid)}
+.worth-room .worth-queue h2{font:850 clamp(1.4rem,3.3vw,2rem)/1.27 system-ui;color:var(--worth-ink);margin:1rem 0 .6rem;letter-spacing:-.03em}
+.worth-queue p{font:500 1rem/1.65 system-ui;color:#303629;margin:.75rem 0}
+.worth-queue .wq-receipt{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;padding:12px 15px;color:#242f1d;background:#e8eed9;border-inline-start:4px solid #5e702e;font:550 .96rem/1.5 system-ui}
+.wq-actions,.wq-next{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:.8rem 0}
+.wq-actions .wq-option,.wq-actions .wq-reset,.wq-next a{background:transparent;border:1px solid #42502a;min-height:46px;white-space:normal;display:inline-flex;align-items:center;justify-content:center;font:700 .96rem/1.4 system-ui;color:#263318;box-shadow:none;margin:0;padding:.65rem;border-radius:10px}
+.wq-actions .wq-option{flex:1 1 7rem}
+.wq-actions button:hover,.wq-actions button:focus-visible{background:var(--worth-acid)}
+.wq-actions .wq-reset,.wq-next a{border:none;text-decoration:underline;text-underline-offset:4px;padding:0 .25rem}
+.worth-queue .wq-next{border-top:1px dashed #7a8368;padding-top:.75rem;gap:4px 12px}
+.worth-queue small,.wq-message{font:550 .83rem/1.55 system-ui;color:#525d41}
+.wq-next small{width:100%}
+.wq-message input{width:100%;max-width:100%;background:white;color:#1e2617}
+.worth-queue :focus-visible{outline:3px solid #9d480b;outline-offset:2px}
+
+.worth-room .worth-queue h2{text-wrap:balance}
+.worth-queue>small{display:block;text-wrap:pretty}

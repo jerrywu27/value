@@ -1,0 +1,75 @@
+/* Small paper slip shared by the reading room and the field checklists. */
+.cn-card {
+ --cn-accent:#d4fb72;
+ --cn-text:#23291a;
+ display:block;
+ clear:both;
+ margin:1rem 0;
+ min-width:0;
+ color:var(--cn-text);
+ background:#f9f8e9;
+ border:1px solid #929982;
+ border-radius:12px;
+ overflow-wrap:anywhere;
+ text-align:left;
+ font:normal 1rem/1.55 system-ui,sans-serif;
+}
+.cn-card[hidden]{display:none}
+.cn-shelf{margin:0 0 1rem;border-color:#788460;background:#ecf2d9}
+.cn-card summary{
+ cursor:pointer;
+ text-align:start;
+ font-size:.97rem;
+ line-height:1.5;
+ font-weight:750;
+ min-height:46px;
+ padding:12px 14px;
+ color:inherit;
+}
+.cn-card>summary::marker,.cn-entry>summary::marker{color:#4d5e24}
+.cn-card[open]>summary{background:var(--cn-accent);border-radius:11px 11px 0 0}
+.cn-body{padding:clamp(10px,2vw,18px);border-top:1px dashed #77835f}
+.cn-card fieldset{min-width:0;border:0;margin:0 0 13px;padding:0;background:none}
+.cn-card legend{font:700 .92rem/1.6 system-ui;padding:0;margin:0 0 .38rem;color:var(--cn-text)}
+.cn-chips,.cn-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cn-card .cn-chip,.cn-card .cn-action,.cn-card .cn-link,.sheet .cn-link{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:auto;height:auto;min-height:44px;max-width:100%;margin:0;
+ color:var(--cn-text);background:#fffef5;
+ border:1px solid #858c75;border-radius:10px;
+ padding:.5rem .7rem;box-shadow:none;
+ font:650 .89rem/1.4 system-ui;
+ white-space:normal;cursor:pointer;
+ transform:none;text-decoration:none;
+}
+.cn-card .cn-chip{flex:1 1 auto}
+.cn-card .cn-chip[aria-pressed=true]{background:var(--cn-accent);border-color:#334021;box-shadow:inset 0 0 0 1px #334021}
+.cn-card .cn-action{background:var(--cn-text);color:white;border-color:var(--cn-text)}
+.cn-card .cn-link,.sheet .cn-link{
+ background:none;border:none;color:#3e5224;
+ text-decoration:underline;text-underline-offset:4px;padding-inline:.27rem;
+}
+.cn-card :focus-visible,.sheet .cn-link:focus-visible{outline:3px solid #a9490c;outline-offset:2px}
+.cn-card .cn-help,.cn-card .cn-status:not(:empty){
+ display:block;margin:.5rem 0;color:#4a533d;font:500 .82rem/1.55 system-ui;
+}
+.cn-card .cn-status:not(:empty){color:#41561c;font-weight:750}
+.cn-entry{padding:.3rem 0;border-bottom:1px dashed #828c6f}
+.cn-entry>summary{padding-inline:2px;font-size:.91rem}
+.cn-entry[open]{padding-bottom:1rem}
+.cn-card .cn-timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.4rem 0 .8rem}
+.cn-timeline div+div{padding-inline-start:.6rem;border-left:1px dashed #838967}
+.cn-timeline small,.cn-card .cn-timeline strong{display:block;font:600 .78rem/1.55 system-ui;color:#4e5a39}
+.cn-card .cn-timeline strong{font-weight:800;font-size:.97rem;color:var(--cn-text)}
+.cn-timeline div:last-child strong{color:#6c4218}
+.cn-card .cn-verdict,.cn-card .cn-prompt,.cn-card .cn-source{display:block;font:600 .89rem/1.5 system-ui;text-align:start;margin:.5rem 0;color:var(--cn-text)}
+.cn-card .cn-prompt{font-weight:450}
+.cn-card .cn-links{margin:0 0 .6rem}
+@media(max-width:460px){
+ .cn-card .cn-timeline{grid-template-columns:minmax(0,1fr);gap:4px}
+ .cn-timeline div,.cn-timeline div+div{border:none;padding:0;display:grid;grid-template-columns:34% minmax(0,1fr);align-items:baseline}
+ .cn-card .cn-links{gap:4px}
+}
+
+.cn-date{display:inline-block;font-size:.78rem;color:#535c44;font-weight:500;white-space:nowrap}
+.cn-entry summary{text-wrap:pretty}

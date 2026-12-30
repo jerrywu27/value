@@ -24,6 +24,8 @@ const published=await loadReference(price.id,call);assert.equal(published.count,
 const board=await call('/api/topics?lens=all');assert.ok(!board.lanes.pending.some(r=>r.id===price.id));
 assert(!JSON.stringify(published).includes('8391'));pass('same stable public price choice stays blind at four, reveals actual same-listing figures at five, never copies asking price or private input');
 if(process.env.RUN_BROWSER==='1'){
+const notes=spawn('python3',['scripts/choice-notes-browser.py',String(await mf.ready),q.id,note.id,price.id],{stdio:'inherit'});
+assert.equal(await new Promise((ok,no)=>{notes.once('exit',ok);notes.once('error',no)}),0);
 const ch=spawn('python3',['scripts/price-decision-browser.py',String(await mf.ready),price.id],{stdio:'inherit'});assert.equal(await new Promise((ok,no)=>{ch.once('exit',ok);ch.once('error',no)}),0);pass('price choice after reveal: two isolated browsers compare an offer privately, share only source ID, reject stale source, follow full evidence and return');}
 }finally{
 for(const item of [q,note])await call('/api/life/notes/'+item.id,{method:'DELETE',cookie:owner,ip});

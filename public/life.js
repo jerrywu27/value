@@ -1,5 +1,6 @@
 import {checkDraftFields} from './life-field-errors.js';
 import {signatureNode} from './worth-signature.js';
+import {facets} from './choice-tags.js';
 import {picker,entryTags} from './choice-tags-ui.js';
 import {publicationHeaders} from './publication-control.js';
 import {allowMutation,boundaryError,denial,localTextDraft,publicationLookup,writeGate} from './life-participation.js';
@@ -58,7 +59,12 @@ const list=$('[data-feed]');async function feed(cursor=null){
  }catch{if(ticket===seq)list.replaceChildren(el('p',t('暂时取不到实时内容，没有展示旧缓存。','Could not check live notes. No cached notes shown.')),button(t('再试一次','Retry'),()=>feed()))}
 }
 async function pulse(){const box=$('[data-pulse]');if(!box||box.closest('details:not([open])'))return;const ticket=++pulseSeq;box.replaceChildren();try{const v=await api('/api/life/pulse');if(ticket!==pulseSeq)return;box.append(el('p',v.topics.length?t('近 7 天最新 200 条公开实测中，同题作品数（不是人数或全网热搜）。','Counts of visible notes in the latest 200 from seven days, not people or external trends.'):t('这周还没有公开实测，不生成热榜。','No public notes this week, so no chart.')));v.topics.forEach(r=>{const line=el('p');line.append(anchor(topicBy(r.topic).title[i]+' · '+r.notes+t(' 条',' notes'),r.topic));box.append(line)})}catch{if(ticket===pulseSeq)box.textContent=t('暂时不能核对。','Could not verify current counts.')}}
-async function readDetail(){const box=$('[data-detail]');if(!box)return;const ticket=++detailSeq;const opening=ticket===1&&box.hasAttribute('data-initial-opening');if(!opening)box.replaceChildren();box.removeAttribute('data-initial-opening');try{const r=await api('/api/life/notes/'+detail);if(ticket===detailSeq){const back=$('[data-worth-return]');if(back)back.href='/?lang='+loc+'#home?view='+(r.kind==='question'?'question':'note');box.replaceChildren();const article=r.kind==='question'?circles.question(r):noteCard(r,true),slot=el('div');article.prepend(signatureNode(r.kind==='question'?'question':'note',loc));box.append(article);article.append(slot);void entryTags(slot,'life',r.id,loc)}}catch(e){if(ticket===detailSeq)box.replaceChildren(el('h1',e.status===404?t('这条实测已不可见','This note is unavailable'):t('暂时不能核对这条实测','Could not verify this note')),anchor(t('回去逛逛','Back to the feed'),''))}}
+async function readDetail(){const box=$('[data-detail]');if(!box)return;const ticket=++detailSeq;const opening=ticket===1&&box.hasAttribute('data-initial-opening');if(!opening)box.replaceChildren();box.removeAttribute('data-initial-opening');try{const r=await api('/api/life/notes/'+detail);if(ticket===detailSeq){const back=$('[data-worth-return]');if(back)back.href='/?lang='+loc+'#home?view='+(r.kind==='question'?'question':'note');box.replaceChildren();const article=r.kind==='question'?circles.question(r):noteCard(r,true),slot=el('div');article.prepend(signatureNode(r.kind==='question'?'question':'note',loc));box.append(article);article.append(slot);void entryTags(slot,'life',r.id,loc);
+ if(r.id===detail&&r.kind==='note'&&r.root==null&&uuid(r.id)){
+  void import('./choice-notes-ui.js').then(({mountNote})=>{
+   if(article.isConnected&&ticket===detailSeq)mountNote(article,{kind:'note',id:r.id},loc);
+  }).catch(()=>{ /* Reading and posting remain available. */ });
+ }}}catch(e){if(ticket===detailSeq)box.replaceChildren(el('h1',e.status===404?t('这条实测已不可见','This note is unavailable'):t('暂时不能核对这条实测','Could not verify this note')),anchor(t('回去逛逛','Back to the feed'),''))}}
 let scriptPromise;async function captcha(root,action,config){
  if(!config.turnstile.enabled)return {get:()=>'',reset:()=>{},remove:()=>{}};if(!config.turnstile.siteKey)throw Error('CAPTCHA');
  if(!window.turnstile){if(!scriptPromise)scriptPromise=new Promise((ok,no)=>{const s=el('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=ok;s.onerror=()=>{s.remove();scriptPromise=null;no(Error('CAPTCHA'))};document.head.append(s)});await scriptPromise}
@@ -67,7 +73,13 @@ let scriptPromise;async function captcha(root,action,config){
 let activeGate,formOpen=false,activeTopic=null,sending=false;const formBox=$('[data-compose]');
 function closeForm(){if(sending)return;composer++;activeGate?.destroy();activeGate=null;formBox.hidden=true;formBox.replaceChildren();formOpen=false;draftFocus?.focus()}
 function field(f,label,kind,max,required=true){const l=el('label',label),x=el(kind);if(max)x.maxLength=max;x.required=required;l.append(x);f.append(l);return x}
-async function openForm(which,trigger,thread=null){
+// A public checklist can suggest a topic, never a private decision or verdict.
+const followups={
+ queue:{tag:'time',heading:['那次排队，到底值不值？','Was the wait worth it?'],story:['等了多久？这段时间怎么过的？吃完以后，下次还愿意等吗？','How long did you wait? What did you do while waiting? Would you do it again?']},
+ 'tent-fit':{tag:'outdoors',heading:['两个人用过这顶帐篷之后','After sharing a tent'],story:['两张垫子怎么放？包最后放在哪儿？下次你会换什么？','Where did both sleeping pads and bags fit? What would you change next time?']},
+ 'one-painting':{tag:'culture',heading:['为一幅画出门之后','After the trip for one painting'],story:['你原本想看什么？到了现场，哪一刻让你觉得这趟值或不值？','What did you hope to see? What moment made the trip worthwhile or disappointing?']}
+};
+async function openForm(which,trigger,thread=null,followup=null){
  if(formOpen){formBox.scrollIntoView({block:'start'});formBox.querySelector('input,select')?.focus();return}
  formOpen=true;draftFocus=trigger;activeTopic=topicBy(which)||topicBy('open-eat');const ticket=++composer;formBox.hidden=false;formBox.replaceChildren();const f=el('form',null,'draft');f.append(el('small','W / FIELD NOTE'),el('h2',t('刚吃了、刚玩了，你说。','Just tried it? Tell us.')),el('p',t('只发你亲自体验的事，不必照着编辑点子做。别写联系方式、住址，别拍可辨认的路人。','Write from firsthand experience, with or without a prompt. No contact details, private addresses or identifiable bystanders.')));formBox.append(f);if(thread){f.querySelector('h2').textContent=circles.angles[thread.angle][i]+' · '+thread.title;f.querySelector('p').textContent=t('说说你的想法或具体经验。原题撤回时，接力也会停止公开。','Share your take or firsthand experience. Closing the question also closes its public takes.')}
  const sel=field(f,t('发到哪个话题','Choose a topic'),'select'),options=[...openTopics,...topics.filter(x=>x.id!=='crunch'||activeTopic.id===x.id),...currentEditions(serverNow())];if(activeTopic.editorial&&!options.some(k=>k.id===activeTopic.id))options.push(activeTopic);options.forEach(r=>{const o=el('option',r.title[i]);o.value=r.id;sel.append(o)});sel.value=activeTopic.id;if(thread){sel.disabled=true;sel.parentElement.hidden=true}
@@ -76,6 +88,20 @@ async function openForm(which,trigger,thread=null){
  if(thread){title.required=false;title.parentElement.firstChild.textContent=t('小标题（选填）','Short title (optional)');story.parentElement.firstChild.textContent=t('接一句：你的想法或做法（6–440 字）','Your take or approach (6–440 characters)');mood.parentElement.hidden=true}
  const pic=field(f,t('可选：加一张自己的照片','Optional: one photo you took'),'input',null,false);pic.type='file';pic.accept='image/png,image/jpeg,image/webp';pic.disabled=true;const pv=el('img');pv.hidden=true;pv.alt=t('尚未发布的本机预览','Unpublished local preview');const phinfo=el('small');f.append(pv,phinfo);const alt=field(f,t('有照片时请描述画面','Describe the photo if included'),'input',80,false);alt.parentElement.hidden=true;
  const tagPick=picker(f,loc);const art=coverPicker(f,{lang:loc,inputs:[title,story,sel],context:()=>({value:title.value+' '+story.value,lane:topicBy(sel.value)?.lane})});
+ if(followup){
+  f.querySelector('h2').textContent=followup.heading[i];
+  story.placeholder=followup.story[i];
+  const hint=el('p',t('只写你亲身经历的事。之前的选择不会带入投稿。','Write from your own experience. Your private choices are not included.'));
+  hint.dataset.noteStarter='';
+  const name=facets[followup.tag][i];
+  const add=button(t('加上公开标签「'+name+'」','Add public tag “'+name+'”'),()=>{
+   const chosen=tagPick.value();
+   tagPick.root.open=true;
+   if(!chosen.includes(followup.tag)&&chosen.length<3)tagPick.reset([...chosen,followup.tag]);
+   tagPick.root.querySelector('[data-choice-code="'+followup.tag+'"]')?.focus();
+  });
+  tagPick.root.before(hint,add);
+ }
  let base64=null,version=0,busy=false;const attempt=crypto.randomUUID();
  const cl=el('label',null,'check'),allow=el('input');allow.type='checkbox';allow.required=true;cl.append(allow,el('span',thread?t('我同意公开自己的想法及所选照片，有权分享。','I agree to publish my own take and selected photo, and have the rights to share them.'):t('我愿意公开以上文字及所选照片，确认是自己的体验、有权分享。','Publish the text and selected photo. This is my experience and I have the rights to share it.')));f.append(cl);
  const cr=el('div'),out=el('output'),buttons=el('div',null,'actions'),submit=el('button',thread?t('公开我的接力','Publish my take'):t('确认发布实测','Publish my note'));submit.type='submit';submit.disabled=true;const cancel=button(t('取消，不发布','Cancel without publishing'),closeForm);buttons.append(submit,cancel);f.append(cr,buttons,out);out.setAttribute('role','status');
@@ -121,7 +147,11 @@ if(detail)void readDetail();else afterComposer(()=>{void feed();void latestQuest
 if(ctx.nextCutover){const delay=Math.max(0,Number(ctx.nextCutover)-serverNow()+120);setTimeout(()=>{if(!formOpen&&!document.querySelector('[data-ask-box] form'))location.reload();else{status(t('这页的推荐期已变化。草稿保留；提交时会重新核对话题。','The editorial window changed. Your draft is preserved; the topic is checked again on submit.'));if(topic?.editorial&&editionState(topic,serverNow())!=='current')document.querySelectorAll('[data-create]').forEach(b=>b.disabled=true)}},Math.min(delay,2147483000))}
 
 // Explicit navigation from the contribution desk opens the existing composer only; no submit or data in the URL.
-if(location.hash==='#write'&&!ctx.topic&&!detail&&location.pathname.replace(/\/$/,'')==='/life')document.querySelector('[data-create]')?.click();
+if(location.hash==='#write'&&!ctx.topic&&!detail&&pathOnly==='/life'){
+ const start=$('[data-create]'),keys=new URLSearchParams(location.search).getAll('guide');
+ if(start&&keys.length===1&&Object.hasOwn(followups,keys[0]))void openForm(keys[0]==='queue'?'open-eat':'open-roam',start,null,followups[keys[0]]);
+ else start?.click();
+}
 if(location.hash==='#ask'&&location.pathname.replace(/\/$/,'')==='/life/circles')document.querySelector('[data-ask]')?.click();
 
 // Revalidate the opened public comparison on a return to the tab, without publishing or touching the private composer.
