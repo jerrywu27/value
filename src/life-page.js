@@ -1,3 +1,4 @@
+import {datedIssues} from './decisions/dated-issues.js';
 import {reviews,begin,cutoff} from './decisions/reviews.js';
 import {signature} from '../public/worth-signature.js';
 import {decisionPage} from './decisions/page.js';
@@ -26,7 +27,7 @@ export function lifePage(req,sandbox=false,now=Date.now(),initial=null){
  if(sandbox){headers['X-Community-Mode']='sandbox';headers['X-Robots-Tag']='noindex, nofollow'}
  const send=(body,status=200)=>new Response(req.method==='HEAD'?null:body,{headers,status});if(!['GET','HEAD'].includes(req.method)){headers.Allow='GET, HEAD';return send('Method not allowed',405)}if(!ok)return send('<meta charset="utf-8"><a href="/life/">今天整点啥 · Life desk</a>',404);
  const name=t('生活里的值不值','Everyday choices'),title=almanac?t('这几天，玩点什么？','The What-Now Almanac'):circles?t('街坊开题','The Question Table'):topic?topic.title[i]:item?t('朋友的一条生活实测','A friend’s field note'):name,desc=topic?topic.lead[i]:t('找一口好吃的，试一个怪点子，看看别人亲自试出了什么。','Find a bite, try a tiny adventure, see what others actually tried.'),link=(id)=>urlFor(id,loc);
- const seasonalSurface=almanac||!!topic?.editorial||!parts.length,cutover=seasonalSurface?Math.min(...[begin(reviews['new-year-library'].checked),cutoff(reviews['new-year-library'])].filter(x=>x>now),...editions.filter(v=>!v.paused).flatMap(v=>[Date.parse(v.start),Date.parse(v.end)]).filter(x=>x>now)):Infinity;
+ const seasonalSurface=almanac||!!topic?.editorial||!parts.length,cutover=seasonalSurface?Math.min(...datedIssues.flatMap(({guide:{id}})=>[begin(reviews[id].checked),cutoff(reviews[id])]).filter(x=>x>now),...editions.filter(v=>!v.paused).flatMap(v=>[Date.parse(v.start),Date.parse(v.end)]).filter(x=>x>now)):Infinity;
  const ed=editionPages({i,t,e,link,cover,now});
  const cards=topics.filter(r=>r.id!=='crunch').map((r,n)=>`<a class="poster ${r.lane}" data-editorial="${r.id}" data-lane="${r.lane}" href="${link(r.id)}"><div class="poster-art"><span>W / 0${n+1}</span>${cover(r.id)}</div><div class="poster-copy"><small>${t('编辑发起','Editorial prompt')} · ${lanes[r.lane][i]}</small><h3>${e(r.title[i])}</h3><span>${t('看点子与接力','Idea & field notes')} ↗</span></div></a>`).join('');
  const chips=['all',...Object.keys(lanes)].map((k,n)=>`<button type="button" disabled data-filter="${k}" aria-pressed="${!n}">${k==='all'?t('都逛逛','Everything'):lanes[k][i]}</button>`).join('');

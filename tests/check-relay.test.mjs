@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {decisionPage} from '../src/decisions/page.js';
 import {copy} from '../src/decisions/copy.js';
-import {libraryCopy} from '../src/decisions/library-issue.js';
+import {datedIssues} from '../src/decisions/dated-issues.js';
 import {cutoff,reviews} from '../src/decisions/reviews.js';
-const entries={...copy,'new-year-library':libraryCopy},base='https://example.test/life/check/';
+const entries={...copy,...Object.fromEntries(datedIssues.map(r=>[r.guide.id,r.copy]))},base='https://example.test/life/check/';
 const before=Date.parse('2026-12-30T12:00:00Z');
 const render=(id,s='',now=before)=>decisionPage(new Request(base+id+s),true,now);
-test('twelve stable public steps each open their real source and limit, not a private record',async()=>{
- const expected={'secondhand-phone':['activation','parts','battery'],'one-painting':['on-view','scroll','museum-visit'],'tent-fit':['floor','bags','headroom'],'new-year-library':['children','retrieval','documents']};
+test('registered stable public steps each open their real source and limit, not a private record',async()=>{
+ const expected={'whale-half-hour':['listening','entry','company'],'secondhand-phone':['activation','parts','battery'],'one-painting':['on-view','scroll','museum-visit'],'tent-fit':['floor','bags','headroom'],'new-year-library':['children','retrieval','documents']};
  for(const [id,d] of Object.entries(entries)){
   assert.deepEqual(d.branches.map(r=>r[4]),expected[id]);
   for(const lang of ['zh-CN','en'])for(const [label,head,step,j,key] of d.branches){

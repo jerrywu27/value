@@ -23,6 +23,8 @@ with sync_playwright() as w:
   if local:
    f.get_by_label('一句话标题').fill('一个招牌，三个看法');f.get_by_label('发生了什么').fill('我在安全的人行道停下，三种颜色刚好排在一起。');f.locator('[type=checkbox][required]').check();f.get_by_role('button',name='确认发布实测').click();expect(p.locator('[data-detail] h1')).to_have_text('一个招牌，三个看法');q.reload();q.get_by_role('link',name='一个招牌，三个看法').click();expect(q.locator('[data-detail]')).to_contain_text('三种颜色刚好排在一起');p.locator('[data-mine]').click();p.locator('.mine').get_by_role('button',name='撤回',exact=True).click();p.get_by_role('button',name='确认撤回，不能恢复').click();expect(p.locator('[data-detail] h1')).to_contain_text('已不可见');q.reload();expect(q.locator('[data-detail] h1')).to_contain_text('unavailable')
   else:f.get_by_role('button',name='取消，不发布').click()
+ elif p.locator('[data-timed-guide=checked]').count():
+  p.locator('[data-timed-guide=checked] a').first.click();expect(p.locator('[data-review-state=checked]')).to_be_visible()
  else:
   expect(p.locator('[data-empty-edition]')).to_be_visible();q.goto(base+'/life/now?lang=en');expect(q.locator('[data-empty-edition]')).to_be_visible()
  assert not writes and not errs,(writes,errs);br.close();print('ALMANAC real browsers:', 'two independent local users, active or honest empty state' if local else 'GET-only fixed preview, primary source and original lens, no submission')

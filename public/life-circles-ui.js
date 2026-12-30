@@ -29,7 +29,7 @@ export function circlesUI(d){const {i,t,$,el,button,anchor,api,post,field,captch
   thought.rows=3;thought.maxLength=180;thought.autocomplete='off';thought.spellcheck=false;thought.dataset.questionThought='';label.append(thought);
   const hint=el('p',t('选填。只留在本页，不保存、不发布，也不会跟着分享链接。','Optional. Only on this page; never stored, published or included in a share.'));
   hint.id='question-thought-hint';thought.setAttribute('aria-describedby',hint.id);
-  const turn=button(t('对照我的想法，看讨论','Compare my thought with the discussion'),()=>open(true),''),skip=button(t('看大家怎么做','See what others do'),()=>open(false));
+  const turn=button(t('对照我的想法，看讨论','Compare my thought with the discussion'),()=>open(true),''),skip=button(t('看大家怎么做','See what others do'),()=>open(true));
   turn.dataset.questionReveal='';skip.dataset.questionDiscuss='';for(const b of [turn,skip]){b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','question-discussion')}
   const choices=el('div',null,'actions');const scratch=el('details',null,'private-line');scratch.dataset.questionScratch='';const sum=el('summary',t('先写下我的想法（选填）','Jot down my thought (optional)'));scratch.append(sum,label,hint,turn);choices.append(skip);gate.append(choices,scratch);n.append(gate);
   const publicActions=el('div',null,'actions');publicActions.append(button(t('发给朋友接一句','Pass it to a friend'),()=>share('n/'+v.id,v.title,v.cover)),button(t('举报','Report'),ev=>report(n,v.id,ev.currentTarget)));n.append(publicActions);

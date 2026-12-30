@@ -6,3 +6,5 @@
 4. 季节内容进入现有当期或过刊区；过期的原分享保留，但页首、原始 HTML 分享摘要、复制的核对单都标明时效。第三方已缓存的旧预览无法由本站保证刷新。
 5. 旧常规清单到期会显示等待复核，给读者原文，不删除其可引用网址。本机或浏览器时间不能续期。当期归档不会发帖，不收集访问者画像。
 6. 2026-12-29 逐项复核：Apple 支持的二手检查与部件记录（不能仅凭“未知”断定假件）；故宫名画记的数字图、展览目录和官方票务入口（未确认原卷在展）；REI 零售商指南的人数标称不包含行李空间，无实测背书。上海图书馆官方元旦公告：上图东馆少儿借阅与整馆开放不同步，淮海路馆的参考索取和历史文献另有时段。来源 URL 置于每张单及本期作者文件，不复制原文或馆方图片。
+
+2026-12-30, Shanghai: checked MAP’s exhibition detail, current exhibition list and admissions page for the “half an hour / 22 minutes” issue. The museum lists the exhibition through 2027-02-21. The shorter Jan 7 editorial window is our review deadline, not a statement about closing night. After midnight Jan 8 (Asia/Shanghai) archive it, including shared single checks. No audio, exhibit images, ticket availability, queue time, or claim of attendance is reproduced. An original schematic clock represents the time budget, not the artwork.

@@ -4,6 +4,7 @@ export const reviews=Object.freeze({
  'secondhand-phone':{mode:'guide',checked:'2026-12-29',through:'2027-01-28'},
  'one-painting':{mode:'guide',checked:'2026-12-29',through:'2027-01-05'},
  'tent-fit':{mode:'guide',checked:'2026-12-29',through:'2027-02-27'},
+ 'whale-half-hour':{mode:'issue',checked:'2026-12-30',through:'2027-01-07'},
  'new-year-library':{mode:'issue',checked:'2026-12-29',through:'2027-01-01',endsAt:'2027-01-01T16:00:00+08:00'}
 });
 export const begin=day=>Date.parse(day+'T00:00:00+08:00');

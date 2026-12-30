@@ -31,13 +31,13 @@ async function render(app,id,locale){
  const body=el("div");body.dataset.invitationBody="";const heading=el("h1",t("独立估一次","Make an independent estimate"));page.append(heading,body);
  app.replaceChildren(page);const live=()=>page.isConnected;
  const sub=text=>el("p",text,"muted"),explore=()=>link(t("看看其他待估内容","Explore other listings"),"/?reveal=eligible&sort=near-reveal#discover");
- function state(msg,retry=false){const p=el("p",msg);p.setAttribute("role","status");body.replaceChildren(p);
+ function state(msg,retry=false){if(!heading.isConnected)page.prepend(heading);const p=el("p",msg);p.setAttribute("role","status");body.replaceChildren(p);
   if(retry)body.append(btn(t("重新核对内容","Reload current listing"),()=>routeFromHash()));
   body.append(explore(),link(t("先练习，不提交真实估价","Try price practice instead"),"#practice"));}
  function unavailable(){state(t("这份邀请已不可用，原帖可能下架或不可见。","This invitation is unavailable. The listing may have been removed."));}
  function receipt(p,result){
   const box=el("section",null,"inv-receipt");box.dataset.inviteReceipt="";const own=p.state==="owner";
-  const h=el("h2",own?t("这是你自己的内容","This is your own listing"):result?t("你的真实估价已提交","Your real estimate was submitted"):t("你已估过这条内容","You already estimated this listing"));h.tabIndex=-1;
+  heading.remove();const h=el("h1",own?t("这是你自己的内容","This is your own listing"):result?t("你的真实估价已提交","Your real estimate was submitted"):t("你已估过这条内容","You already estimated this listing"));h.tabIndex=-1;
   box.append(h,sub(own?t("不能估自己的帖子，可以转发独立邀请。","You cannot estimate your own listing; you can share an invitation."):t("个人报价不会公开，也不用再报一次。","Your individual estimate stays private. No need to bid again.")));
   if(result?.factorAccepted===false)box.append(sub(t("线索汇总人数已满，报价已保存，可选贡献未保存。","The clue cohort is full. Your estimate was saved; the optional contribution was not stored.")));
   if(result)box.append(el("p",result.revealed?t("群体结果已揭晓，可选择查看。","The community result is available when you choose to open it."):t("目前有 "+result.votes+" 份估价；达到 5 份才公开统计。",result.votes+" estimates so far; statistics are displayed at five.")));

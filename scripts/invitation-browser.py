@@ -30,11 +30,11 @@ with sync_playwright() as w:
  assert not any(m!='GET' or "/api/posts/" in u or "/api/me/" in u for m,u,_ in seen)
  if os.environ.get("INVITE_SCREENSHOTS"):r.screenshot(path="/tmp/worther-invited-guest.png")
  r.locator("#invite-amount").fill("191234.12");r.locator(".inv-form button").click()
- expect(r.locator("[data-invite-receipt]")).to_contain_text("真实估价已提交");expect(r.locator("[data-invite-receipt]")).to_contain_text("1 份估价")
+ expect(r.locator("[data-invite-receipt] h1")).to_be_focused();expect(r.locator("[data-invite-receipt] h1")).to_contain_text("真实估价已提交");expect(r.locator("[data-invite-receipt]")).to_contain_text("1 份估价")
  writes=[(u,v) for m,u,v in seen if m=="POST"];assert len(writes)==1 and writes[0][0].endswith("/api/posts/"+pid+"/bids")
  assert "invitationContext" in writes[0][1] and "191234.12" in writes[0][1]
  assert "191234" not in r.url
- r.reload();expect(r.locator("[data-invite-receipt]")).to_contain_text("已估过这条内容");expect(r.locator("#invite-amount")).to_have_count(0)
+ r.reload();expect(r.locator("[data-invite-receipt] h1")).to_contain_text("已估过这条内容");expect(r.locator("#invite-amount")).to_have_count(0)
  r.locator('[data-invite-receipt] a[href="#estimates"]').click();expect(r.locator(".estimate-page")).to_be_visible()
  # On a previously revealed post, new browser still obtains only clues.
  desktop=b.new_context(viewport={"width":1280,"height":850},locale="en",extra_http_headers={"CF-Connecting-IP":"192.0.2.195"})
