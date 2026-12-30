@@ -1,0 +1,61 @@
+/* All workrooms use the reading-room's daylight canvas. The foreground
+   states remain visible during client-side navigation and on first paint. */
+:root{--surface-2:var(--w-subtle);--accent:var(--w-accent)}
+body{line-height:1.58;background:var(--w-canvas);color:var(--w-ink)}
+.wrap{max-width:1080px;padding-inline:var(--w-gutter)}
+.site-mast{border-color:var(--w-line)}
+.site-mast .worth-word,.site-mast .worth-word span{color:var(--w-ink)}
+.site-mast .logo:hover{background:transparent}
+.site-mast #primary-navigation .atlas-primary .navbtn{font-weight:590;color:var(--w-muted);border-radius:0;background:none;border:0;border-bottom:2px solid transparent}
+body .site-mast #primary-navigation .atlas-primary .navbtn:is(.active,[aria-current=page]){color:var(--w-accent);background:transparent;border:0;border-bottom:2px solid var(--w-accent);box-shadow:none;font-weight:700}
+.site-mast #primary-navigation #language-toggle{color:var(--w-muted);background:none}
+.site-mast #atlas-toggle{color:var(--w-ink);border:1px solid var(--w-line);background:transparent;border-radius:7px}
+.site-mast #atlas-toggle:focus-visible{outline:3px solid var(--w-focus)}
+#sandbox-info,body:has(#app :is(.worth-room,.invitation-page)) #sandbox-info{background:none;color:var(--w-muted);border:0;border-inline-start:2px solid var(--w-line);border-radius:0;font-size:.78rem;font-weight:430;line-height:1.55;padding:0 9px}
+.nav-unread{background:var(--w-accent);color:var(--w-on-accent)}#atlas-dot{background:var(--w-accent)}
+body :is(button,input,select,textarea){font-family:inherit}
+button:hover,.gallery a:hover{filter:none;transform:none}
+button:enabled:hover,.secondary:hover{text-decoration:underline;text-underline-offset:.2em}
+.site-mast .logo:hover,.site-mast .navbtn:hover{text-decoration:none}
+.panel,.card,.inv-card,.creator-studio,.playground-hero,.play-home-ticket,.flip-ticket,.topic-hero,.play-real-panel,.market-control,.market-tile,.outcome-dialog{border-radius:var(--w-radius)}
+.panel .panel,.panel .card,.card .card{background:transparent;border-inline:0;border-radius:0;box-shadow:none}
+:where(button,.btn,input,textarea,select){border-radius:7px}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:var(--w-surface);border-color:var(--w-control);color:var(--w-ink)}
+input::placeholder,textarea::placeholder{color:var(--w-muted);opacity:1}
+:where(button,a,input,textarea,summary,select):focus-visible{outline:3px solid var(--w-focus);outline-offset:3px}
+button:disabled{cursor:not-allowed}
+:is(.hero,.studio-hero,.market-head,.topic-hero,.playground-hero,.discover-hero) h1,.detail-title{
+ font-size:var(--w-display);letter-spacing:-.04em;line-height:1.16;color:var(--w-ink);text-wrap:pretty
+}
+h1 em,.hero h1 em,.market-head h1 em,.studio-hero h1 em{color:inherit}
+.worth-context{padding-inline:0}
+.notice,.card .notice,.cold-start-panel,.inv-form,.taxonomy-dialog,.studio-paper,.evidence-body{background:var(--w-subtle);color:var(--w-ink)}
+.studio-hero{padding-top:12px}.creator-studio{background:var(--w-surface);border:1px solid var(--w-line);box-shadow:none}
+.studio-head :is(p,small),.studio-question small,.studio-questions .studio-question span{color:var(--w-muted)}
+.studio-links button:first-child,.playground .play-solid,.play-ticket-main{background:var(--w-accent);color:var(--w-on-accent)}
+.studio-links button+button,.playground .play-outline,.play-actions .play-link{background:transparent;color:var(--w-ink);border:1px solid var(--w-control)}
+.studio-questions{gap:0}.studio-question{background:transparent;border:0;border-top:1px solid var(--w-line);border-radius:0}
+.studio-question,.studio-question strong{color:var(--w-ink)}
+.playground-hero,.play-home-ticket,.topic-hero,.flip-ticket{border:1px solid var(--w-line);background:var(--w-surface);box-shadow:none;color:var(--w-ink)}
+.playground-hero:before,.play-home-ticket:before,.flip-ticket:after{background:none}.playground-hero .play-kicker,.play-kicker,.topic-kicker{color:var(--w-muted)}
+.play-panel,.play-real-panel,.play-demo-panel,.play-clue,.play-clue:nth-child(n){background:var(--w-surface);color:var(--w-ink);border:1px solid var(--w-line);border-radius:var(--w-radius)}
+.play-real-list article{border:0;border-top:1px solid var(--w-line);border-radius:0;background:none;padding-inline:0}
+.play-clue:nth-child(n) .play-card-meta span:first-child{background:transparent;color:var(--w-muted);border:0;padding-inline:0}
+:is(.price-practice,.price-duel,.dossier,.topic-page) :is(.pill,.eyebrow){color:var(--w-muted)}
+@media(max-width:620px){
+ .wrap{padding-inline:16px}
+ .section-title{align-items:flex-start;flex-wrap:wrap}
+ .playground-hero{grid-template-columns:minmax(0,1fr) 70px}
+ .studio-questions .studio-question{padding:8px 0;min-height:44px}
+}
+
+#playground-title:focus-visible{outline:0;box-shadow:inset 3px 0 var(--w-focus);padding-inline-start:10px}
+@media(forced-colors:active){#playground-title:focus-visible{outline:2px solid CanvasText}}
+
+
+.studio-links{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0}
+.studio-head h2{margin:7px 0;line-height:1.26}
+.studio-head p,.studio-question small,.playground-hero-copy p{line-height:1.6}
+.playground .playground-hero h1{margin:6px 0 10px;line-height:1.19}
+.playground-hero-copy>small{display:block;color:var(--w-muted);line-height:1.55;margin-top:5px}
+.studio-questions button+button{margin:0}

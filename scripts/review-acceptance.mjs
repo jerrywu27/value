@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {spawn} from 'node:child_process';
 import {lifePage} from '../src/life-page.js';import {reviews,cutoff} from '../src/decisions/reviews.js';
 const servers=[],origins=[],last=cutoff(reviews['new-year-library']),whale=cutoff(reviews['whale-half-hour']);
-const assets=new Map([['/worth-spine.css','text/css'],['/decision-sheet.css','text/css'],['/decision-sheet.js','text/javascript'],['/worther-mark.svg','image/svg+xml'],['/decision-art/new-year-library.svg','image/svg+xml'],['/decision-art/whale-half-hour.svg','image/svg+xml']]);
+const assets=new Map([['/worth-theme.css','text/css'],['/worth-spine.css','text/css'],['/decision-sheet.css','text/css'],['/decision-sheet.js','text/javascript'],['/worther-mark.svg','image/svg+xml'],['/decision-art/new-year-library.svg','image/svg+xml'],['/decision-art/whale-half-hour.svg','image/svg+xml']]);
 try{
  for(const now of [last-86400000,last-1900,last,whale-1900,whale]){
  const server=createServer(async(req,out)=>{try{

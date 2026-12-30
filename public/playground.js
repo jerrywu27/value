@@ -31,7 +31,7 @@ function render(app,locale){
  const live=()=>page.isConnected&&!signal.aborted;
  const hero=el("section",null,"playground-hero");
  const heroBody=el("div",null,"playground-hero-copy");
- heroBody.append(el("span","WORTHER / PRICE PLAY","play-kicker"));
+ heroBody.append(el("span",t("判断练习","Judgment practice"),"play-kicker"));
  const title=el("h1",t("今天玩什么？","What's worth playing?"));title.id="playground-title";title.tabIndex=-1;
  heroBody.append(title,el("p",t("给直觉过个秤。先猜，再看大家怎么想。","Weigh your intuition. Guess first, then see what the crowd thought.")),el("small",t("不下单、不付款、不赌钱。猜价只是练习。","No orders, payments or stakes. Guessing here is just practice.")));
  const mark=el("img",null,"play-mascot");mark.src="/play-mark.svg";mark.alt="";mark.width=180;mark.height=140;mark.decoding="async";

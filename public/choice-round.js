@@ -65,8 +65,7 @@ export function choiceRound(loc,invitation=null,onChange=null){
   const numbers=prompts.indexOf(subject)+1;
   box.dataset.step=initial?'before':complete?'compare':'after';
   box.dataset.prompt=subject.id;
-  box.style.setProperty('--wq-ink',subject.ink);
-  box.style.setProperty('--wq-paper',subject.paper);
+  // Subject colour lives in the illustration, never in the controls or page canvas.
   const src='/choice-art/'+subject.id+'.svg';
   if(art.getAttribute('src')!==src){art.hidden=false;art.src=src}
   tag.textContent=received?(complete?t('你和朋友','You and a friend')+' / '+subject.theme[i]:t('朋友邀你选 · 选完揭晓','Pick first, then compare'))

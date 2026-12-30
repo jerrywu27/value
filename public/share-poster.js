@@ -1,3 +1,4 @@
+import {palette} from './visual-palette.js';
 // Explicitly opened local poster studio. No uploads, analytics, external assets,
 // credentials in a poster, arbitrary creator prose, or opponent information.
 import QR from "./vendor/qr.js";
@@ -64,7 +65,7 @@ export function posterModel({origin,locale="zh-CN",option,sandbox=false,now=Date
  // Explicit projection: no private input/amount, title, room ID, role, score or
  // user's generated text, even if the caller's option object contains them.
  return {url,locale:en?"en":"zh-CN",kind,badge,lines,sub,band,scope,action,note,expiry,timestamp,host:new URL(url).host,
-   palette:kind==="estimate"?"#ffe8bc":result?"#ded4ff":"#ccff65",result,demo,sandbox};
+   palette:palette.surface,result,demo,sandbox};
 }
 async function fetchJson(path,signal,fixture){
  const res=await fetch(path,{credentials:"omit",cache:"no-store",signal,referrerPolicy:"no-referrer"});
@@ -117,14 +118,11 @@ async function loadMark(){
 async function makePNG(model){
  const image=await loadMark(),canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1440;
  const ctx=canvas.getContext("2d",{alpha:false});assert(ctx,"canvas unavailable");ctx.textBaseline="alphabetic";
- const ink="#16251a",muted="#3d5038",paper="#f9f8ed";
- ctx.fillStyle="#111b14";ctx.fillRect(0,0,1080,1440);fillRound(ctx,34,34,1012,1372,54,model.palette);
- // Original diagonal ticket marks, contained in border.
- ctx.save();ctx.beginPath();ctx.rect(48,48,984,692);ctx.clip();ctx.strokeStyle="#ffffff45";ctx.lineWidth=4;
- for(let i=600;i<1470;i+=60){ctx.beginPath();ctx.moveTo(i,48);ctx.lineTo(i-560,740);ctx.stroke();}ctx.restore();
+ const {ink,muted,subtle:paper}=palette;
+ ctx.fillStyle=palette.canvas;ctx.fillRect(0,0,1080,1440);fillRound(ctx,34,34,1012,1372,24,model.palette,palette.line);
  fit(ctx,"WORTHER  /  PRICE PLAY",84,112,820,32,ink,850);
- fillRound(ctx,84,145,912,72,16,ink);
- fit(ctx,model.scope,108,192,865,32,"#f1ffd6",760);
+ fillRound(ctx,84,145,912,72,12,palette.accent);
+ fit(ctx,model.scope,108,192,865,32,palette.surface,760);
  fit(ctx,model.badge,84,282,680,38,ink,750);
  ctx.drawImage(image,696,282,296,230);
  const size=model.locale==="en"?72:88;
@@ -133,12 +131,12 @@ async function makePNG(model){
  wrap(ctx,model.sub,84,570,910,36,48,ink,650);
  if(model.band){
   fillRound(ctx,84,642,912,77,18,ink);
-  fit(ctx,model.band,107,692,865,37,"#f1ffd6",750);
+  fit(ctx,model.band,107,692,865,37,palette.surface,750);
  }else{
   fit(ctx,model.kind==="estimate"?(model.sandbox?(model.locale==="en"?"TEST ESTIMATE":"体验区测试估价"):(model.locale==="en"?"REAL COMMUNITY ESTIMATE":"正式社区估价")):(model.locale==="en"?"NO STAKES · JUST PRACTICE":"无赌注 · 仅练习"),84,693,900,38,ink,750);
  }
- ctx.save();ctx.beginPath();ctx.setLineDash([13,12]);ctx.strokeStyle="#527238";ctx.lineWidth=3;ctx.moveTo(84,760);ctx.lineTo(996,760);ctx.stroke();ctx.restore();
- fillRound(ctx,68,790,944,450,34,paper,"#879a75");
+ ctx.save();ctx.beginPath();ctx.setLineDash([13,12]);ctx.strokeStyle=palette.control;ctx.lineWidth=3;ctx.moveTo(84,760);ctx.lineTo(996,760);ctx.stroke();ctx.restore();
+ fillRound(ctx,68,790,944,450,18,paper,palette.line);
  const matrix=qrMatrix(model.url),n=matrix.length,unit=Math.floor(400/(n+8));assert(unit>=3,"QR size");
  const side=unit*(n+8),qx=92+Math.floor((410-side)/2),qy=814+Math.floor((410-side)/2);
  ctx.fillStyle="#fff";ctx.fillRect(qx,qy,side,side);ctx.fillStyle="#121712";

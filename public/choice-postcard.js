@@ -1,3 +1,4 @@
+import {palette} from './visual-palette.js';
 // Only a vetted editorial prompt can enter this renderer. Nothing is uploaded.
 import {promptFor,choicePath} from './everyday-choices.js';
 import {qrMatrix} from './share-poster.js';
@@ -40,22 +41,22 @@ export async function postcard(id,loc,origin){
  const ctx=c.getContext('2d'),image=new Image();
  image.src='/choice-art/'+p.id+'.svg';
  await image.decode();
- ctx.fillStyle=p.paper;ctx.fillRect(0,0,c.width,c.height);
+ ctx.fillStyle=palette.canvas;ctx.fillRect(0,0,c.width,c.height);
  ctx.drawImage(image,120,90,840,640);
- ctx.textBaseline='top';ctx.fillStyle='#1c382d';
+ ctx.textBaseline='top';ctx.fillStyle=palette.ink;
  draw(ctx,'Worther',72,56,440,57,900,1);
- ctx.fillStyle=p.ink;draw(ctx,p.theme[i],620,74,395,36,750,1);
- ctx.fillStyle='#1c3028';
+ ctx.fillStyle=palette.muted;draw(ctx,p.theme[i],620,74,395,36,750,1);
+ ctx.fillStyle=palette.ink;
  draw(ctx,i?p.title[i]:splitClause(p.title[i]),70,745,935,78,850,2);
  draw(ctx,i?p.setup[i]:splitClause(p.setup[i]),73,961,918,42,500,3);
- ctx.fillStyle='#fffef8';ctx.fillRect(0,1142,1080,298);
- ctx.fillStyle='#1c382d';
+ ctx.fillStyle=palette.surface;ctx.fillRect(0,1142,1080,298);
+ ctx.fillStyle=palette.ink;
  draw(ctx,i?'Would you change your mind?':'换个条件，你还这样选吗？',70,1200,657,50,850,2);
  draw(ctx,i?'Scan to try both choices':'扫码选两次，看看哪里不一样',72,1340,650,34,550,1);
  const bits=qrMatrix(url),n=bits.length,unit=Math.floor(278/(n+8));
  if(unit<3)throw Error('QR too dense');
  const size=unit*(n+8),x0=900-Math.floor(size/2),y0=1291-Math.floor(size/2);
- ctx.fillStyle='#ffffff';ctx.fillRect(x0,y0,size,size);
+ ctx.fillStyle=palette.surface;ctx.fillRect(x0,y0,size,size);
  ctx.fillStyle='#101a14';
  bits.forEach((r,y)=>r.forEach((on,x)=>{if(on)ctx.fillRect(x0+(x+4)*unit,y0+(y+4)*unit,unit,unit)}));
  return new Promise((resolve,reject)=>c.toBlob(blob=>blob?resolve(blob):reject(Error('No PNG')),'image/png'));

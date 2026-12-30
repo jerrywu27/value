@@ -1,0 +1,10 @@
+# Worther daylight visual system
+
+The interface should leave room for a person to form their own judgment. Questions, firsthand accounts and independent valuations come from different sources; their provenance belongs in language and structure, not unrelated page palettes.
+
+- `public/visual-palette.js` is the source of the semantic colors for screens, the first no-script response and local share artwork. Run `node scripts/build-delivery.mjs` after editing it or the source shell. Keep generated theme and delivery artifacts in the same change.
+- Use the fog canvas, white reading surfaces, charcoal headlines and muted body text. Reserve botanical teal for the brand mark, primary action, current selection or keyboard focus. Price guesses before reveal and two equal choices must not imply a favored answer. Warnings and errors use their own text and colors.
+- Keep a small contextual illustration where it supports the question. Never recolor genuine user photos, hide “illustration, not a photo” labels, or replace a photo with a generated one. A shared invitation should still conceal the sender’s view unless they explicitly choose otherwise.
+- Do not turn every paragraph into a separate rounded card. Use a first-level reading surface, thin separators for rows, and one strong action beside a quieter alternative. Keep a gap between actions, allow long Chinese and English copy to wrap, and do not collapse a phone question to a half-column.
+- Standalone pages use the mark, locale switch and same three section destinations. Dated stories retain their article and shared step when toggling language. Dark mode is not currently offered; do not mix dark panels into individual routes as a substitute.
+- The browser acceptance script checks representative real routes at 320/390 Chinese and 1180 English against isolated D1 fixtures, including canvas consistency, full-width question cards, touch sizes, equal choice weight, keyboard operation and overflow. Node tests check readable semantic combinations and SSR links. These checks do not certify WCAG compliance or replace human visual/assistive-technology testing.

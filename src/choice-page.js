@@ -1,5 +1,6 @@
 import {choicePath,readInvitation} from '../public/everyday-choices.js';
-import {mark,iconHead} from '../public/worth-signature.js';
+import {mast} from './worth-chrome.js';
+import {iconHead} from '../public/worth-signature.js';
 
 // Only the first situation is public preview copy. No API, cookies, or visitor data.
 export function choicePage(url,loc,escape,sandbox){
@@ -21,13 +22,11 @@ export function choicePage(url,loc,escape,sandbox){
 <meta property="og:description" content="${setup}">
 <meta property="og:image" content="${escape(url.origin+art)}">
 <meta property="og:url" content="${escape(url.origin+choicePath(p.id,loc))}">
-${iconHead}<link rel="stylesheet" href="/worth-spine.css">
+${iconHead}<link rel="stylesheet" href="/worth-theme.css"><link rel="stylesheet" href="/worth-spine.css">
 <script type="module" src="/choice-invitation.js"></script>
 </head>
 <body class="choice-letter">
-<header><a href="${home}" id="brand-home" class="worth-word">${mark}Worther</a>
-${sandbox?'<small>'+t('体验区','Preview')+'</small>':''}
-<a href="${nextLang}" data-choice-lang>${t('EN','中文')}</a></header>
+${mast(loc,nextLang,{choice:true,sandbox})}
 <main class="worth-room" data-worth-room data-invitation>
 <div id="choice-letter">
 <article class="wq-static">

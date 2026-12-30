@@ -3,8 +3,8 @@
   <g stroke="#121b13" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <ellipse cx="91" cy="78" rx="79" ry="36" transform="rotate(-19 91 78)" stroke-dasharray="3 7" opacity=".65"/>
     <path d="M40 30 115 18l41 35-15 66-80 12-37-35 16-66Z" fill="#141b14"/>
-    <path d="m39 23 75-12 41 35-15 66-80 12-37-35 16-66Z" fill="#e5ffc1"/>
-    <path d="m114 11 41 35-39 5-2-40Z" fill="#b1a1ff"/>
+    <path d="m39 23 75-12 41 35-15 66-80 12-37-35 16-66Z" fill="#e1efea"/>
+    <path d="m114 11 41 35-39 5-2-40Z" fill="#85afa1"/>
     <circle cx="133" cy="32" r="5" fill="#171d17"/>
     <path d="M33 72c16-22 39-32 59-29 14 2 26 12 35 24-17 22-41 35-63 31-13-2-23-11-31-26Z" fill="#fffef4"/>
     <ellipse cx="79" cy="72" rx="18" ry="23" transform="rotate(-15 79 72)" fill="#121b13"/>

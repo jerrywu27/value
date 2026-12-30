@@ -12,7 +12,7 @@ function mount(slot,callbacks){
  let lastCat="";
  function update({force=false}={}){
   if(!section.isConnected)return;const d=read(),g=GUIDES[d.category]||GUIDES["闲置好物"];
-  if(force||lastCat!==d.category){lastCat=d.category;tag.textContent="W / CREATOR BRIEF  ·  "+at(g.tag);h.textContent=at(g.heading);
+  if(force||lastCat!==d.category){lastCat=d.category;tag.textContent=at(g.tag);h.textContent=at(g.heading);
    intro.textContent=t("三问只作提示。点问题会跳到你的原草稿，不会替你编事实。","Three prompts, not mandatory steps. Each opens the actual draft field; nothing is written for you.");
    start.textContent=t("直接写草稿 →","Go straight to my draft →");cat.textContent=t("调整内容分类 →","Change category →");reviewTitle.textContent=t("试映：陌生人估价前会看到什么？","Rehearse: what will a visitor see before the reveal?");
    shelf.replaceChildren();g.questions.forEach(([key,zh,en,description,help],i)=>{const b=el("button",null,"studio-question");b.type="button";b.dataset.studioField=key;b.onclick=()=>focus(key);b.append(el("span","0"+(i+1)),el("strong",t(zh,en)),el("small",t(description,help)));shelf.append(b);});}
