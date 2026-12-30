@@ -14,6 +14,10 @@
     if(clear)clearCreatorLocal();
     // Never put a key, session, owner hash or user content in storage/events.
     try{localStorage.setItem(CHANGE_SIGNAL,String(Date.now()))}catch{}
+    // Keep the active help and status visible after this tab changes identity.
+    if(document.querySelector('[data-space-group="access"][open]')){
+      try{history.replaceState({...history.state,resume:"access"},"")}catch{}
+    }
     location.reload();
   }
   window.addEventListener("storage",event=>{

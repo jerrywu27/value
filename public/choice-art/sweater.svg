@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
 <defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
-<rect width="420" height="320" fill="#ffe3df"/>
 <circle fill="#ffc1ae" cx="201" cy="156" r="129"/>
 <ellipse fill="#e5a490" cx="202" cy="282" rx="148" ry="12"/>
 <g transform="rotate(-9 201 161)">

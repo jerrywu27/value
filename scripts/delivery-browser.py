@@ -12,12 +12,12 @@ with sync_playwright() as pw:
  def nav(p,h):p.evaluate('(h)=>location.hash=h',h)
  c,p,req,err=fresh();p.goto(origin+'?lang=zh-CN#case=small-poster');expect(p.locator('[data-case-headline]')).to_be_visible()
  assert has(req,'community')==1 and not has(req,'space') and not has(req,'admin'),req
- nav(p,'space');expect(p.locator('#identity-center button').first).to_be_visible();assert has(req,'space')==1
- nav(p,'case=small-poster');expect(p.locator('[data-case-headline]')).to_be_visible();p.go_back();expect(p.locator('#identity-center button').first).to_be_visible()
+ nav(p,'space');p.locator("[data-space-group=access] > summary").click();expect(p.locator('#identity-center button').first).to_be_visible();assert has(req,'space')==1
+ nav(p,'case=small-poster');expect(p.locator('[data-case-headline]')).to_be_visible();p.go_back();p.locator("[data-space-group=access] > summary").click();expect(p.locator('#identity-center button').first).to_be_visible()
  assert has(req,'space')==1 and not has(req,'admin') and not err,(req,err)
  assert not any(path in ('/identity.js','/estimates.js','/watchlist.js') for _,path in req);c.close()
  c,p,req,err=fresh('en-US',1180);pat='**/delivery/space.*.js';p.route(pat,lambda route:route.fulfill(status=503,body='Unavailable'))
- p.goto(origin+'?lang=en#space');retry=p.locator('[data-route-retry]');expect(retry).to_be_visible();expect(p.locator('#identity-center')).to_have_count(0);p.unroute(pat);retry.click();expect(p.locator('#identity-center button').first).to_be_visible();assert not err,err;c.close()
+ p.goto(origin+'?lang=en#space');retry=p.locator('[data-route-retry]');expect(retry).to_be_visible();expect(p.locator('#identity-center')).to_have_count(0);p.unroute(pat);retry.click();p.locator("[data-space-group=access] > summary").click();expect(p.locator('#identity-center button').first).to_be_visible();assert not err,err;c.close()
  c,p,req,err=fresh();pat='**/delivery/community.*.js';p.route(pat,lambda route:route.fulfill(status=503,body='Unavailable'))
  p.goto(origin+'?lang=zh-CN#publish');retry=p.locator('[data-retry-load]');expect(retry).to_be_visible();expect(p.locator('#postForm')).to_have_count(0)
  assert not any('/api/me/' in path or method!='GET' for method,path in req),req

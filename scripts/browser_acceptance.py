@@ -100,6 +100,7 @@ with sync_playwright() as pw:
     q.wait_for_timeout(350)
     assert q.evaluate("localStorage.getItem('value_publish_draft_v1')") is None
     nav_to(q,"space")
+    q.locator("[data-space-group=posts] > summary").click()
     expect(q.locator('#creator-media-library')).to_be_hidden()
     expect(q.locator('#creator-posts')).to_contain_text('纯文字发布测试物品')
     expect(q.locator('[data-gallery-open]')).to_have_count(0)
@@ -143,6 +144,7 @@ with sync_playwright() as pw:
     # The independent identity center is reachable even when a legacy session
     # has been revoked. Key values remain synthetic and are never printed.
     nav_to(q,"space")
+    q.locator("[data-space-group=access] > summary").click()
     expect(q.locator('[data-identity-prepare="activate"]')).to_be_visible()
     q.locator('[data-identity-prepare="activate"]').click()
     expect(q.locator('[data-identity-code]')).to_be_visible()
@@ -160,6 +162,7 @@ with sync_playwright() as pw:
     cookie_row=next(c for c in q.context.cookies() if c["name"]=="value_owner")
     assert cookie_row['httpOnly'] and cookie_row['secure'] and cookie_row['value'].startswith('ws1_')
     nav_to(m,"space")
+    m.locator("[data-space-group=access] > summary").click()
     expect(m.locator('[data-identity-restore-panel]')).to_be_visible()
     if m.locator('[data-identity-restore-panel]').get_attribute('open') is None:m.locator('[data-identity-restore-panel] summary').click()
     m.locator('[data-identity-old]').fill(first)
@@ -179,6 +182,7 @@ with sync_playwright() as pw:
     assert m.evaluate("localStorage.getItem('value_creator_comment_drafts_v1')") is None
     assert m.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2')
     q.reload()
+    q.locator("[data-space-group=access] > summary").click()
     expect(q.locator('[data-identity-end]')).to_be_visible()
     expect(q.locator('[data-identity-prepare="activate"]')).to_have_count(0)
     expect(q.locator('[data-identity-restore-panel]')).to_be_visible()

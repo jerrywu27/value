@@ -223,6 +223,7 @@ with sync_playwright() as pw:
     print("PASS market watch, CSV/JSON, filtered discovery, scoped benchmarks and browser history")
     # This creator's mature fixture has five estimates and a 120 CNY median.
     p.goto(url + "#space")
+    p.locator("[data-space-group=posts] > summary").click()
     card = p.locator("[data-creator-card]").filter(has_text="隔离测试键盘").first
     card.locator("[data-outcome-edit]").click()
     d = p.locator("#outcome-dialog")
@@ -250,6 +251,7 @@ with sync_playwright() as pw:
     expect(panel.locator("summary")).to_have_text("Creator-reported outcome")
     expect(panel).to_contain_text("Reported sale minus median")
     nav_to(p,"space")
+    p.locator("[data-space-group=posts] > summary").click()
     journal = p.locator("#creator-outcomes")
     journal.locator("summary").click()
     expect(journal).to_contain_text("Sharing enabled after reveal")
@@ -264,6 +266,7 @@ with sync_playwright() as pw:
     expect(panel).to_contain_text("No shared outcome.")
     print("PASS bilingual narrow-screen editor, private ledger, explicit public sharing, frozen median and withdrawal")
     nav_to(p,"space")
+    p.locator("[data-space-group=posts] > summary").click()
     card.locator("[data-evidence-edit]").click()
     e = p.locator("#evidence-dialog")
     expect(e).to_contain_text("Edit valuation evidence")
@@ -309,6 +312,7 @@ with sync_playwright() as pw:
     pause=p.request.post(url.rstrip("/")+"/api/me/posts/"+target+"/status",headers=fixture_headers,data={"status":"closed"})
     assert pause.ok, (pause.status,pause.text())
     nav_to(w,"space")
+    w.locator("[data-space-group=saved] > summary").click()
     root=w.locator("#saved-posts")
     row=root.locator("[data-watch-id='"+target+"']")
     expect(row).to_contain_text("unavailable")
@@ -343,6 +347,7 @@ with sync_playwright() as pw:
     assert "q=" not in w.url and "reveal=" not in w.url
     assert w.evaluate("document.documentElement.scrollWidth <= innerWidth")
     nav_to(p,"space")
+    p.locator("[data-space-group=posts] > summary").click()
     card=p.locator("[data-creator-card]").filter(has_text="隔离测试键盘").first
     card.locator("[data-intake-manage]").click()
     settings=p.locator("#intake-dialog")
@@ -479,6 +484,7 @@ with sync_playwright() as pw:
     other_visitor.close()
     print("PASS two independent visitors, mobile bulk selection, cancel, confirm and private decline receipts")
     nav_to(p,"space")
+    p.locator("[data-space-group=posts] > summary").click()
     card.locator("[data-intake-manage]").click()
     expect(settings).to_contain_text("已开启意向")
     p.once("dialog",lambda d:d.accept())

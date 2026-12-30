@@ -76,6 +76,10 @@ export function choiceRound(loc,invitation=null,onChange=null){
    :received?t(['两次都不一样','有一次选得一样','两次都选到一起了'][Number(received[0]===first)+Number(received[1]===last)],
     ['Different both times','One match out of two','You agreed both times'][Number(received[0]===first)+Number(received[1]===last)])
    :first===last?t('你没改主意。','Same choice, twice.'):t('这一次，你改了主意。','You changed your mind.'));
+  if(initial&&!i&&subject.title[i].includes('，')){
+   const split=subject.title[i].indexOf('，')+1;
+   title.replaceChildren(node('span','wq-line',subject.title[i].slice(0,split)),node('span','wq-line',subject.title[i].slice(split)));
+  }
   const reflection=received?subject.together:first===last?subject.tip:subject.rethink;
   const body=node('p','wq-copy',initial?subject.setup[i]:complete?reflection[i]:subject.twist[i]);
   const controls=node('div','wq-actions');

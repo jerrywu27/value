@@ -175,6 +175,8 @@ try {
     const {spawn}=await import("node:child_process");
     const choices=spawn("python3",["scripts/choice-round-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise((ok,no)=>{choices.once("exit",ok);choices.once("error",no)}),0);
+    const surfaces=spawn("python3",["scripts/surface-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((ok,no)=>{surfaces.once("exit",ok);surfaces.once("error",no)}),0);
     const child=spawn("python3",["scripts/preview-browser.py",String(await mf.ready)],{stdio:"inherit",env:{...process.env,TEST_COMMENTER:voters[1].split("=")[1],TEST_COMMENT_ID:comment.id,TEST_OWNER:owner.split("=")[1],TEST_WATCHER:viewer.split("=")[1],TEST_WATCH_POST:extra.id,TEST_INTENT_POST:id}});
     assert.equal(await new Promise(resolve=>child.on("exit",resolve)),0);
     const routeBrowser=spawn("python3",["scripts/route-browser.py",String(await mf.ready),id],{stdio:"inherit"});

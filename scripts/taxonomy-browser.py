@@ -31,6 +31,7 @@ with sync_playwright() as w:
  p.locator("#filter").select_option("技能服务");expect(p.locator("#subcategoryFilter")).to_have_value("")
  assert "subcategory=goods-digital" not in p.url
  p.goto(url+"#space")
+ p.locator("[data-space-group=posts] > summary").click()
  button=p.locator('[data-taxonomy-edit="'+legacy+'"]');expect(button).to_be_visible();button.click()
  d=p.locator(".taxonomy-dialog");expect(d.locator("select")).to_have_value("")
  d.locator("select").select_option("goods-home");d.locator("button[type=submit]").click();expect(d).to_have_count(0)

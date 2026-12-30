@@ -10,6 +10,7 @@ with sync_playwright() as w:
   ctx.add_cookies([{"name":"value_owner","value":session,"url":url,"httpOnly":True}])
   p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
   p.goto(url+"?lang="+lang+"#space")
+  p.locator("[data-space-group=posts] > summary").click()
   root=p.locator("#creator-experiments")
   trigger=p.locator('[data-experiment-start="'+pid+'"]')
   expect(trigger).to_be_visible();trigger.click()

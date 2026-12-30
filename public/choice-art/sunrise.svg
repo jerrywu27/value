@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
 <defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
-<rect width="420" height="320" fill="#eee6fa"/>
 <defs><linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#9989d2"/><stop offset=".5" stop-color="#f2abb0"/><stop offset=".66" stop-color="#ffda92"/></linearGradient></defs>
 <clipPath id="sky"><path d="M56 263v-83a154 154 0 0 1 308 0v83Z"/></clipPath>
 <g clip-path="url(#sky)">

@@ -3,7 +3,7 @@ import json,os,statistics,sys
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 url,fixture,label,repeats=sys.argv[1:];assert urlsplit(url).hostname=="127.0.0.1"
-cases=[("case","#case=small-poster","[data-case-headline]"),("discover","#discover","#results [data-open-post]"),("publish","#publish","[data-studio-start]"),("space","#space","#identity-center button")]
+cases=[("case","#case=small-poster","[data-case-headline]"),("discover","#discover","#results [data-open-post]"),("publish","#publish","[data-studio-start]"),("space","#space","[data-space-group=access] > summary")]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_EXECUTABLE'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for name,route,target in cases:

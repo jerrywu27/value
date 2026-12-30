@@ -44,6 +44,28 @@ async function liveJson(path,routeSignal){
  try{const r=await fetch(path,{signal:req.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error('unavailable'),{status:r.status});return await r.json()}finally{clearTimeout(timer);routeSignal.removeEventListener('abort',stop)}
 }
 let ctrl;
+// A reader has to request a source check. Never include titles or private
+// observations in the initial summary, even on the personal page.
+function attachNotes(ui,before,loc,signal){
+  ui.mountShelf(before,loc,signal,async row=>{
+   if(row.kind==='price'){
+    const value=await loadReference(row.id,url=>liveJson(url,signal));
+    if(value.pending||value.version!==row.version||value.status!=='consistent')throw Object.assign(Error(),{status:409});
+    return value.title;
+   }
+   const detail=await liveJson('/api/life/notes/'+row.id,signal);
+   sourceEvidence(row.kind,row.id,detail,{items:[]});
+   return detail.title;
+  });
+}
+export function personalNotes(before,loc){
+ ctrl?.abort();
+ ctrl=new AbortController();
+ const {signal}=ctrl;
+ void import('./choice-notes-ui.js').then(ui=>{
+  if(before.isConnected&&!signal.aborted)attachNotes(ui,before,loc,signal);
+ }).catch(()=>{});
+}
 function render(app,loc,requested='all',pinned=null,onPublicSettled){
  ctrl?.abort();ctrl=new AbortController();const signal=ctrl.signal,i=loc==='en'?1:0,t=(a,b)=>t2(i,a,b),start=k=>'/life/'+k+'?lang='+loc;
  const wrap=el('div',null,'worth-room');wrap.dataset.worthRoom='';wrap.dataset.homeEntry='';app.replaceChildren(wrap);
@@ -78,20 +100,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
    if(ui&&!signal.aborted&&parent.isConnected)ui.mountNote(parent,source,loc);
   });
  }
- // Saved sources are resolved only on a reader's explicit request. Never
- // substitute another price revision or the title of a withdrawn post.
  if(!pinned)void notes.then(ui=>{
-  if(!ui||signal.aborted||!wrap.isConnected)return;
-  ui.mountShelf(spotlight,loc,signal,async row=>{
-   if(row.kind==='price'){
-    const value=await loadReference(row.id,url=>liveJson(url,signal));
-    if(value.pending||value.version!==row.version||value.status!=='consistent')throw Object.assign(Error(),{status:409});
-    return value.title;
-   }
-   const detail=await liveJson('/api/life/notes/'+row.id,signal);
-   sourceEvidence(row.kind,row.id,detail,{items:[]});
-   return detail.title;
-  });
+  if(ui&&!signal.aborted&&wrap.isConnected)attachNotes(ui,shortcut,loc,signal);
  });
  const more=el('nav',null,'worth-footpaths');more.setAttribute('aria-label',t('接下来去哪里','Where next'));wrap.append(more);
  const links=[[t('看亲历','Field notes'),start(''),'lifeLink'],[t('看看当期编辑选题','Browse the current editorial issue'),start('now'),'nowLink'],[t('我也想问','Ask a question'),'/?lang='+loc+'#contribute','contributeLink'],[t('打开估价工作台','Open the valuation desk'),'/?lang='+loc+'#valuation','valuationDesk'],[t('练练判断，再回来','Practise making a judgment'),'/?lang='+loc+'#playground','playLink'],[t('看看哪些价值被留下','See what creators chose to preserve'),'/museum/?lang='+loc,'museumLink']];
@@ -204,6 +214,26 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  }
  refreshSources(Object.keys(endpoint));
 }
-function contribute(app,loc){const en=loc==='en',t=(a,b)=>en?b:a,box=el('section',null,'worth-room worth-contribute');app.replaceChildren(box);box.append(el('h1',t('这次想聊什么？','What’s on your mind?')));
- for(const [label,why,url] of [[t('我想问问大家','I have a question'),t('抛一个有分歧的生活选择，不用标价。','Ask about a choice people see differently. No price needed.'),'/life/circles?lang='+loc+'#ask'],[t('我亲自试过','I tried it myself'),t('讲一个细节、适用条件，或者你为什么不会再来。','Share a detail, a condition or why you would skip it next time.'),'/life/?lang='+loc+'#write'],[t('我想知道值多少钱','I need a price reference'),t('写清物品或服务的规格，由别人独立盲估。','Describe the item or service. Others estimate independently.'),'/?lang='+loc+'#publish']]){const row=el('article',null,'worth-row'),kind=url.includes('#ask')?'question':url.includes('#write')?'note':'price',a=link(label+' →',url,'worth-contribution-link');row.append(a,el('span',why),signatureNode(kind,loc));box.append(row)}}
+function contribute(app,loc){
+ const t=(zh,en)=>loc==='en'?en:zh;
+ const box=el('section',null,'worth-room worth-contribute');
+ box.append(el('h1',t('这次想聊什么？','What’s on your mind?')));
+ const paths=[
+  ['question', '/life/circles?lang='+loc+'#ask', t('我想问问大家','I have a question'),
+    t('说说你在犹豫什么，听听别人会怎么选。','Share a choice you’re unsure about and see what others would do.')],
+  ['note', '/life/?lang='+loc+'#write', t('我亲自试过','I tried it myself'),
+    t('讲讲你做了什么，下次还会不会这样选。','What did you try? Would you choose it again?')],
+  ['price', '/?lang='+loc+'#publish', t('我想知道值多少钱','I need a price reference'),
+    t('写明物品或服务的细节，请大家独立估价。','Describe the item or service. Others estimate independently.')]
+ ];
+ for(const [kind,url,label,why] of paths){
+  const row=el('article',null,'worth-row'),illustration=el('img');
+  illustration.src='/decision-art/start-'+kind+'.svg';
+  illustration.alt='';
+  illustration.width=illustration.height=74;
+  row.append(illustration,link(label+' →',url,'worth-contribution-link'),el('span',why),signatureNode(kind,loc));
+  box.append(row);
+ }
+ app.replaceChildren(box);
+}
 if(typeof window!=='undefined')window.ValueWorth={render,contribute,stop(){ctrl?.abort()}};

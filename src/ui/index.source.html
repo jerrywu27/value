@@ -131,7 +131,7 @@
     .price-legend span { display:inline-flex; align-items:center; gap:5px; }
     .price-legend i { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--lime); }
     .price-legend .average-key { background:var(--w-surface); }
-    .skip-link { position:absolute; z-index:20; top:10px; left:10px; padding:10px 14px; border-radius:10px; background:var(--lime); color:var(--w-ink); font-weight:800; transform:translateY(-160%); }
+    .skip-link { position:absolute; z-index:20; top:10px; left:10px; padding:10px 14px; border-radius:10px; background:var(--lime); color:var(--w-on-accent); font-weight:800; transform:translateY(-160%); }
     .skip-link:focus { transform:translateY(0); }
     :focus-visible { outline:3px solid var(--lime); outline-offset:3px; }
     @media (prefers-reduced-motion:reduce) {
@@ -184,7 +184,7 @@
     .gallery-library-item img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:7px; background:var(--w-surface)}
     .gallery-library-item input { align-self:flex-start; width:18px; height:18px }
     @media(max-width:760px) { .space-intro { grid-template-columns:1fr 1fr } }
-    .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--lime); color:var(--w-ink); padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
+    .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--lime); color:var(--w-on-accent); padding:10px 16px; border-radius:12px; font-weight:700; display:none; z-index:5; max-width:calc(100vw - 32px); text-align:center }
     @media(max-width:760px) {
       .wrap { padding:16px }
       header { align-items:flex-start; flex-direction:column; gap:12px }
@@ -318,7 +318,7 @@
 .estimate-row h2 { margin:14px 0 18px; overflow-wrap:anywhere; flex:1 }
 .estimate-row h2 a:hover { color:var(--lime) }
 .estimate-state { color:var(--muted); font-size:12px; border:1px solid var(--line); border-radius:24px; padding:3px 9px }
-.estimate-state.fresh { background:var(--lime); color:var(--w-ink); font-weight:700 }
+.estimate-state.fresh { background:var(--lime); color:var(--w-on-accent); font-weight:700 }
 .estimate-prices { display:grid; grid-template-columns:1fr 1fr; gap:8px; border-block:1px solid var(--line); padding-block:14px; color:var(--muted); font-size:13px }
 .estimate-prices strong { display:block; color:var(--text); font-size:clamp(17px,2.4vw,25px); overflow-wrap:anywhere }
 .estimate-progress,.estimate-gap { display:flex; align-items:center; gap:16px; font-size:14px; margin:14px 0 0; min-height:22px }
@@ -1374,7 +1374,7 @@ function applyChromeLocale() {
   const banner = document.querySelector("#sandbox-info");
   if (banner) banner.textContent = uiLocale === "en"
     ? "Test space · Posts are public and may be cleared. Samples are simulated. Don’t enter personal details."
-    : "体验区 · 投稿公开、可能清空；【示例】为模拟内容。请勿填写个人信息。";
+    : "体验区 · 示例为模拟，公开投稿可能清空。勿填个人信息。";
   const footer = document.querySelector("#footer-copy");
   if (footer) footer.textContent = copy.footer;
   const admin = document.querySelector("#admin-footer-button");
@@ -1683,9 +1683,9 @@ function go(page, id, section = "") {
 }
 
 function updateNavigation(page) {
-  const ctx=document.querySelector("#worth-breadcrumb"),en=uiLocale==="en",t=(a,b)=>en?b:a;ctx.replaceChildren();ctx.hidden=bootPending||catalogOnly||page==="home";
+  const ctx=document.querySelector("#worth-breadcrumb"),en=uiLocale==="en",t=(a,b)=>en?b:a;ctx.replaceChildren();ctx.hidden=bootPending||catalogOnly||["home","space","contribute"].includes(page);
   if(!ctx.hidden){const price=["discover","valuation","publish","detail","invite","rank","market","compare","dossier","topics","creator","openCall","museumDesk","practice","playground","case","duel"].includes(page);
-   const label=["practice","duel","playground","case"].includes(page)?t("练判断 · 不计入估价","Practice · not a price estimate"):["market","compare","dossier","topics"].includes(page)?t("找依据 · 比较与讨论","Evidence · research & discussion"):price?t("问价格 · 独立估价","Price questions · estimate for yourself"):page==="contribute"?t("贡献问题或依据","Contribute a question or evidence"):t("我的记录与工具","My records & tools");
+   const label=["practice","duel","playground","case"].includes(page)?t("练判断 · 不计入估价","Practice · not a price estimate"):["market","compare","dossier","topics"].includes(page)?t("找依据 · 比较与讨论","Evidence · research & discussion"):price?t("问价格 · 独立估价","Price questions · estimate for yourself"):t("我的记录与工具","My records & tools");
    const a=document.createElement("a");a.href="/?lang="+uiLocale+"#home"+(price?"?view=price":"");a.textContent=t("回判断现场","Back to choices");a.dataset.worthReturn="";ctx.append(a,document.createTextNode(" / "+label));}
 
   document.querySelectorAll("nav [data-page]").forEach(button => {
@@ -5789,19 +5789,40 @@ document.addEventListener("click", async event => {
 });
 // delivery:space renderSpace start
 async function renderSpace() {
-  app.innerHTML = `<section class="hero"><h1>你的内容，<br><em>随时找回来。</em></h1><p>收藏值得反复比较的内容、关注优质创作者，并继续查看最近浏览过的估价。收藏与关注保存在云端；最近浏览记录保存在当前浏览器。</p></section>
-    <div class="actions" style="margin:0 0 18px"><button type="button" class="secondary" data-go="estimates">回看我的估价与揭晓结果 ↗</button><button type="button" class="secondary" data-go="discussions">${uiLocale === "en" ? "My discussions" : "我的讨论与回复"} ↗</button>
-      <button type="button" class="secondary" data-go="subscriptions">${uiLocale==="en"?"My searches":"我的订阅"} ↗</button></div>
-    <div class="space-intro">
-      <div class="space-stat"><span class="muted">已收藏</span><strong id="saved-count">0</strong><span class="muted">条内容</span></div>
-      <div class="space-stat"><span class="muted">最近浏览</span><strong id="recent-count">0</strong><span class="muted">条记录</span></div>
+  const label=(zh,en)=>uiLocale==="en"?en:zh;
+  const headers={
+    saved:[label("我的收藏","Saved"),"M6 4h12v17l-6-4-6 4z"],
+    recent:[label("最近看过","Recently viewed"),"M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v6l4 2"],
+    posts:[label("我的发布","My listings"),"M4 20h5l12-12-5-5L4 15zM13 6l5 5"],
+    inbox:[label("消息与评论","Messages & comments"),"M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M8 9h8m-8 4h5"],
+    people:[label("关注与发现","Following & discovery"),"M4 19c0-6 12-6 12 0m-2-11a4 4 0 1 1-8 0 4 4 0 1 1 8 0m6 11c0-3-1-5-4-5m1-10q6 4 0 8"],
+    profile:[label("公开主页","Public profile"),"M3 6h18v13H3zM14 10h4m-4 4h2m-5 2q-3-4-5 0m4-6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"],
+    access:[label("身份与备份","Identity & backup"),"M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"]
+  };
+  const group=(key,counter="")=>{
+    const [name,shape]=headers[key];
+    return '<details data-space-group="'+key+'"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shape+'"/></svg>'+name+
+      (counter?'<span id="'+counter+'">…</span>':'')+'</summary>';
+  };
+  app.innerHTML = `<section class="personal-index">
+    <h1>${label("我的记录","My space")}</h1>
+    <div class="personal-links">
+      <button type="button" data-go="estimates">${label("我的估价","Estimates")}</button>
+      <button type="button" data-go="discussions">${label("我的讨论","Discussions")}</button>
+      <button type="button" data-go="subscriptions">${label("我的订阅","Searches")}</button>
     </div>
-    <section class="panel space-section" id="identity-center" data-identity-content></section>
-    <details id="creator-benchmarks"></details>
-    <a class="secondary" data-museum-desk-link href="#museum-desk">${uiLocale==="en"?"My exhibit staging desk →":"我的展品候场台 →"}</a>
-    <details id="creator-outcomes"></details>
-    <details id="creator-experiments" data-experiment-desk></details>
-    <details id="intent-hub" data-intent-content></details>
+    ${group("saved","saved-count")}
+    <section class="panel space-section" id="watchlist-section">
+      <div id="saved-posts" data-watchlist><div class="empty">正在整理收藏…</div></div>
+    </section>
+    </details>
+    ${group("recent","recent-count")}
+    <section class="panel space-section">
+      <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
+      <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
+    </section>
+    </details>
+    ${group("posts")}
     <section class="panel space-section">
       <div class="section-title"><h2>创作者中心</h2><div class="actions"><button class="secondary" type="button" data-creator-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-export="json">导出 JSON</button></div></div>
       <div class="space-intro" style="margin:0 0 14px">
@@ -5815,6 +5836,25 @@ async function renderSpace() {
         <button class="space-stat secondary" type="button" data-creator-status-shortcut="hidden"><span class="muted">平台隐藏</span><strong id="creator-status-hidden">—</strong><span class="muted">条 · 点击筛选</span></button>
         <button class="space-stat secondary" type="button" data-creator-status-shortcut="deleted"><span class="muted">已删除</span><strong id="creator-status-deleted">—</strong><span class="muted">条 · 点击筛选</span></button>
       </div>
+      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div class="space-intro" id="creator-performance-summary" aria-live="polite" style="margin:0 0 14px"><div class="space-stat"><span class="muted">筛选内容</span><strong id="creator-performance-count">—</strong><span class="muted">条（已加载）</span></div><div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-performance-views">—</strong><span class="muted">次（已加载）</span></div><div class="space-stat"><span class="muted">收到估价</span><strong id="creator-performance-votes">—</strong><span class="muted">份（已加载）</span></div><div class="space-stat"><span class="muted">单条平均估价</span><strong id="creator-performance-average">—</strong><span class="muted">份（已加载）</span></div></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
+    <details id="creator-outcomes"></details>
+    <details id="creator-experiments" data-experiment-desk></details>
+    <details id="creator-benchmarks"></details>
+    <a class="secondary" data-museum-desk-link href="#museum-desk">${uiLocale==="en"?"My exhibit staging desk →":"我的展品候场台 →"}</a>
+      <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
+        <div class="section-title"><h3>经营表现</h3><div class="actions"><span id="creator-analytics-updated" class="muted" role="status" aria-live="polite">等待加载</span><button class="secondary" type="button" data-creator-analytics-refresh>刷新数据</button><button class="secondary" type="button" data-creator-analytics-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-analytics-export="json">导出 JSON</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div></div>
+        <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
+      </section>
+      <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library" ${mediaEnabled ? "" : "hidden"}>
+        <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div><div class="creator-media-bulk"><label><input type="checkbox" id="creator-media-select-page"> 选择本页未使用图片</label><span class="muted" id="creator-media-selected-count">已选 0 张</span><button class="secondary" type="button" id="creator-media-delete-selected" disabled>删除所选未使用图片</button></div>
+        <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
+        <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
+      </section>
+      <p class="muted" style="margin-top:12px">身份说明：在身份安全中心启用独立恢复码。恢复会替换原创作者会话；不提供实名账号找回，也不恢复估价设备身份。</p>
+    </section>
+    </details>
+    ${group("inbox")}
+    <details id="intent-hub" data-intent-content></details>
       <section class="panel" style="margin:0 0 16px;background:var(--panel2)" id="creator-action-center">
         <div class="section-title"><h3>创作者待办工作台</h3><div class="actions"><span class="muted" id="creator-action-center-status" role="status" aria-live="polite">等待加载</span><button class="secondary" type="button" id="creator-action-center-refresh">刷新待办</button></div></div>
         <p class="muted">把未读通知和待回复讨论集中到一个入口；点击任务会跳转到对应管理区，并自动切换到待处理筛选。</p>
@@ -5826,10 +5866,6 @@ async function renderSpace() {
         <div id="creator-notifications-list"><div class="empty">正在读取消息…</div></div>
         <div class="actions" style="justify-content:center"><button class="secondary" type="button" id="creator-notifications-more" hidden>加载更多通知</button></div>
       </section>
-      <section class="panel" style="margin:0 0 16px;background:var(--panel2)">
-        <div class="section-title"><h3>经营表现</h3><div class="actions"><span id="creator-analytics-updated" class="muted" role="status" aria-live="polite">等待加载</span><button class="secondary" type="button" data-creator-analytics-refresh>刷新数据</button><button class="secondary" type="button" data-creator-analytics-export="csv">导出 CSV</button><button class="secondary" type="button" data-creator-analytics-export="json">导出 JSON</button><label class="muted" style="display:flex;align-items:center;gap:8px">统计周期 <select id="creator-analytics-window" aria-label="经营分析统计周期"><option value="7">近 7 天</option><option value="14" selected>近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select></label></div></div>
-        <div id="creator-analytics"><div class="empty">正在汇总经营数据…</div></div>
-      </section>
       <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-comment-management">
         <div class="section-title"><h3>内容评论管理</h3><div class="actions"><span class="muted" id="creator-comments-count">—</span><select id="creator-comments-status" aria-label="评论状态"><option value="visible">展示中</option><option value="hidden">已隐藏</option><option value="all">全部评论</option></select><select id="creator-comments-reply" aria-label="回复状态"><option value="all">全部回复状态</option><option value="unanswered">仅未回复</option><option value="replied">已回复</option></select><select id="creator-comments-sort" aria-label="评论排序"><option value="newest">最新评论</option><option value="helpful">最有帮助</option></select><input id="creator-comments-search" type="search" maxlength="80" placeholder="搜索评论或内容标题" aria-label="搜索评论或内容标题" style="width:min(220px,100%)"><button class="secondary" type="button" id="creator-comments-search-button">搜索</button><button class="secondary" type="button" id="creator-comments-refresh">刷新</button><button class="secondary" type="button" id="creator-comments-more" hidden>加载更多</button></div></div>
         <p class="muted">管理你发布内容下的讨论。可搜索留言或内容标题。仅支持恢复你主动隐藏且有操作记录的评论。批量操作仅作用于当前已加载页面，单次最多处理 10 条。</p>
@@ -5839,18 +5875,8 @@ async function renderSpace() {
         <div class="creator-comment-bulk" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><label><input type="checkbox" id="creator-comments-select-page"> 选择本页评论</label><span class="muted" id="creator-comments-selected-count">已选 0 / 10 条</span><button class="secondary" type="button" id="creator-comments-bulk-hide" disabled>批量隐藏（0）</button><button class="secondary" type="button" id="creator-comments-bulk-restore" disabled>批量恢复（0）</button></div><p class="muted" id="creator-comments-bulk-result" role="status" aria-live="polite" hidden></p>
         <div id="creator-comments-list"><div class="empty">正在读取评论…</div></div>
       </section>
-      <div class="filters" style="margin:0 0 12px"><input id="creator-search" type="search" placeholder="搜索标题或分类…" aria-label="搜索创作者内容"><select id="creator-status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="active">公开中</option><option value="closed">已暂停</option><option value="hidden">平台隐藏</option><option value="deleted">已删除</option></select><select id="creator-sort" aria-label="创作者内容排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="votes">估价最多</option></select><span class="muted" id="creator-filter-count" aria-live="polite"></span></div><div class="space-intro" id="creator-performance-summary" aria-live="polite" style="margin:0 0 14px"><div class="space-stat"><span class="muted">筛选内容</span><strong id="creator-performance-count">—</strong><span class="muted">条（已加载）</span></div><div class="space-stat"><span class="muted">累计浏览</span><strong id="creator-performance-views">—</strong><span class="muted">次（已加载）</span></div><div class="space-stat"><span class="muted">收到估价</span><strong id="creator-performance-votes">—</strong><span class="muted">份（已加载）</span></div><div class="space-stat"><span class="muted">单条平均估价</span><strong id="creator-performance-average">—</strong><span class="muted">份（已加载）</span></div></div><div id="creator-posts"><div class="empty">正在读取本设备发布记录…</div></div>
-      <section class="panel" style="margin:16px 0;background:var(--panel2)" id="creator-media-library" ${mediaEnabled ? "" : "hidden"}>
-        <div class="section-title"><h3>图片资产库</h3><div class="actions"><span class="muted" id="creator-media-count">—</span><button class="secondary" type="button" id="creator-media-refresh">刷新</button><button class="secondary" type="button" id="creator-media-more" hidden>加载更多</button></div></div><div class="creator-media-bulk"><label><input type="checkbox" id="creator-media-select-page"> 选择本页未使用图片</label><span class="muted" id="creator-media-selected-count">已选 0 张</span><button class="secondary" type="button" id="creator-media-delete-selected" disabled>删除所选未使用图片</button></div>
-        <p class="muted">集中管理你上传的图片。已关联内容的图片受到保护；未使用图片可以在这里清理。</p>
-        <div id="creator-media-items"><div class="empty">正在读取图片资产…</div></div>
-      </section>
-      <p class="muted" style="margin-top:12px">身份说明：在身份安全中心启用独立恢复码。恢复会替换原创作者会话；不提供实名账号找回，也不恢复估价设备身份。</p>
-    </section>
-    <section class="panel space-section" id="creator-profile-panel">
-      <div class="section-title"><h2>公开创作者主页</h2><span class="muted">让社区认识你的内容</span></div>
-      <div id="creator-profile-editor"><div class="empty">正在读取主页设置…</div></div>
-    </section>
+    </details>
+    ${group("people")}
     <section class="panel space-section">
       <div class="section-title"><h2>关注动态</h2><span class="muted">关注的创作者最新公开内容</span></div>
       <div class="filters"><input id="creator-feed-search" type="search" placeholder="搜索已加载动态的标题、创作者或分类…" aria-label="搜索已加载关注动态"><select id="creator-feed-category" aria-label="按分类筛选关注动态"><option value="">全部分类</option></select><select id="creator-feed-creator" aria-label="按创作者筛选关注动态"><option value="">全部创作者</option></select><select id="creator-feed-sort" aria-label="关注动态排序"><option value="newest">最新发布</option><option value="views">浏览最多</option><option value="estimates">估价最多</option></select></div>
@@ -5868,25 +5894,52 @@ async function renderSpace() {
       <div class="section-title"><h2>我关注的创作者</h2><span class="muted">最多展示 100 位公开创作者</span></div>
       <div id="creator-following-list"><div class="empty">正在读取关注列表…</div></div>
     </section>
-    <section class="panel space-section" id="watchlist-section">
-      <div id="saved-posts" data-watchlist><div class="empty">正在整理收藏…</div></div>
+    </details>
+    ${group("profile")}
+    <section class="panel space-section" id="creator-profile-panel">
+      <div class="section-title"><h2>公开创作者主页</h2><span class="muted">让社区认识你的内容</span></div>
+      <div id="creator-profile-editor"><div class="empty">正在读取主页设置…</div></div>
     </section>
-    <section class="panel space-section">
-      <div class="section-title"><h2>最近看过</h2><button class="secondary" type="button" id="clear-recent">清空记录</button></div>
-      <div id="recent-posts"><div class="empty">正在整理浏览记录…</div></div>
-    </section>
-    <p class="muted" style="margin-top:14px">隐私说明：收藏和关注保存在服务端。启用安全恢复码后可更换创作者会话；最近浏览记录仅存于当前浏览器；估价设备身份不随恢复迁移。</p>`;
+    </details>
+    ${group("access")}
+    <section class="panel space-section" id="identity-center" data-identity-content></section>
+    </details>
+    <p class="personal-hint">${label("收藏与关注保存在云端。最近浏览记录仅存于当前浏览器，对照签也一样。恢复身份不会转移估价记录。","Saved items and follows are on the server. History and choice notes stay in this browser. Restoring your identity does not move estimates.")}</p>
+  </section>`;
+  const spaceRoot=app.querySelector(".personal-index");
+  const folder=key=>spaceRoot.querySelector('[data-space-group="'+key+'"]');
+  // Optional desks are loaded on first expansion. Keep the controls mounted
+  // across collapses so an unfinished edit is never lost.
+  function onOpen(key,load){
+    const section=folder(key);
+    const start=()=>{
+      if(!section.open||!section.isConnected)return;
+      section.removeEventListener("toggle",start);
+      load();
+    };
+    section.addEventListener("toggle",start);
+    start();
+  }
+  void import("/worth-feed.js").then(m=>{
+    if(spaceRoot.isConnected)m.personalNotes(folder("saved"),uiLocale);
+  }).catch(()=>{});
   window.ValueIdentity?.mount(app.querySelector("#identity-center"));
   window.ValueOutcomes?.ledger(app.querySelector("#creator-outcomes"));
   window.ValueExperiments?.mount(app.querySelector("#creator-experiments"));
   const bench = app.querySelector("#creator-benchmarks");
-  if (history.state?.bench) app.prepend(bench);
+  if (history.state?.bench) folder("posts").open=true;
   if (window.ValueMarket) ValueMarket.mountBenchmarks(bench,history.state?.bench);
   else bench.hidden = true;
   const resume = history.state?.resume;
+  if(resume==="access"){
+    const access=folder("access");
+    access.open=true;
+    history.replaceState({...history.state,resume:null},"");
+    requestAnimationFrame(()=>{if(access.isConnected)access.scrollIntoView({block:"start"})});
+  }
   const hub=app.querySelector("#intent-hub");
   const intentRole=resume==="intent-in"?"creator":resume==="intent-out"?"visitor":null;
-  if(intentRole)app.prepend(hub);
+  if(intentRole)folder("inbox").open=true;
   window.ValueIntents?.hub(hub,intentRole);
   if(!window.ValueIntents)hub.hidden=true;
   const watchRoot=app.querySelector("#saved-posts");
@@ -5894,7 +5947,7 @@ async function renderSpace() {
   if(!window.ValueWatchlist && watchRoot)watchRoot.textContent="收藏动态暂时无法加载，请刷新。";
   if(resume==="watchlist"){
     const section=app.querySelector("#watchlist-section");
-    app.prepend(section);
+    section.closest("[data-space-group]").open=true;
     requestAnimationFrame(()=>{if(section.isConnected)section.scrollIntoView({block:"start"})});
   }
   if (resume === "comments" || resume === "notifications") {
@@ -5902,17 +5955,25 @@ async function renderSpace() {
     const filter = app.querySelector(comments ? "#creator-comments-reply" : "#creator-notifications-status");
     filter.value = comments ? "unanswered" : "unread";
     const section = app.querySelector(comments ? "#creator-comment-management" : "#creator-notifications");
-    app.prepend(section);
+    section.closest("[data-space-group]").open=true;
     requestAnimationFrame(() => { if (section.isConnected) { filter.focus({preventScroll:true}); section.scrollIntoView({block:"start"}); } });
+
   }
-  if (resume === "comments") loadCreatorComments(true);
-  loadCreatorMediaLibrary(true);
-  loadCreatorActionCenter();
-  loadCreatorNotifications(true);
-  loadCreatorProfile();
-  loadCreatorFollowing();
-  loadCreatorSuggestions();
-  loadCreatorFeed(true);
+  onOpen("inbox",()=>{
+    loadCreatorActionCenter();
+    loadCreatorNotifications(true);
+    loadCreatorComments(true);
+  });
+  onOpen("posts",()=>{
+    loadCreatorMediaLibrary(true);
+    loadCreatorAnalytics();
+  });
+  onOpen("profile",loadCreatorProfile);
+  onOpen("people",()=>{
+    loadCreatorFollowing();
+    loadCreatorSuggestions();
+    loadCreatorFeed(true);
+  });
   const creatorContainer = document.querySelector("#creator-posts");
   try {
     const creator = await api("/api/me/posts");
@@ -5996,8 +6057,6 @@ async function renderSpace() {
     }
   }
   if (!creatorContainer?.isConnected) return;
-  loadCreatorAnalytics();
-  if (resume !== "comments") loadCreatorComments(true);
   const recentIds = recentPostIds();
   document.querySelector("#recent-count").textContent = String(recentIds.length);
   const recent = await resolveLocalPosts(recentIds);
