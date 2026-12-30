@@ -1671,7 +1671,11 @@ function go(page, id, section = "") {
     ? `#item=${encodeURIComponent(id)}${section?"&section="+encodeURIComponent(section):""}`
     : `#${page}`;
 
-  if (location.hash !== hash) history.pushState(null, "", hash);
+  const target=new URL(location.href);
+  target.searchParams.delete("choice");
+  if(page==="home")target.searchParams.delete("tag");
+  target.hash=hash;
+  if (location.href !== target.href) history.pushState(null, "", target);
   render(page, id);
   window.scrollTo({ top:0, behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth" });
 }

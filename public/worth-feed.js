@@ -1,3 +1,5 @@
+import {choiceRound} from './choice-round.js';
+import {readInvitation,choicePath,dailyPrompt} from './everyday-choices.js';
 import {signatureNode,mark} from './worth-signature.js';
 import {guides,guideUrl} from './decision-index.js';
 import {validCover} from './cover-library.js';
@@ -41,87 +43,35 @@ async function liveJson(path,routeSignal){
  const req=new AbortController(),stop=()=>req.abort();if(routeSignal.aborted)throw Error('left');routeSignal.addEventListener('abort',stop,{once:true});const timer=setTimeout(stop,6500);
  try{const r=await fetch(path,{signal:req.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error('unavailable'),{status:r.status});return await r.json()}finally{clearTimeout(timer);routeSignal.removeEventListener('abort',stop)}
 }
-// A fixed editorial thought experiment. Neither answer leaves this component.
-function queueChoice(loc){
- const i=loc==='en'?1:0,t=(z,e)=>i?e:z,box=el('section',null,'worth-queue');
- box.dataset.queueChoice='';
- const top=el('div',null,'wq-top');
- top.append(el('span',t('编辑设问 / 只改一个条件','EDITORIAL / CHANGE ONE THING')),el('strong',t('等位 40 分钟','40 MIN WAIT')));
- const title=el('h2',t('为一碗招牌面，你愿意等吗？','Would you wait for the signature noodles?'));
- const panel=el('div'),msg=el('div',null,'wq-message');
- msg.setAttribute('role','status');
- const choices=[t('等这一碗','I’ll wait'),t('换一家','Go elsewhere')];
- function control(text,run,cls){
-  const b=el('button',text,cls);
-  b.type='button';
-  b.onclick=run;
-  return b;
- }
- function stage(first,last){
-  const done=last!==undefined,initial=first===undefined;
-  const note=el('p',initial
-   ?t('隔壁就是你想逛的书店。但面馆只认现场排队，离开就得重排。','There’s a bookshop next door you’d love to visit. Leave the queue and you lose your place.')
-   :done?(first===last
-    ?t('换了等法，你没改主意。下次换个问题试试，等多久才会让你改选？','Same choice either way. How long would the wait have to be to change your mind?')
-    :t('同样是 40 分钟，你换了选择。下次先问一句，取号以后能不能离开？','Same 40 minutes, different choice. Next time ask if you can leave after taking a number.'))
-   :t('还是这碗面，还是 40 分钟。现在可以取号去逛书店，快到号再回来。你还选刚才那个吗？','Same noodles, same wait. Now you can take a number, browse the bookshop and return when it’s your turn. Still the same choice?'));
-  note.tabIndex=-1;
-  const row=el('div',null,'wq-actions');
-  panel.replaceChildren();
-  if(!initial){
-   const receipt=el('div',null,'wq-receipt');
-   receipt.append(el('span',t('站在门口','Stand in line')),el('b',choices[first]));
-   if(done)receipt.append(el('span',t('取号逛书店','Visit bookshop')),el('b',choices[last]));
-   panel.append(receipt);
-  }
-  panel.append(note,row);
-  if(!done){
-   choices.forEach((label,index)=>row.append(control(label,()=>initial?stage(index):stage(first,index),'wq-option')));
-  }else{
-   const share=control(t('把原题发给朋友','Send just the question'),async()=>{
-    const url=new URL('/?lang='+loc+'&choice=queue#home',location.origin).href;
-    msg.replaceChildren();
-    if(navigator.share)try{await navigator.share({title:title.textContent,url});return}catch(e){if(e.name==='AbortError')return}
-    try{await navigator.clipboard.writeText(url);msg.textContent=t('已复制原题链接，不含你的选择。','Copied the question without your choices.')}
-    catch{
-     const input=el('input');input.readOnly=true;input.value=url;input.setAttribute('aria-label',t('手动复制原题链接','Copy the original question link'));msg.replaceChildren(input);input.focus();input.select();
-    }
-   },'wq-option');
-   row.append(share,control(t('重选','Restart'),()=>{msg.replaceChildren();stage();panel.querySelector('button').focus()},'wq-reset'));
-   const foot=el('div',null,'wq-next');
-   foot.append(el('small',t('真遇到过？说说你那一次。','Faced a queue like this? Tell us what happened.')),
-    link(t('我等过，写亲历 →','I’ve waited →'),'/life/?lang='+loc+'&guide=queue#write'),
-    link(t('有家店想问问 →','Ask about a place →'),'/life/circles?lang='+loc+'&guide=queue#ask'));
-   panel.append(foot);
-  }
-  box.dataset.step=initial?'before':done?'compare':'after';
-  if(!initial)note.focus({preventScroll:true});
- }
- box.append(top,title,panel,msg,el('small',t('假设情境 · 选择只在这张卡上，不计票、不保存。','Hypothetical. No votes. Your choices stay on this card and aren’t saved.')));
- stage();
- return box;
-}
-
 let ctrl;
 function render(app,loc,requested='all',pinned=null,onPublicSettled){
  ctrl?.abort();ctrl=new AbortController();const signal=ctrl.signal,i=loc==='en'?1:0,t=(a,b)=>t2(i,a,b),start=k=>'/life/'+k+'?lang='+loc;
  const wrap=el('div',null,'worth-room');wrap.dataset.worthRoom='';wrap.dataset.homeEntry='';app.replaceChildren(wrap);
  const intro=el('header',null,'worth-intro');
- intro.append(el('h1',t('这件事，值不值？','Is it worth it to you?')),el('p',t('值得，不由别人替你决定。','You decide what it’s worth to you.')));wrap.append(intro);
- const params=new URL(location.href).searchParams;
- if(!pinned&&requested==='all'&&!params.has('tag')&&params.getAll('choice').length===1&&params.get('choice')==='queue'){
-  const play=queueChoice(loc);
-  wrap.append(play,link(t('回到首页，看真实选择 →','Back to the reading room →'),'/?lang='+loc+'#home','worth-mainlink'));
+ intro.append(el('h1',t('这件事，值不值？','Is it worth it to you?')));
+ wrap.append(intro);
+ const url=new URL(location.href),params=url.searchParams;
+ const invitation=!pinned&&requested==='all'&&!params.has('tag')&&readInvitation(url);
+ if(invitation){
+  wrap.dataset.invitation='';
+  const back=link(t('回到 Worther 首页 →','Explore Worther →'),'/?lang='+loc+'#home','worth-return-home');
+  if(invitation.invalid)wrap.append(el('p',t('这张题卡的链接不完整，请朋友再发一次。','This invitation is incomplete. Ask your friend for a fresh link.')));
+  else wrap.append(choiceRound(loc,invitation));
+  wrap.append(back);
   return;
  }
  const spotlight=el('section',null,'worth-lead');spotlight.setAttribute('aria-label',t('先做一个判断','Make a first judgment'));wrap.append(spotlight);
- const thread=el('section',null,'worth-thread'),h=el('h2',t('更多值得想一想的事','More choices to consider')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(h,filters,list,status);wrap.append(thread);
+ const thread=el('section',null,'worth-thread'),h=el('h2',t('看看大家怎么选','Community choices')),filters=el('div',null,'worth-tabs'),list=el('div',null,'worth-list'),status=el('p',null,'worth-status');status.setAttribute('role','status');filters.setAttribute('aria-label',t('按判断依据筛选','Filter by kind of evidence'));thread.append(h,filters,list,status);wrap.append(thread);
  const tagView=params.has('tag');
  if(tagView){wrap.dataset.choiceLooking='';spotlight.hidden=thread.hidden=true}
  void import('./choice-tags-ui.js').then(m=>{if(wrap.isConnected)m.tagShelf(wrap,thread,loc)}).catch(()=>{if(wrap.isConnected&&tagView)wrap.append(link(t('无法打开标签，返回全部选择','Tags unavailable. Return to all choices'),'/?lang='+loc+'#home'))});
  // A shared tag link is a public read, not an ordinary homepage visit: no
  // unrelated feeds, private badge lookups, or hidden lead card behind this page.
  if(tagView)return;
+ const today=dailyPrompt();
+ const shortcut=link(t('换个条件 · ','What if · ')+today.title[i]+' →',choicePath(today.id,loc),'worth-today');
+ shortcut.hidden=true;
+ spotlight.after(shortcut);
  const notes=import('./choice-notes-ui.js').catch(()=>null);
  function offerNote(parent,source){
   void notes.then(ui=>{
@@ -144,14 +94,13 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   });
  });
  const more=el('nav',null,'worth-footpaths');more.setAttribute('aria-label',t('接下来去哪里','Where next'));wrap.append(more);
- const links=[[t('看别人的生活实测','Browse firsthand experiences'),start(''),'lifeLink'],[t('看看当期编辑选题','Browse the current editorial issue'),start('now'),'nowLink'],[t('我有个问题想问','I have a question or a take'),'/?lang='+loc+'#contribute','contributeLink'],[t('打开估价工作台','Open the valuation desk'),'/?lang='+loc+'#valuation','valuationDesk'],[t('练练判断，再回来','Practise making a judgment'),'/?lang='+loc+'#playground','playLink'],[t('看看哪些价值被留下','See what creators chose to preserve'),'/museum/?lang='+loc,'museumLink']];
- const moreSummary=el('details'),summary=el('summary',t('换一种方式看依据','More ways to explore evidence'));moreSummary.append(summary);
+ const links=[[t('看亲历','Field notes'),start(''),'lifeLink'],[t('看看当期编辑选题','Browse the current editorial issue'),start('now'),'nowLink'],[t('我也想问','Ask a question'),'/?lang='+loc+'#contribute','contributeLink'],[t('打开估价工作台','Open the valuation desk'),'/?lang='+loc+'#valuation','valuationDesk'],[t('练练判断，再回来','Practise making a judgment'),'/?lang='+loc+'#playground','playLink'],[t('看看哪些价值被留下','See what creators chose to preserve'),'/museum/?lang='+loc,'museumLink']];
+ const moreSummary=el('details'),summary=el('summary',t('更多去处','More to explore'));moreSummary.append(summary);
  for(const [s,url,key] of links){const a=link(s+' ↗',url);a.dataset[key]='';(key==='lifeLink'||key==='contributeLink'?more:moreSummary).append(a)}more.append(moreSummary);
- moreSummary.append(link(t('只改一个条件，试试你会不会改主意','Change one thing. Would you choose differently?'),'/?lang='+loc+'&choice=queue#home'));
  for(const g of guides){moreSummary.append(link(t('编辑核对单：','Editorial checklist: ')+g.short[i],guideUrl(g.id,loc)))}
  const updates=el('section');updates.id='home-updates';updates.hidden=true;updates.setAttribute('aria-label',t('与你有关','Your updates'));wrap.append(updates);
  const groups={},fail=new Set(),buttons=new Map();let checking=false,settledOnce=false;const retry=el('button',t('重新核对公开内容','Retry public sources'),'secondary');retry.type='button';retry.dataset.worthRetry='';retry.hidden=true;thread.append(retry);retry.onclick=()=>refreshSources([...fail]);let active=kinds.includes(requested)?requested:'all',held=false,ready=false,lead,turned=false,pinRow=null,pinError=false;
- const words={all:t('全部','All'),question:t('大家在问','Questions'),note:t('有人试过','Firsthand'),price:t('问价格，看参考','Price checks')};
+ const words={all:t('全部','All'),question:t('大家在问','Questions'),note:t('有人试过','Firsthand'),price:t('估价参考','Prices')};
  const live=()=>wrap.isConnected&&!signal.aborted;
  spotlight.addEventListener('pointerdown',()=>{held=true});
  const sourceName=r=>(r.sample?t('预设示例 · ','Preset example · '):'')+(r.revealed?t('已揭晓 · 价格参考','Revealed · Price reference'):names[r.kind][i]);
@@ -209,14 +158,21 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  function editorLead(state){
   if(spotlight.dataset.editorLead){spotlight.dataset.kind=state;return}
   lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.editorLead='true';spotlight.dataset.kind=state;
-  const g=guides[0],cap=el('div',null,'worth-caption');cap.append(signatureNode('editorial',loc));
-  const box=el('div',null,'worth-lead-copy'),title=el('h2',g.title[i]),read=link(t('拿一张见面验机清单 →','Get the handover checklist →'),guideUrl(g.id,loc),'worth-mainlink');
-  read.dataset.guideEntry=g.id;box.append(title,el('p',g.hook[i]),read);
-  const art=el('img',null,'choice-figure');art.src='/decision-art/'+g.id+'.svg';art.alt='';art.width=210;art.height=160;art.decoding='async';
-  const sub=el('div',null,'choice-shelf');sub.append(el('span',t('还在犹豫…','Also considering…')));
-  for(const k of guides.slice(1)){const other=link(k.short[i]+' ↗',guideUrl(k.id,loc));other.dataset.guideEntry=k.id;sub.append(other)}
-  const issue=link(t('近期出门，先查安排','Going out? Check dated notices')+' ↗',start('now')+'#decision-note');issue.dataset.datedEvidence='';sub.append(issue);
-  spotlight.append(cap,box,art,sub);
+  const shelf=el('section',null,'worth-guides'),cap=el('div',null,'worth-guides-head');
+  cap.append(el('h2',t('拿不准？先查一件事','Before you decide')),signatureNode('editorial',loc));
+  shelf.append(cap);
+  const cards=el('div',null,'worth-guide-row');
+  for(const g of guides){
+   const a=link('',guideUrl(g.id,loc),'worth-guide');
+   a.dataset.guideEntry=g.id;
+   const art=el('img');art.alt='';art.src='/decision-art/'+g.id+'.svg';art.width=70;art.height=54;
+   a.append(art,el('span',g.short[i]),el('span','↗'));
+   cards.append(a);
+  }
+  shelf.append(cards);
+  const issue=link(t('近期出门，先查安排','Check dated notices')+' ↗',start('now')+'#decision-note');
+  issue.dataset.datedEvidence='';shelf.append(issue);
+  spotlight.append(choiceRound(loc),shelf);
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}
  function draw(){if(!live())return;
@@ -227,13 +183,15 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   list.replaceChildren();for(const r of indexRows.slice(0,9)){
    const row=el('article',null,'worth-row worth-source'),pick=el('button',r.title,'worth-pick'),path=link(t('直接去原帖 ↗','Open original ↗'),destinations(r,loc));
    path.dataset.worthKind=r.kind;pick.type='button';pick.dataset.worthChoose=r.id;pick.setAttribute('aria-label',t('先判断：','Consider: ')+r.title);
-   pick.onclick=()=>{if(pinned){pinned=null;history.replaceState(history.state,'','/?lang='+loc+'#home?view=price')}held=true;feature(r);if(active==='all')draw();const title=spotlight.querySelector('[data-worth-title]');title.tabIndex=-1;title.focus({preventScroll:true});spotlight.scrollIntoView({block:'center',behavior:'instant'})};
+   pick.onclick=()=>{if(pinned){pinned=null;history.replaceState(history.state,'','/?lang='+loc+'#home?view=price')}held=true;feature(r);wrap.removeAttribute('data-calm');if(active==='all')draw();const title=spotlight.querySelector('[data-worth-title]');title.tabIndex=-1;title.focus({preventScroll:true});spotlight.scrollIntoView({block:'center',behavior:'instant'})};
    row.append(el('small',sourceName(r)),pick,path);list.append(row)}
 
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
-  if(practice)list.append(queueChoice(loc));
-  else if(!rows.length&&ready){const c=el('p',null,'worth-empty');c.textContent=fail.size&&(active==='all'||fail.has(active))?t('暂时无法核对这一类内容，未使用旧内容填充。','Could not verify this selection; no old cards were substituted.'):t('这个选项下还没有可显示的公开内容。','No eligible public entries in this selection.');list.append(c)}
-  retry.hidden=!ready||!fail.size;retry.disabled=checking;status.textContent=!ready?t('正在核对三类公开内容…','Checking the three public sources…'):fail.size?t('部分来源暂不能核对。','Some sources could not be checked.'):practice?t('这里还没有可展示的真实投稿。想看估价示例，可选「问价格，看参考」。','No eligible community entries here yet. Find practice examples under Price checks.'):t('按类型交错展示最近公开内容；不是热度榜，不把口味换算成价格。','Recent public entries alternate by type. This is not a popularity ranking or a price for taste.');
+  shortcut.hidden=!!pinned||active!=='all'||!lead;
+  wrap.toggleAttribute('data-calm',!!spotlight.dataset.editorLead);
+  thread.toggleAttribute('data-no-entries',!rows.length&&active==='all');
+  if(!practice&&!rows.length&&ready){const c=el('p',null,'worth-empty');c.textContent=fail.size&&(active==='all'||fail.has(active))?t('暂时无法核对这一类内容，未使用旧内容填充。','Could not verify this selection; no old cards were substituted.'):t('这个选项下还没有可显示的公开内容。','No eligible public entries in this selection.');list.append(c)}
+  retry.hidden=!ready||!fail.size;retry.disabled=checking;status.textContent=!ready?t('正在核对三类公开内容…','Checking the three public sources…'):fail.size?t('部分来源暂不能核对。','Some sources could not be checked.'):practice?t('还没有公开投稿。估价示例在「估价参考」里。','No community entries yet. See Prices for examples.'):t('按来源交错展示近期公开内容。','Recent public entries, alternating by source.');
  }
  for(const k of kinds){const b=el('button',words[k]);b.type='button';b.dataset.worthFilter=k;buttons.set(k,b);b.onclick=()=>{pinned=null;active=k;held=false;history.replaceState(history.state,'','/?lang='+loc+'#home'+(k==='all'?'':'?view='+k));draw()};filters.append(b)}
  const pinnedInitial=pinned;

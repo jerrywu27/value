@@ -148,6 +148,14 @@ with sync_playwright() as pw:
         trial=p.locator('[data-queue-choice]')
         expect(trial).to_have_attribute('data-step','before')
         expect(p.locator('[data-worth-choose=sample]')).to_have_count(0)
+        # The homepage rotates by Shanghai date. Exercise today's pick first,
+        # then select the original queue case explicitly for the food handoff.
+        assert trial.get_attribute('data-prompt') in ('queue','coast','flowers','sweater','sunrise')
+        for _ in range(5):
+            if trial.get_attribute('data-prompt')=='queue':
+                break
+            trial.locator('.wq-skip').click()
+        expect(trial).to_have_attribute('data-prompt','queue')
         trial.locator('.wq-option').last.click()
         trial.locator('.wq-option').first.click()
         capture(p,'queue-'+str(width))
@@ -155,13 +163,13 @@ with sync_playwright() as pw:
         p.evaluate('Object.defineProperty(navigator,"share",{value:async d=>window.shared=d})')
         trial.locator('.wq-option').click()
         invite=p.evaluate('window.shared')
-        assert invite['url']==base+'/?lang='+lang+'&choice=queue#home' and set(invite)=={'title','url'}
+        assert invite['url']==base+'/life/choose/queue?lang='+lang and set(invite)=={'title','url'}
         p.goto(invite['url'])
         expect(trial).to_have_attribute('data-step','before')
         expect(p.locator('[data-note-shelf]')).to_have_count(0)
         for _ in range(2):
             trial.locator('.wq-option').first.click()
-        expect(trial.locator('p')).to_contain_text('没改主意' if lang=='zh-CN' else 'Same choice')
+        expect(trial.locator('.wq-title')).to_contain_text('没改主意' if lang=='zh-CN' else 'Same choice')
         trial.locator('a[href$="#ask"]').click()
         p.locator('[data-guide-starter]').click()
         expect(p.locator('[data-ask-box] select').first).to_have_value('eat')

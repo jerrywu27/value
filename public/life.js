@@ -1,3 +1,4 @@
+import {prompts} from './everyday-choices.js';
 import {checkDraftFields} from './life-field-errors.js';
 import {signatureNode} from './worth-signature.js';
 import {facets} from './choice-tags.js';
@@ -75,7 +76,7 @@ function closeForm(){if(sending)return;composer++;activeGate?.destroy();activeGa
 function field(f,label,kind,max,required=true){const l=el('label',label),x=el(kind);if(max)x.maxLength=max;x.required=required;l.append(x);f.append(l);return x}
 // A public checklist can suggest a topic, never a private decision or verdict.
 const followups={
- queue:{tag:'time',heading:['那次排队，到底值不值？','Was the wait worth it?'],story:['等了多久？这段时间怎么过的？吃完以后，下次还愿意等吗？','How long did you wait? What did you do while waiting? Would you do it again?']},
+ ...Object.fromEntries(prompts.map(p=>[p.id,p])),
  'tent-fit':{tag:'outdoors',heading:['两个人用过这顶帐篷之后','After sharing a tent'],story:['两张垫子怎么放？包最后放在哪儿？下次你会换什么？','Where did both sleeping pads and bags fit? What would you change next time?']},
  'one-painting':{tag:'culture',heading:['为一幅画出门之后','After the trip for one painting'],story:['你原本想看什么？到了现场，哪一刻让你觉得这趟值或不值？','What did you hope to see? What moment made the trip worthwhile or disappointing?']}
 };
@@ -149,7 +150,7 @@ if(ctx.nextCutover){const delay=Math.max(0,Number(ctx.nextCutover)-serverNow()+1
 // Explicit navigation from the contribution desk opens the existing composer only; no submit or data in the URL.
 if(location.hash==='#write'&&!ctx.topic&&!detail&&pathOnly==='/life'){
  const start=$('[data-create]'),keys=new URLSearchParams(location.search).getAll('guide');
- if(start&&keys.length===1&&Object.hasOwn(followups,keys[0]))void openForm(keys[0]==='queue'?'open-eat':'open-roam',start,null,followups[keys[0]]);
+ if(start&&keys.length===1&&Object.hasOwn(followups,keys[0]))void openForm('open-'+(followups[keys[0]].lane||'roam'),start,null,followups[keys[0]]);
  else start?.click();
 }
 if(location.hash==='#ask'&&location.pathname.replace(/\/$/,'')==='/life/circles')document.querySelector('[data-ask]')?.click();

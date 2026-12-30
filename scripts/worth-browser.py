@@ -19,6 +19,9 @@ with sync_playwright() as pw:
   p.goto(url+'#home');expect(p.locator('[data-worth-room] h1')).to_be_visible();p.wait_for_function("!document.querySelector('.worth-status').textContent.match(/核对三类|Checking the three/)")
   expect(p.locator('.atlas-primary [data-page]:visible')).to_have_count(3);assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   if ids:
+   expect(p.locator('.worth-today')).to_be_visible()
+   assert p.locator('.worth-today').get_attribute('href').startswith('/life/choose/')
+   expect(p.locator('.worth-queue')).to_have_count(0)
    for k,v in zip(['question','note','price'],ids):
     p.locator('[data-worth-filter='+k+']').click();row=p.locator('[data-worth-kind='+k+'][href*="'+v+'"]');expect(row).to_be_visible();p.locator('[data-worth-choose="'+v+'"]').click()
     assert '8391' not in p.locator('.worth-room').inner_text()

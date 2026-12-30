@@ -5,6 +5,3 @@ export const guides=[
  {id:'tent-fit',tag:['初次露营','First camp'],title:['双人帐篷，真能住下你们俩和两只背包吗？','A two-person tent: space for two people and two packs?'],hook:['先别争租还是买。地垫怎么摆、包放哪里，会直接改变选法。','Before you rent or buy, check where the sleeping pads and packs actually fit.'],starter:['两个人第一次露营，帐篷的空间怎么选？','How much tent space did two of you need?'],short:['两个人选帐篷','Fit a tent for two']}
 ];
 export const guideUrl=(id,lang)=>guides.some(g=>g.id===id)?'/life/check/'+id+'?lang='+(lang==='en'?'en':'zh-CN'):null;
-
-// A hypothetical shared prompt, never a source, vote or firsthand account.
-export const queuePrompt={id:'queue',starter:['为了一碗招牌面，你最多愿意等多久？','How long would you wait for the house special?']};

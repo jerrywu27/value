@@ -1,3 +1,4 @@
+import {choicePage} from './choice-page.js';
 import {datedIssues} from './decisions/dated-issues.js';
 import {reviews,begin,cutoff} from './decisions/reviews.js';
 import {signature} from '../public/worth-signature.js';
@@ -25,7 +26,12 @@ export function lifePage(req,sandbox=false,now=Date.now(),initial=null){
  const u=new URL(req.url),loc=lang(u.searchParams.get('lang')),i=loc==='en'?1:0,t=(z,en)=>i?en:z,parts=u.pathname.replace(/\/$/,'').split('/').slice(2),item=parts[0]==='n'&&parts.length===2&&uuid(parts[1])?parts[1]:'',topic=parts.length===1?topicBy(parts[0]):null,circles=parts.length===1&&parts[0]==='circles',almanac=parts.length===1&&parts[0]==='now',validTopic=!!topic&&(!topic.editorial||editionState(topic,now)!=='upcoming'),ok=!parts.length||validTopic||!!item||circles||almanac;
  const headers={'Content-Type':'text/html; charset=utf-8','Content-Language':loc,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
  if(sandbox){headers['X-Community-Mode']='sandbox';headers['X-Robots-Tag']='noindex, nofollow'}
- const send=(body,status=200)=>new Response(req.method==='HEAD'?null:body,{headers,status});if(!['GET','HEAD'].includes(req.method)){headers.Allow='GET, HEAD';return send('Method not allowed',405)}if(!ok)return send('<meta charset="utf-8"><a href="/life/">今天整点啥 · Life desk</a>',404);
+ const send=(body,status=200)=>new Response(req.method==='HEAD'?null:body,{headers,status});if(!['GET','HEAD'].includes(req.method)){headers.Allow='GET, HEAD';return send('Method not allowed',405)}
+ if(parts.length===2&&parts[0]==='choose'){
+  const page=choicePage(u,loc,e,sandbox);
+  if(page)return send(page);
+ }
+ if(!ok)return send('<meta charset="utf-8"><a href="/life/">今天整点啥 · Life desk</a>',404);
  const name=t('生活里的值不值','Everyday choices'),title=almanac?t('这几天，玩点什么？','The What-Now Almanac'):circles?t('街坊开题','The Question Table'):topic?topic.title[i]:item?t('朋友的一条生活实测','A friend’s field note'):name,desc=topic?topic.lead[i]:t('找一口好吃的，试一个怪点子，看看别人亲自试出了什么。','Find a bite, try a tiny adventure, see what others actually tried.'),link=(id)=>urlFor(id,loc);
  const seasonalSurface=almanac||!!topic?.editorial||!parts.length,cutover=seasonalSurface?Math.min(...datedIssues.flatMap(({guide:{id}})=>[begin(reviews[id].checked),cutoff(reviews[id])]).filter(x=>x>now),...editions.filter(v=>!v.paused).flatMap(v=>[Date.parse(v.start),Date.parse(v.end)]).filter(x=>x>now)):Infinity;
  const ed=editionPages({i,t,e,link,cover,now});

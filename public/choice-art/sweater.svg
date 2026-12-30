@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<rect width="420" height="320" fill="#ffe3df"/>
+<circle fill="#ffc1ae" cx="201" cy="156" r="129"/>
+<ellipse fill="#e5a490" cx="202" cy="282" rx="148" ry="12"/>
+<g transform="rotate(-9 201 161)">
+<path fill="#91404f" d="M153 64q34 34 99 0l-8 51-75 2z"/>
+<path d="M157 56L92 77 28 207l48 32 42-69-10 94h185l-12-94 47 65 46-35-65-122-63-22c-7 55-83 55-89 0" fill="#395c7a"/>
+<path d="M118 167l6-53-20 78zm163 4-7-59 22 79z" fill="#1e3e60"/>
+<path d="M111 186h177m-177 36h180M82 178l-30-16m12 41-26-15m273-10 40-23m-19 47 34-21" fill="none" stroke="#ffedc3" stroke-width="12"/>
+<path d="M110 258h183v16H110zM23 205l55 32-10 15-54-32zm300 27 51-35 10 15-53 35z" fill="#223949"/>
+<path d="M151 54c7 60 93 60 103-1" fill="none" stroke="#f9ca5c" stroke-width="18"/>
+<path d="M155 54c6 57 86 57 96 0" fill="none" stroke="#b56935" stroke-width="9" stroke-dasharray="2 5"/>
+<path d="M195 143c-11-26-24-5-18 5l18 16 23-20c4-11-12-20-23-1" fill="#f17760"/>
+<path d="M50 202q-6-23 15-25-5 13-15 25" fill="#78bb72"/>
+<circle cx="50" cy="210" r="16" fill="#ff891a"/><circle cx="45" cy="205" r="4" fill="#ffd17a"/>
+<path d="M46 190q-18 3-17 20 0 21 24 21 20-3 17-24" stroke="#ffdf79" fill="none" stroke-width="3" stroke-dasharray="4 5"/>
+</g>
+<path d="M255 267c45-14 48 38 103 17" fill="none" stroke="#d95941" stroke-width="4"/>
+<circle cx="321" cy="253" r="38" fill="#e2553e"/>
+<path d="M289 262q15-27 47-39m-41 50q13-23 49-43m-39 49q12-23 41-38m-26 44q24-27 33-29" fill="none" stroke="#ffa87c" stroke-width="6"/>
+<path d="M49 65l5-15 5 15 16 5-16 5-5 14-5-14-14-5zm298 5 4-13 5 13 11 4-11 4-5 10-4-10-11-4z" fill="#bc4847"/>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>
