@@ -484,3 +484,17 @@ body:has([data-worth-room],.worth-contribute) .logo .worth-word{color:var(--w-in
 .quiz-saved img{width:54px;height:auto;object-fit:contain}
 .quiz-saved p{font-size:.9rem;color:var(--w-muted)}
 .quiz-saved button{min-height:44px;flex-shrink:0}
+
+/* The same one-line front door on empty and active communities. It leads to a
+   real original when available, otherwise the question desk, never a mock post. */
+.worth-room .worth-intro.worth-door,.worth-room[data-calm]>.worth-intro.worth-door{
+ position:static;clip-path:none;white-space:normal;width:100%;height:auto;overflow:visible;
+ display:flex;flex-direction:row;text-align:start;align-items:center;justify-content:space-between;gap:8px 14px;padding:0;margin:0 0 6px;
+ border-bottom:1px solid var(--w-line);min-height:48px;flex-wrap:nowrap
+}
+.worth-room .worth-door h1{font-size:clamp(1rem,1.6vw,1.22rem);font-weight:680;white-space:nowrap}
+.worth-room .worth-door-link{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;min-height:44px;color:var(--w-accent);font-weight:620;font-size:.9rem;text-decoration:none}
+.worth-door-link span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.worth-door-link span:last-child{flex-shrink:0}
+.worth-room .worth-door-link[hidden]{display:none}
+@media(hover:hover){.worth-door-link:hover span:first-child{text-decoration:underline;text-underline-offset:4px}}

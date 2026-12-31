@@ -34,6 +34,10 @@ with sync_playwright() as d:
   p=c.new_page();p.set_default_timeout(20000)
   p.on('pageerror',lambda e:errs.append(str(e)))
   p.goto(origin+'/?lang='+l+'#home',wait_until='domcontentloaded')
+  expect(p.locator('.worth-door-link')).to_be_visible()
+  assert position(p,'.worth-door-link')<position(p,'.role-pals')
+  title=p.locator('.worth-door h1').bounding_box();button=p.locator('.worth-door-link').bounding_box()
+  assert abs((title['y']+title['height']/2)-(button['y']+button['height']/2))<4
   p.locator('.role-joy').click();start=p.url
   picks(p,[0,2,1,3]);expect(p.locator('.quiz-top')).to_contain_text('5 / 6')
   before=len(requests);p.locator('[data-switch-lang]').click()

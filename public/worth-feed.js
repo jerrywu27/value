@@ -32,6 +32,17 @@ const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.
 const link=(label,href,cls)=>{const a=el('a',label,cls);a.href=href;return a};
 const uniq=(rows)=>{const seen=new Set();return rows.filter(r=>{const k=r.kind+':'+r.id;if(seen.has(k))return false;seen.add(k);return true})};
 function destinations(r,loc){return r.kind==='price'?(r.revealed?referenceUrl(r.id,loc):'/?lang='+loc+'#invite='+encodeURIComponent(r.id)):'/life/n/'+r.id+'?lang='+loc}
+// A non-quiz doorway only quotes an eligible public community source. Practice,
+// price fixtures, unverified/stale sources and a recipient's quiz data never feed it.
+export function lifeDoor(groups,failed,ready,loc){
+ const en=loc==='en',base='/life/circles?lang='+loc;
+ if(!['note','question'].every(k=>Array.isArray(groups[k])||failed.has(k)))return {kind:'index',label:en?'Browse life questions':'看生活提问',href:base};
+ const row=['note','question'].flatMap(k=>!failed.has(k)?(groups[k]||[]):[]).find(r=>
+  ['note','question'].includes(r.kind)&&qid(r.id)&&text(r.title,54)&&!r.sample&&!/^【(?:示例|演示)】/.test(r.title));
+ if(row)return {kind:row.kind,label:(row.kind==='note'?(en?'Firsthand · ':'亲历 · '):(en?'Question · ':'提问 · '))+row.title,href:destinations(row,loc)};
+ if(!ready||failed.has('note')||failed.has('question'))return {kind:'index',label:en?'Browse life questions':'看生活提问',href:base};
+ return {kind:'ask',label:en?'Ask about your choice':'提个生活问题',href:base+'#ask'};
+}
 export function interleave(groups){const result=[];for(let n=0;n<4;n++)for(const k of ['question','note','price'])if(groups[k]?.[n])result.push(groups[k][n]);return uniq(result)}
 const angles={same:['我的做法','My way'],different:['我不一样','A different take'],alternative:['换个条件','Another approach']};
 export function sourceEvidence(kind,id,detail,replies){
@@ -98,6 +109,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  const shortcut=link(t('换个条件 · ','What if · ')+today.title[i]+' →',choicePath(today.id,loc),'worth-today');
  shortcut.hidden=true;
  const featureQuiz=quizEntry(loc),trio=trioEntry(loc);
+ const door=link('',start('circles'),'worth-door-link'),doorWords=el('span');
+ door.append(doorWords,el('span','↗'));door.lastChild.setAttribute('aria-hidden','true');intro.append(door);
  spotlight.before(featureQuiz);
  spotlight.after(trio,shortcut);
  const notes=import('./choice-notes-ui.js').catch(()=>null);
@@ -207,6 +220,15 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
   if(!spotlight.dataset.editorLead&&trio.previousElementSibling!==spotlight)spotlight.after(trio);
   featureQuiz.hidden=!!pinned||active!=='all';
+  door.hidden=featureQuiz.hidden;
+  intro.classList.toggle('worth-door',!door.hidden);
+  if(!door.hidden){
+   const entry=lifeDoor(groups,fail,ready,loc);
+   // Keep a focused fallback stable, but never leave a removed post as the destination.
+   if(document.activeElement!==door||!door.dataset.kind||['question','note'].includes(door.dataset.kind)){
+    door.dataset.kind=entry.kind;door.setAttribute('href',entry.href);doorWords.textContent=entry.label;
+   }
+  }
   trio.hidden=!!pinned||active!=='all'||(!lead&&!spotlight.dataset.editorLead);
   shortcut.hidden=!!pinned||active!=='all'||!lead;
   wrap.toggleAttribute('data-calm',!!spotlight.dataset.editorLead);

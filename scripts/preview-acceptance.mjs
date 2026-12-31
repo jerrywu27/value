@@ -173,6 +173,8 @@ try {
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
+    const door=spawn("python3",["scripts/home-life-door-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((ok,no)=>{door.once("exit",ok);door.once("error",no)}),0);
     const roles=spawn("python3",["scripts/role-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise((ok,no)=>{roles.once("exit",ok);roles.once("error",no)}),0);
     const pocket=spawn("python3",["scripts/role-pocket-browser.py",String(await mf.ready)],{stdio:"inherit"});
