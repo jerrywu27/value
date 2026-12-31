@@ -34,6 +34,8 @@ try {
     // Exercise the actual empty-room homepage before later gates publish eligible price fixtures.
     const {spawn}=await import('node:child_process');const field=spawn('python3',['scripts/field-book-browser.py',String(await mf.ready)],{stdio:'inherit'});
     assert.equal(await new Promise((ok,no)=>{field.once('exit',ok);field.once('error',no)}),0);
+    const transport=spawn('python3',['scripts/home-source-transport-browser.py',String(await mf.ready)],{stdio:'inherit'});
+    assert.equal(await new Promise((ok,no)=>{transport.once('exit',ok);transport.once('error',no)}),0);
   }
   const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
   assert.equal((await api('me/museum/desk','GET',undefined,'',401)).error,'CREATOR_IDENTITY_REQUIRED');

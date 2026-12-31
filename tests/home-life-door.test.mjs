@@ -7,6 +7,8 @@ test('front door distinguishes checked emptiness, failed lookup, current firstha
  for(const loc of ['zh-CN','en']){
   const get=(g,f=[],r=true)=>lifeDoor(g,new Set(f),r,loc);
   assert.equal(get({}).kind,'index');
+  assert.match(get({},[],false).label,loc==='en'?/Checking/:/核对中/);
+  assert.match(get({note:[],question:[]},['question']).label,loc==='en'?/Not verified/:/未核实/);
   assert.equal(get({question:[question]}).kind,'index'); // live sources can complete out of order
   assert.equal(get({note:[note],question:[question]}).href,'/life/n/'+note.id+'?lang='+loc);
   assert.equal(get({note:[note],question:[question]},['note']).href,'/life/n/'+question.id+'?lang='+loc);

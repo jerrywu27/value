@@ -24,7 +24,7 @@ with sync_playwright() as d:
   c.route('**/*',net);p=c.new_page();p.on('pageerror',lambda e:errors.append(str(e)));return p
  for w,l in [(320,'zh-CN'),(390,'zh-CN'),(1180,'en')]:
   p=make(w,l);p.goto(origin+'/?lang='+l+'#home',wait_until='domcontentloaded')
-  box=p.locator('[data-field-front]');expect(box).to_be_visible(timeout=20000);expect(p.locator('.worth-door-link')).to_have_attribute('data-kind','ask')
+  box=p.locator('[data-field-front]');expect(box).to_be_visible(timeout=20000);expect(p.locator('.worth-door-link')).to_have_attribute('data-kind','ask',timeout=24000)
   for key,word in [('one-painting',''),('tent-fit','Camping' if l=='en' else '露营'),('mystery','Food' if l=='en' else '吃点')]:
    if word:box.get_by_role('button',name=word,exact=True).click()
    expect(box).to_have_attribute('data-field-front',key)

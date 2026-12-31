@@ -13,7 +13,7 @@ export function trioEntry(loc){
  for(const id of deck.ids){
   const image=document.createElement('img');
   image.alt='';image.width=64;image.height=50;
-  image.loading='lazy';image.src='/choice-art/'+id+'.svg';
+  image.loading='lazy';image.decoding='async';image.fetchPriority='low';image.src='/choice-art/'+id+'.svg';
   pictures.append(image);
  }
  const copy=document.createElement('span');

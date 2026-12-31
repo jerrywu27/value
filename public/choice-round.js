@@ -48,7 +48,7 @@ export function choiceRound(loc,invitation=null,onChange=null){
  next.prepend(icon('skip'));
  const toolbar=node('div','wq-top');
  toolbar.append(tag,count,next);
- const art=node('img','wq-art');art.alt='';art.width=420;art.height=320;
+ const art=node('img','wq-art');art.alt='';if(!invitation&&!onChange){art.loading='lazy';art.decoding='async';art.fetchPriority='low'}art.width=420;art.height=320;
  art.onerror=()=>{art.hidden=true};
  const msg=node('div','wq-message');msg.setAttribute('role','status');
  const footer=node('div','wq-bottom');

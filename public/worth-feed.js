@@ -37,11 +37,12 @@ function destinations(r,loc){return r.kind==='price'?(r.revealed?referenceUrl(r.
 // price fixtures, unverified/stale sources and a recipient's quiz data never feed it.
 export function lifeDoor(groups,failed,ready,loc){
  const en=loc==='en',base='/life/circles?lang='+loc;
- if(!['note','question'].every(k=>Array.isArray(groups[k])||failed.has(k)))return {kind:'index',label:en?'Browse life questions':'看生活提问',href:base};
+ const browse=()=>({kind:'index',label:ready?(en?'Questions · Not verified':'看提问 · 未核实'):(en?'Questions · Checking':'看提问 · 核对中'),href:base});
+ if(!['note','question'].every(k=>Array.isArray(groups[k])||failed.has(k)))return browse();
  const row=['note','question'].flatMap(k=>!failed.has(k)?(groups[k]||[]):[]).find(r=>
   ['note','question'].includes(r.kind)&&qid(r.id)&&text(r.title,54)&&!r.sample&&!/^【(?:示例|演示)】/.test(r.title));
  if(row)return {kind:row.kind,label:(row.kind==='note'?(en?'Firsthand · ':'亲历 · '):(en?'Question · ':'提问 · '))+row.title,href:destinations(row,loc)};
- if(!ready||failed.has('note')||failed.has('question'))return {kind:'index',label:en?'Browse life questions':'看生活提问',href:base};
+ if(!ready||failed.has('note')||failed.has('question'))return browse();
  return {kind:'ask',label:en?'Ask about your choice':'提个生活问题',href:base+'#ask'};
 }
 export function interleave(groups){const result=[];for(let n=0;n<4;n++)for(const k of ['question','note','price'])if(groups[k]?.[n])result.push(groups[k][n]);return uniq(result)}
@@ -53,9 +54,13 @@ export function sourceEvidence(kind,id,detail,replies){
  const takes=replies.items.filter(r=>qid(r?.id)&&r.root===id&&r.kind==='note'&&r.lane===detail.lane&&Object.hasOwn(angles,r.angle)&&text(r.story,440));
  return {story:text(detail.story,440),takes:takes.slice(0,2).map(r=>({angle:r.angle,story:r.story}))}
 }
-async function liveJson(path,routeSignal){
- const req=new AbortController(),stop=()=>req.abort();if(routeSignal.aborted)throw Error('left');routeSignal.addEventListener('abort',stop,{once:true});const timer=setTimeout(stop,6500);
- try{const r=await fetch(path,{signal:req.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Object.assign(Error('unavailable'),{status:r.status});return await r.json()}finally{clearTimeout(timer);routeSignal.removeEventListener('abort',stop)}
+// Cold mobile transport includes the body/download, not just the server's
+// response headers. Keep the independent homepage sources bounded but give
+// them time to finish; a deliberate detail read retains its shorter deadline.
+const homeSourcesBudgetMs=18000;
+async function liveJson(path,routeSignal,homeSource=false){
+ const req=new AbortController(),stop=()=>req.abort();if(routeSignal.aborted)throw Error('left');routeSignal.addEventListener('abort',stop,{once:true});const timer=setTimeout(stop,homeSource?homeSourcesBudgetMs:6500);
+ try{const r=await fetch(path,{signal:req.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',...(homeSource?{priority:'high'}:{})});if(!r.ok)throw Object.assign(Error('unavailable'),{status:r.status});return await r.json()}finally{clearTimeout(timer);routeSignal.removeEventListener('abort',stop)}
 }
 let ctrl;
 // A reader has to request a source check. Never include titles or private
@@ -195,7 +200,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   for(const g of guides){
    const a=link('',guideUrl(g.id,loc),'worth-guide');
    a.dataset.guideEntry=g.id;
-   const art=el('img');art.alt='';art.src='/decision-art/'+g.id+'.svg';art.width=70;art.height=54;
+   const art=el('img');art.alt='';art.loading='lazy';art.decoding='async';art.fetchPriority='low';art.src='/decision-art/'+g.id+'.svg';art.width=70;art.height=54;
    a.append(art,el('span',g.short[i]),el('span','↗'));
    cards.append(a);
   }
@@ -244,11 +249,14 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  if(pinnedInitial)liveJson('/api/topics/post?id='+encodeURIComponent(pinnedInitial),signal).then(d=>{if(!live()||pinned!==pinnedInitial)return;
   const row=d?.post;if(row?.id!==pinnedInitial)throw Error('mismatch');const rows=project('price',{lens:'all',lanes:{pending:row.state==='pending'?[row]:[],opening:row.state==='revealed'?[row]:[]}});if(!rows.length)throw Error('unavailable');pinRow=rows[0];draw();}).catch(()=>{if(live()&&pinned===pinnedInitial){pinError=true;draw()}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&lead?.revealed&&turned){held=false;feature(lead)}},{signal});
- draw();
  function refreshSources(keys){if(checking||!keys.length||!live())return;checking=true;retry.disabled=true;
-  Promise.allSettled(keys.map(async k=>{try{groups[k]=project(k,await liveJson(endpoint[k],signal));fail.delete(k)}catch{fail.add(k)}finally{draw()}})).then(()=>{if(!live())return;ready=true;checking=false;draw();if(!settledOnce){settledOnce=true;onPublicSettled?.()}});
+  Promise.allSettled(keys.map(async k=>{try{groups[k]=project(k,await liveJson(endpoint[k],signal,true));fail.delete(k)}catch{fail.add(k)}finally{draw()}})).then(()=>{if(!live())return;ready=true;checking=false;draw();if(!settledOnce){settledOnce=true;onPublicSettled?.()}});
  }
+ // Start the three public checks before attaching the fallback article's
+ // image resources. At most one active request per source; only explicitly
+ // failed sources may be retried by the reader.
  refreshSources(Object.keys(endpoint));
+ draw();
 }
 function contribute(app,loc){
  const t=(zh,en)=>loc==='en'?en:zh;

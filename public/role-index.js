@@ -39,7 +39,7 @@ export function quizEntry(locale){
   const copy=make('div'),pictures=make('div',null,'role-cast');
   for(const id of q.id==='pals'?['fox','rabbit','otter','pup','cake']:['clock','camera']){
    const img=make('img');
-   img.src=artPath(id);img.width=340;img.height=290;img.alt='';
+   img.loading='lazy';img.decoding='async';img.fetchPriority='low';img.src=artPath(id);img.width=340;img.height=290;img.alt='';
    pictures.append(img);
   }
   const title=make('h2',q.title[i]);
