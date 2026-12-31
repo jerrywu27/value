@@ -1,0 +1,101 @@
+body.role-page{margin:auto;max-width:60rem;padding:0 var(--w-gutter) 28px;font:1rem/1.58 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+.role-page *{box-sizing:border-box}
+.role-page [hidden]{display:none!important}
+.role-page main{max-width:43rem;margin:clamp(14px,3vw,32px) auto 0;scroll-margin:12px;overflow-wrap:anywhere}
+.role-page article{border:1px solid var(--w-line);padding:clamp(20px,4vw,38px);border-radius:24px;background:var(--w-surface)}
+.role-page h1,.role-page h2,.role-page p{margin:0}
+.role-page h1{font-size:clamp(1.34rem,3.55vw,1.92rem);letter-spacing:-.03em;line-height:1.42;text-wrap:pretty}
+.role-page h1:focus{outline:none}
+.role-page h2{font-size:1.14rem;line-height:1.4}
+.role-page small,.role-page summary{font-size:.89rem;color:var(--w-muted)}
+.role-page summary,.role-page button,.role-page .role-home{cursor:pointer;min-height:44px;touch-action:manipulation}
+.role-page button{font:inherit;font-weight:620;border-radius:14px;color:var(--w-ink);background:white;padding:10px 12px;border:1px solid var(--w-control);line-height:1.48}
+.role-page :is(button,a,summary):focus-visible{outline:3px solid var(--w-focus);outline-offset:3px}
+.role-page .quiz-link,.role-page .role-home{color:var(--w-accent);background:none;border:none;padding:8px 0;font-size:.91rem}
+.role-home{width:fit-content;display:block;margin:16px auto;text-underline-offset:4px}
+.quiz-top,.quiz-beat,.quiz-invite,.quiz-foot,.quiz-stash,.quiz-counts div{display:flex;gap:12px;align-items:center}
+.quiz-top,.quiz-foot,.quiz-stash,.quiz-counts div{justify-content:space-between}
+.quiz-top{font-size:1rem;color:var(--w-accent)}
+.quiz-top span{font-size:.93rem;font-variant-numeric:tabular-nums}
+.quiz-progress{display:flex;gap:5px;margin:12px 0 16px}
+.quiz-progress i{flex:1;height:6px;border-radius:8px;background:var(--w-subtle)}
+.quiz-progress .done{background:var(--w-accent)}
+.quiz-progress .current{background:#f7a763}
+.quiz-beat{gap:8px;color:var(--w-muted);font-size:.94rem;margin:0 0 8px}
+.quiz-invite{background:var(--w-tint);color:var(--w-accent);padding:10px 14px;border-radius:10px;font-size:.95rem}
+.quiz-beat img{display:block;width:65px;height:auto;margin-left:-9px}
+.quiz-options{margin:22px 0 10px;display:grid;gap:10px}
+.role-page .quiz-answer{display:flex;gap:14px;align-items:center;text-align:left;min-height:64px;padding:13px 18px;border:1.3px solid var(--w-line);font-weight:570;font-size:1.035rem}
+.quiz-answer span{flex:none;display:grid;place-items:center;color:var(--w-accent);font-weight:770;background:var(--w-tint);font-size:.83rem;width:30px;height:30px;border-radius:10px}
+.quiz-foot{min-height:42px}
+.quiz-foot button{flex-shrink:0}
+.quiz-foot button+small{text-align:right}
+.role-page article.quiz-result{padding:0;overflow:hidden}
+.quiz-cover,.quiz-duo{display:flex;align-items:center;gap:12px}
+.quiz-cover{padding:24px var(--w-gutter);background:var(--w-tint);justify-content:space-between}
+.quiz-cover[data-edition=joy]{background:#faedda}
+.quiz-cover small,.quiz-duo small{font-weight:660;color:var(--w-accent)}
+.quiz-cover img{width:41%;height:auto;flex-shrink:0}
+.quiz-cover h1{font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.1;margin:14px 0 16px;text-wrap:balance}
+.quiz-cover p{font-weight:660;font-size:clamp(1.02rem,1.9vw,1.26rem);text-wrap:pretty}
+.quiz-duo{margin:18px var(--w-gutter) 0;border-bottom:1px solid var(--w-line);padding-bottom:18px}
+.quiz-duo img{width:23%;height:auto}
+.quiz-duo h2{margin:4px 0;font-size:1.35rem}
+.quiz-report{padding:8px var(--w-gutter) 0}
+.quiz-report p{line-height:1.75}
+.quiz-gift{font-size:1.08rem;font-weight:520}
+.quiz-why{margin:20px 0 10px}
+.quiz-why h2{margin:0 0 6px}
+.quiz-why p,.quiz-report aside p{color:var(--w-muted)}
+.quiz-evidence{display:flex;gap:14px;margin-top:12px;align-items:baseline}
+.quiz-evidence small{min-width:9em;color:var(--w-accent);font-weight:610}
+.quiz-counts{margin-top:8px}
+.quiz-counts summary{padding:10px 0;font-weight:620}
+.quiz-counts div{padding:6px 0;border-bottom:1px solid var(--w-line)}
+.quiz-counts ol{padding-left:1.2rem}
+.quiz-counts li{margin-top:7px}
+.quiz-report aside{border-radius:14px;padding:14px 18px;background:var(--w-subtle);margin-top:14px}
+.quiz-share{padding:20px var(--w-gutter) 0}
+.quiz-buttons{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin-bottom:8px}
+.quiz-buttons button{min-height:50px}
+.role-page button.quiz-send{background:var(--w-accent);border-color:var(--w-accent);color:white}
+.role-page button.quiz-blank{margin-left:6px;min-height:44px}
+.quiz-status{color:var(--w-accent)}
+.quiz-status input{width:100%;min-height:44px;font:inherit}
+.quiz-preview:not(:empty){display:grid;justify-items:center;gap:10px;margin:16px 0;text-align:center}
+.quiz-preview img{display:block;width:min(100%,320px);height:auto;box-shadow:0 5px 24px var(--w-shadow);border-radius:13px}
+.quiz-preview a,.quiz-next{display:flex;align-items:center;justify-content:center;min-height:44px;text-underline-offset:4px;color:var(--w-accent);font-weight:640}
+.quiz-next{padding:16px var(--w-gutter);text-decoration:none;background:var(--w-subtle);text-align:center}
+.quiz-stash{margin:0 var(--w-gutter);flex-wrap:wrap;gap:0 12px}
+.quiz-stash span{width:100%;color:var(--w-muted);font-size:.91rem}
+.quiz-note{display:block;margin:8px var(--w-gutter) 20px}
+@media(hover:hover){
+ .role-page button.quiz-answer:hover{border-color:var(--w-accent);background:#f1f8f4}
+ .role-page .quiz-link:hover,.quiz-next:hover{text-decoration:underline;text-underline-offset:4px}
+}
+@media(max-width:550px){
+ .quiz-evidence{display:grid;gap:2px}
+ .quiz-cover{flex-direction:column-reverse;text-align:center;padding:12px 20px 22px;gap:4px}
+ .quiz-cover img{width:min(60%,168px)}
+ .quiz-cover h1{margin:8px 0 10px}
+ .quiz-duo img{width:21%;align-self:start}
+ .role-page .quiz-answer{font-size:1rem;padding:10px 12px;min-height:58px;gap:10px}
+ .quiz-gift{font-size:1rem}
+ .quiz-options{margin:18px 0 6px}
+ .quiz-foot small{font-size:.81rem}
+ .quiz-buttons button{padding:10px 5px;font-size:.95rem}
+ .quiz-top{font-size:.93rem}
+ .quiz-share small,.role-page button.quiz-blank{font-size:.84rem}
+ .role-page button.quiz-blank{margin:0}
+}
+@media(max-width:365px){
+ .role-page article.quiz-scene{padding:14px}
+ .role-page .quiz-answer{font-size:.95rem;padding:9px;gap:8px}
+ .role-page .quiz-buttons{grid-template-columns:1fr}
+ .role-page .quiz-answer span{width:26px;height:26px}
+ .quiz-duo img{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .quiz-scene h1,.quiz-cover img{animation:quiz-arrive .2s ease-out}
+ @keyframes quiz-arrive{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:none}}
+}

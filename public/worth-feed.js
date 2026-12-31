@@ -1,3 +1,4 @@
+import {quizEntry} from './role-index.js';
 import {trioEntry,savedTrios} from './trio-entry.js';
 import {choiceRound} from './choice-round.js';
 import {readInvitation,choicePath,dailyPrompt} from './everyday-choices.js';
@@ -61,6 +62,7 @@ function attachNotes(ui,before,loc,signal){
 }
 export function personalNotes(before,loc){
  savedTrios(before,loc);
+ void import('./role-shelf.js').then(m=>{if(before.isConnected)m.roleShelf(before,loc)}).catch(()=>{});
  ctrl?.abort();
  ctrl=new AbortController();
  const {signal}=ctrl;
@@ -95,7 +97,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  const today=dailyPrompt();
  const shortcut=link(t('换个条件 · ','What if · ')+today.title[i]+' →',choicePath(today.id,loc),'worth-today');
  shortcut.hidden=true;
- const trio=trioEntry(loc);
+ const featureQuiz=quizEntry(loc),trio=trioEntry(loc);
+ spotlight.before(featureQuiz);
  spotlight.after(trio,shortcut);
  const notes=import('./choice-notes-ui.js').catch(()=>null);
  function offerNote(parent,source){
@@ -185,7 +188,9 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   shelf.append(cards);
   const issue=link(t('近期出门，先查安排','Check dated notices')+' ↗',start('now')+'#decision-note');
   issue.dataset.datedEvidence='';shelf.append(issue);
-  spotlight.append(choiceRound(loc),trio,shelf);
+  const previous=el('details',null,'role-extra');
+  previous.append(el('summary',t('换个条件 · 玩一道生活选择题','What if · A daily choice')),choiceRound(loc),trio);
+  spotlight.append(previous,shelf);
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}
  function draw(){if(!live())return;
@@ -201,6 +206,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
 
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
   if(!spotlight.dataset.editorLead&&trio.previousElementSibling!==spotlight)spotlight.after(trio);
+  featureQuiz.hidden=!!pinned||active!=='all';
   trio.hidden=!!pinned||active!=='all'||(!lead&&!spotlight.dataset.editorLead);
   shortcut.hidden=!!pinned||active!=='all'||!lead;
   wrap.toggleAttribute('data-calm',!!spotlight.dataset.editorLead);

@@ -54,7 +54,8 @@ function render(){
   if(other.id===id)continue;
   more.append(anchor(other.name[i],trioPath(other.id,locale)));
  }
- host.append(stage,more);
+ const test=anchor(t('想知道你是哪种搭子？测测朋友局隐藏角色 →','Discover your role in the group →'),'/life/quiz/pals?lang='+locale,'tr-quiz');
+ host.append(stage,test,more);
  // Keep the in-progress picks in this view only. An old URL, language
  // switch or previous visitor's saved picks can't advance a new attempt.
  let answers='';

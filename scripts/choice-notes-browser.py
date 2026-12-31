@@ -147,6 +147,7 @@ with sync_playwright() as pw:
         p.reload()
         trial=p.locator('[data-queue-choice]')
         expect(trial).to_have_attribute('data-step','before')
+        p.locator('.role-extra > summary').click()
         expect(p.locator('[data-worth-choose=sample]')).to_have_count(0)
         # The homepage rotates by Shanghai date. Exercise today's pick first,
         # then select the original queue case explicitly for the food handoff.

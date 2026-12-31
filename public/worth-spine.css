@@ -425,3 +425,62 @@ body:has([data-worth-room],.worth-contribute) .logo .worth-word{color:var(--w-in
  .worth-room a.tr-entry:not([hidden]){gap:7px;padding:11px 9px}
  .tr-entry span:last-child{font-size:1.15rem}
 }
+
+/* Two promises on the front page, with legacy standalone rounds still reachable. */
+.worth-room .role-feature:not([hidden]){display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:16px;margin:6px 0 18px}
+.worth-room .role-feature a{display:flex;align-items:center;position:relative;overflow:hidden;padding:clamp(20px,3vw,34px);border-radius:24px;background:var(--w-tint);text-decoration:none;isolation:isolate}
+.worth-room .role-feature a:focus-visible{outline:3px solid var(--w-accent);outline-offset:3px}
+.worth-room .role-feature .role-joy{background:#faedda;flex-direction:column;align-items:start;justify-content:space-between}
+.role-feature a>div:first-child{position:relative;z-index:1}
+.role-pals>div:first-child{width:53%}
+.worth-room .role-feature small{font-size:.9rem;color:var(--w-accent);font-weight:700;white-space:pre-wrap}
+.worth-room .role-feature h2{font:820 clamp(1.85rem,3.1vw,2.85rem)/1.19 system-ui;letter-spacing:-.04em;overflow-wrap:anywhere;margin:16px 0;color:var(--w-ink);text-wrap:balance}
+.worth-room .role-feature p{margin:0 0 24px;color:#384e43;font-weight:490;line-height:1.65;max-width:17em;text-wrap:balance}
+.worth-room .role-feature .role-joy h2{font-size:clamp(1.44rem,2.3vw,2rem);max-width:9em}
+.worth-room .role-feature span{display:inline-flex;align-items:center;min-height:46px;font-size:1rem;font-weight:680}
+.worth-room .role-pals span{padding:0 20px;color:var(--w-on-accent);background:var(--w-accent);border-radius:30px}
+.worth-room .role-feature .role-joy :is(span,small){color:#724925}
+.role-feature .role-cast{position:absolute;width:45%;right:1.5%;aspect-ratio:1.12}
+.role-feature .role-cast img{position:absolute;width:56%;height:auto;transition:transform .24s ease}
+.role-feature .role-cast img:nth-child(1){top:4%;left:5%;transform:rotate(-9deg)}
+.role-feature .role-cast img:nth-child(2){top:-3%;right:3%;transform:rotate(10deg)}
+.role-feature .role-cast img:nth-child(3){bottom:5%;left:-4%;transform:rotate(-5deg)}
+.role-feature .role-cast img:nth-child(4){bottom:6%;right:-1%;transform:rotate(8deg)}
+.role-feature .role-cast img:nth-child(5){width:43%;bottom:-2%;left:27%}
+.role-feature .role-joy .role-cast{position:relative;align-self:end;aspect-ratio:1.95;max-width:225px;width:78%}
+.role-feature .role-joy img:nth-child(1){top:0;left:0}
+.role-feature .role-joy img:nth-child(2){top:5%;width:64%;right:0}
+.worth-room details.role-extra{border:0;border-block:1px solid var(--w-line);color:var(--w-muted);background:none;padding:0;margin-bottom:16px}
+.worth-room .role-extra>summary{font-size:.97rem;cursor:pointer;min-height:50px;line-height:1.5;padding:14px 3px;font-weight:620}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .role-feature a:hover .role-cast img:nth-child(3n+1){transform:translateY(-7px) rotate(2deg)}
+ .role-feature a:hover span{text-decoration:underline;text-underline-offset:4px}
+}
+@media(max-width:880px){
+ .worth-room .role-feature:not([hidden]){grid-template-columns:1fr;gap:12px}
+ .worth-room .role-feature .role-joy{flex-direction:row;align-items:center;gap:4px}
+ .role-feature .role-joy .role-cast{align-self:center;width:32%;flex-shrink:0}
+ .worth-room .role-feature .role-joy h2{max-width:none;margin:6px 0;font-size:1.28rem}
+ .worth-room .role-feature .role-joy span{min-height:30px;font-size:.94rem}
+ .role-feature .role-pals .role-cast{width:min(43%,290px);right:2%}
+}
+@media(max-width:540px){
+ .worth-room .role-feature a{padding:20px;border-radius:18px}
+ .worth-room .role-feature .role-pals{flex-direction:column-reverse;align-items:stretch}
+ .role-feature .role-pals>div:first-child{width:100%}
+ .worth-room .role-feature .role-pals .role-cast{position:relative;margin:-8px auto 8px;right:0;width:min(70%,203px)}
+ .worth-room .role-feature .role-pals h2{margin:8px 0;font-size:clamp(1.42rem,6.6vw,1.94rem)}
+ .role-feature .role-pals h2 br{display:none}
+ .worth-room .role-feature p{font-size:.95rem;margin-bottom:14px;max-width:none}
+ .worth-room .role-feature .role-pals span{width:100%;justify-content:center}
+ .worth-room .role-feature small{font-size:.81rem}
+ .worth-room .role-feature .role-joy h2{font-size:1.13rem;text-wrap:balance}
+ .worth-room .role-feature .role-joy{padding:16px 18px}
+}
+.personal-index details.quiz-saved{padding:6px 16px;border-radius:12px;background:var(--w-surface);border:1px solid var(--w-line);margin:10px 0}
+.quiz-saved summary{font-weight:650;padding:10px 0;min-height:44px;cursor:pointer}
+.quiz-saved div,.quiz-saved a{display:flex;align-items:center;gap:8px;min-height:52px}
+.quiz-saved div{justify-content:space-between;border-top:1px solid var(--w-line);padding:8px 0}
+.quiz-saved img{width:54px;height:auto;object-fit:contain}
+.quiz-saved p{font-size:.9rem;color:var(--w-muted)}
+.quiz-saved button{min-height:44px;flex-shrink:0}

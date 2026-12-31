@@ -66,6 +66,8 @@ with sync_playwright() as pw:
         origin=base+'/?lang='+lang
         plain=base+'/life/trio/trip?lang='+lang
         a.goto(origin+'#home')
+        if a.locator('.role-extra').count():
+            a.locator('.role-extra > summary').click()
         a.locator('.tr-entry').click()
         expect(a.locator('.tr-play')).to_be_visible()
         a.locator('.tr-more a[href*="/trio/trip?"]').click()

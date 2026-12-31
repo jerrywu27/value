@@ -104,3 +104,5 @@ body.trio-page{max-width:59rem;padding:0 var(--w-gutter) 24px;font:1rem/1.6 syst
 .tr-actions{gap:8px;align-items:stretch}
 #trio .tr-actions button{padding-inline:4px;font-size:.93rem}
 @media(max-width:375px){#trio .tr-actions button{font-size:.84rem}}
+#trio .tr-quiz{display:flex;align-items:center;justify-content:center;padding:14px 16px;background:var(--w-tint);border-radius:12px;font-weight:650;text-align:center;margin:16px auto;text-decoration:none;color:var(--w-accent);max-width:43rem}
+.tr-result~.tr-more{max-width:43rem;margin-inline:auto}
