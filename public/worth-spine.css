@@ -243,8 +243,8 @@ body:has([data-worth-room],.worth-contribute) .logo .worth-word{color:var(--w-in
 .choice-letter>header{display:flex;align-items:center;gap:1rem;margin:6px auto 12px;max-width:57rem}
 .choice-letter>header a{display:inline-flex;color:inherit;min-height:44px;align-items:center}
 .choice-letter>header .worth-word{font-size:1.4rem;text-decoration:none}
-.choice-letter>header a:last-child{margin-left:auto}
-.choice-letter>header a[hidden]{display:none}
+.choice-letter>header>.worth-language{margin-left:auto}
+.choice-letter>header.worth-global>.worth-language[hidden]{display:none}
 .choice-letter button{cursor:pointer;font:inherit;border-radius:14px}
 .choice-letter .wq-actions button{font-weight:750;line-height:1.35}
 .choice-letter .wq-quiet{font-size:.875rem;font-weight:600}
@@ -393,4 +393,35 @@ body:has([data-worth-room],.worth-contribute) .logo .worth-word{color:var(--w-in
  .worth-global nav a,.choice-letter .worth-global nav a{min-width:44px;justify-self:stretch;font-size:13px;padding:4px 3px}
  .worth-context,body[data-note]:not([data-note=""]) .worth-context{margin:2px auto;font-size:.78rem}
  .choice-letter>header.worth-global{padding-inline:0}
+}
+
+/* A single route into shared choices from both an editorial and a community lead. */
+.worth-room a.tr-entry:not([hidden]){
+ display:flex;gap:20px;align-items:center;padding:17px 24px;margin:18px 0 8px;
+ border:1px solid transparent;border-radius:16px;background:var(--w-tint);
+ color:var(--w-ink);text-align:start;text-decoration:none;line-height:1.45
+}
+.worth-room a.tr-entry:hover{border-color:var(--w-accent)}
+.tr-entry span:first-child{display:flex;align-items:center;padding-inline-end:2px}
+.tr-entry img{display:block;width:56px;height:56px;padding:4px;object-fit:contain;border-radius:50%;border:2px solid var(--w-tint);background:var(--w-surface)}
+.tr-entry img+img{margin-left:-13px}
+.tr-entry strong,.tr-entry small{display:block}
+.tr-entry strong{font-size:1.16rem;font-weight:710}
+.tr-entry small{margin-top:2px;font-size:.91rem;color:var(--w-muted);font-weight:450}
+.tr-entry span:last-child{font-size:1.5rem;margin-left:auto;color:var(--w-accent)}
+.personal-index details.tr-saved{border:1px solid var(--w-line);background:var(--w-surface);padding:6px 16px;border-radius:12px;margin:10px 0}
+.tr-saved summary{min-height:44px;cursor:pointer;padding-block:10px;color:var(--w-ink);font-weight:630}
+.tr-saved details{border-top:1px solid var(--w-line)}
+.tr-saved p{color:var(--w-muted);font-size:.9rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
+.tr-saved a,.tr-saved button{display:inline-flex;align-items:center;min-height:44px;margin:8px 12px 8px 0}
+@media(max-width:650px){
+ .worth-room a.tr-entry:not([hidden]){padding:13px 14px;gap:12px;margin-top:14px}
+ .tr-entry img{height:40px;width:40px;padding:2px}
+ .tr-entry strong{font-size:1rem}
+ .tr-entry small{font-size:.8rem;text-wrap:pretty}
+}
+@media(max-width:385px){
+ .tr-entry img{width:34px;height:34px}
+ .worth-room a.tr-entry:not([hidden]){gap:7px;padding:11px 9px}
+ .tr-entry span:last-child{font-size:1.15rem}
 }

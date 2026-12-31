@@ -8,7 +8,7 @@ function show(){
  const invite=readInvitation(new URL(location.href));
  if(!invite?.prompt){
   slot.textContent=english?'Incomplete invitation. Ask for a fresh link.':'题卡链接不完整，请朋友再发一次。';
-  language.hidden=true;
+  language.hidden=true;language.removeAttribute('href');
   return;
  }
  language.hidden=false;

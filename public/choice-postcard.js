@@ -22,7 +22,7 @@ function splitClause(text){
  const split=cuts.reduce((a,b)=>distance(a)<=distance(b)?a:b);
  return text.slice(0,split)+'\n'+text.slice(split);
 }
-function draw(ctx,text,x,y,width,size,weight,maxLines){
+export function draw(ctx,text,x,y,width,size,weight,maxLines){
  let rows;
  do{
   ctx.font=weight+' '+size+'px system-ui, sans-serif';

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<ellipse cx="211" cy="273" rx="155" ry="20" fill="#c3ddd0"/>
+<path d="M261 130c134-74 113 93-7 81" stroke="#9f4932" stroke-width="32" fill="none"/>
+<path d="M274 121c116-47 92 79-9 82" stroke="#ed8e65" stroke-width="19" fill="none"/>
+<path d="M76 73q4 144 38 175 54 48 152 5 19-9 30-160Z" fill="#bb5438"/>
+<path d="M76 73q4 144 38 175c46 29 122 5 135-12q24-37 28-148Z" fill="#eb8054"/>
+<path d="M77 104q95 48 218 13l-5 62q-87 35-206-9Z" fill="#fff0c8"/>
+<path d="M94 127q92 44 188 7m-181 21q94 36 175 7" fill="none" stroke="#347575" stroke-width="9" stroke-linecap="round"/>
+<path d="M74 70Q95 16 209 56c20 7 80-7 88 30 4 41-118 38-157 24Q66 92 74 70" fill="#ffbd84"/>
+<path d="M93 70q28-33 114-2c17 5 64-6 70 17-13 21-98 24-155 1Q97 77 93 70" fill="#833e2d"/>
+<path d="m327 29 6 18 20 6-20 5-6 20-5-20-18-5 18-6zm-279 123 5 16 16 4-16 5-5 17-4-17-15-5 15-4z" fill="#eda525"/>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>

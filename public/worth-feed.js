@@ -1,3 +1,4 @@
+import {trioEntry,savedTrios} from './trio-entry.js';
 import {choiceRound} from './choice-round.js';
 import {readInvitation,choicePath,dailyPrompt} from './everyday-choices.js';
 import {signatureNode,mark} from './worth-signature.js';
@@ -59,6 +60,7 @@ function attachNotes(ui,before,loc,signal){
   });
 }
 export function personalNotes(before,loc){
+ savedTrios(before,loc);
  ctrl?.abort();
  ctrl=new AbortController();
  const {signal}=ctrl;
@@ -93,7 +95,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  const today=dailyPrompt();
  const shortcut=link(t('换个条件 · ','What if · ')+today.title[i]+' →',choicePath(today.id,loc),'worth-today');
  shortcut.hidden=true;
- spotlight.after(shortcut);
+ const trio=trioEntry(loc);
+ spotlight.after(trio,shortcut);
  const notes=import('./choice-notes-ui.js').catch(()=>null);
  function offerNote(parent,source){
   void notes.then(ui=>{
@@ -182,7 +185,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   shelf.append(cards);
   const issue=link(t('近期出门，先查安排','Check dated notices')+' ↗',start('now')+'#decision-note');
   issue.dataset.datedEvidence='';shelf.append(issue);
-  spotlight.append(choiceRound(loc),shelf);
+  spotlight.append(choiceRound(loc),trio,shelf);
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}
  function draw(){if(!live())return;
@@ -197,6 +200,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
    row.append(el('small',sourceName(r)),pick,path);list.append(row)}
 
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
+  if(!spotlight.dataset.editorLead&&trio.previousElementSibling!==spotlight)spotlight.after(trio);
+  trio.hidden=!!pinned||active!=='all'||(!lead&&!spotlight.dataset.editorLead);
   shortcut.hidden=!!pinned||active!=='all'||!lead;
   wrap.toggleAttribute('data-calm',!!spotlight.dataset.editorLead);
   thread.toggleAttribute('data-no-entries',!rows.length&&active==='all');

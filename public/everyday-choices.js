@@ -75,12 +75,120 @@ export const prompts=[
   starter:['你会为只能开两天的花买单吗？','Would you buy flowers that last just two days?'],
   heading:['给自己买花的那天','Flowers for yourself'],
   story:['花开了几天？你最喜欢哪一刻？还想再买吗？','How long did they last? Which moment would you buy them for again?']
+ },
+ {
+  id:'mystery',lane:'eat',tag:'food',
+  theme:['打烊前的面包','The bakery bag'],
+  title:['花 19 元，买面包盲袋吗？','Spend ¥19 on a mystery bag of bread?'],
+  setup:['烘焙店快打烊了。袋里有三款当天的面包，看不到是哪三款。你最怕吃到肉桂。','Three fresh bakes, just before closing. The bag is sealed. You really dislike cinnamon.'],
+  twist:['店员翻了下清单，确认今天没做肉桂口味。其他口味依然保密。','The baker checks the list. No cinnamon today. The three flavours are still a surprise.'],
+  conditions:[['可能有肉桂','Might have cinnamon'],['确定没肉桂','No cinnamon']],
+  options:[['试试手气','Try my luck'],['自己挑','Pick my own']],
+  rethink:['如果只能排除一种口味，你会划掉什么？','Which flavour would you rule out if you could pick one?'],
+  together:['把最不想抽到的口味告诉对方。你俩能互相兜底吗？','What flavour would each of you hope to avoid? Could you swap?'],
+  tip:['想吃的那一款和开袋时的惊喜，你今天更想要哪个？','Are you here for a favourite bake or the surprise?'],
+  starter:['面包盲袋里，抽到什么你会当场想换？','Which mystery bake would you swap on the spot?'],
+  heading:['那袋打烊前的面包','Just before closing'],
+  story:['打开袋子有什么？哪一款比你自己挑的还好吃？','What was in the bag? Would you have picked it yourself?']
+ },
+ {
+  id:'camera',lane:'roam',tag:'first-try',
+  theme:['只剩一张底片','One frame left'],
+  title:['最后一张底片，拍眼前的海吗？','Use your last frame on this view of the sea?'],
+  setup:['手里只剩一张胶片。傍晚要和朋友合影，大家说到时可以用手机。','You have one film exposure left. You can use a phone for the group photo tonight.'],
+  twist:['手机依然能拍。你刚得知，今晚是朋友搬去外地前最后一次聚齐。','Phones still work. You learn this is your last night together before one friend moves away.'],
+  conditions:[['平常聚会','A regular meetup'],['搬家前一晚','A farewell']],
+  options:[['拍海','The sea'],['留给合影','The group']],
+  rethink:['照片洗出来，你会先寄给谁？','Who would you send the print to first?'],
+  together:['你们最近一张合照是什么时候拍的？找出来看看。','When was your last photo together? Can you find it?'],
+  tip:['翻翻最近的相册，你更常点开风景还是朋友的脸？','Which photos do you reopen more often, views or faces?'],
+  starter:['只剩一张胶片，留给风景还是一起旅行的人？','One frame left. A view or the people you are with?'],
+  heading:['旅行里最后一张照片','The last photo of the trip'],
+  story:['那天你把镜头对准了谁？现在还会翻出来看吗？','What did you point your camera at? Do you revisit the photo?']
+ },
+ {
+  id:'live',lane:'play',tag:'culture',
+  theme:['只有一首歌','One song live'],
+  title:['只为一首歌，去听现场吗？','Go to a gig for just one song?'],
+  setup:['小场地，票价 120 元，离家步行十分钟。整晚的歌，你只听过一首，但特别喜欢。','A small gig ten minutes away, ¥120 a ticket. You know just one song and love it.'],
+  twist:['票价没变。乐队说今晚整场都要重新编曲，那首歌也会换成慢版。','Same ticket. The band is rearranging the whole set, including a slow version of your favourite.'],
+  conditions:[['熟悉的版本','Familiar version'],['全新慢版','New slow version']],
+  options:[['买票','Go'],['在家听','Stay home']],
+  rethink:['听现场的时候，你最期待跟唱还是被惊到？','Do you go to sing along or to be surprised?'],
+  together:['有哪首歌，你愿意陪对方去听一次现场？','Which song would you go hear live together?'],
+  tip:['下次买票前，先找一段这个场地的现场录音听听。','Try a live recording from this venue before booking.'],
+  starter:['哪首歌值得你为它单独买一张票？','Which one song could sell you a concert ticket?'],
+  heading:['我为一首歌去看了场演出','I went for one song'],
+  story:['等到那首歌时，现场和耳机里有什么不同？','When the song came on, what felt different from listening at home?']
+ },
+ {
+  id:'lamp',lane:'play',tag:'home',
+  theme:['搬家的纸箱','Moving boxes'],
+  title:['搬家多花 60 元，带走旧台灯吗？','Pay ¥60 extra to move your old lamp?'],
+  setup:['新住处有灯。这盏也好好的，只是要单独打包。楼下邻居正好愿意接手。','The new place has a lamp. Yours works but needs a separate box. A neighbour would gladly take it.'],
+  twist:['准备打包时，发现灯底写着你第一次租房的日期，是当年室友的字。','Under the base you spot the date of your first lease, written by your old flatmate.'],
+  conditions:[['普通旧灯','An old lamp'],['室友的字迹','A handwritten date']],
+  options:[['带走','Pack it'],['送邻居','Give it away']],
+  rethink:['拍下那行字，再送走灯，你会舍得吗？','Would a photo of the date make it easier to let go?'],
+  together:['要是只能替对方留一件旧东西，你会挑哪件？','If you could save one thing for each other, what would it be?'],
+  tip:['搬家时，什么东西总能占到最后一点空位？','What always gets the last bit of space in your moving box?'],
+  starter:['搬过好几次家，你还带着哪件不贵的旧东西？','What small thing has moved with you every time?'],
+  heading:['每次搬家都带着的东西','The thing I always take along'],
+  story:['从哪里带到哪里？它在新家有了什么位置？','Where did it travel from, and where is it now?']
+ },
+ {
+  id:'pot',lane:'eat',tag:'convenience',
+  theme:['火锅的最后一口','The last bite'],
+  title:['最后一颗虾滑，再加一份吗？','One shrimp ball left. Order another plate?'],
+  setup:['两个人吃火锅，都想再吃两口。加一份要 32 元，有八颗。','You both want a few more bites. Another plate costs ¥32 for eight shrimp balls.'],
+  twist:['店员说现在也能点半份，四颗 16 元。你们的胃口没变。','The waiter offers half a plate, four for ¥16. You are just as full as before.'],
+  conditions:[['只能点八颗','Eight only'],['能点四颗','Four available']],
+  options:[['再加一份','Order more'],['就吃到这','Stop here']],
+  rethink:['如果能自己写数量，你会点几颗？','How many would you order if you could pick the number?'],
+  together:['最后这一颗，谁负责把它分成两半？','Who gets to split the last one in two?'],
+  tip:['下次点单时，哪道菜最希望有半份？','Which dish would you love to order by the half plate?'],
+  starter:['两个人吃火锅，最希望哪道菜能点半份？','Which hotpot dish needs a half portion?'],
+  heading:['那顿刚好吃完的火锅','Just enough hotpot'],
+  story:['你们怎么点的？最后加的那份吃完了吗？','What did you order? Did you finish that last plate?']
+ },
+ {
+  id:'detour',lane:'roam',tag:'outdoors',
+  theme:['拐进小巷','A side street'],
+  title:['多走二十分钟，去看一棵树吗？','Walk 20 extra minutes to see one tree?'],
+  setup:['巷子深处有棵很大的银杏。今天时间充裕，路过的人说叶子刚开始变黄。','A huge ginkgo stands down a side street. You have time. Its leaves are only just turning yellow.'],
+  twist:['朋友刚从树下发来一张照片。整棵树已经金黄，绕路时间还是二十分钟。','A friend sends a photo from under the tree. It is already bright gold. Still a 20-minute detour.'],
+  conditions:[['刚泛黄','Just turning'],['满树金黄','Golden canopy']],
+  options:[['绕过去','Take a look'],['走原路','Keep going']],
+  rethink:['只差几天的风景，值得再跑一趟吗？','Would you come back a few days later for the colours?'],
+  together:['你知道哪条绕点路也值得走的小街？带对方去一次吧。','Which side street is worth a detour? Take each other there.'],
+  tip:['绕路的那二十分钟本身，你会喜欢吗？','Would you enjoy the extra walk itself?'],
+  starter:['你曾为了看什么，故意绕过一段路？','What was worth a detour on foot?'],
+  heading:['我专门绕过去看的风景','Worth the detour'],
+  story:['多走了多久？路上有没有比目的地更好的发现？','How far out of the way was it? Did anything on the walk surprise you?']
+ },
+ {
+  id:'clay',lane:'play',tag:'first-try',
+  theme:['歪歪的杯子','A wonky cup'],
+  title:['第一次做陶杯，让老师帮忙吗？','Let a teacher fix your first clay cup?'],
+  setup:['杯口有点歪，照样能用。老师可以在烧制前帮你修圆，只能烧这一个。','The rim is crooked but usable. The teacher can round it out before firing. You only get one cup.'],
+  twist:['手感和用途都没变。这次你打算把它当作生日礼物送给最好的朋友。','Same cup and same feel. This time it will be a birthday gift for your best friend.'],
+  conditions:[['自己用','For yourself'],['送给朋友','For a friend']],
+  options:[['修圆一点','Round it'],['留点歪','Keep the wobble']],
+  rethink:['收到礼物的人，会和你选的一样吗？','Would the recipient make the same choice?'],
+  together:['猜猜对方想收到哪只杯子。你猜对了吗？','Which cup did you think your friend would want? Were you right?'],
+  tip:['你最想保留在手作里的，是哪一道痕迹？','What trace of the making would you keep?'],
+  starter:['送人的手作有点歪，要不要请老师修一下？','Would you fix a handmade gift with a crooked rim?'],
+  heading:['第一次做的那只杯子','My first handmade cup'],
+  story:['做的时候出了什么小意外？后来谁在用它？','What surprised you as you made it? Who uses the cup now?']
  }
 ];
 export const promptFor=id=>prompts.find(p=>p.id===id);
-export function dailyPrompt(now=Date.now()){
+export function rotationIndex(size,now){
  const day=Math.floor((now-Date.UTC(2026,11,29,16))/86400000);
- return prompts[((day%prompts.length)+prompts.length)%prompts.length];
+ return ((day%size)+size)%size;
+}
+export function dailyPrompt(now=Date.now()){
+ return prompts[rotationIndex(prompts.length,now)];
 }
 // A clean link never serialises the input URL, answers, tags or local history.
 // A deliberately shared comparison is readable in the URL fragment, not secret.

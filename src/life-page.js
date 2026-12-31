@@ -1,3 +1,4 @@
+import {trioPage} from './trio-page.js';
 import {choicePage} from './choice-page.js';
 import {datedIssues} from './decisions/dated-issues.js';
 import {reviews,begin,cutoff} from './decisions/reviews.js';
@@ -27,8 +28,8 @@ export function lifePage(req,sandbox=false,now=Date.now(),initial=null){
  const headers={'Content-Type':'text/html; charset=utf-8','Content-Language':loc,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
  if(sandbox){headers['X-Community-Mode']='sandbox';headers['X-Robots-Tag']='noindex, nofollow'}
  const send=(body,status=200)=>new Response(req.method==='HEAD'?null:body,{headers,status});if(!['GET','HEAD'].includes(req.method)){headers.Allow='GET, HEAD';return send('Method not allowed',405)}
- if(parts.length===2&&parts[0]==='choose'){
-  const page=choicePage(u,loc,e,sandbox);
+ if(parts.length===2&&['choose','trio'].includes(parts[0])){
+  const page=(parts[0]==='trio'?trioPage:choicePage)(u,loc,e,sandbox);
   if(page)return send(page);
  }
  if(!ok)return send('<meta charset="utf-8"><a href="/life/">今天整点啥 · Life desk</a>',404);

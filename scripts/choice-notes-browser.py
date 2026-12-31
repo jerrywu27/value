@@ -150,8 +150,8 @@ with sync_playwright() as pw:
         expect(p.locator('[data-worth-choose=sample]')).to_have_count(0)
         # The homepage rotates by Shanghai date. Exercise today's pick first,
         # then select the original queue case explicitly for the food handoff.
-        assert trial.get_attribute('data-prompt') in ('queue','coast','flowers','sweater','sunrise')
-        for _ in range(5):
+        assert trial.get_attribute('data-prompt') in ['queue','coast','sweater','sunrise','flowers','mystery','camera','live','lamp','pot','detour','clay']
+        for _ in range(12):
             if trial.get_attribute('data-prompt')=='queue':
                 break
             trial.locator('.wq-skip').click()

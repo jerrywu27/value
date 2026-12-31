@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright, expect
 base = sys.argv[1].rstrip('/')
 assert urlsplit(base).hostname == '127.0.0.1'
 screens = os.getenv('WORTHER_QA_DIR')
-prompts = ['queue', 'coast', 'sweater', 'sunrise', 'flowers']
+prompts = ['queue','coast','sweater','sunrise','flowers','mystery','camera','live','lamp','pot','detour','clay']
 
 
 def capture(p, label):
@@ -135,6 +135,8 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         p.goto(url('coast')+'#pair=queue.00')
         expect(p.locator('.worth-return-home')).to_be_visible()
         expect(p.locator('.wq-option')).to_have_count(0)
+        expect(p.locator('[data-choice-lang]')).to_be_hidden()
+        assert p.locator('[data-choice-lang]').get_attribute('href') is None
         p.goto(url('sweater'))
         p.evaluate("""delete navigator.share;Object.defineProperty(navigator,'clipboard',{value:{writeText:async ()=>{throw Error('denied')}}})""")
         play(p,1,1)
@@ -144,4 +146,4 @@ with sync_playwright() as pw, TemporaryDirectory() as tmp:
         friend.close()
         ctx.close()
     browser.close()
-print('PASS five editorial choices, clean and paired shares, independent forwarding, postcards, keyboard and no mutations')
+print('PASS twelve editorial choices, clean and paired shares, independent forwarding, postcards, keyboard and no mutations')

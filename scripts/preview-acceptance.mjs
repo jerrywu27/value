@@ -173,6 +173,8 @@ try {
   if(process.env.RUN_BROWSER==='1') {
     console.log(String(await mf.ready));
     const {spawn}=await import("node:child_process");
+    const trios=spawn("python3",["scripts/trio-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((ok,no)=>{trios.once("exit",ok);trios.once("error",no)}),0);
     const choices=spawn("python3",["scripts/choice-round-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise((ok,no)=>{choices.once("exit",ok);choices.once("error",no)}),0);
     const surfaces=spawn("python3",["scripts/surface-browser.py",String(await mf.ready)],{stdio:"inherit"});
@@ -310,19 +312,23 @@ try {
   console.log("PASS synthetic duel deep isolation, scoped controls, private reveal, delete and blocked normal mutations");
   // End with credential changes so prior browser fixtures can retain their
   // unupgraded synthetic cookies until their tests have completed.
-  const prepared=(await api('me/recovery-code/prepare','POST',{})).code;
-  const response=await mf.dispatchFetch('http://localhost/api/me/recovery-code',{method:'POST',headers:{cookie:owner,'Content-Type':'application/json'},body:JSON.stringify({replacement:prepared,saved:true})});
+  // One simulated recovery client. Keep its IP quota separate from the many
+  // desktop and mobile browser scenarios sharing Miniflare's loopback IP.
+  const recoveryIP='192.0.2.244';
+  const recoveryAPI=(path,method,body,cookie)=>api(path,method,body,cookie,200,recoveryIP);
+  const prepared=(await recoveryAPI('me/recovery-code/prepare','POST',{})).code;
+  const response=await mf.dispatchFetch('http://localhost/api/me/recovery-code',{method:'POST',headers:{'CF-Connecting-IP':recoveryIP,cookie:owner,'Content-Type':'application/json'},body:JSON.stringify({replacement:prepared,saved:true})});
   assert.equal(response.status,200);
   const session=response.headers.get('set-cookie').split(';')[0];
   assert.match(session,/^value_owner=ws1_[a-f0-9]{64}$/);
-  assert.equal((await api('me/identity','GET',undefined,owner)).state,'invalid');
-  assert.equal((await api('me/posts','GET',undefined,session)).totalCount,2);
-  const next=(await api('me/recovery-code/prepare','POST',{})).code;
-  const res=await mf.dispatchFetch('http://localhost/api/me/recover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:prepared,replacement:next,saved:true,switchIdentity:true})});
+  assert.equal((await recoveryAPI('me/identity','GET',undefined,owner)).state,'invalid');
+  assert.equal((await recoveryAPI('me/posts','GET',undefined,session)).totalCount,2);
+  const next=(await recoveryAPI('me/recovery-code/prepare','POST',{})).code;
+  const res=await mf.dispatchFetch('http://localhost/api/me/recover',{method:'POST',headers:{'CF-Connecting-IP':recoveryIP,'Content-Type':'application/json'},body:JSON.stringify({code:prepared,replacement:next,saved:true,switchIdentity:true})});
   assert.equal(res.status,200);
   const restored=res.headers.get('set-cookie').split(';')[0];
-  assert.equal((await api('me/identity','GET',undefined,session)).state,'invalid');
-  assert.equal((await api('me/posts','GET',undefined,restored)).totalCount,2);
+  assert.equal((await recoveryAPI('me/identity','GET',undefined,session)).state,'invalid');
+  assert.equal((await recoveryAPI('me/posts','GET',undefined,restored)).totalCount,2);
   console.log('PASS isolated durable-object recovery, stable ownership and old session revocation');
 
 }finally{await mf.dispose()}

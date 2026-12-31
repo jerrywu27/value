@@ -7,15 +7,15 @@ import {lifePage} from '../src/life-page.js';
 
 const origin='https://preview.example';
 const url=path=>new URL(path,origin);
-const ids=['queue','coast','sweater','sunrise','flowers'];
+const ids=['queue','coast','sweater','sunrise','flowers','mystery','camera','live','lamp','pot','detour','clay'];
 
 test('daily editorial rotation crosses midnight in Shanghai without changing old invitations',()=>{
  const start=Date.parse('2026-12-30T00:00:00+08:00');
  assert.deepEqual(prompts.map(p=>p.id),ids);
- for(let i=-10;i<=10;i++){
+ for(let i=-24;i<=24;i++){
   const day=start+i*86400000;
-  assert.equal(dailyPrompt(day).id,ids[(i+10)%5]);
-  assert.equal(dailyPrompt(day-1).id,ids[(i+14)%5]);
+  assert.equal(dailyPrompt(day).id,ids[(i+24)%12]);
+  assert.equal(dailyPrompt(day-1).id,ids[(i+35)%12]);
   assert.equal(readInvitation(url('/?lang=zh-CN&choice=queue#home')).prompt,promptFor('queue'));
  }
  assert.equal(readInvitation(url('/#home')),null);
