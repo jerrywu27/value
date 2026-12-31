@@ -1,3 +1,4 @@
+import {verifyFieldBook} from './field-book-acceptance.mjs';
 // Full launch rehearsal. All writes are confined to disposable local D1/R2.
 // This script never imports wrangler.jsonc, uses remote IDs, or deploys anything.
 import assert from 'node:assert/strict';
@@ -1208,6 +1209,7 @@ try {
   await verifyCall({db,call,mf,pass});
   await verifyLife({db,call,mf,pass});
   await verifyCircles({db,call,mf,pass});
+  await verifyFieldBook({call,mf,pass});
   await verifyEdition({db,call,mf,pass});
   await verifyWorth({call,mf,pass});
   await verifyTags({call,mf,db,pass});

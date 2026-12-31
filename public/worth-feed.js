@@ -1,3 +1,4 @@
+import {fieldFront} from './field-front.js';
 import {quizEntry} from './role-index.js';
 import {trioEntry,savedTrios} from './trio-entry.js';
 import {choiceRound} from './choice-round.js';
@@ -111,8 +112,8 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
  const featureQuiz=quizEntry(loc),trio=trioEntry(loc);
  const door=link('',start('circles'),'worth-door-link'),doorWords=el('span');
  door.append(doorWords,el('span','↗'));door.lastChild.setAttribute('aria-hidden','true');intro.append(door);
- spotlight.before(featureQuiz);
- spotlight.after(trio,shortcut);
+ const editorExtras=el('div',null,'field-editor-extras');
+ spotlight.after(featureQuiz,editorExtras,trio,shortcut);
  const notes=import('./choice-notes-ui.js').catch(()=>null);
  function offerNote(parent,source){
   void notes.then(ui=>{
@@ -203,7 +204,7 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
   issue.dataset.datedEvidence='';shelf.append(issue);
   const previous=el('details',null,'role-extra');
   previous.append(el('summary',t('换个条件 · 玩一道生活选择题','What if · A daily choice')),choiceRound(loc),trio);
-  spotlight.append(previous,shelf);
+  spotlight.append(fieldFront(loc));editorExtras.replaceChildren(previous,shelf);
  }
  function unavailablePin(){delete spotlight.dataset.editorLead;lead=null;turned=false;spotlight.replaceChildren();spotlight.dataset.kind='unavailable';spotlight.append(el('h2',t('这条分享暂不可用','This shared choice is unavailable')),el('p',t('原帖可能已撤回，或现在无法核对。不会用另一条内容代替。','The listing may have been withdrawn or could not be verified. We won’t substitute a different item.')),link(t('看看其他选择','Explore other choices'),'/?lang='+loc+'#home','worth-mainlink'));}
  function draw(){if(!live())return;
@@ -218,7 +219,9 @@ function render(app,loc,requested='all',pinned=null,onPublicSettled){
    row.append(el('small',sourceName(r)),pick,path);list.append(row)}
 
   const practice=!rows.length&&ready&&active==='all'&&!fail.size;
-  if(!spotlight.dataset.editorLead&&trio.previousElementSibling!==spotlight)spotlight.after(trio);
+  spotlight.querySelector('[data-field-front]')?.updateKnownEmpty(ready&&!fail.has('note')&&Array.isArray(groups.note)&&!groups.note.length);
+  editorExtras.hidden=!spotlight.dataset.editorLead;
+  if(!spotlight.dataset.editorLead){if(trio.previousElementSibling!==editorExtras)editorExtras.after(trio);if(editorExtras.childElementCount)editorExtras.replaceChildren()}
   featureQuiz.hidden=!!pinned||active!=='all';
   door.hidden=featureQuiz.hidden;
   intro.classList.toggle('worth-door',!door.hidden);

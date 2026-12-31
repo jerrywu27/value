@@ -1,3 +1,4 @@
+import {fieldPage,isField} from './field-page.js';
 import {entryId,entryOpening} from './life-opening.js';
 import {readableLifePath,publicLifeRead} from './life-reader.js';
 import app,{json,readinessState,releasePolicy,publicTakedown,lifeReaderHost,migrationLedgerComplete,isAdminRequest} from "./index.js";
@@ -36,11 +37,13 @@ export async function productionFetch(request,env) {
   }
   // Static files still work while SQL is unavailable. Do not accidentally route
   // a dynamic share, sitemap, media or API write to the asset fallback.
-  if(entryId(path)){
+  if(entryId(path)||isField(path)){
     // Same operator, host, ledger and catalog policy as the existing public life reader.
     const canCheck=lifeReaderHost(env,url.hostname)||releasePolicy(env,url.hostname).enabled;
     const state=canCheck?await readinessState(env,true,url.hostname):null;
-    return entryOpening(request,false,state?.lifeReading||state?.releaseMode==='public'?readFacade(env.DB):null);
+    const db=state?.lifeReading||state?.releaseMode==='public'?readFacade(env.DB):null;
+    if(isField(path))return fieldPage(request,false,db,{readOnly:state?.releaseMode!=='public',takedown:state?.lifeReading?publicTakedown(env):null});
+    return entryOpening(request,false,db);
   }
   const dynamic=path.startsWith("/api/")||/^\/(?:share|creator|media)\//.test(path)||path.startsWith("/sitemap");
   if(!dynamic||(get&&basicReads.has(path)))return app.fetch(request,env);

@@ -62,7 +62,8 @@ export default {
     "0059_life_circles.sql",
     "0060_life_editorial_covers.sql",
     "0061_choice_tags.sql",
-    "0062_life_share_consent.sql"
+    "0062_life_share_consent.sql",
+    "0063_life_field_subject.sql"
   ],
   "tables": {
     "admin_audit_log": [
@@ -208,7 +209,8 @@ export default {
       "cover_key",
       "cover_motion",
       "share_title",
-      "share_title_rev"
+      "share_title_rev",
+      "field_subject"
     ],
     "media_deletions": [
       "media_key",
@@ -415,6 +417,7 @@ export default {
     "life_circle_voices",
     "life_circles_owner",
     "life_circles_recent",
+    "life_field_subject_recent",
     "life_flags_queue",
     "life_notes_lane",
     "life_notes_owner",

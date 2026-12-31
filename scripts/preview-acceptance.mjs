@@ -30,6 +30,11 @@ try {
   assert.match(await (await mf.dispatchFetch('http://localhost/life/now?lang=en')).text(),/The What-Now Almanac/);
   assert.deepEqual((await api('life/circles')).items,[]);assert.match(await (await mf.dispatchFetch('http://localhost/life/circles?lang=en')).text(),/The Question Table/);
   const life=await mf.dispatchFetch('http://localhost/life/crunch?lang=en');assert.equal(life.status,200);assert.match(await life.text(),/last crunch/);assert.deepEqual((await api('life/feed')).items,[]);assert.deepEqual((await api('life/pulse')).topics,[]);
+  if(process.env.RUN_BROWSER==='1'){
+    // Exercise the actual empty-room homepage before later gates publish eligible price fixtures.
+    const {spawn}=await import('node:child_process');const field=spawn('python3',['scripts/field-book-browser.py',String(await mf.ready)],{stdio:'inherit'});
+    assert.equal(await new Promise((ok,no)=>{field.once('exit',ok);field.once('error',no)}),0);
+  }
   const museum=await mf.dispatchFetch('http://localhost/museum/invisible-work?lang=en');assert.equal(museum.status,200);assert.match(await museum.text(),/The Invisible Hour/);assert.deepEqual((await api('museum/rooms/invisible-work')).items,[]);
   assert.equal((await api('me/museum/desk','GET',undefined,'',401)).error,'CREATOR_IDENTITY_REQUIRED');
   const tour=await mf.dispatchFetch('http://localhost/museum/tour/one-question?lang=en');assert.equal(tour.status,200);assert.match(await tour.text(),/One More Question/);assert.deepEqual((await api('museum/tour/stops?ids='+'a'.repeat(32))).stops,[null]);

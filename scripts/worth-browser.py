@@ -54,7 +54,7 @@ with sync_playwright() as pw:
   p.goto(url+'#home?view=note');expect(p.locator('.worth-empty')).to_contain_text('无法核对' if lang=='zh-CN' else 'Could not verify');expect(p.locator('[data-worth-room] [data-worth-kind]')).to_have_count(0)
   p.locator('[data-worth-filter=all]').click();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','unavailable')
   for s,v in [('**/api/life/circles',{'items':[]}),('**/api/life/feed?scope=standalone',{'items':[]}),('**/api/topics?lens=all',{'lens':'all','lanes':{'pending':[],'opening':[],'discussing':[]}})]:p.route(s,(lambda val:lambda r:r.fulfill(json=val))(v))
-  p.reload();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','start');expect(p.locator('.worth-lead')).to_contain_text('帐篷' if lang=='zh-CN' else 'tent');assert '薯条' not in p.locator('.worth-room').inner_text()
+  p.reload();expect(p.locator('.worth-lead')).to_have_attribute('data-kind','start');expect(p.locator('.worth-lead [data-field-front]')).to_have_attribute('data-field-front','one-painting');p.locator('.field-picks button').nth(2).click();expect(p.locator('.worth-lead [data-field-front]')).to_have_attribute('data-field-front','tent-fit');expect(p.locator('.worth-lead')).to_contain_text('帐篷' if lang=='zh-CN' else 'tent');assert '薯条' not in p.locator('.worth-room').inner_text()
   assert not errors and not writes and not private,(errors,writes,private);c.close()
  b.close()
 print('PASS one common journey across real source types and creator paths, no remote writes, typed offline states, keyboard judgment and two locales')

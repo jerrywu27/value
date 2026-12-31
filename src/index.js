@@ -1,3 +1,4 @@
+import {fieldPage,isField} from './field-page.js';
 import {entryId,entryOpening} from './life-opening.js';
 import {choicesApi,attachTags} from './choice-tags.js';
 import {tagList} from '../public/choice-tags.js';
@@ -1269,6 +1270,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
+    if(isField(url.pathname))return fieldPage(request,Boolean(env.sandbox),env.DB);
     if(entryId(url.pathname))return entryOpening(request,Boolean(env.sandbox),env.DB);
     if(isLife(url.pathname))return lifePage(request,Boolean(env.sandbox));
     if(isMuseum(url.pathname))return renderMuseum(request,Boolean(env.sandbox));

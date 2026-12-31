@@ -1,3 +1,4 @@
+import {fieldUrl} from './field-subjects.js';
 import {prompts, dailyPrompt, choicePath} from './everyday-choices.js';
 
 const node=(tag,cls,text)=>{
@@ -196,6 +197,7 @@ export function choiceRound(loc,invitation=null,onChange=null){
   under.append(print);panel.append(under,msg);
   if(complete){
    footer.append(node('span',null,t('你也遇到过？','Been there?')),
+    link(t('看看同题亲历','Read firsthand accounts'),fieldUrl(subject.id,loc)),
     link(t('写下亲历','Write a note'),'/life/?lang='+loc+'&guide='+subject.id+'#write'),
     link(t('问问大家','Ask others'),'/life/circles?lang='+loc+'&guide='+subject.id+'#ask'));
   }

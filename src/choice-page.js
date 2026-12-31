@@ -1,3 +1,4 @@
+import {fieldUrl} from '../public/field-subjects.js';
 import {choicePath,readInvitation} from '../public/everyday-choices.js';
 import {mast} from './worth-chrome.js';
 import {iconHead} from '../public/worth-signature.js';
@@ -34,6 +35,7 @@ ${mast(loc,nextLang,{choice:true,sandbox})}
 <h1 class="wq-title">${title}</h1><p class="wq-copy">${setup}</p>
 <p>${escape(p.options[0][i])} · ${escape(p.options[1][i])}</p>
 <small>${t('想换个条件再选一次？请在支持 JavaScript 的浏览器打开。','Open in a browser with JavaScript for the second choice.')}</small></article></div>
-<a class="worth-return-home" href="${home}">${t('回到 Worther 首页','Explore Worther')} →</a>
+<a class="field-side-link" data-field-book href="${fieldUrl(p.id,loc)}">${t('不做题，直接看同题亲历','Skip the scenario · read field notes')} ↗</a>
+<a class="worth-return-home"  href="${home}">${t('回到 Worther 首页','Explore Worther')} →</a>
 </main></body></html>`;
 }

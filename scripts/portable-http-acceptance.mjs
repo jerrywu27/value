@@ -37,6 +37,7 @@ try{
  const f=await (await http('/api/life/circles')).json();assert.deepEqual(f.items.map(x=>x.id),[demo.q]);
  const detail=await (await http('/api/life/notes/'+demo.q)).json();assert.equal(detail.title,demo.title);assert.equal(detail.replies,1);
  const notes=await (await http('/api/life/feed?root='+demo.q)).json();assert.equal(notes.items[0].title,demo.reply);
+ const field=await http('/life/field/tent-fit?lang=en');assert.equal(field.status,200);const fieldHtml=await field.text();assert.match(fieldHtml,/data-field-state="empty"/);assert.match(fieldHtml,/mailto:takedown@example.invalid/);assert(!fieldHtml.includes('class="field-cta"'));assert.deepEqual((await (await http('/api/life/feed?subject=tent-fit')).json()).items,[]);
  const cover=await http('/api/life/notes/'+demo.q+'/cover',{method:'HEAD'});assert.equal(cover.status,302);assert.equal(cover.headers.get('location'),base+'/cover-art/v1/camp.jpg');
  assert.equal((await http('/api/me/life')).status,503);assert.equal((await http('/api/life/notes',{method:'POST'})).status,503);
  assert.equal((await http('/api/admin/life/flags')).status,503);assert.equal((await http('/no-such-static-page')).status,404);

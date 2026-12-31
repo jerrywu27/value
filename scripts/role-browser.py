@@ -55,7 +55,8 @@ with sync_playwright() as driver:
         a.goto(home+'#home')
         entry=a.locator('.role-pals')
         expect(entry).to_be_visible()
-        assert entry.bounding_box()['y']<400
+        # The real or editorial choice leads now; both quizzes remain direct links.
+        assert a.locator('.worth-lead').bounding_box()['y']<entry.bounding_box()['y']<810
         assert not a.locator('.role-extra[open]').count()
         fits(a)
         entry.click()

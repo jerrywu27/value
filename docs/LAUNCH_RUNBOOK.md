@@ -306,3 +306,4 @@ python scripts/release-preflight.py /path/to/authorized-copy.sqlite
 - 0061_choice_tags.sql: optional explicit labels for public entries and opted-in creator profiles. No historical labels are inferred. Applied in isolated rehearsal only; validate new index and triggers in restore rehearsal before a release.
 
 - 0062_life_share_consent.sql: existing lifestyle submissions do not opt in to a social title; withdrawing or hiding clears any previous consent.
+- 0063_life_field_subject.sql: new, separate opt-in for a firsthand note to appear on one public scenario or checklist. Previous notes default to no subject; no backfill. Verify visitor → subject notebook (also without JavaScript) → original and opt-in publication → independent reader → withdrawal/moderation. A missing or inaccessible reader must display unavailable rather than an empty notebook. Do not run this migration against production as part of a preview rehearsal.
