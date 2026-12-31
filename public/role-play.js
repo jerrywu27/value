@@ -1,9 +1,11 @@
 import {parseRole,rolePath,artPath,editions} from './role-index.js';
 import {score,pairing,savedRole,storeRole} from './role-score.js';
 import {stories} from './role-scenes.js';
+import {pocketPanel} from './role-pocket-ui.js';
 
-const host=document.querySelector('#role'),language=document.querySelector('[data-switch-lang]');
-const loc=document.documentElement.lang,i=Number(loc==='en'),t=(zh,en)=>i?en:zh;
+const host=document.querySelector('#role');
+let loc=document.documentElement.lang,i=Number(loc==='en');
+const t=(zh,en)=>i?en:zh;
 function el(tag,text,cls){
  const item=document.createElement(tag);
  if(text!=null)item.textContent=text;
@@ -33,7 +35,8 @@ function show(card,focus=true){
   if(host.getBoundingClientRect().top<0)host.scrollIntoView({block:'start'});
  }
 }
-function render(){
+function render(keep=null){
+ const language=document.querySelector('[data-switch-lang]');
  const page=parseRole(new URL(location.href));
  if(!page){
   language.hidden=true;
@@ -46,7 +49,26 @@ function render(){
  language.hidden=false;
  language.href=rolePath(q.id,i?'zh-CN':'en',peer);
  // Keep answers in this attempt only. A new invitation always starts clean.
- const answers=[];
+ const answers=keep?.answers||[],draft=keep?.draft||{};
+ let savedOnly=keep?.savedOnly||null;
+ // Translate the open card without putting answers, a limit or a draft into a URL,
+ // storage, history.state, a cookie or an API call. New tabs and reloads start clean.
+ language.onclick=e=>{
+  if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const template=document.getElementById('role-alt-mast'),old=language.closest('header');
+  const replacement=template?.content.querySelector('header');
+  if(!replacement||!old)return;
+  e.preventDefault();
+  const lang=i?'zh-CN':'en';
+  history.replaceState(null,'',rolePath(q.id,lang,peer));
+  old.replaceWith(replacement);template.content.replaceChildren(old);
+  document.documentElement.lang=loc=lang;i=Number(lang==='en');
+  document.title=q.title[i]+' · Worther';
+  for(const [sel,value] of [['[name="description"]',q.hook[i]],['[property="og:title"]',q.title[i]],['[property="og:description"]',q.hook[i]],['[property="og:url"]',new URL(rolePath(q.id,loc),location.origin).href]])
+   document.querySelector('meta'+sel).content=value;
+  const home=document.querySelector('.role-home');home.href='/?lang='+loc+'#home';home.textContent=t('← 回到 Worther 首页','← Back to Worther');
+  render({answers,draft,savedOnly});host.querySelector('h1')?.focus({preventScroll:true});
+ };
  function ask(focus=true){
   const next=score(q.id,answers);
   if(next.winner!==undefined){result(next);return}
@@ -80,7 +102,7 @@ function render(){
    const saved=button(peer?t('用上次的角色看组合','Use my saved role'):t('回看本机角色卡','View saved role'),'quiz-link',()=>{
     const mine=savedRole(q.id);
     if(!mine){saved.replaceWith(el('p',t('本机记录已失效','Saved role unavailable')));return}
-    result({winner:q.roles.indexOf(mine)});
+    savedOnly=mine;result({winner:q.roles.indexOf(mine)});
    });
    card.append(saved);
   }
@@ -93,7 +115,7 @@ function render(){
   const cover=el('section',null,'quiz-cover');
   cover.dataset.edition=q.id;
   const copy=el('div');
-  copy.append(el('small',t('我的','My ')+q.label[i]),el('h1',role.name[i]),el('p',role.line[i]));
+  copy.append(el('small',t('这次的','This time · ')+q.label[i]),el('h1',role.name[i]),el('p',role.line[i]));
   cover.append(copy,image(me));card.append(cover);
   if(peer){
    const other=story.roles[q.roles.indexOf(peer)],pair=pairing(q.id,me,peer);
@@ -101,20 +123,21 @@ function render(){
    text.append(el('small',role.name[i]+' × '+other.name[i]),el('h2',pair.name[i]),el('p',pair.advice[i]));
    combo.append(image(peer),text);card.append(combo);
   }
+  const first=el('section',null,'quiz-first-proof');
   const main=el('div',null,'quiz-report');
   main.append(el('p',(blend||role.gift)[i],'quiz-gift'));
   if(counts){
    const why=el('section',null,'quiz-why');
-   why.append(el('h2',t('为什么是你？','What gave it away?')));
+   why.append(el('h2',t('再看一眼你的选择','A closer look at your picks')));
    const labels=counts.flatMap((v,k)=>v===counts[winner]?[story.roles[k].signal[i]]:[]);
    const context=runoff?t('「'+labels.join('」「')+'」各占 '+counts[winner]+' 题。加赛时，你选了「'+story.tie.actions[winner][i]+'」。',
     labels.join(' / ')+' tied at '+counts[winner]+' each. Your deciding vote was “'+story.tie.actions[winner][i]+'”.'):
     t('六题里，你有 '+counts[winner]+' 次选择「'+role.signal[i]+'」。',counts[winner]+' of your six choices favoured “'+role.signal[i]+'”.');
-   why.append(el('p',context));
+   first.append(el('h2',t('角色从哪来','Why this card?')),el('p',context));
    for(const scene of [evidence[0],evidence.at(-1)]) {
     const row=el('div',null,'quiz-evidence');
     row.append(el('small',scene.beat[i]),el('span',scene.actions[winner][i]));
-    why.append(row);
+    (scene===evidence[0]?first:why).append(row);
    }
    if(other){
     const signal=story.roles[other.key].signal[i];
@@ -138,7 +161,7 @@ function render(){
     list.append(entry);
    });
    breakdown.append(list);why.append(breakdown);main.append(why);
-  }else main.append(el('small',t('本机保存的角色卡 · 未保存逐题答案','Saved role only · No individual answers stored')));
+  }else first.append(el('small',t('这是你在本机留下的角色。没有保存逐题答案，不补写理由。','This is your saved role. Your individual answers weren’t saved, so no score is shown.')));
   const tip=el('aside');
   tip.append(el('strong',t('给你的小提醒','Worth a try')),el('p',role.edge[i]));
   main.append(tip);
@@ -157,13 +180,14 @@ function render(){
   });
   function sync(){save.textContent=savedRole(q.id)===me?t('移除本机角色卡','Remove saved role'):t('本机留卡 30 天','Save role for 30 days')}
   sync();
-  stash.append(save,button(t('重新测','Retake'),'quiz-link',()=>{answers.length=0;ask()}),saved);
+  stash.append(save,button(t('重新测','Retake'),'quiz-link',()=>{answers.length=0;savedOnly=null;delete draft.scene;delete draft.value;ask()}),saved);
   const alt=editions.find(d=>d.id!==q.id);
-  card.append(actions,main,stash,privacy,link(t('接着测 · ','Up next · ')+alt.title[i]+' →',rolePath(alt.id,loc),'quiz-next'));
+  card.append(first,pocketPanel(q.id,me,loc,draft),actions,main,stash,privacy,link(t('接着测 · ','Up next · ')+alt.title[i]+' →',rolePath(alt.id,loc),'quiz-next'));
   shares(actions,q,me,role,!!peer);
   show(card);
  }
- ask(false);
+ if(savedOnly&&savedRole(q.id)===savedOnly)result({winner:q.roles.indexOf(savedOnly)});
+ else{savedOnly=null;ask(false)}
 }
 
 function shares(node,q,me,role,reply){
@@ -214,5 +238,5 @@ function shares(node,q,me,role,reply){
   button(t('只发空白测评','Share blank quiz'),'quiz-link quiz-blank',()=>send(false)),status,preview);
 }
 
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',()=>render());
 render();

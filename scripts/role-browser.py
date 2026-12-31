@@ -107,6 +107,15 @@ with sync_playwright() as driver:
         expect(a.locator('.quiz-duo h2')).to_have_text(f.locator('.quiz-duo h2').inner_text())
         expect(a.locator('.quiz-evidence')).to_have_count(0)
         assert send(a)==invite
+        # Saved role deliberately carries no reconstructed answers. It can still be useful.
+        a.locator('[data-s="queue"]').click()
+        a.locator('[data-v="20"]').click()
+        expect(a.locator('.pocket-slip blockquote')).to_contain_text('20')
+        assert a.locator('.pocket-drawer>a').get_attribute('href')=='/life/choose/queue?lang='+lang
+        a.locator('[data-switch-lang]').click()
+        expect(a.locator('.pocket-slip blockquote')).to_contain_text('20')
+        expect(a.locator('.quiz-evidence')).to_have_count(0)
+        a.locator('[data-switch-lang]').click()
         a.goto(home+'#space')
         shelf=a.locator('.quiz-saved')
         expect(shelf.locator('img')).to_have_count(0)
@@ -120,12 +129,16 @@ with sync_playwright() as driver:
           delete navigator.share;
           Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('disabled')}}});
         }""")
+        f.locator('[data-s="sunrise"]').click();f.locator('[data-v="10"]').click()
+        expect(f.locator('.pocket-drawer>a')).to_have_attribute('href','/life/choose/sunrise?lang='+lang)
+        f.locator('.pocket-slip button').click()
+        expect(f.locator('.pocket-status textarea')).to_have_value(f.locator('.pocket-slip blockquote').inner_text())
         f.locator('.quiz-send').click()
         expect(f.locator('.quiz-status input')).to_have_value(back)
         f.locator('.quiz-blank').click()
         expect(f.locator('.quiz-status input')).to_have_value(blank)
         f.goto(blank+'#duo=joy.fox')
-        expect(f.locator('.quiz-answer')).to_have_count(0)
+        expect(f.locator('.quiz-answer,.quiz-pocket,.quiz-cover')).to_have_count(0)
         assert f.locator('[data-switch-lang]').get_attribute('href') is None
         a.context.close()
         f.context.close()

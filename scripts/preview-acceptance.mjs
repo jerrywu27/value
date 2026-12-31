@@ -175,6 +175,8 @@ try {
     const {spawn}=await import("node:child_process");
     const roles=spawn("python3",["scripts/role-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise((ok,no)=>{roles.once("exit",ok);roles.once("error",no)}),0);
+    const pocket=spawn("python3",["scripts/role-pocket-browser.py",String(await mf.ready)],{stdio:"inherit"});
+    assert.equal(await new Promise((ok,no)=>{pocket.once("exit",ok);pocket.once("error",no)}),0);
     const trios=spawn("python3",["scripts/trio-browser.py",String(await mf.ready)],{stdio:"inherit"});
     assert.equal(await new Promise((ok,no)=>{trios.once("exit",ok);trios.once("error",no)}),0);
     const choices=spawn("python3",["scripts/choice-round-browser.py",String(await mf.ready)],{stdio:"inherit"});

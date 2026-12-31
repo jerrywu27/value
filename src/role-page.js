@@ -18,6 +18,7 @@ ${iconHead}<link rel="stylesheet" href="/worth-theme.css"><link rel="stylesheet"
 <link rel="stylesheet" href="/role.css"><script type="module" src="/role-play.js"></script></head>
 <body class="choice-letter role-page">
 ${mast(lang,alt,{choice:true,sandbox})}
+<template id="role-alt-mast">${mast(i?'zh-CN':'en',rolePath(q.id,lang),{choice:true,sandbox})}</template>
 <main id="role"><article><h1>${title}</h1><p>${hook}</p>
 <noscript>${i?'Turn on JavaScript to take this quiz.':'请开启 JavaScript 完成测评。'}</noscript></article></main>
 <a class="role-home" href="/?lang=${lang}#home">← ${i?'Back to Worther':'回到 Worther 首页'}</a>

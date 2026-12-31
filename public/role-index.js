@@ -1,7 +1,7 @@
 // Public invitations contain a stable edition and (optionally) one role, never a transcript.
 export const editions=[
  {id:'pals',title:['朋友局里，你是哪种搭子？','Who are you in the group chat?'],
-  hook:['朋友过生日，蛋糕摔了。先救蛋糕，还是先救场？','Your friend’s birthday cake just hit the floor. What happens next is up to you.'],
+  hook:['蛋糕盒一歪，祝福语只剩一个「快」。先救蛋糕，还是先救场？','The birthday cake slid sideways in its box. Fix the icing or rescue the moment?'],
   label:['朋友局隐藏角色','Your role in the group'],roles:['otter','rabbit','pup','fox']},
  {id:'joy',title:['你最舍得为哪种快乐买单？','What kind of joy do you buy?'],
   hook:['同样的预算，四种花法。看看你最舍不得省的是什么。','One budget, four ways to spend it. Which treat would you keep?'],
@@ -47,7 +47,7 @@ export function quizEntry(locale){
   if(!i&&q.id==='joy')title.replaceChildren('你最舍得',make('br'),'为哪种快乐买单？');
   copy.append(make('small',i?'6 scenes  /  '+q.label[i]:q.label[i]+'  /  6 题'),title);
   if(q.id==='pals')copy.append(make('p',q.hook[i]));
-  copy.append(make('span',q.id==='pals'?(i?'Find my role  →':'测出我的角色  →'):(i?'Find my style  →':'测测我的消费风格  →')));
+  copy.append(make('span',q.id==='pals'?(i?'Find my role  →':'测出我的角色  →'):(i?'Find my style  →':'看看我舍不得省什么  →')));
   a.append(copy,pictures);wrap.append(a);
  }
  return wrap;

@@ -99,3 +99,36 @@ body.role-page{margin:auto;max-width:60rem;padding:0 var(--w-gutter) 28px;font:1
  .quiz-scene h1,.quiz-cover img{animation:quiz-arrive .2s ease-out}
  @keyframes quiz-arrive{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:none}}
 }
+
+/* One useful takeaway before the outbound/share actions. Keep the original art,
+   but give the role, the reader's own evidence and next move the first screen. */
+.quiz-first-proof,.quiz-pocket{margin:0 var(--w-gutter)}
+.quiz-first-proof{padding:18px 0 14px}
+.quiz-first-proof h2,.quiz-pocket>small,.pocket-slip>small{font-size:.83rem;font-weight:720;letter-spacing:.02em;color:var(--w-accent)}
+.quiz-first-proof>p{font-weight:650;margin:5px 0}
+.quiz-first-proof .quiz-evidence{margin-top:5px;border-left:3px solid var(--w-line);padding-left:10px}
+.quiz-first-proof .quiz-evidence small{min-width:0;color:var(--w-muted)}
+.quiz-pocket{border-block:1px solid var(--w-line);padding:14px 0 16px}
+.quiz-pocket h2{margin:3px 0 10px;font-size:1.15rem}
+.pocket-options,.pocket-limits{display:flex;gap:7px;flex-wrap:wrap}
+.role-page .pocket-options button,.role-page .pocket-limits button{border:1px solid var(--w-control);background:white;color:var(--w-accent);min-height:44px;padding:8px 12px;font-size:.94rem;border-radius:10px}
+.role-page .quiz-pocket button[aria-pressed=true]{background:var(--w-tint);border-color:var(--w-accent);box-shadow:inset 0 0 0 1px var(--w-accent)}
+.pocket-drawer:not(:empty){margin-top:14px}
+.role-page .pocket-drawer h3{margin:0 0 6px;font-size:1rem;font-weight:620}
+.pocket-slip{background:var(--w-tint);border-radius:3px 15px 15px 3px;border-inline-start:3px solid var(--w-accent);margin-top:12px;padding:12px 14px}
+.pocket-slip blockquote{margin:5px 0;font-weight:580;line-height:1.6}
+.role-page .pocket-slip button{color:var(--w-accent);border:0;background:transparent;padding:0 2px;font-size:.9rem;text-decoration:underline;text-underline-offset:4px}
+.pocket-status{margin-inline-start:7px}
+.pocket-status textarea{display:block;width:100%;font:inherit;color:var(--w-ink)}
+.pocket-drawer>a{display:inline-flex;align-items:center;min-height:44px;color:var(--w-accent);font-weight:610;text-underline-offset:4px}
+.quiz-report{padding-top:16px}
+@media(max-width:550px){
+ .quiz-cover{flex-direction:row;text-align:start;padding:18px 16px;gap:8px}
+ .quiz-cover img{width:30%;max-width:112px}
+ .quiz-cover h1{font-size:clamp(1.65rem,7vw,2.24rem);margin:6px 0}
+ .quiz-cover p{font-size:1rem}
+ .quiz-first-proof .quiz-evidence{display:block}
+ .quiz-first-proof .quiz-evidence small{display:block;font-size:.8rem}
+ .quiz-duo{margin-top:12px;padding-bottom:12px}
+ .quiz-duo h2{font-size:1.16rem}
+}
