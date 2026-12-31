@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<ellipse cx="205" cy="279" rx="148" ry="15" fill="#ecdfd3"/>
+<path d="M115 134 62 273h294l-48-139Z" fill="#ffedb1"/>
+<circle cx="211" cy="139" r="35" fill="#ffc343"/>
+<path d="M211 159v98" stroke="#194f50" stroke-width="18"/><path d="M273 143v60" stroke="#224d48" stroke-width="4"/>
+<circle cx="273" cy="208" r="8" fill="#c4472a"/>
+<path d="M101 150c-8-65 46-116 110-116s117 51 109 116Z" fill="#d94228"/>
+<path d="M106 143c-5-61 45-109 105-109 53 0 86 50 87 109Z" fill="#ed6841"/>
+<path d="M139 103q12-32 46-42" stroke="#ffc397" stroke-width="13" fill="none" stroke-linecap="round"/>
+<path d="M144 275c0-45 134-45 134 0v6H144Z" fill="#1d5d57"/><path d="M90 149h241" stroke="#90341c" stroke-width="9" stroke-linecap="round"/>
+<path d="m76 60 5 15 16 5-16 5-5 16-5-16-17-5 17-5zm251 120 4 13 13 4-13 4-4 12-4-12-12-4 12-4z" fill="#f5a733"/>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>

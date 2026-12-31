@@ -1,0 +1,80 @@
+/* Small paper slip shared by the reading room and the field checklists. */
+.cn-card {
+ --cn-accent:var(--w-tint);
+ --cn-text:var(--w-ink);
+ display:block;
+ clear:both;
+ margin:1rem 0;
+ min-width:0;
+ color:var(--cn-text);
+ background:var(--w-surface);
+ border:1px solid var(--w-line);
+ border-radius:12px;
+ overflow-wrap:anywhere;
+ text-align:left;
+ font:normal 1rem/1.55 system-ui,sans-serif;
+}
+.cn-card[hidden]{display:none}
+.cn-shelf{margin:0 0 1rem;border-color:var(--w-line);background:var(--w-surface)}
+.cn-card summary{
+ cursor:pointer;
+ text-align:start;
+ font-size:.97rem;
+ line-height:1.5;
+ font-weight:750;
+ min-height:46px;
+ padding:12px 14px;
+ color:inherit;
+}
+.cn-card>summary::marker,.cn-entry>summary::marker{color:var(--w-ink)}
+.cn-card[open]>summary{background:var(--cn-accent);border-radius:11px 11px 0 0}
+.cn-body{padding:clamp(10px,2vw,18px);border-top:1px dashed var(--w-line)}
+.cn-card fieldset{min-width:0;border:0;margin:0 0 13px;padding:0;background:none}
+.cn-card legend{font:700 .92rem/1.6 system-ui;padding:0;margin:0 0 .38rem;color:var(--cn-text)}
+.cn-chips,.cn-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cn-card .cn-chip,.cn-card .cn-action,.cn-card .cn-link,.sheet .cn-link{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:auto;height:auto;min-height:44px;max-width:100%;margin:0;
+ color:var(--cn-text);background:var(--w-subtle);
+ border:1px solid var(--w-control);border-radius:10px;
+ padding:.5rem .7rem;box-shadow:none;
+ font:650 .89rem/1.4 system-ui;
+ white-space:normal;cursor:pointer;
+ transform:none;text-decoration:none;
+}
+.cn-card .cn-chip{flex:1 1 auto}
+.cn-card .cn-chip[aria-pressed=true]{background:var(--w-tint);border-color:var(--w-accent);box-shadow:inset 0 0 0 1px var(--w-accent)}
+.cn-card .cn-action{background:var(--w-accent);color:var(--w-on-accent);border-color:var(--cn-text)}
+.cn-card .cn-link,.sheet .cn-link{
+ background:none;border:none;color:var(--w-accent);
+ text-decoration:underline;text-underline-offset:4px;padding-inline:.27rem;
+}
+.cn-card :focus-visible,.sheet .cn-link:focus-visible{outline:3px solid var(--w-focus);outline-offset:2px}
+.cn-card .cn-help,.cn-card .cn-status:not(:empty){
+ display:block;margin:.5rem 0;color:var(--w-muted);font:500 .82rem/1.55 system-ui;
+}
+.cn-card .cn-status:not(:empty){color:var(--w-muted);font-weight:750}
+.cn-entry{padding:.3rem 0;border-bottom:1px dashed var(--w-line)}
+.cn-entry>summary{padding-inline:2px;font-size:.91rem}
+.cn-entry[open]{padding-bottom:1rem}
+.cn-card .cn-timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.4rem 0 .8rem}
+.cn-timeline div+div{padding-inline-start:.6rem;border-left:1px dashed var(--w-line)}
+.cn-timeline small,.cn-card .cn-timeline strong{display:block;font:600 .78rem/1.55 system-ui;color:var(--w-muted)}
+.cn-card .cn-timeline strong{font-weight:800;font-size:.97rem;color:var(--cn-text)}
+.cn-timeline div:last-child strong{color:var(--w-ink)}
+.cn-card .cn-verdict,.cn-card .cn-prompt,.cn-card .cn-source{display:block;font:600 .89rem/1.5 system-ui;text-align:start;margin:.5rem 0;color:var(--cn-text)}
+.cn-card .cn-prompt{font-weight:450}
+.cn-card .cn-links{margin:0 0 .6rem}
+@media(max-width:460px){
+ .cn-card .cn-timeline{grid-template-columns:minmax(0,1fr);gap:4px}
+ .cn-timeline div,.cn-timeline div+div{border:none;padding:0;display:grid;grid-template-columns:34% minmax(0,1fr);align-items:baseline}
+ .cn-card .cn-links{gap:4px}
+}
+
+.cn-date{display:inline-block;font-size:.78rem;color:var(--w-muted);font-weight:500;white-space:nowrap}
+.cn-entry summary{text-wrap:pretty}
+
+.cn-card{border:1px solid var(--w-line);border-radius:var(--w-radius);background:var(--w-surface)}
+.cn-card[open]>summary{background:var(--w-subtle);color:var(--w-ink);border-radius:var(--w-radius) var(--w-radius) 0 0}
+.cn-card .cn-chip[aria-pressed=true]{color:var(--w-accent);background:var(--w-tint);border-color:var(--w-accent)}
+.cn-card .cn-action{color:var(--w-on-accent);background:var(--w-accent);border-color:var(--w-accent)}

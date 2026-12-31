@@ -1,0 +1,3 @@
+src/ui/index.source.html text eol=lf
+public/index.html text eol=lf
+public/delivery/*.js text eol=lf

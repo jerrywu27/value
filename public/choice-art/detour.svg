@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<ellipse cx="211" cy="274" rx="151" ry="14" fill="#fbe9b7"/>
+<path d="M77 193Q23 121 93 83q14-67 88-45 41-42 88 0 59-5 67 51 70 23 17 88-20 24-65 17-73 40-134 7-39 13-77-8" fill="#f6aa23"/>
+<path d="M81 157c-28-20-21-62 17-74 17-52 51-59 86-40 56-58 115-1 112 36 38 22 26 79-5 81-17 34-88 31-122 11-41 17-66 4-88-14" fill="#ffd557"/>
+<path d="M192 274q14-36 11-84l-69-65 66 45 7-85 14 84 68-61-66 84q-3 45 14 82Z" fill="#8e4c27"/>
+<g fill="#e47324"><path id="fan" d="m102 104-24-20q8-14 17-14l6 9-1-11q14-5 26 7Z"/>
+<path d="m273 75-23-22q13-13 24-11l3 12 3-12q19 2 19 17zm56 159-20-17q6-16 22-14l-1 10 8-9q10 2 14 10zM88 250l-26-12q1-15 15-18l5 7 2-9q13 0 19 11z"/></g>
+<path d="M54 266q40-15 95-2l-24 12H54zm211-1q41-15 110 6l-58 5z" fill="#abbd73"/>
+<path d="M137 58q34 8 30 20m60 31q8-15 32-18M82 119l27 12" stroke="#ffef9e" stroke-width="9" stroke-linecap="round" fill="none"/>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>

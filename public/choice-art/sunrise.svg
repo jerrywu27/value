@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<defs><linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#9989d2"/><stop offset=".5" stop-color="#f2abb0"/><stop offset=".66" stop-color="#ffda92"/></linearGradient></defs>
+<clipPath id="sky"><path d="M56 263v-83a154 154 0 0 1 308 0v83Z"/></clipPath>
+<g clip-path="url(#sky)">
+<rect x="44" y="20" width="340" height="258" fill="url(#dawn)"/>
+<circle cx="240" cy="167" r="50" fill="#fffab9"/>
+<path d="M40 114q41-6 77 20 34-6 69 19 31-6 44 19H44zm239 59 34-32 14-2 61-31v72z" fill="#a56b8b"/>
+<path d="M15 171q24-35 90-26 61 21 77 23l28 10 170-9v102H29" fill="#715584"/>
+<path d="M30 178h359v87H37z" fill="#c7aad8"/>
+<path d="M140 191h88m-45 13h72m40 0h34m-49 16h58" fill="none" stroke="#f2c0c6" stroke-width="5"/>
+<path d="M190 182h99l-13 5h-89zm20 12h66l-7 5h-66zm1 11h36l-6 5h-39zm13 12h42l-7 4h-37z" fill="#fff1a7"/>
+<path d="M361 216q-45-8-82 16-67-6-119 37h224z" fill="#473968"/>
+<g fill="none" stroke="#fff1ce" stroke-width="2.8" stroke-linecap="round"><path d="M159 78q10 0 14 7 4-10 12-10m19 25q6-1 10 5 2-5 8-7M290 90v20m-9-11h17M223 55v11m-5-6h10"/></g>
+</g>
+<path d="M43 263h330v10H43z" fill="#493651"/>
+<g transform="rotate(-10 112 213)">
+<g stroke="#453154" stroke-width="11" stroke-linecap="round"><path d="M68 251l-12 20m93-16 9 16M78 173l-15-17m79 16 16-12"/></g>
+<path fill="#eb6646" d="M42 175q-9-39 40-36l8 9zm90-26q37-25 50 22l-7 5z"/>
+<circle cx="111" cy="213" r="62" fill="#ef6e48"/><circle cx="111" cy="213" r="49" fill="#fff5d9"/>
+<path d="M111 170v8m0 69v8m-42-42h7m70 0h8" stroke="#463156" stroke-width="5"/><path d="M111 181v32l13 21" stroke="#493654" stroke-width="7" stroke-linecap="round" fill="none"/>
+<circle fill="#f57447" cx="111" cy="213" r="6"/>
+</g>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>

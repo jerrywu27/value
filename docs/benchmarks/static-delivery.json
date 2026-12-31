@@ -1,0 +1,279 @@
+{
+  "baseline": "9ab6ec840aae73548cd8e4c56932c65496029893",
+  "candidate": "this commit; both variants run against the same disposable local Worker and fixtures",
+  "scope": "390x844 Chromium, 2x CPU throttling, 150ms simulated latency, download 200000 B/s, upload 93750 B/s, three fresh contexts per route; same-tab reload for revisit; candidate first",
+  "results": [
+    {
+      "variant": "candidate",
+      "route": "case",
+      "cold": {
+        "medianMs": 1254,
+        "runsMs": [
+          1274,
+          1249,
+          1254
+        ],
+        "first": {
+          "ms": 1274,
+          "htmlBytes": 105413,
+          "scriptCount": 4,
+          "api": 1,
+          "jsBytes": 40713
+        }
+      },
+      "revisit": {
+        "medianMs": 697,
+        "runsMs": [
+          674,
+          792,
+          697
+        ],
+        "first": {
+          "ms": 674,
+          "htmlBytes": 105413,
+          "scriptCount": 4,
+          "api": 1,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "route": "discover",
+      "cold": {
+        "medianMs": 1284,
+        "runsMs": [
+          1324,
+          1284,
+          1251
+        ],
+        "first": {
+          "ms": 1324,
+          "htmlBytes": 105413,
+          "scriptCount": 3,
+          "api": 2,
+          "jsBytes": 34091
+        }
+      },
+      "revisit": {
+        "medianMs": 687,
+        "runsMs": [
+          703,
+          685,
+          687
+        ],
+        "first": {
+          "ms": 703,
+          "htmlBytes": 105413,
+          "scriptCount": 3,
+          "api": 2,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "route": "publish",
+      "cold": {
+        "medianMs": 1458,
+        "runsMs": [
+          1457,
+          1479,
+          1458
+        ],
+        "first": {
+          "ms": 1457,
+          "htmlBytes": 105413,
+          "scriptCount": 5,
+          "api": 2,
+          "jsBytes": 38854
+        }
+      },
+      "revisit": {
+        "medianMs": 845,
+        "runsMs": [
+          845,
+          842,
+          856
+        ],
+        "first": {
+          "ms": 845,
+          "htmlBytes": 105413,
+          "scriptCount": 5,
+          "api": 2,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "candidate",
+      "route": "space",
+      "cold": {
+        "medianMs": 1603,
+        "runsMs": [
+          1594,
+          1610,
+          1603
+        ],
+        "first": {
+          "ms": 1594,
+          "htmlBytes": 105413,
+          "scriptCount": 7,
+          "api": 13,
+          "jsBytes": 78259
+        }
+      },
+      "revisit": {
+        "medianMs": 881,
+        "runsMs": [
+          924,
+          861,
+          881
+        ],
+        "first": {
+          "ms": 924,
+          "htmlBytes": 105413,
+          "scriptCount": 7,
+          "api": 13,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "baseline-9ab6ec8",
+      "route": "case",
+      "cold": {
+        "medianMs": 1556,
+        "runsMs": [
+          1574,
+          1542,
+          1556
+        ],
+        "first": {
+          "ms": 1574,
+          "htmlBytes": 144086,
+          "scriptCount": 10,
+          "api": 1,
+          "jsBytes": 53709
+        }
+      },
+      "revisit": {
+        "medianMs": 867,
+        "runsMs": [
+          895,
+          867,
+          867
+        ],
+        "first": {
+          "ms": 895,
+          "htmlBytes": 144086,
+          "scriptCount": 10,
+          "api": 1,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "baseline-9ab6ec8",
+      "route": "discover",
+      "cold": {
+        "medianMs": 1576,
+        "runsMs": [
+          1576,
+          1552,
+          1728
+        ],
+        "first": {
+          "ms": 1576,
+          "htmlBytes": 144086,
+          "scriptCount": 9,
+          "api": 2,
+          "jsBytes": 47087
+        }
+      },
+      "revisit": {
+        "medianMs": 860,
+        "runsMs": [
+          860,
+          886,
+          855
+        ],
+        "first": {
+          "ms": 860,
+          "htmlBytes": 144086,
+          "scriptCount": 9,
+          "api": 2,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "baseline-9ab6ec8",
+      "route": "publish",
+      "cold": {
+        "medianMs": 1754,
+        "runsMs": [
+          1744,
+          1754,
+          1776
+        ],
+        "first": {
+          "ms": 1744,
+          "htmlBytes": 144086,
+          "scriptCount": 11,
+          "api": 2,
+          "jsBytes": 51850
+        }
+      },
+      "revisit": {
+        "medianMs": 1026,
+        "runsMs": [
+          999,
+          1066,
+          1026
+        ],
+        "first": {
+          "ms": 999,
+          "htmlBytes": 144086,
+          "scriptCount": 11,
+          "api": 2,
+          "jsBytes": 0
+        }
+      }
+    },
+    {
+      "variant": "baseline-9ab6ec8",
+      "route": "space",
+      "cold": {
+        "medianMs": 1746,
+        "runsMs": [
+          1746,
+          1758,
+          1745
+        ],
+        "first": {
+          "ms": 1746,
+          "htmlBytes": 144086,
+          "scriptCount": 12,
+          "api": 13,
+          "jsBytes": 62990
+        }
+      },
+      "revisit": {
+        "medianMs": 1085,
+        "runsMs": [
+          1085,
+          1025,
+          1097
+        ],
+        "first": {
+          "ms": 1085,
+          "htmlBytes": 144086,
+          "scriptCount": 12,
+          "api": 13,
+          "jsBytes": 0
+        }
+      }
+    }
+  ]
+}

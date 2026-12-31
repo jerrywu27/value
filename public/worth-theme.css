@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light;
+  --w-canvas: #f6f7f5;
+  --w-surface: #ffffff;
+  --w-subtle: #eff2ef;
+  --w-ink: #202823;
+  --w-muted: #50615a;
+  --w-line: #cbd3ce;
+  --w-control: #78877f;
+  --w-accent: #176554;
+  --w-on-accent: #ffffff;
+  --w-tint: #e1efea;
+  --w-focus: #11644e;
+  --w-danger: #943b36;
+  --w-danger-bg: #fff1ef;
+  --w-warn: #724a0d;
+  --w-warn-bg: #fbf3e1;
+  --w-chart-two: #536c80;
+  --w-chart-three: #806b5b;
+  --w-scrim: rgb(24 35 30 / 48%);
+  --w-shadow: rgb(24 35 30 / 13%);
+  --w-radius: 10px;
+  --w-gutter: clamp(16px, 3vw, 32px);
+  --w-display: clamp(1.75rem, 4.5vw, 3.2rem);
+}

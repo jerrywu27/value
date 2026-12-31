@@ -1,0 +1,11 @@
+// Editorial interpretation, not a community submission, bid, valuation or popularity score.
+const z=(zh,en)=>[zh,en];
+export const rooms=[
+ {id:'second-life',cat:'闲置好物',glyph:'↺',number:'01',title:z('第二次上岗馆','Second Shift'),intro:z('东西退休前，有没有申请过转岗？','Did the object ask for a transfer before it retired?'),object:z('一只只剩左耳的耳机','A solitary left earbud'),story:z('它没法再演立体声，却在单耳监听的桌边得到了新工位。同一处缺陷，换个用途，结论也会变。','Its stereo career is over. At a one-ear monitoring desk, it has a new job. Same flaw, different use.'),lenses:[z('换个用途，哪项功能仍有用？','Which function survives a change of use?'),z('修过的地方，实际怎样验证？','How could a repair be checked in use?'),z('少一个配件，谁会真正受影响？','Who actually needs the missing part?')]},
+ {id:'invisible-work',cat:'技能服务',glyph:'◴',number:'02',title:z('看不见的工时馆','The Invisible Hour'),intro:z('成品说自己只花了一分钟。草稿箱笑了。','The final file says it took a minute. The drafts folder laughs.'),object:z('一行刚好没有挤出屏幕的字幕','One subtitle that just fits'),story:z('屏幕上只有一行字。屏幕外，有人为停顿、断句和窄屏可读性试了七种写法。“短”是交付的长度，不是工作的长度。','On screen: one line. Off screen: seven drafts for pauses, line breaks and a narrow display. Short describes the output, not the work.'),lenses:[z('交付前，有哪一步从成品里看不见？','Which step is invisible in the finished work?'),z('哪些来回修改，原本可以提前说清？','Which revision could a clearer brief prevent?'),z('验收那一刻，什么才算完成？','What does done look like at handoff?')]},
+ {id:'odd-use',cat:'奇怪需求',glyph:'⌁',number:'03',title:z('离谱但有用馆','Oddly Useful'),intro:z('一个看起来多余的东西，正在解决谁的麻烦？','Whose very real problem does this apparently unnecessary thing solve?'),object:z('一张标着“先别拔这根线”的地图','A map titled “Not that cable”'),story:z('桌底有八根长得一样的线。画地图的人不是迷路，是不想在拔台灯时让路由器一起下班。怪需求有时只是具体到没法概括。','Eight identical cables under a desk. The cartographer is not lost; they just want to unplug a lamp without clocking out the router. Odd can mean unusually specific.'),lenses:[z('没有它，哪个具体动作会变麻烦？','Which exact task gets harder without it?'),z('已有的办法，为什么还差一点？','Where does the existing workaround fall short?'),z('做一次演示，还是每天都要可靠？','A one-off demonstration or everyday reliability?')]}
+];
+export const roomById=id=>rooms.find(x=>x.id===id)||null;
+export const roomByCat=cat=>rooms.find(x=>x.cat===cat)||null;
+export const lang=x=>x==='en'?'en':'zh-CN';
+export const museumUrl=(room,locale)=>'/museum/'+(room?room.id:'')+'?lang='+lang(locale);

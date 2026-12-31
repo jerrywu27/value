@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="840" height="640">
+<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter><radialGradient id="fade"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient><mask id="soft"><ellipse cx="210" cy="160" rx="210" ry="160" fill="url(#fade)"/></mask></defs>
+<ellipse cx="211" cy="274" rx="145" ry="13" fill="#f3cfab"/>
+<path d="M78 158Q5 136 41 183l68 25m231-50q73-22 37 25l-68 25" stroke="#314f49" stroke-width="15" fill="none"/>
+<path d="M56 153q16 122 154 122t154-122" fill="#26483e"/>
+<path d="M58 151q17 107 152 107t151-107" fill="#388071"/>
+<ellipse cx="210" cy="153" rx="156" ry="63" fill="#224b45"/>
+<ellipse cx="210" cy="153" rx="144" ry="53" fill="#ffbc44"/>
+<path d="M73 163c8-54 264-71 275 0-16 51-255 52-275 0" fill="#d64827"/>
+<path d="M103 146q45 14 34 38-35-7-34-38m28 24q6-29 40-33-8 35-40 33m118 9q-3-28 42-46-6 34-42 46" fill="#77b750"/>
+<path d="M180 172q38 38 66-2c-33 9-40 4-66 2M295 150q9 13 28 5-8 28-28-5" fill="#ffce60"/>
+<circle cx="220" cy="98" r="36" fill="#ffa783"/><circle cx="216" cy="92" r="32" fill="#ffd6b5"/>
+<path d="M206 79l4-3m-6 26 6 3m17-18 5 3" stroke="#ee845e" stroke-width="6" stroke-linecap="round"/>
+<path d="M230 77 349 18m-121 97L380 53" stroke="#653826" stroke-width="9" stroke-linecap="round"/>
+<path d="M125 97q11-14 0-30t0-28m29 52q12-11 0-24t0-24" fill="none" stroke="#e6ae7a" stroke-width="8" stroke-linecap="round"/>
+<rect width="420" height="320" filter="url(#grain)" mask="url(#soft)" opacity=".13" style="mix-blend-mode:multiply"/>
+</svg>

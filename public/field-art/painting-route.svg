@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 170" fill="none">
+<!-- Original diagram: a gallery ticket and a digital detail, not a copy of the scroll. -->
+<path d="M22 113c-5-33 7-68 44-78 48-14 77 6 116-3 48-11 77 21 68 58-8 36-49 49-95 48-55-1-121 18-133-25Z" fill="#eee9d7"/>
+<g transform="rotate(-13 76 89)" stroke="#3b453d" stroke-width="2.7" stroke-linejoin="round">
+ <path d="M14 52h101v15c-10 1-10 15 0 16v18c-12 1-11 15 0 16v9H14v-11c10-3 10-15 0-17V80c10-2 10-15 0-16Z" fill="#f3bc81"/>
+ <path d="M27 62h62v44H27z" fill="#ffefd3"/><path d="m32 97 16-15 10 7 14-17 11 17" stroke="#637767"/><circle cx="43" cy="76" r="4" fill="#da9668" stroke="none"/>
+ <path d="M95 56v64" stroke-dasharray="3 4"/><path d="M28 114h47" stroke-width="3"/>
+</g>
+<g transform="rotate(7 178 91)" stroke="#31433c" stroke-width="3" stroke-linejoin="round">
+ <rect x="123" y="42" width="120" height="83" rx="7" fill="#d6e9dc"/><rect x="129" y="48" width="108" height="66" rx="3" fill="#fcf4dc"/>
+ <path d="M132 98c13-9 19-7 30-4s18 1 31-5 25-5 40-2" stroke="#729b8a"/>
+ <path d="M148 92c8-16 21-21 41-19l31 6-2 7-31-4c-12-2-23 1-30 12Z" fill="#bb8462"/>
+ <path d="m150 84 2-8m17-.5.5-8m16 4.5 1-7m13 9 1-6" stroke-width="2"/>
+ <path d="m154 105 14 1-4 4-9-1Z" fill="#536c62"/>
+ <path d="M173 127v7h26l-2-7m-33 9h44" />
+</g>
+<path d="M57 138c20 16 46 12 59 1" stroke="#568875" stroke-width="3" stroke-dasharray="3 6" stroke-linecap="round"/>
+<path d="m111 136 8 1-1 8" stroke="#568875" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m215 28 5-9m2 11 7-3" stroke="#bd835b" stroke-width="3" stroke-linecap="round"/>
+</svg>
