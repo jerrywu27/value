@@ -1,6 +1,7 @@
 // The role only offers a writing angle. The reader chooses the situation and limit.
 // A copied sentence is exactly what is shown. Public exercise URLs carry no role or limit.
 import {editionFor} from './role-index.js';
+import {promptFor,choicePath} from './everyday-choices.js';
 const pair=(zh,en)=>[zh,en];
 const minute=(n,i)=>i?n+' min':n+' 分钟';
 const scenes=[
@@ -37,6 +38,7 @@ export const situations=id=>scenes.filter(s=>s.edition===id);
 export function pocket(id,role,scene,value,locale){
  const q=editionFor(id),s=situations(id).find(s=>s.id===scene);
  if(!q||!q.roles.includes(role)||!s||!s.values.includes(value)||!['zh-CN','en'].includes(locale))return null;
- const i=Number(locale==='en');
- return {sentence:s.sentences[q.roles.indexOf(role)][i].replace('@',String(value)),url:'/life/choose/'+s.id+'?lang='+locale};
+ const i=Number(locale==='en'),prompt=promptFor(s.id);
+ if(!prompt)return null;
+ return {sentence:s.sentences[q.roles.indexOf(role)][i].replace('@',String(value)),question:prompt.title[i],url:choicePath(s.id,locale)};
 }

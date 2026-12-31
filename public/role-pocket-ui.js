@@ -39,8 +39,11 @@ export function pocketPanel(id,role,locale,state={}){
     info.replaceChildren(n);n.focus();n.select();
    }finally{copy.disabled=false}
   });
-  const next=make('a',t('换个条件，还值吗？ →','Change one condition →'));next.href=chosen.url;
-  receipt.append(copy,info);drawer.append(receipt,next);
+  const onward=make('div',null,'pocket-onward');
+  const hint=make('small',t('另做一道题 · 固定情境，不带你的上限','A separate scenario · Your limit stays here'));
+  const next=make('a',chosen.question+' →');next.href=chosen.url;
+  onward.append(hint,next);
+  receipt.append(copy,info);drawer.append(receipt,onward);
  }
  root.append(scenarios,drawer);update();return root;
 }

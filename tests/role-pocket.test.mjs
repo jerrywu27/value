@@ -18,6 +18,10 @@ test('96 pocket notes are role-specific, honour the chosen limit, and link only 
     assert.doesNotMatch(n.sentence,/@|https?:|#duo|<script/);
     assert.ok(!stories[q.id].roles.some(r=>n.sentence.includes(r.name[i])));
     assert.equal(n.url,choicePath(s.id,lang));
+    assert.equal(n.question,promptFor(s.id).title[i]);
+    // The external scenario's label and address are stable across private limits.
+    assert.equal(n.question,pocket(q.id,role,s.id,s.values.at(-1),lang).question);
+    assert.equal(n.url,pocket(q.id,role,s.id,s.values.at(-1),lang).url);
    }
   }
  }

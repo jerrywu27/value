@@ -120,7 +120,9 @@ body.role-page{margin:auto;max-width:60rem;padding:0 var(--w-gutter) 28px;font:1
 .role-page .pocket-slip button{color:var(--w-accent);border:0;background:transparent;padding:0 2px;font-size:.9rem;text-decoration:underline;text-underline-offset:4px}
 .pocket-status{margin-inline-start:7px}
 .pocket-status textarea{display:block;width:100%;font:inherit;color:var(--w-ink)}
-.pocket-drawer>a{display:inline-flex;align-items:center;min-height:44px;color:var(--w-accent);font-weight:610;text-underline-offset:4px}
+.pocket-onward{margin-top:10px}
+.pocket-onward small{display:block;color:var(--w-muted);font-size:.83rem}
+.pocket-onward>a{display:inline-flex;align-items:center;min-height:44px;color:var(--w-accent);font-weight:610;text-underline-offset:4px}
 .quiz-report{padding-top:16px}
 @media(max-width:550px){
  .quiz-cover{flex-direction:row;text-align:start;padding:18px 16px;gap:8px}

@@ -111,7 +111,9 @@ with sync_playwright() as driver:
         a.locator('[data-s="queue"]').click()
         a.locator('[data-v="20"]').click()
         expect(a.locator('.pocket-slip blockquote')).to_contain_text('20')
-        assert a.locator('.pocket-drawer>a').get_attribute('href')=='/life/choose/queue?lang='+lang
+        expect(a.locator('.pocket-onward a')).to_contain_text('40 minutes' if lang=='en' else '40 分钟')
+        expect(a.locator('.pocket-onward small')).to_contain_text('Your limit stays here' if lang=='en' else '不带你的上限')
+        assert a.locator('.pocket-onward>a').get_attribute('href')=='/life/choose/queue?lang='+lang
         a.locator('[data-switch-lang]').click()
         expect(a.locator('.pocket-slip blockquote')).to_contain_text('20')
         expect(a.locator('.quiz-evidence')).to_have_count(0)
@@ -130,7 +132,9 @@ with sync_playwright() as driver:
           Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('disabled')}}});
         }""")
         f.locator('[data-s="sunrise"]').click();f.locator('[data-v="10"]').click()
-        expect(f.locator('.pocket-drawer>a')).to_have_attribute('href','/life/choose/sunrise?lang='+lang)
+        expect(f.locator('.pocket-onward>a')).to_have_attribute('href','/life/choose/sunrise?lang='+lang)
+        expect(f.locator('.pocket-onward>a')).to_contain_text('two hours' if lang=='en' else '两小时')
+        expect(f.locator('.pocket-onward small')).to_contain_text('Your limit stays here' if lang=='en' else '不带你的上限')
         f.locator('.pocket-slip button').click()
         expect(f.locator('.pocket-status textarea')).to_have_value(f.locator('.pocket-slip blockquote').inner_text())
         f.locator('.quiz-send').click()

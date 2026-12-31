@@ -54,12 +54,18 @@ with sync_playwright() as d:
   print('layout',w,{s:position(p,s) for s in ['.quiz-first-proof .quiz-evidence','.pocket-options button','.quiz-send']},flush=True)
   p.locator('[data-s="coast"]').click();p.locator('[data-v="30"]').click()
   line=p.locator('.pocket-slip blockquote');expect(line).to_contain_text('30')
+  link_title='Pay ¥80 more for the train by the sea?' if l=='en' else '为了看海，多花 80 元坐慢车吗？'
+  onward=p.locator('.pocket-onward')
+  expect(onward.locator('small')).to_contain_text('Your limit stays here' if l=='en' else '不带你的上限')
+  expect(onward.locator('a')).to_have_text(link_title+' →')
   exact=line.inner_text();p.locator('.pocket-slip button').click();assert p.evaluate('window.copied')==exact
   p.locator('[data-v="15"]').click();expect(line).to_contain_text('15');assert exact!=line.inner_text()
+  expect(onward.locator('a')).to_have_text(link_title+' →')
+  expect(onward.locator('a')).to_have_attribute('href','/life/choose/coast?lang='+l)
   p.locator('[data-v="30"]').click();assert exact==line.inner_text()
   p.locator('[data-switch-lang]').click();expect(p.locator('.quiz-result')).to_be_visible()
   expect(line).to_contain_text('30');assert p.url==origin+'/life/quiz/joy?lang='+alt
-  assert p.locator('.pocket-drawer>a').get_attribute('href')=='/life/choose/coast?lang='+alt
+  assert p.locator('.pocket-onward>a').get_attribute('href')=='/life/choose/coast?lang='+alt
   p.locator('[data-switch-lang]').click();assert line.inner_text()==exact
   assert p.evaluate('Object.keys(localStorage).every(k=>!k.startsWith("worther_role"))&&history.state==null')
   p.locator('.quiz-send').click();invite=p.evaluate('window.shared.url')
@@ -67,8 +73,10 @@ with sync_playwright() as d:
   p.locator('.quiz-blank').click();assert p.evaluate('window.shared.url')==start
   p.evaluate('window.scrollTo(0,0)');snap(p,str(w)+'-pocket')
   # User-led contextual choice is a neutral original, never a personalised referral.
-  nxt=p.locator('.pocket-drawer>a');assert nxt.get_attribute('href')=='/life/choose/coast?lang='+l;nxt.click()
+  nxt=p.locator('.pocket-onward>a');assert nxt.get_attribute('href')=='/life/choose/coast?lang='+l;nxt.click()
   expect(p.locator('.wq-actions button')).to_have_count(2)
+  assert p.locator('.wq-title').inner_text().replace('\n','')==link_title
+  expect(p.locator('.wq-copy')).to_contain_text('an hour later' if l=='en' else '晚到一小时')
   for n in [0,1]:p.locator('.wq-actions button').nth(n).click()
   post=p.locator('a[href*="guide=coast"][href*="#write"]')
   expect(post).to_be_visible()
